@@ -14,7 +14,7 @@ class VaultService {
   }
 
   initVault() {
-    const dirs = ["characters", "atlas", "archive", "metadata"];
+    const dirs = ["characters", "atlas", "archive", "metadata", "exports"];
 
     if (!fs.existsSync(this.vaultPath)) {
       fs.mkdirSync(this.vaultPath, { recursive: true });
@@ -137,6 +137,18 @@ class VaultService {
       return { success: true, path: filePath };
     } catch (error) {
       console.error("Vault Save Error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  // Export Plain Text
+  exportData(filename, content) {
+    try {
+      const exportPath = path.join(this.vaultPath, "exports", filename);
+      fs.writeFileSync(exportPath, content, "utf-8");
+      return { success: true, path: exportPath };
+    } catch (error) {
+      console.error("Vault Export Error:", error);
       return { success: false, error: error.message };
     }
   }

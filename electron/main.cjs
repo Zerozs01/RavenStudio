@@ -20,6 +20,10 @@ ipcMain.handle("vault:list", async (event, { category }) => {
 ipcMain.handle("vault:delete", async (event, { category, id }) => {
   return vault.deleteItem(category, id);
 });
+
+ipcMain.handle("vault:export", async (event, { filename, content }) => {
+  return vault.exportData(filename, content);
+});
 // --------------------
 
 function createWindow() {

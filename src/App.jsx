@@ -85,6 +85,39 @@ const App = () => {
     closeModals();
   };
 
+  // Export System (Phase 4)
+  const handleExport = async () => {
+    const timestamp = new Date().toISOString().split('T')[0];
+    const filename = `Context_Bundle_${timestamp}.md`;
+    
+    let bundle = `# RAVENSTUDIO CONTEXT BUNDLE [${timestamp}]\n\n`;
+    
+    bundle += `## 1. CURRENT MANUSCRIPT\n\n${content}\n\n---\n\n`;
+    
+    bundle += `## 2. CHARACTER DATABASE (${dbCharacters.length})\n\n`;
+    dbCharacters.forEach(c => {
+        bundle += `### ${c.name} [${c.role}]\n`;
+        bundle += `> ${c.desc}\n`;
+        bundle += `- **Stamina**: ${c.stamina}%\n`;
+        bundle += `- **Kinks**: ${c.kinks.join(', ')}\n`;
+        bundle += `- **Dynamic**: ${c.relationship}\n\n`;
+    });
+    
+    bundle += `## 3. ATLAS DATABASE (${Object.keys(dbAtlas).join(', ')})\n\n`;
+    Object.values(dbAtlas).flat().forEach(a => {
+        bundle += `- **${a.name}** (${a.category}): ${a.desc} [Target: ${a.target}]\n`;
+    });
+    
+    bundle += `\n## 4. KNOWLEDGE ARCHIVE\n\n`;
+    dbLibrary.forEach(l => {
+        bundle += `- **${l.title}**: ${l.desc}\n`;
+    });
+    
+    await ipcRenderer.invoke('vault:export', { filename, content: bundle });
+    alert(`Export Complete: Documents/RavenVault/exports/${filename}`);
+    closeModals();
+  };
+
   const insertText = (text) => setContent(prev => prev + " " + text);
   const closeModals = () => setModals({ active: null, data: null });
 
@@ -366,22 +399,27 @@ const App = () => {
 
               {/* 3. Context Intelligence (Triggered by Text Content) */}
               <section className="alchemist-section">
-                <span className="alchemist-label">Context Monitoring</span>
-                {detectedChar ? (
-                  <div className="p-5 bg-[#0d0d0d] rounded-3xl border border-indigo-900/30 shadow-2xl animate-in slide-in-from-top-4 duration-500 group">
-                    <div className="flex justify-between items-start mb-2">
-                        <span className="text-xl font-black italic text-white group-hover:text-indigo-400 transition-colors">{detectedChar.name}</span>
-                        <span className="text-[7px] bg-indigo-900/50 px-2 py-0.5 rounded text-indigo-300 font-black tracking-widest uppercase shadow-sm">Target Active</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1 mb-4">
-                        {detectedChar.kinks.map(k => <span key={k} className="text-[9px] px-2 py-0.5 rounded bg-red-950/20 text-red-500 font-bold border border-red-900/30 uppercase tracking-tighter">{k}</span>)}
-                    </div>
-                    <button 
-                      onClick={() => setModals({active: 'editChar', data: detectedChar})}
-                      className="w-full py-2.5 bg-black text-[9px] font-black text-gray-500 border border-[#1a1a1a] rounded-xl hover:text-white hover:border-indigo-600 transition-all uppercase tracking-[0.2em] shadow-lg flex items-center justify-center gap-2"
-                    >
-                      <Target size={12}/> Open Profile
-                    </button>
+                <span className="alchemist-label">Context Monitoring ({detectedChars.length})</span>
+                {detectedChars.length > 0 ? (
+                  <div className="space-y-3">
+                    {detectedChars.map(char => (
+                      <div key={char.id} className="p-4 bg-[#0d0d0d] rounded-2xl border border-indigo-900/30 shadow-xl animate-in slide-in-from-top-2 duration-300 group">
+                        <div className="flex justify-between items-start mb-2">
+                            <span className="text-sm font-black italic text-white group-hover:text-indigo-400 transition-colors">{char.name}</span>
+                            <span className="text-[6px] bg-indigo-900/50 px-1.5 py-0.5 rounded text-indigo-300 font-black tracking-widest uppercase shadow-sm">Target Active</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1 mb-3">
+                            {char.kinks.slice(0, 3).map(k => <span key={k} className="text-[7px] px-1.5 py-0.5 rounded bg-red-950/20 text-red-500 font-bold border border-red-900/30 uppercase tracking-tighter">{k}</span>)}
+                            {char.kinks.length > 3 && <span className="text-[7px] text-gray-600">+{char.kinks.length - 3}</span>}
+                        </div>
+                        <button 
+                          onClick={() => setModals({active: 'editChar', data: char})}
+                          className="w-full py-1.5 bg-black text-[8px] font-black text-gray-500 border border-[#1a1a1a] rounded-lg hover:text-white hover:border-indigo-600 transition-all uppercase tracking-widest shadow-lg flex items-center justify-center gap-2"
+                        >
+                          <Target size={10}/> Open Profile
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="p-5 border-2 border-dashed border-[#1a1a1a] rounded-3xl text-center shadow-inner">
@@ -579,7 +617,7 @@ const App = () => {
               {modals.active === 'export' && (
                 <div className="space-y-12 animate-in zoom-in-95 py-10">
                    <div className="grid grid-cols-2 gap-10">
-                      <button onClick={closeModals} className="p-12 bg-black border border-white/5 rounded-[4rem] flex flex-col items-center gap-8 hover:border-indigo-500 transition-all group shadow-2xl">
+                      <button onClick={handleExport} className="p-12 bg-black border border-white/5 rounded-[4rem] flex flex-col items-center gap-8 hover:border-indigo-500 transition-all group shadow-2xl">
                          <div className="p-8 bg-indigo-900/20 rounded-full text-indigo-500 group-hover:bg-indigo-600 group-hover:text-white transition-all shadow-xl"><FileText size={56}/></div>
                          <div className="text-center">
                             <span className="text-2xl font-black text-white block italic mb-2 uppercase tracking-tighter">Markdown (.md)</span>
