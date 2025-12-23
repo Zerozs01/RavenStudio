@@ -122,13 +122,24 @@ const App = () => {
       
       {/* --- SIDEBAR LEFT (NAVIGATION) --- */}
       <nav className={`${isSidebarOpen ? 'w-64' : 'w-16'} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}>
-        <div className="p-5 border-b border-[#1a1a1a]">
-          <div className="flex items-center gap-3">
-             <div className={`p-1.5 rounded bg-gradient-to-br ${isRawMode ? 'from-red-600 to-black' : 'from-purple-600 to-black'}`}>
-                <Zap size={20} className="text-white" />
-             </div>
-             {isSidebarOpen && <span className="font-black tracking-widest text-sm text-white italic uppercase">RAVENVΛULT</span>}
-          </div>
+        <div className={`p-5 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? 'justify-between' : 'justify-center'} transition-all`}>
+          {isSidebarOpen ? (
+            <>
+              <div className="flex items-center gap-3">
+                 <div className={`p-1.5 rounded bg-gradient-to-br ${isRawMode ? 'from-red-600 to-black' : 'from-purple-600 to-black'}`}>
+                    <Zap size={20} className="text-white" />
+                 </div>
+                 <span className="font-black tracking-widest text-sm text-white italic uppercase">RAVENSTUDIO</span>
+              </div>
+              <button onClick={() => setIsSidebarOpen(false)} className="bg-indigo-600 text-white p-1.5 rounded-lg hover:bg-indigo-500 shadow-[0_0_15px_rgba(79,70,229,0.5)] transition-all transform hover:scale-105">
+                <ChevronLeft size={14} />
+              </button>
+            </>
+          ) : (
+             <button onClick={() => setIsSidebarOpen(true)} className="bg-[#111] text-indigo-500 border border-indigo-900/30 p-2 rounded-lg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 shadow-lg transition-all transform hover:scale-110">
+                <ChevronRight size={18} />
+             </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar">
@@ -142,15 +153,11 @@ const App = () => {
         </div>
 
         <div className="p-4 border-t border-[#1a1a1a] bg-[#080808]">
-           <div className="flex items-center gap-2 opacity-50">
+           <div className="flex items-center gap-2 opacity-50 justify-center">
               <ShieldCheck size={14} className="text-green-600" />
-              {isSidebarOpen && <span className="text-[8px] font-mono uppercase text-green-700">AES-256 SECURED VAULT</span>}
+              {isSidebarOpen && <span className="text-[8px] font-mono uppercase text-green-700">AES-256 SECURED</span>}
            </div>
         </div>
-
-        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-3 text-gray-800 hover:text-white flex justify-center border-t border-[#1a1a1a]">
-          {isSidebarOpen ? <ChevronLeft size={16}/> : <ChevronRight size={16}/>}
-        </button>
       </nav>
 
       {/* --- MAIN AREA --- */}
@@ -181,7 +188,7 @@ const App = () => {
 
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-12 bg-[#050505]">
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-12 bg-[#18181b]">
             {activeTab === 'writing' && (
               <div className="max-w-4xl mx-auto h-full relative group animate-in fade-in duration-500 flex flex-col">
                   <div className="absolute top-0 right-0 z-10 p-4">
