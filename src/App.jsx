@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { 
   Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -87,7 +89,21 @@ const App = () => {
   const closeModals = () => setModals({ active: null, data: null });
 
   // Logic: Context Detective (Triggered by Text Content)
-  const detectedChar = dbCharacters.find(c => content.includes(c.name));
+  // Improved: Find all characters mentioned
+  const detectedChars = dbCharacters.filter(c => content.includes(c.name));
+  const detectedChar = detectedChars[0]; // Primary focus
+
+  // Markdown Preview State
+  const [isPreview, setIsPreview] = useState(false);
+
+  // Custom Renderer for Markdown to match aesthetics
+  const MarkdownComponents = {
+      h1: ({node, ...props}) => <h1 className="text-3xl font-black text-white uppercase tracking-widest mb-6 border-b border-white/10 pb-4 mt-8" {...props} />,
+      h2: ({node, ...props}) => <h2 className="text-2xl font-black text-indigo-400 uppercase tracking-wide mb-4 mt-8" {...props} />,
+      p: ({node, ...props}) => <p className="mb-6 leading-loose text-gray-300 font-serif text-lg" {...props} />,
+      blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-indigo-600 pl-6 italic text-gray-400 my-8 py-2 bg-indigo-900/10 rounded-r-xl" {...props} />,
+      hr: ({node, ...props}) => <hr className="border-t border-[#333] my-12" {...props} />,
+  };
 
   const css = `
     .custom-scrollbar::-webkit-scrollbar { width: 3px; }
@@ -167,14 +183,34 @@ const App = () => {
           {/* CONTENT AREA */}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-12 bg-[#050505]">
             {activeTab === 'writing' && (
-              <div className="max-w-4xl mx-auto h-full relative group animate-in fade-in duration-500">
-                <textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="พิมพ์ / เพื่อเรียกใช้คำสั่ง... หรือเริ่มจารึกความเร้าใจลงในหน้ากระดาษ"
-                  className={`w-full h-full bg-transparent outline-none text-xl leading-relaxed resize-none transition-all duration-500 font-serif ${isIncognito ? 'blur-3xl opacity-5 select-none grayscale' : 'opacity-100'}`}
-                  spellCheck="false"
-                />
+              <div className="max-w-4xl mx-auto h-full relative group animate-in fade-in duration-500 flex flex-col">
+                  <div className="absolute top-0 right-0 z-10 p-4">
+                       <button 
+                          onClick={() => setIsPreview(!isPreview)} 
+                          className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${isPreview ? 'bg-indigo-600 text-white shadow-lg' : 'bg-[#111] text-gray-500 hover:text-white'}`}
+                       >
+                          {isPreview ? 'Reading Mode' : 'Writing Mode'}
+                       </button>
+                  </div>
+
+                  {isPreview ? (
+                       <div className="w-full h-full overflow-y-auto custom-scrollbar p-8 prose prose-invert max-w-none">
+                          <ReactMarkdown 
+                              remarkPlugins={[remarkGfm]} 
+                              components={MarkdownComponents}
+                          >
+                              {content}
+                          </ReactMarkdown>
+                       </div>
+                  ) : (
+                    <textarea
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="พิมพ์ / เพื่อเรียกใช้คำสั่ง... หรือเริ่มจารึกความเร้าใจลงในหน้ากระดาษ"
+                      className={`w-full h-full bg-transparent outline-none text-xl leading-relaxed resize-none transition-all duration-500 font-serif pt-16 ${isIncognito ? 'blur-3xl opacity-5 select-none grayscale' : 'opacity-100'}`}
+                      spellCheck="false"
+                    />
+                  )}
               </div>
             )}
 
