@@ -1,7 +1,26 @@
 /** @format */
 
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("path");
+const vault = require("./services/vault.cjs");
+
+// --- IPC HANDLERS ---
+ipcMain.handle("vault:save", async (event, { category, id, data }) => {
+  return vault.saveData(category, id, data);
+});
+
+ipcMain.handle("vault:load", async (event, { category, id }) => {
+  return vault.loadData(category, id);
+});
+
+ipcMain.handle("vault:list", async (event, { category }) => {
+  return vault.listItems(category);
+});
+
+ipcMain.handle("vault:delete", async (event, { category, id }) => {
+  return vault.deleteItem(category, id);
+});
+// --------------------
 
 function createWindow() {
   const win = new BrowserWindow({

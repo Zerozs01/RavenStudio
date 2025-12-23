@@ -12,6 +12,9 @@ import {
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
+const { ipcRenderer } = window.require('electron');
+
+// --- DATA ARCHITECTURE (Global Mockup Data) ---
 const WORD_CATEGORIES = {
   iron: {
     Actions: ["ตอกอัด", "กระทุ้ง", "บดขยี้", "จิกเกร็ง", "รัดคอ", "กระแทกสวน", "ขยี้เม็ดเสียว", "กระชากผม", "ฝังเขี้ยว", "บี้ติ่งเสียว"],
@@ -23,31 +26,6 @@ const WORD_CATEGORIES = {
     Anatomy: ["กลีบเนื้อ", "ลำรัก", "ช่องทางนุ่ม", "ยอดอก", "ความเป็นสาว", "ถ้ำลึกลับ", "น้ำหวาน", "เกสร", "กายสาว", "บัวงาม"],
     Dialogue: ["รักคุณ", "เป็นของฉัน", "งดงาม", "ปรารถนา", "ยอดรัก", "ร่วมเป็นหนึ่งเดียว", "คนดีของผม", "ขอบคุณนะ"]
   }
-};
-
-const CHARACTER_DATABASE = [
-  { id: 1, name: "เมย์", role: "หมาน้อยใต้โต๊ะ", stamina: 85, kinks: ["Choking", "Submission"], relationship: "Submissive to Boss", desc: "รุ่นน้องสาวมาดมั่นที่แอบซ่อนความต้องการถูกสยบไว้ลึกๆ" },
-  { id: 2, name: "บอส", role: "จอมบงการ", stamina: 95, kinks: ["Power Play", "Control"], relationship: "Owner of May", desc: "รุ่นพี่ผู้มีอำนาจเหนือกว่าในทุกสถานการณ์" }
-];
-
-const LIBRARY_MOCKUP = [
-  { id: 1, title: "Psychology of Body Betrayal", tags: ["Theory"], desc: "ความขัดแย้งระหว่างศีลธรรมและปฏิกิริยาตอบสนองของร่างกาย" },
-  { id: 2, title: "Atmospheric Pressure", tags: ["Vibe"], desc: "การใช้พื้นที่ปิดเพื่อกดดันอารมณ์ของตัวละคร" }
-];
-
-const FULL_ATLAS_DATA = {
-  standing: [
-    { name: "Wall Press", target: "G-Spot", icon: "🧱", desc: "กดติดกำแพง บดขยี้จากด้านหลัง" },
-    { name: "Um-Tang", target: "Cervix", icon: "🎒", desc: "อุ้มแตงยกร่างลอย กระแทกเน้นจุดตาย" }
-  ],
-  sitting: [
-    { name: "The Lotus", target: "Full", icon: "🌸", desc: "นั่งขัดสมาธิโอบกอดหลอมรวมร่าง" },
-    { name: "Chair Bound", target: "Angle", icon: "🪑", desc: "นั่งเก้าอี้แหกขาให้กระจก" }
-  ],
-  laying_down: [
-    { name: "Butter Churner", target: "Cervix", icon: "🧘", desc: "พับขาแนบหู ตำเนยจากมุมสูง" },
-    { name: "Missionary Plus", target: "G-Spot", icon: "🛏️", desc: "นอนหงายฉีกขาออกกว้างติดพื้น" }
-  ]
 };
 
 const AFTERMATH_TAGS = [
@@ -68,14 +46,48 @@ const App = () => {
   const [atlasCat, setAtlasCat] = useState("standing");
   const [selectedAftermath, setSelectedAftermath] = useState([]);
   
+  // Real Database State
+  const [dbCharacters, setDbCharacters] = useState([]);
+  const [dbLibrary, setDbLibrary] = useState([]);
+  const [dbAtlas, setDbAtlas] = useState({ standing: [], sitting: [], laying_down: [] });
+
   // Advanced Modal State
   const [modals, setModals] = useState({ active: null, data: null });
+
+  // --- VAULT LINK ---
+  const loadVault = async () => {
+    const chars = await ipcRenderer.invoke('vault:list', { category: 'characters' });
+    const library = await ipcRenderer.invoke('vault:list', { category: 'archive' }); // mapped to library
+    const atlasItems = await ipcRenderer.invoke('vault:list', { category: 'atlas' });
+    
+    // Process Atlas into categories
+    const processedAtlas = { standing: [], sitting: [], laying_down: [] };
+    atlasItems.forEach(item => {
+        if(processedAtlas[item.category]) processedAtlas[item.category].push(item);
+    });
+
+    setDbCharacters(chars);
+    setDbLibrary(library);
+    setDbAtlas(processedAtlas); // You might need logic if atlas items lack 'category' field, for now assume saved data has it
+  };
+
+  useEffect(() => {
+    loadVault();
+  }, []);
+
+  const saveToVault = async (category, data) => {
+    // Generate ID if new
+    const id = data.id || `raven_${Date.now()}`;
+    await ipcRenderer.invoke('vault:save', { category, id, data: { ...data, id } });
+    await loadVault(); // Refresh
+    closeModals();
+  };
 
   const insertText = (text) => setContent(prev => prev + " " + text);
   const closeModals = () => setModals({ active: null, data: null });
 
   // Logic: Context Detective (Triggered by Text Content)
-  const detectedChar = CHARACTER_DATABASE.find(c => content.includes(c.name));
+  const detectedChar = dbCharacters.find(c => content.includes(c.name));
 
   const css = `
     .custom-scrollbar::-webkit-scrollbar { width: 3px; }
@@ -173,10 +185,10 @@ const App = () => {
                     <button onClick={() => setModals({active: 'addDoc', data: null})} className="bg-purple-600 px-5 py-2.5 rounded-xl text-white font-black text-[10px]"><Plus size={16} className="inline mr-2"/> ADD DOC</button>
                   </div>
                   <div className="grid grid-cols-2 gap-8">
-                     {LIBRARY_MOCKUP.map(lib => (
+                     {dbLibrary.map(lib => (
                         <div key={lib.id} className="p-10 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2.5rem] relative group shadow-2xl">
                            <div className="flex gap-2 mb-6">
-                              {lib.tags.map(t => <span key={t} className="text-[9px] px-3 py-1 rounded-full bg-purple-900/20 text-purple-400 font-black border border-purple-800/30 uppercase">{t}</span>)}
+                              {(lib.tags || []).map(t => <span key={t} className="text-[9px] px-3 py-1 rounded-full bg-purple-900/20 text-purple-400 font-black border border-purple-800/30 uppercase">{t}</span>)}
                            </div>
                            <h4 className="text-2xl font-black text-white italic mb-4">{lib.title}</h4>
                            <p className="text-sm text-gray-500 italic leading-relaxed">{lib.desc}</p>
@@ -192,14 +204,14 @@ const App = () => {
                     <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Physicality Atlas</h3>
                     <button onClick={() => setModals({active: 'addPose', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40"><Plus size={16} className="inline mr-2"/> NEW POSE</button>
                   </div>
-                  {Object.keys(FULL_ATLAS_DATA).map(key => (
+                  {Object.keys(dbAtlas).map(key => (
                      <div key={key} className="space-y-8">
                         <div className="flex items-center justify-between border-b border-[#1a1a1a] pb-4">
                            <h4 className="text-xs font-black text-gray-600 uppercase tracking-[0.4em]">{key.replace('_', ' ')}</h4>
                         </div>
                         <div className="grid grid-cols-3 gap-8">
-                           {FULL_ATLAS_DATA[key].map(pose => (
-                              <div key={pose.name} className="p-8 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3.5rem] flex flex-col items-center text-center relative group overflow-hidden hover:border-indigo-500 transition-all shadow-2xl">
+                           {dbAtlas[key].map(pose => (
+                              <div key={pose.id || pose.name} className="p-8 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3.5rem] flex flex-col items-center text-center relative group overflow-hidden hover:border-indigo-500 transition-all shadow-2xl">
                                  <button onClick={() => setModals({active: 'editPose', data: pose})} className="absolute top-8 right-8 p-2 rounded-full bg-[#111] text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all shadow-xl"><Edit3 size={14}/></button>
                                  <span className="text-7xl mb-10 group-hover:scale-110 transition-transform duration-700">{pose.icon}</span>
                                  <span className="font-black text-2xl text-white mb-2 italic tracking-tighter uppercase">{pose.name}</span>
@@ -220,7 +232,7 @@ const App = () => {
                     <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40"><UserPlus size={14} className="inline mr-2"/> NEW TARGET</button>
                   </div>
                   <div className="grid grid-cols-2 gap-10">
-                     {CHARACTER_DATABASE.map(char => (
+                     {dbCharacters.map(char => (
                         <div key={char.id} className="p-12 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3.5rem] relative group shadow-2xl hover:border-indigo-500/50 transition-all">
                            <button onClick={() => setModals({active: 'editChar', data: char})} className="absolute top-10 right-10 p-2.5 rounded-full bg-[#111] text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all shadow-xl hover:bg-indigo-600"><Edit3 size={18}/></button>
                            <h3 className="text-5xl font-black italic text-white mb-2 tracking-tighter">{char.name}</h3>
@@ -300,7 +312,7 @@ const App = () => {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
-                  {(FULL_ATLAS_DATA[atlasCat] || []).slice(0, 4).map(pose => (
+                  {(dbAtlas[atlasCat] || []).slice(0, 4).map(pose => (
                     <button key={pose.name} onClick={() => insertText(`[${pose.name}]`)} className="flex flex-col items-center gap-1.5 p-4 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[1.5rem] text-[9px] text-gray-600 hover:border-purple-600 hover:text-white transition-all group shadow-xl relative overflow-hidden">
                       <span className="text-3xl group-hover:scale-125 transition-transform duration-500 z-10">{pose.icon}</span>
                       <span className="truncate font-black uppercase tracking-widest z-10 text-[8px]">{pose.name}</span>
@@ -403,39 +415,83 @@ const App = () => {
             <div className="max-h-[60vh] overflow-y-auto custom-scrollbar pr-6">
               {/* editChar / addChar */}
               {(modals.active === 'editChar' || modals.active === 'addChar') && (
-                <div className="space-y-10 animate-in slide-in-from-bottom-4 duration-500">
+                <form onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.target);
+                    const data = {
+                        id: modals.data?.id,
+                        name: fd.get('name'),
+                        role: fd.get('role'),
+                        stamina: parseInt(fd.get('stamina')) || 50,
+                        kinks: fd.get('kinks').split(',').map(s => s.trim()).filter(Boolean),
+                        desc: fd.get('desc')
+                    };
+                    saveToVault('characters', data);
+                }} className="space-y-10 animate-in slide-in-from-bottom-4 duration-500">
                    <div className="grid grid-cols-2 gap-10">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Target Name</label><input type="text" defaultValue={modals.data?.name || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Role Status</label><input type="text" defaultValue={modals.data?.role || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Target Name</label><input name="name" type="text" defaultValue={modals.data?.name || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" required /></div>
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Role Status</label><input name="role" type="text" defaultValue={modals.data?.role || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
                    </div>
                    <div className="grid grid-cols-2 gap-10">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Endurance (%)</label><input type="number" defaultValue={modals.data?.stamina || 50} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Kinks & Preferences</label><input type="text" defaultValue={modals.data?.kinks?.join(', ') || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Endurance (%)</label><input name="stamina" type="number" defaultValue={modals.data?.stamina || 50} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Kinks (comma sep)</label><input name="kinks" type="text" defaultValue={modals.data?.kinks?.join(', ') || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
                    </div>
-                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Mental Bio / Profile</label><textarea defaultValue={modals.data?.desc || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-40 resize-none shadow-inner text-lg italic" /></div>
-                   <button onClick={closeModals} className="w-full bg-indigo-600 text-white font-black py-7 rounded-[2.5rem] mt-6 shadow-2xl shadow-indigo-900/40 uppercase tracking-widest hover:bg-indigo-500 transition-all text-xl">Index Target Artifact</button>
-                </div>
+                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Mental Bio / Profile</label><textarea name="desc" defaultValue={modals.data?.desc || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-40 resize-none shadow-inner text-lg italic" /></div>
+                   <button type="submit" className="w-full bg-indigo-600 text-white font-black py-7 rounded-[2.5rem] mt-6 shadow-2xl shadow-indigo-900/40 uppercase tracking-widest hover:bg-indigo-500 transition-all text-xl">Index Target Artifact</button>
+                </form>
               )}
 
               {/* addDoc */}
               {modals.active === 'addDoc' && (
-                <div className="space-y-10 animate-in slide-in-from-bottom-4">
-                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Knowledge Document Title</label><input type="text" placeholder="Artifact Name" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Abstract Content</label><textarea className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-60 resize-none shadow-inner text-lg italic" /></div>
-                  <button onClick={closeModals} className="w-full bg-purple-600 text-white font-black py-7 rounded-[2.5rem] shadow-2xl shadow-purple-900/40 uppercase tracking-widest text-xl">Archive Document</button>
-                </div>
+                <form onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.target);
+                    const data = {
+                        title: fd.get('title'),
+                        desc: fd.get('desc'),
+                        tags: ['General'] // Default tag for now
+                    };
+                    saveToVault('archive', data);
+                }} className="space-y-10 animate-in slide-in-from-bottom-4">
+                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Knowledge Document Title</label><input name="title" type="text" placeholder="Artifact Name" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" required /></div>
+                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Abstract Content</label><textarea name="desc" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-60 resize-none shadow-inner text-lg italic" /></div>
+                  <button type="submit" className="w-full bg-purple-600 text-white font-black py-7 rounded-[2.5rem] shadow-2xl shadow-purple-900/40 uppercase tracking-widest text-xl">Archive Document</button>
+                </form>
               )}
 
               {/* editPose / addPose */}
               {(modals.active === 'editPose' || modals.active === 'addPose') && (
-                <div className="space-y-10 animate-in slide-in-from-bottom-4">
+                <form onSubmit={(e) => {
+                     e.preventDefault();
+                     const fd = new FormData(e.target);
+                     const data = {
+                         id: modals.data?.id,
+                         name: fd.get('name'),
+                         target: fd.get('target'),
+                         desc: fd.get('desc'),
+                         icon: fd.get('icon') || '✨',
+                         category: fd.get('category')
+                     };
+                     saveToVault('atlas', data);
+                }} className="space-y-10 animate-in slide-in-from-bottom-4">
                   <div className="grid grid-cols-2 gap-10">
-                    <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Pose Identity</label><input type="text" defaultValue={modals.data?.name || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black" /></div>
-                    <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Target Area</label><input type="text" defaultValue={modals.data?.target || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black" /></div>
+                    <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Pose Identity</label><input name="name" type="text" defaultValue={modals.data?.name || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black" required /></div>
+                    <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Target Area</label><input name="target" type="text" defaultValue={modals.data?.target || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black" /></div>
                   </div>
-                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Mechanics & Physics</label><textarea defaultValue={modals.data?.desc || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 h-52 resize-none shadow-inner text-lg italic" /></div>
-                  <button onClick={closeModals} className="w-full bg-indigo-600 text-white font-black py-7 rounded-[2.5rem] shadow-2xl shadow-indigo-900/40 uppercase tracking-widest text-xl">Save Physical Artifact</button>
-                </div>
+                   <div className="grid grid-cols-2 gap-10">
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Icon (Emoji)</label><input name="icon" type="text" defaultValue={modals.data?.icon || '🧘'} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-2xl font-black text-center" /></div>
+                      <div>
+                          <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Category</label>
+                          <select name="category" defaultValue={modals.data?.category || 'standing'} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black uppercase">
+                              <option value="standing">STANDING</option>
+                              <option value="sitting">SITTING</option>
+                              <option value="laying_down">LAYING DOWN</option>
+                          </select>
+                      </div>
+                   </div>
+                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Mechanics & Physics</label><textarea name="desc" defaultValue={modals.data?.desc || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 h-52 resize-none shadow-inner text-lg italic" /></div>
+                  <button type="submit" className="w-full bg-indigo-600 text-white font-black py-7 rounded-[2.5rem] shadow-2xl shadow-indigo-900/40 uppercase tracking-widest text-xl">Save Physical Artifact</button>
+                </form>
               )}
 
               {/* timelineConfig */}
