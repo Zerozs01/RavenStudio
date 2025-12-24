@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import React, { useState, useEffect, useRef } from 'react';
+import TiptapEditor from './components/TiptapEditor';
 import { 
   Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -118,25 +117,41 @@ const App = () => {
     closeModals();
   };
 
-  const insertText = (text) => setContent(prev => prev + " " + text);
+  const insertText = (text) => {
+    if (editorRef) {
+        editorRef.chain().focus().insertContent(" " + text).run();
+    }
+  };
   const closeModals = () => setModals({ active: null, data: null });
+
+  // --- EDITOR TOOLBAR LOGIC (TIPTAP) ---
+  const [editorRef, setEditorRef] = useState(null);
+
+  const applyFormat = (type, val) => {
+    if (!editorRef) return;
+
+    switch (type) {
+      case 'color': editorRef.chain().focus().setColor(val).run(); break;
+      case 'bold': editorRef.chain().focus().toggleBold().run(); break;
+      case 'italic': editorRef.chain().focus().toggleItalic().run(); break;
+      case 'underline': editorRef.chain().focus().toggleUnderline().run(); break;
+      case 'strike': editorRef.chain().focus().toggleStrike().run(); break;
+      case 'h1': editorRef.chain().focus().toggleHeading({ level: 1 }).run(); break;
+      case 'h2': editorRef.chain().focus().toggleHeading({ level: 2 }).run(); break;
+      case 'quote': editorRef.chain().focus().toggleBlockquote().run(); break;
+      case 'callout': editorRef.chain().focus().setParagraph().setMark('textStyle', { color: '#fb923c' }).insertContent("> [!CALLOUT] ").run(); break; // Simplified for now
+      case 'center': editorRef.chain().focus().setTextAlign('center').run(); break;
+      case 'right': editorRef.chain().focus().setTextAlign('right').run(); break;
+      case 'justify': editorRef.chain().focus().setTextAlign('justify').run(); break;
+      case 'left': editorRef.chain().focus().setTextAlign('left').run(); break;
+      default: return;
+    }
+  };
 
   // Logic: Context Detective (Triggered by Text Content)
   // Improved: Find all characters mentioned
   const detectedChars = dbCharacters.filter(c => content.includes(c.name));
   const detectedChar = detectedChars[0]; // Primary focus
-
-  // Markdown Preview State
-  const [isPreview, setIsPreview] = useState(false);
-
-  // Custom Renderer for Markdown to match aesthetics
-  const MarkdownComponents = {
-      h1: ({node, ...props}) => <h1 className="text-3xl font-black text-white uppercase tracking-widest mb-6 border-b border-white/10 pb-4 mt-8" {...props} />,
-      h2: ({node, ...props}) => <h2 className="text-2xl font-black text-indigo-400 uppercase tracking-wide mb-4 mt-8" {...props} />,
-      p: ({node, ...props}) => <p className="mb-6 leading-loose text-gray-300 font-serif text-lg" {...props} />,
-      blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-indigo-600 pl-6 italic text-gray-400 my-8 py-2 bg-indigo-900/10 rounded-r-xl" {...props} />,
-      hr: ({node, ...props}) => <hr className="border-t border-[#333] my-12" {...props} />,
-  };
 
   const css = `
     .custom-scrollbar::-webkit-scrollbar { width: 3px; }
@@ -222,35 +237,15 @@ const App = () => {
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-12 bg-[#18181b]">
-            {activeTab === 'writing' && (
+                        {activeTab === 'writing' && (
               <div className="max-w-4xl mx-auto h-full relative group animate-in fade-in duration-500 flex flex-col">
-                  <div className="absolute top-0 right-0 z-10 p-4">
-                       <button 
-                          onClick={() => setIsPreview(!isPreview)} 
-                          className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${isPreview ? 'bg-indigo-600 text-white shadow-lg' : 'bg-[#111] text-gray-500 hover:text-white'}`}
-                       >
-                          {isPreview ? 'Reading Mode' : 'Writing Mode'}
-                       </button>
-                  </div>
-
-                  {isPreview ? (
-                       <div className="w-full h-full overflow-y-auto custom-scrollbar p-8 prose prose-invert max-w-none">
-                          <ReactMarkdown 
-                              remarkPlugins={[remarkGfm]} 
-                              components={MarkdownComponents}
-                          >
-                              {content}
-                          </ReactMarkdown>
-                       </div>
-                  ) : (
-                    <textarea
-                      value={content}
-                      onChange={(e) => setContent(e.target.value)}
-                      placeholder="พิมพ์ / เพื่อเรียกใช้คำสั่ง... หรือเริ่มจารึกความเร้าใจลงในหน้ากระดาษ"
-                      className={`w-full h-full bg-transparent outline-none text-xl leading-relaxed resize-none transition-all duration-500 font-serif pt-16 ${isIncognito ? 'blur-3xl opacity-5 select-none grayscale' : 'opacity-100'}`}
-                      spellCheck="false"
-                    />
-                  )}
+                  <TiptapEditor 
+                    content={content} 
+                    onChange={setContent} 
+                    setEditorRef={setEditorRef}
+                    isIncognito={isIncognito}
+                    isRawMode={isRawMode}
+                  />
               </div>
             )}
 
@@ -451,11 +446,11 @@ const App = () => {
             {/* --- GOOGLE DOCS STYLE TOOLBAR (BOTTOM) --- */}
             <div className="p-6 border-t border-[#1a1a1a] bg-[#0a0a0a] rounded-t-[3rem] mt-auto shadow-[0_-15px_40px_rgba(0,0,0,1)]">
                <div className="flex items-center justify-between mb-5">
-                  <select className="bg-black border border-white/10 text-[9px] font-black text-white px-4 py-2 rounded-2xl outline-none w-[60%] uppercase tracking-widest shadow-inner">
-                     <option>Normal Paragraph</option>
-                     <option>Heading Chapter</option>
-                     <option>Focus Action Block</option>
-                     <option>Dialogue Block</option>
+                  <select onChange={(e) => applyFormat(e.target.value)} className="bg-black border border-white/10 text-[9px] font-black text-white px-4 py-2 rounded-2xl outline-none w-[60%] uppercase tracking-widest shadow-inner">
+                     <option value="">Normal Paragraph</option>
+                     <option value="h1">Heading Chapter</option>
+                     <option value="quote">Focus Action Block</option>
+                     <option value="callout">Dialogue Block</option>
                   </select>
                   <div className="flex items-center gap-1.5 bg-black px-3 py-1.5 rounded-2xl border border-white/10 shadow-inner">
                     <button className="text-gray-700 hover:text-white" title="Smaller"><Minus size={10}/></button>
@@ -464,13 +459,14 @@ const App = () => {
                   </div>
                </div>
                <div className="grid grid-cols-4 gap-2 mb-6">
-                  <FormatBtn icon={<Bold size={14}/>} title="Bold" />
-                  <FormatBtn icon={<Italic size={14}/>} title="Italic" />
-                  <FormatBtn icon={<Underline size={14}/>} title="Underline" />
+                  <FormatBtn icon={<Bold size={14}/>} title="Bold" onClick={() => applyFormat('bold')} />
+                  <FormatBtn icon={<Italic size={14}/>} title="Italic" onClick={() => applyFormat('italic')} />
+                  <FormatBtn icon={<Underline size={14}/>} title="Underline" onClick={() => applyFormat('underline')} />
+                  <FormatBtn icon={<Strikethrough size={14}/>} title="Strikethrough" onClick={() => applyFormat('strike')} />
                   <FormatBtn icon={<Palette size={14}/>} title="Color" onClick={() => setModals({active: 'colorPicker', data: null})} />
-                  <FormatBtn icon={<AlignLeft size={14}/>} title="Left" />
-                  <FormatBtn icon={<AlignCenter size={14}/>} title="Center" />
-                  <FormatBtn icon={<AlignRight size={14}/>} title="Right" />
+                  <FormatBtn icon={<AlignLeft size={14}/>} title="Left" onClick={() => applyFormat('left')} />
+                  <FormatBtn icon={<AlignCenter size={14}/>} title="Center" onClick={() => applyFormat('center')} />
+                  <FormatBtn icon={<AlignRight size={14}/>} title="Right" onClick={() => applyFormat('right')} />
                   <FormatBtn icon={<Minus size={14}/>} title="Divider" onClick={() => insertText("\n---\n")} />
                </div>
                <div className="grid grid-cols-3 gap-2.5">
@@ -609,6 +605,18 @@ const App = () => {
                             <span className="text-[11px] text-gray-400 font-mono font-black uppercase tracking-widest bg-white/5 px-4 py-1.5 rounded-full">OWNER/PET</span>
                          </div>
                       </div>
+                   </div>
+                </div>
+              )}
+
+                            {/* colorPicker */}
+              {modals.active === 'colorPicker' && (
+                <div className="space-y-12 animate-in zoom-in-95 py-10">
+                   <h4 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-8 text-center">Select Ink Color</h4>
+                   <div className="grid grid-cols-5 gap-6 p-8">
+                     {['#ffffff', '#9ca3af', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#8b5cf6', '#ec4899', '#f43f5e'].map(color => (
+                        <button key={color} onClick={() => { applyFormat('color', color); closeModals(); }} className="w-full aspect-square rounded-2xl shadow-2xl hover:scale-110 transition-all border-2 border-white/10 ring-2 ring-transparent hover:ring-white" style={{backgroundColor: color}}></button>
+                     ))}
                    </div>
                 </div>
               )}
