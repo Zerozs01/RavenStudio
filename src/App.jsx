@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TiptapEditor from './components/TiptapEditor';
 import { 
-  Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, 
+  Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
   Unlock, Move, Users, Calendar, GitGraph, Activity, Droplets, Heart,
   Clipboard, CheckCircle2, AlertCircle, Info, ChevronDown, ShieldCheck, Map,
@@ -38,7 +38,7 @@ const AFTERMATH_TAGS = [
 
 const App = () => {
   const [content, setContent] = useState("");
-  const [activeTab, setActiveTab] = useState("writing");
+  const [activeTab, setActiveTab] = useState("home");
   const [isRawMode, setIsRawMode] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isIncognito, setIsIncognito] = useState(false);
@@ -51,6 +51,8 @@ const App = () => {
   const [dbCharacters, setDbCharacters] = useState([]);
   const [dbLibrary, setDbLibrary] = useState([]);
   const [dbAtlas, setDbAtlas] = useState({ standing: [], sitting: [], laying_down: [] });
+  const [dbDocuments, setDbDocuments] = useState([]);
+  const [currentDoc, setCurrentDoc] = useState(null);
 
   // Advanced Modal State
   const [modals, setModals] = useState({ active: null, data: null });
@@ -58,8 +60,9 @@ const App = () => {
   // --- VAULT LINK ---
   const loadVault = async () => {
     const chars = await ipcRenderer.invoke('vault:list', { category: 'characters' });
-    const library = await ipcRenderer.invoke('vault:list', { category: 'archive' }); // mapped to library
+    const library = await ipcRenderer.invoke('vault:list', { category: 'archive' });
     const atlasItems = await ipcRenderer.invoke('vault:list', { category: 'atlas' });
+    const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
     
     // Process Atlas into categories
     const processedAtlas = { standing: [], sitting: [], laying_down: [] };
@@ -69,7 +72,8 @@ const App = () => {
 
     setDbCharacters(chars);
     setDbLibrary(library);
-    setDbAtlas(processedAtlas); // You might need logic if atlas items lack 'category' field, for now assume saved data has it
+    setDbAtlas(processedAtlas);
+    setDbDocuments(docs);
   };
 
   useEffect(() => {
@@ -123,6 +127,18 @@ const App = () => {
     }
   };
   const closeModals = () => setModals({ active: null, data: null });
+
+  // Save current document
+  const saveCurrentDoc = async () => {
+    if (!currentDoc) return;
+    const updatedDoc = {
+      ...currentDoc,
+      content: content,
+      updatedAt: new Date().toISOString()
+    };
+    await saveToVault('documents', updatedDoc);
+    setCurrentDoc(updatedDoc);
+  };
 
   // --- EDITOR TOOLBAR LOGIC (TIPTAP) ---
   const [editorRef, setEditorRef] = useState(null);
@@ -192,12 +208,34 @@ const App = () => {
 
         <div className="flex-1 overflow-y-auto custom-scrollbar">
            <div className="py-2">
+              <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setCurrentDoc(null); }} isOpen={isSidebarOpen} />
               <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => setActiveTab('writing')} isOpen={isSidebarOpen} />
               <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => setActiveTab('library')} isOpen={isSidebarOpen} />
               <NavItem icon={<Users size={18}/>} label="Database" active={activeTab === 'characters'} onClick={() => setActiveTab('characters')} isOpen={isSidebarOpen} />
               <NavItem icon={<Map size={18}/>} label="Roadmap" active={activeTab === 'roadmap'} onClick={() => setActiveTab('roadmap')} isOpen={isSidebarOpen} />
               <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => setActiveTab('atlas_page')} isOpen={isSidebarOpen} />
            </div>
+
+           {/* --- BINDER / FILE EXPLORER (Scrivener Style) --- */}
+           {isSidebarOpen && (activeTab === 'home' || currentDoc) && (
+             <div className="px-3 py-4 border-t border-[#1a1a1a]">
+               <div className="text-[8px] font-black text-gray-600 uppercase tracking-[0.25em] mb-3 px-2">Binder</div>
+               <BinderSection icon="💡" label="Ideas" count={0} isOpen={isSidebarOpen} />
+               <BinderSection icon="👤" label="Characters" count={dbCharacters.length} isOpen={isSidebarOpen}>
+                 {dbCharacters.slice(0, 5).map(c => (
+                   <button key={c.id} onClick={() => setModals({active: 'editChar', data: c})} className="w-full text-left px-6 py-1.5 text-[10px] text-gray-500 hover:text-white hover:bg-white/5 transition-colors truncate">{c.name}</button>
+                 ))}
+               </BinderSection>
+               <BinderSection icon="📍" label="Places" count={0} isOpen={isSidebarOpen} />
+               <BinderSection icon="📝" label="Notes" count={dbLibrary.length} isOpen={isSidebarOpen}>
+                 {dbLibrary.slice(0, 5).map(n => (
+                   <button key={n.id} className="w-full text-left px-6 py-1.5 text-[10px] text-gray-500 hover:text-white hover:bg-white/5 transition-colors truncate">{n.title}</button>
+                 ))}
+               </BinderSection>
+               <BinderSection icon="🔬" label="Research" count={0} isOpen={isSidebarOpen} />
+               <BinderSection icon="🗑️" label="Trash" count={0} isOpen={isSidebarOpen} />
+             </div>
+           )}
         </div>
 
         <div className="p-4 border-t border-[#1a1a1a] bg-[#080808]">
@@ -214,7 +252,7 @@ const App = () => {
           <div className="flex items-center gap-6">
             <div className={`w-2 h-2 rounded-full ${isRawMode ? 'bg-red-500 shadow-[0_0_10px_red] animate-pulse' : 'bg-purple-500 shadow-[0_0_10px_purple]'}`}></div>
             <div className="flex flex-col">
-               <span className="text-[10px] font-black text-white italic tracking-tighter uppercase">RavenVault v.9.0</span>
+               <span className="text-[10px] font-black text-white italic tracking-tighter uppercase">{currentDoc?.title || 'RavenVault v.9.0'}</span>
                <span className="text-[8px] text-gray-700 uppercase font-bold tracking-widest">Sovereign Studio Active</span>
             </div>
           </div>
@@ -230,13 +268,106 @@ const App = () => {
              <div onClick={() => setIsRawMode(!isRawMode)} className={`flex items-center gap-2 px-4 py-1.5 rounded-full cursor-pointer border text-[9px] font-black tracking-widest transition-all ${isRawMode ? 'bg-red-950/20 border-red-500 text-red-500' : 'bg-purple-950/20 border-purple-500 text-purple-500'}`}>
                 <Flame size={12} /> {isRawMode ? 'IRON' : 'GOLD'}
              </div>
-             <button className="bg-white text-black px-6 py-1.5 rounded-lg text-[10px] font-black hover:bg-gray-100 shadow-xl transition-all">SAVE VAULT</button>
+             <button onClick={saveCurrentDoc} className="bg-white text-black px-6 py-1.5 rounded-lg text-[10px] font-black hover:bg-gray-100 shadow-xl transition-all">SAVE</button>
           </div>
         </header>
 
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-12 bg-[#18181b]">
+                        {/* --- HOME PAGE --- */}
+            {activeTab === 'home' && (
+              <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
+                {/* Banner Area */}
+                <div className="relative h-48 mb-8 rounded-[2.5rem] overflow-hidden bg-gradient-to-br from-indigo-900/30 via-purple-900/20 to-black border border-white/5 shadow-2xl group">
+                  <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200')] bg-cover bg-center opacity-30 group-hover:opacity-40 transition-opacity"></div>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent"></div>
+                  <div className="absolute bottom-6 left-8 z-10">
+                    <h1 className="text-5xl font-black italic text-white tracking-tighter mb-2">{currentDoc?.title || 'RavenStudio'}</h1>
+                    <span className="text-sm text-gray-400 uppercase tracking-widest font-bold">Local Private Workspace</span>
+                  </div>
+                  <button 
+                    onClick={() => setModals({active: 'changeCover', data: null})}
+                    className="absolute top-4 right-4 px-4 py-2 bg-black/50 text-white/70 text-[10px] uppercase font-black rounded-full border border-white/10 opacity-0 group-hover:opacity-100 transition-all hover:bg-white hover:text-black"
+                  >
+                    Change Cover
+                  </button>
+                </div>
+
+                {/* Callout Block */}
+                <div className="bg-[#1c1c1e] border border-white/5 rounded-2xl p-6 mb-10 flex items-start gap-4 shadow-xl">
+                  <span className="text-3xl">💡</span>
+                  <div>
+                    <h4 className="text-white font-black mb-2 uppercase tracking-wider text-sm">Welcome to RavenStudio</h4>
+                    <p className="text-gray-400 text-sm leading-relaxed">สร้างเอกสารใหม่โดยกดปุ่ม "New Document" ด้านล่าง หรือเลือกเอกสารที่มีอยู่เพื่อเริ่มเขียน ข้อมูลทั้งหมดถูกเก็บแบบ Local + Encrypted ไม่มี Cloud Sync</p>
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div className="flex gap-4 mb-12">
+                  <button 
+                    onClick={() => setModals({active: 'newDocument', data: null})}
+                    className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-5 rounded-2xl font-black uppercase tracking-widest text-sm shadow-2xl shadow-indigo-900/30 transition-all flex items-center justify-center gap-3"
+                  >
+                    <Plus size={20}/> New Document
+                  </button>
+                  <button 
+                    onClick={() => setModals({active: 'newFolder', data: null})}
+                    className="flex-1 bg-[#1a1a1a] hover:bg-[#222] text-white py-5 rounded-2xl font-black uppercase tracking-widest text-sm border border-white/5 shadow-xl transition-all flex items-center justify-center gap-3"
+                  >
+                    <Layers size={20}/> New Folder
+                  </button>
+                </div>
+
+                {/* Documents Grid */}
+                <div className="mb-8">
+                  <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em]">Recent Documents ({dbDocuments.length})</h3>
+                    <div className="flex gap-2">
+                      <button className="p-2 rounded-lg bg-[#111] text-gray-500 hover:text-white transition-colors"><LayoutGrid size={14}/></button>
+                      <button className="p-2 rounded-lg bg-[#111] text-gray-500 hover:text-white transition-colors"><LayoutList size={14}/></button>
+                    </div>
+                  </div>
+
+                  {dbDocuments.length === 0 ? (
+                    <div className="border-2 border-dashed border-[#222] rounded-[2rem] p-16 text-center">
+                      <FileText size={48} className="mx-auto text-gray-800 mb-4"/>
+                      <p className="text-gray-600 text-sm mb-6">ยังไม่มีเอกสาร สร้างเอกสารใหม่เพื่อเริ่มต้น</p>
+                      <button 
+                        onClick={() => setModals({active: 'newDocument', data: null})}
+                        className="px-8 py-3 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase tracking-widest"
+                      >
+                        Create First Document
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-6">
+                      {dbDocuments.map(doc => (
+                        <div 
+                          key={doc.id} 
+                          onClick={() => { setCurrentDoc(doc); setContent(doc.content || ''); setActiveTab('writing'); }}
+                          className="p-8 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] relative group cursor-pointer hover:border-indigo-500/50 transition-all shadow-xl hover:shadow-indigo-900/10"
+                        >
+                          {doc.cover && (
+                            <div className="h-24 mb-4 rounded-xl bg-cover bg-center opacity-60" style={{backgroundImage: `url(${doc.cover})`}}></div>
+                          )}
+                          <div className="flex items-center gap-2 mb-3">
+                            <span className="text-2xl">{doc.icon || '📄'}</span>
+                            <h4 className="text-lg font-black text-white truncate">{doc.title}</h4>
+                          </div>
+                          <p className="text-xs text-gray-600 line-clamp-2 mb-4">{doc.description || 'No description'}</p>
+                          <div className="flex items-center gap-2 text-[10px] text-gray-700 uppercase font-bold">
+                            <Calendar size={10}/>
+                            <span>{new Date(doc.updatedAt || Date.now()).toLocaleDateString('th-TH')}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
                         {activeTab === 'writing' && (
               <div className="max-w-4xl mx-auto h-full relative group animate-in fade-in duration-500 flex flex-col">
                   <TiptapEditor 
@@ -347,7 +478,8 @@ const App = () => {
             )}
           </div>
 
-          {/* --- ALCHEMIST LAB: STREAMLINED TOOLBOX (RIGHT) --- */}
+          {/* --- ALCHEMIST LAB: STREAMLINED TOOLBOX (RIGHT) - Only show in Writing mode --- */}
+          {activeTab === 'writing' && (
           <aside className="w-[330px] bg-[#080808] border-l border-[#1a1a1a] flex flex-col shadow-2xl z-20">
             <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-7 pb-80">
               
@@ -467,15 +599,16 @@ const App = () => {
                   <FormatBtn icon={<AlignLeft size={14}/>} title="Left" onClick={() => applyFormat('left')} />
                   <FormatBtn icon={<AlignCenter size={14}/>} title="Center" onClick={() => applyFormat('center')} />
                   <FormatBtn icon={<AlignRight size={14}/>} title="Right" onClick={() => applyFormat('right')} />
-                  <FormatBtn icon={<Minus size={14}/>} title="Divider" onClick={() => insertText("\n---\n")} />
+                  <FormatBtn icon={<Minus size={14}/>} title="Divider" onClick={() => applyFormat('hr')} />
                </div>
                <div className="grid grid-cols-3 gap-2.5">
-                  <button onClick={() => insertText("\n> [!CALLOUT]\n> ")} className="flex flex-col items-center justify-center gap-1.5 py-3 bg-[#111] border border-white/5 rounded-[1.25rem] text-[8px] font-black uppercase text-gray-500 hover:text-white transition-all shadow-lg hover:shadow-purple-900/10"><Info size={14}/> CALLOUT</button>
-                  <button onClick={() => insertText("\n> Focus(Quote):\n> ")} className="flex flex-col items-center justify-center gap-1.5 py-3 bg-[#111] border border-white/5 rounded-[1.25rem] text-[8px] font-black uppercase text-gray-500 hover:text-white transition-all shadow-lg hover:shadow-indigo-900/10"><Quote size={14}/> FOCUS</button>
+                  <button onClick={() => applyFormat('callout')} className="flex flex-col items-center justify-center gap-1.5 py-3 bg-[#111] border border-white/5 rounded-[1.25rem] text-[8px] font-black uppercase text-gray-500 hover:text-white hover:border-amber-500/50 transition-all shadow-lg hover:shadow-amber-900/10"><Info size={14}/> CALLOUT</button>
+                  <button onClick={() => applyFormat('quote')} className="flex flex-col items-center justify-center gap-1.5 py-3 bg-[#111] border border-white/5 rounded-[1.25rem] text-[8px] font-black uppercase text-gray-500 hover:text-white hover:border-indigo-500/50 transition-all shadow-lg hover:shadow-indigo-900/10"><Quote size={14}/> QUOTE</button>
                   <button onClick={() => insertText("\n/page ")} className="flex flex-col items-center justify-center gap-1.5 py-3 bg-indigo-950/20 border border-indigo-500/30 rounded-[1.25rem] text-[8px] font-black uppercase text-indigo-400 hover:bg-indigo-900 hover:text-white transition-all shadow-lg shadow-indigo-900/10"><Layers size={14}/> PAGE</button>
                </div>
             </div>
           </aside>
+          )}
         </div>
       </main>
 
@@ -609,7 +742,50 @@ const App = () => {
                 </div>
               )}
 
-                            {/* colorPicker */}
+                            {/* newDocument */}
+              {modals.active === 'newDocument' && (
+                <form onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.target);
+                    const data = {
+                        id: 'doc_' + Date.now(),
+                        title: fd.get('title') || 'Untitled',
+                        description: fd.get('description') || '',
+                        icon: fd.get('icon') || '📄',
+                        cover: fd.get('cover') || '',
+                        content: '',
+                        createdAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString(),
+                        parentId: null,
+                    };
+                    saveToVault('documents', data);
+                    setCurrentDoc(data);
+                    setContent('');
+                    setActiveTab('writing');
+                }} className="space-y-10 animate-in slide-in-from-bottom-4">
+                  <div className="grid grid-cols-4 gap-6">
+                    <div className="col-span-1">
+                      <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Icon</label>
+                      <input name="icon" type="text" defaultValue="📄" className="w-full bg-black border border-white/5 rounded-2xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-3xl text-center" />
+                    </div>
+                    <div className="col-span-3">
+                      <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Document Title</label>
+                      <input name="title" type="text" placeholder="My New Document" className="w-full bg-black border border-white/5 rounded-2xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black" required />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Description</label>
+                    <textarea name="description" placeholder="Optional description..." className="w-full bg-black border border-white/5 rounded-2xl p-6 text-white outline-none focus:border-indigo-600 h-24 resize-none shadow-inner text-sm" />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Cover Image URL (Optional)</label>
+                    <input name="cover" type="text" placeholder="https://..." className="w-full bg-black border border-white/5 rounded-2xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-sm font-mono" />
+                  </div>
+                  <button type="submit" className="w-full bg-indigo-600 text-white font-black py-6 rounded-[2rem] shadow-2xl shadow-indigo-900/40 uppercase tracking-widest text-lg hover:bg-indigo-500 transition-all">Create Document</button>
+                </form>
+              )}
+
+              {/* colorPicker */}
               {modals.active === 'colorPicker' && (
                 <div className="space-y-12 animate-in zoom-in-95 py-10">
                    <h4 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-8 text-center">Select Ink Color</h4>
@@ -664,5 +840,32 @@ const NavItem = ({ icon, label, active, onClick, isOpen }) => (
 const FormatBtn = ({ icon, title, onClick }) => (
   <button onClick={onClick} title={title} className="p-3 bg-black border border-white/5 rounded-2xl flex items-center justify-center text-gray-500 hover:text-white hover:border-purple-600 transition-all shadow-xl active:scale-90 hover:shadow-purple-900/20">{icon}</button>
 );
+
+// Binder Section (Scrivener-style collapsible)
+const BinderSection = ({ icon, label, count, isOpen, children }) => {
+  const [expanded, setExpanded] = React.useState(false);
+  return (
+    <div className="mb-1">
+      <button 
+        onClick={() => setExpanded(!expanded)} 
+        className="w-full flex items-center gap-2 px-2 py-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition-all group"
+      >
+        <span className="text-sm">{icon}</span>
+        {isOpen && (
+          <>
+            <span className="flex-1 text-left text-[11px] font-bold uppercase tracking-wider">{label}</span>
+            {count > 0 && <span className="text-[9px] bg-white/5 px-1.5 py-0.5 rounded text-gray-600">{count}</span>}
+            <ChevronRight size={12} className={`text-gray-600 transition-transform ${expanded ? 'rotate-90' : ''}`}/>
+          </>
+        )}
+      </button>
+      {expanded && isOpen && children && (
+        <div className="ml-2 border-l border-white/5 animate-in slide-in-from-top-2 duration-200">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export default App;

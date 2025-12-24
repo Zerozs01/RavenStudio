@@ -7,7 +7,7 @@ import { TextStyle } from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
-import { CustomClasses } from '../extensions/CustomClasses';
+import { Callout } from '../extensions/Callout';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
   const editor = useEditor({
@@ -15,6 +15,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       StarterKit.configure({
         heading: {
             levels: [1, 2, 3],
+        },
+        blockquote: {
+          HTMLAttributes: {
+            class: 'quote-block',
+          },
         },
       }),
       Underline,
@@ -24,12 +29,9 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       TextStyle,
       Color,
       Highlight.configure({ multicolor: true }),
-      CustomClasses,
+      Callout,
       Placeholder.configure({
         placeholder: 'พิมพ์ / เพื่อเรียกใช้คำสั่ง... หรือเริ่มจารึกความเร้าใจลงในหน้ากระดาษ',
-        editorProps: { 
-            class: 'text-gray-500' 
-        }
       }),
     ],
     content: content,
@@ -55,8 +57,6 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   // Handle external content updates (e.g. loading from DB)
   useEffect(() => {
       if (editor && content !== editor.getHTML()) {
-            // Only update if content is significantly different to avoid cursor jumps
-            // Ideally we should use JSON state for more robustness
             if(Math.abs(content.length - editor.getHTML().length) > 10) {
                  editor.commands.setContent(content);
             }
@@ -65,6 +65,61 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
 
   return (
     <div className="tiptap-container h-full overflow-y-auto custom-scrollbar pt-8 pb-32">
+      <style>{`
+        /* Quote Block - Notion Style */
+        .ProseMirror .quote-block,
+        .ProseMirror blockquote {
+          border-left: 4px solid #6366f1;
+          background: rgba(99, 102, 241, 0.08);
+          padding: 1rem 1.5rem;
+          margin: 1rem 0;
+          border-radius: 0 0.75rem 0.75rem 0;
+          font-style: italic;
+          color: #a5b4fc;
+        }
+
+        /* Callout Block - Notion Style */
+        .ProseMirror .callout-block {
+          background: rgba(45, 45, 45, 0.8);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 0.75rem;
+          padding: 1rem 1.25rem;
+          margin: 1rem 0;
+          display: flex;
+          align-items: flex-start;
+          gap: 0.75rem;
+        }
+        .ProseMirror .callout-block::before {
+          content: '💡';
+          font-size: 1.25rem;
+          flex-shrink: 0;
+        }
+        .ProseMirror .callout-block[data-type="warning"]::before {
+          content: '⚠️';
+        }
+        .ProseMirror .callout-block[data-type="success"]::before {
+          content: '✅';
+        }
+        .ProseMirror .callout-block[data-type="error"]::before {
+          content: '❌';
+        }
+
+        /* Horizontal Rule */
+        .ProseMirror hr {
+          border: none;
+          border-top: 2px solid rgba(255, 255, 255, 0.1);
+          margin: 2rem 0;
+        }
+
+        /* Placeholder */
+        .ProseMirror p.is-editor-empty:first-child::before {
+          color: #4a5568;
+          content: attr(data-placeholder);
+          float: left;
+          height: 0;
+          pointer-events: none;
+        }
+      `}</style>
       <EditorContent editor={editor} />
     </div>
   );

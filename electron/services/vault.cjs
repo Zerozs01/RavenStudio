@@ -14,7 +14,14 @@ class VaultService {
   }
 
   initVault() {
-    const dirs = ["characters", "atlas", "archive", "metadata", "exports"];
+    const dirs = [
+      "characters",
+      "atlas",
+      "archive",
+      "metadata",
+      "exports",
+      "documents",
+    ];
 
     if (!fs.existsSync(this.vaultPath)) {
       fs.mkdirSync(this.vaultPath, { recursive: true });
