@@ -50,7 +50,7 @@ const EditorToolbar = ({ editor }) => {
   };
 
   return (
-    <div className="bg-[#0a0a0a] border-b border-white/5 px-4 py-2 flex items-center gap-1 flex-wrap sticky top-0 z-50">
+    <div className="bg-[#151515] border-b border-white/10 px-4 py-1.5 flex items-center gap-1 flex-wrap z-50">
       {/* Undo / Redo */}
       <ToolButton 
         onClick={() => editor.chain().focus().undo().run()}

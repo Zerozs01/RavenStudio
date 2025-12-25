@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import React, { useEffect, useCallback } from 'react';
+import { useEditor, EditorContent, ReactRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
@@ -9,8 +9,66 @@ import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Callout } from '../extensions/Callout';
 import EditorToolbar from './EditorToolbar';
+import { SlashCommands, slashCommandItems } from '../extensions/SlashCommands';
+import SlashCommandList from './SlashCommandList';
+import tippy from 'tippy.js';
+import 'tippy.js/dist/tippy.css';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
+  
+  // Slash Command Suggestion Config
+  const getSuggestionConfig = useCallback(() => ({
+    items: ({ query }) => {
+      return slashCommandItems.filter(item =>
+        item.title.toLowerCase().startsWith(query.toLowerCase())
+      ).slice(0, 10);
+    },
+    render: () => {
+      let component;
+      let popup;
+
+      return {
+        onStart: (props) => {
+          component = new ReactRenderer(SlashCommandList, {
+            props,
+            editor: props.editor,
+          });
+
+          if (!props.clientRect) return;
+
+          popup = tippy('body', {
+            getReferenceClientRect: props.clientRect,
+            appendTo: () => document.body,
+            content: component.element,
+            showOnCreate: true,
+            interactive: true,
+            trigger: 'manual',
+            placement: 'bottom-start',
+            theme: 'dark',
+          });
+        },
+        onUpdate(props) {
+          component?.updateProps(props);
+          if (!props.clientRect) return;
+          popup?.[0]?.setProps({
+            getReferenceClientRect: props.clientRect,
+          });
+        },
+        onKeyDown(props) {
+          if (props.event.key === 'Escape') {
+            popup?.[0]?.hide();
+            return true;
+          }
+          return component?.ref?.onKeyDown(props);
+        },
+        onExit() {
+          popup?.[0]?.destroy();
+          component?.destroy();
+        },
+      };
+    },
+  }), []);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -31,8 +89,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       Color,
       Highlight.configure({ multicolor: true }),
       Callout,
+      SlashCommands.configure({
+        suggestion: getSuggestionConfig(),
+      }),
       Placeholder.configure({
-        placeholder: 'พิมพ์ / เพื่อเรียกใช้คำสั่ง... หรือเริ่มจารึกความเร้าใจลงในหน้ากระดาษ',
+        placeholder: 'พิมพ์ / เพื่อเรียกใช้คำสั่ง...',
       }),
     ],
     content: content,
@@ -70,7 +131,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       <EditorToolbar editor={editor} />
       
       {/* Editor Content */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar pt-6 pb-32 px-4">
+      <div className="flex-1 overflow-y-auto custom-scrollbar pb-32 px-4">
         <style>{`
         /* Quote Block - Notion Style */
         .ProseMirror .quote-block,
