@@ -8,6 +8,7 @@ import { Color } from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
 import Dropcursor from '@tiptap/extension-dropcursor';
+import GlobalDragHandle from 'tiptap-extension-global-drag-handle';
 import { Callout } from '../extensions/Callout';
 import EditorToolbar from './EditorToolbar';
 import { SlashCommands, slashCommandItems } from '../extensions/SlashCommands';
@@ -117,6 +118,10 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
         color: '#6366f1',
         width: 3,
       }),
+      GlobalDragHandle.configure({
+        dragHandleWidth: 20,
+        scrollTreshold: 100,
+      }),
       Placeholder.configure({
         placeholder: 'พิมพ์ / เพื่อเรียกใช้คำสั่ง...',
       }),
@@ -213,43 +218,42 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           pointer-events: none;
         }
 
-        /* Drag Handle - Appears on hover */
-        .ProseMirror > * {
-          position: relative;
-        }
-        
-        .ProseMirror > *:hover::before {
-          content: '⋮⋮';
-          position: absolute;
-          left: -28px;
-          top: 50%;
-          transform: translateY(-50%);
-          color: #4a5568;
-          font-size: 14px;
-          cursor: grab;
-          opacity: 0.6;
-          transition: opacity 0.2s, color 0.2s;
-          user-select: none;
-          letter-spacing: -2px;
-        }
-        
-        .ProseMirror > *:hover::before:hover {
+        /* Global Drag Handle - from tiptap-extension-global-drag-handle */
+        .drag-handle {
+          position: fixed;
           opacity: 1;
-          color: #6366f1;
+          transition: opacity ease-in 0.2s;
+          border-radius: 0.25rem;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%236b7280'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
+          background-size: contain;
+          background-repeat: no-repeat;
+          background-position: center;
+          width: 1.2rem;
+          height: 1.5rem;
+          z-index: 50;
+          cursor: grab;
         }
         
-        .ProseMirror > *:active::before {
+        .drag-handle:hover {
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%236366f1'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
+          transition: background-image 0.2s ease;
+        }
+        
+        .drag-handle:active {
           cursor: grabbing;
         }
 
         /* Drop Cursor Indicator */
-        .ProseMirror .drop-cursor {
+        .ProseMirror .drop-cursor,
+        .ProseMirror-dropcursor {
           background-color: #6366f1 !important;
+          height: 3px !important;
           box-shadow: 0 0 8px rgba(99, 102, 241, 0.5);
         }
 
         /* Dragging State */
-        .ProseMirror [draggable="true"] {
+        .ProseMirror [draggable="true"],
+        .ProseMirror .is-dragging {
           opacity: 0.5;
         }
 
