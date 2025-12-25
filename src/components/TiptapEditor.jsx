@@ -16,9 +16,11 @@ import { SlashCommands, slashCommandItems } from '../extensions/SlashCommands';
 import SlashCommandList from './SlashCommandList';
 import tippy from 'tippy.js';
 import 'tippy.js/dist/tippy.css';
+import BlockContextMenu from './BlockContextMenu';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
-  const [fontSize, setFontSize] = useState(18); // Default font size
+  const [fontSize, setFontSize] = useState(18);
+  const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0 });
   
   // Slash Command Suggestion Config
   const getSuggestionConfig = useCallback(() => ({
@@ -159,6 +161,18 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
             }
       }
   }, [content, editor]);
+
+  // Handle right-click on drag handle
+  useEffect(() => {
+    const handleDragHandleContext = (e) => {
+      if (e.target.classList.contains('drag-handle')) {
+        e.preventDefault();
+        setContextMenu({ show: true, x: e.clientX, y: e.clientY });
+      }
+    };
+    document.addEventListener('contextmenu', handleDragHandleContext);
+    return () => document.removeEventListener('contextmenu', handleDragHandleContext);
+  }, []);
 
   return (
     <div className="tiptap-container h-full flex flex-col">
@@ -424,6 +438,15 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           <EditorContent editor={editor} />
         </div>
       </div>
+
+      {/* Block Context Menu (Right-click on drag handle) */}
+      {contextMenu.show && editor && (
+        <BlockContextMenu
+          editor={editor}
+          position={{ x: contextMenu.x, y: contextMenu.y }}
+          onClose={() => setContextMenu({ show: false, x: 0, y: 0 })}
+        />
+      )}
     </div>
   );
 };
