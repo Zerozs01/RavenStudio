@@ -19,6 +19,22 @@ export const ToggleItem = Node.create({
           "data-open": attributes.open ? "true" : "false",
         }),
       },
+      backgroundColor: {
+        default: null,
+        parseHTML: (element) => element.style.backgroundColor || null,
+        renderHTML: (attributes) => {
+          if (!attributes.backgroundColor) return {};
+          return { style: `background-color: ${attributes.backgroundColor}` };
+        },
+      },
+      borderColor: {
+        default: null,
+        parseHTML: (element) => element.style.borderColor || null,
+        renderHTML: (attributes) => {
+          if (!attributes.borderColor) return {};
+          return { style: `border-color: ${attributes.borderColor}` };
+        },
+      },
     };
   },
 
@@ -27,11 +43,20 @@ export const ToggleItem = Node.create({
   },
 
   renderHTML({ HTMLAttributes, node }) {
+    const styles = [];
+    if (node.attrs.backgroundColor) {
+      styles.push(`background-color: ${node.attrs.backgroundColor}`);
+    }
+    if (node.attrs.borderColor) {
+      styles.push(`border-color: ${node.attrs.borderColor}`);
+    }
+
     return [
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-type": "toggle-item",
         class: `toggle-item ${node.attrs.open ? "is-open" : "is-closed"}`,
+        style: styles.join("; "),
       }),
       0,
     ];
@@ -46,6 +71,14 @@ export const ToggleItem = Node.create({
       );
       dom.setAttribute("data-type", "toggle-item");
       dom.setAttribute("data-open", node.attrs.open ? "true" : "false");
+
+      // Apply background color
+      if (node.attrs.backgroundColor) {
+        dom.style.backgroundColor = node.attrs.backgroundColor;
+      }
+      if (node.attrs.borderColor) {
+        dom.style.borderColor = node.attrs.borderColor;
+      }
 
       const contentDOM = document.createElement("div");
       contentDOM.classList.add("toggle-item-content");
@@ -62,6 +95,9 @@ export const ToggleItem = Node.create({
             "data-open",
             updatedNode.attrs.open ? "true" : "false"
           );
+          // Update background
+          dom.style.backgroundColor = updatedNode.attrs.backgroundColor || "";
+          dom.style.borderColor = updatedNode.attrs.borderColor || "";
           return true;
         },
       };
@@ -76,7 +112,6 @@ export const ToggleItem = Node.create({
           const { selection } = state;
           const pos = selection.$from;
 
-          // Find parent toggleItem
           for (let d = pos.depth; d > 0; d--) {
             const node = pos.node(d);
             if (node.type.name === "toggleItem") {
@@ -85,6 +120,29 @@ export const ToggleItem = Node.create({
                 tr.setNodeMarkup(nodePos, undefined, {
                   ...node.attrs,
                   open: !node.attrs.open,
+                });
+                dispatch(tr);
+              }
+              return true;
+            }
+          }
+          return false;
+        },
+      setToggleBackground:
+        (bgColor, borderColor) =>
+        ({ tr, state, dispatch }) => {
+          const { selection } = state;
+          const { $from } = selection;
+
+          for (let d = $from.depth; d > 0; d--) {
+            const node = $from.node(d);
+            if (node.type.name === "toggleItem") {
+              const pos = $from.before(d);
+              if (dispatch) {
+                tr.setNodeMarkup(pos, undefined, {
+                  ...node.attrs,
+                  backgroundColor: bgColor,
+                  borderColor: borderColor,
                 });
                 dispatch(tr);
               }

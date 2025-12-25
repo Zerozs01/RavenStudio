@@ -3,58 +3,56 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Type, Palette, Copy, Trash2, Heading1, Heading2, Heading3,
-  List, ListOrdered, Quote, Code, ChevronRight
+  List, ListOrdered, Quote, Code, ChevronRight, PaintBucket
 } from 'lucide-react';
 
+// สีสำหรับ Block Background (Notion-style)
+const BLOCK_BG_COLORS = [
+  { name: 'Default', bg: 'transparent', border: 'rgba(99, 102, 241, 0.2)' },
+  { name: 'Gray', bg: 'rgba(55, 55, 55, 0.8)', border: 'rgba(100, 100, 100, 0.3)' },
+  { name: 'Brown', bg: 'rgba(68, 42, 30, 0.8)', border: 'rgba(120, 80, 50, 0.4)' },
+  { name: 'Orange', bg: 'rgba(89, 54, 25, 0.8)', border: 'rgba(180, 100, 40, 0.4)' },
+  { name: 'Yellow', bg: 'rgba(80, 68, 22, 0.8)', border: 'rgba(200, 170, 50, 0.4)' },
+  { name: 'Green', bg: 'rgba(28, 56, 41, 0.8)', border: 'rgba(50, 150, 80, 0.4)' },
+  { name: 'Blue', bg: 'rgba(24, 49, 73, 0.8)', border: 'rgba(50, 120, 180, 0.4)' },
+  { name: 'Purple', bg: 'rgba(50, 35, 64, 0.8)', border: 'rgba(130, 80, 180, 0.4)' },
+  { name: 'Pink', bg: 'rgba(66, 32, 47, 0.8)', border: 'rgba(180, 80, 120, 0.4)' },
+  { name: 'Red', bg: 'rgba(66, 28, 29, 0.8)', border: 'rgba(180, 60, 60, 0.4)' },
+];
+
+const TEXT_COLORS = [
+  { name: 'Default', color: '#ffffff' },
+  { name: 'Gray', color: '#9ca3af' },
+  { name: 'Brown', color: '#92674a' },
+  { name: 'Orange', color: '#f97316' },
+  { name: 'Yellow', color: '#eab308' },
+  { name: 'Green', color: '#22c55e' },
+  { name: 'Blue', color: '#3b82f6' },
+  { name: 'Purple', color: '#8b5cf6' },
+  { name: 'Pink', color: '#ec4899' },
+  { name: 'Red', color: '#ef4444' },
+];
+
 const BlockContextMenu = ({ editor, position, onClose }) => {
-  const [showTurnInto, setShowTurnInto] = useState(false);
-  const [showTextColor, setShowTextColor] = useState(false);
-  const [showBgColor, setShowBgColor] = useState(false);
+  const [activeSubmenu, setActiveSubmenu] = useState(null);
   const menuRef = useRef(null);
 
-  // Close menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         onClose();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [onClose]);
-
-  // Close on Escape
-  useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
     };
+    document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onClose]);
-
-  const textColors = [
-    { name: 'Default', color: '#ffffff' },
-    { name: 'Gray', color: '#9ca3af' },
-    { name: 'Red', color: '#ef4444' },
-    { name: 'Orange', color: '#f97316' },
-    { name: 'Yellow', color: '#eab308' },
-    { name: 'Green', color: '#22c55e' },
-    { name: 'Blue', color: '#3b82f6' },
-    { name: 'Purple', color: '#8b5cf6' },
-    { name: 'Pink', color: '#ec4899' },
-  ];
-
-  const bgColors = [
-    { name: 'None', color: 'transparent' },
-    { name: 'Gray', color: 'rgba(156, 163, 175, 0.2)' },
-    { name: 'Red', color: 'rgba(239, 68, 68, 0.2)' },
-    { name: 'Orange', color: 'rgba(249, 115, 22, 0.2)' },
-    { name: 'Yellow', color: 'rgba(234, 179, 8, 0.2)' },
-    { name: 'Green', color: 'rgba(34, 197, 94, 0.2)' },
-    { name: 'Blue', color: 'rgba(59, 130, 246, 0.2)' },
-    { name: 'Purple', color: 'rgba(139, 92, 246, 0.2)' },
-    { name: 'Pink', color: 'rgba(236, 72, 153, 0.2)' },
-  ];
 
   const turnIntoOptions = [
     { name: 'Text', icon: <Type size={14} />, action: () => editor.chain().focus().setParagraph().run() },
@@ -67,31 +65,60 @@ const BlockContextMenu = ({ editor, position, onClose }) => {
     { name: 'Code Block', icon: <Code size={14} />, action: () => editor.chain().focus().toggleCodeBlock().run() },
   ];
 
-  const handleDuplicate = () => {
-    const { state } = editor;
-    const { selection } = state;
-    const { $from, $to } = selection;
-    
-    // Get the current block
-    const blockStart = $from.start($from.depth);
-    const blockEnd = $from.end($from.depth);
-    const slice = state.doc.slice(blockStart, blockEnd);
-    
-    // Insert after current block
-    editor.chain().focus().insertContentAt(blockEnd + 1, slice.content.toJSON()).run();
-    onClose();
-  };
-
-  const handleDelete = () => {
+  // เปลี่ยนสี Block (Callout, Quote, Toggle)
+  const handleSetBlockBgColor = (colorObj) => {
     const { state } = editor;
     const { selection } = state;
     const { $from } = selection;
     
-    // Delete the current block
-    const blockStart = $from.before($from.depth);
-    const blockEnd = $from.after($from.depth);
+    // หา parent node ที่เป็น special block
+    for (let d = $from.depth; d > 0; d--) {
+      const node = $from.node(d);
+      const nodeType = node.type.name;
+      
+      // ถ้าเป็น Callout - ใช้ setCalloutBackground command
+      if (nodeType === 'callout') {
+        editor.commands.setCalloutBackground(
+          colorObj.bg === 'transparent' ? null : colorObj.bg, 
+          colorObj.bg === 'transparent' ? null : colorObj.border
+        );
+        onClose();
+        return;
+      }
+      
+      // ถ้าเป็น Toggle - ใช้ setToggleBackground command
+      if (nodeType === 'toggleItem') {
+        editor.commands.setToggleBackground(
+          colorObj.bg === 'transparent' ? null : colorObj.bg, 
+          colorObj.bg === 'transparent' ? null : colorObj.border
+        );
+        onClose();
+        return;
+      }
+      
+      // ถ้าเป็น Blockquote - ใช้ setBlockquoteBackground command
+      if (nodeType === 'blockquote') {
+        editor.commands.setBlockquoteBackground(
+          colorObj.bg === 'transparent' ? null : colorObj.bg, 
+          colorObj.bg === 'transparent' ? null : colorObj.border
+        );
+        onClose();
+        return;
+      }
+    }
     
-    editor.chain().focus().deleteRange({ from: blockStart, to: blockEnd }).run();
+    // ถ้าไม่ใช่ special block - ใส่ highlight ให้ทั้ง block
+    if (colorObj.bg !== 'transparent') {
+      const blockStart = $from.start($from.depth);
+      const blockEnd = $from.end($from.depth);
+      
+      editor.chain()
+        .focus()
+        .setTextSelection({ from: blockStart, to: blockEnd })
+        .setHighlight({ color: colorObj.bg })
+        .run();
+    }
+    
     onClose();
   };
 
@@ -100,76 +127,132 @@ const BlockContextMenu = ({ editor, position, onClose }) => {
     onClose();
   };
 
-  const handleSetBgColor = (color) => {
-    if (color === 'transparent') {
-      editor.chain().focus().unsetHighlight().run();
-    } else {
-      editor.chain().focus().setHighlight({ color }).run();
+  // หา special block parent (callout, toggleItem, blockquote)
+  const findSpecialBlockPos = () => {
+    const { state } = editor;
+    const { selection } = state;
+    const { $from } = selection;
+    
+    // หา special block
+    for (let d = $from.depth; d > 0; d--) {
+      const node = $from.node(d);
+      const nodeType = node.type.name;
+      
+      if (['callout', 'toggleItem', 'blockquote'].includes(nodeType)) {
+        try {
+          return {
+            node,
+            pos: $from.before(d),
+            end: $from.after(d),
+            depth: d,
+          };
+        } catch (e) {
+          // fallback if before/after fails
+          continue;
+        }
+      }
+    }
+    
+    // ไม่ใช่ special block - ใช้ current block
+    // ตรวจสอบ depth ก่อน
+    const safeDepth = Math.max(1, $from.depth);
+    
+    try {
+      return {
+        node: $from.node(safeDepth),
+        pos: $from.before(safeDepth),
+        end: $from.after(safeDepth),
+        depth: safeDepth,
+      };
+    } catch (e) {
+      // Fallback to start/end of block
+      return {
+        node: $from.parent,
+        pos: $from.start(),
+        end: $from.end(),
+        depth: $from.depth,
+      };
+    }
+  };
+
+  const handleDuplicate = () => {
+    try {
+      const { state } = editor;
+      const blockInfo = findSpecialBlockPos();
+      
+      const slice = state.doc.slice(blockInfo.pos, blockInfo.end);
+      editor.chain().focus().insertContentAt(blockInfo.end, slice.content.toJSON()).run();
+    } catch (e) {
+      console.warn('Duplicate failed:', e);
     }
     onClose();
   };
 
-  const MenuItem = ({ icon, label, onClick, hasSubmenu, children }) => (
-    <div
-      className="relative group"
-      onMouseEnter={() => {
-        if (hasSubmenu === 'turnInto') { setShowTurnInto(true); setShowTextColor(false); setShowBgColor(false); }
-        if (hasSubmenu === 'textColor') { setShowTextColor(true); setShowTurnInto(false); setShowBgColor(false); }
-        if (hasSubmenu === 'bgColor') { setShowBgColor(true); setShowTurnInto(false); setShowTextColor(false); }
-      }}
-    >
+  const handleDelete = () => {
+    try {
+      const blockInfo = findSpecialBlockPos();
+      editor.chain().focus().deleteRange({ from: blockInfo.pos, to: blockInfo.end }).run();
+    } catch (e) {
+      console.warn('Delete failed:', e);
+      // Fallback: delete current selection
+      editor.chain().focus().deleteSelection().run();
+    }
+    onClose();
+  };
+
+  const MenuItem = ({ icon, label, onClick, submenu, children }) => {
+    const [hovered, setHovered] = useState(false);
+    
+    return (
+      <div
+        className="relative"
+        onMouseEnter={() => { 
+          setHovered(true);
+          if (submenu) setActiveSubmenu(submenu); 
+        }}
+        onMouseLeave={() => {
+          // Delay closing submenu
+          setTimeout(() => {
+            if (!hovered && submenu) setActiveSubmenu(null);
+          }, 100);
+          setHovered(false);
+        }}
+      >
       <button
         onClick={onClick}
-        className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white rounded transition-colors"
+        className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-200 hover:bg-white/10 rounded-lg transition-colors"
       >
-        <span className="w-5 flex items-center justify-center text-gray-500">{icon}</span>
+        <span className="w-5 flex items-center justify-center text-gray-400">{icon}</span>
         <span className="flex-1 text-left">{label}</span>
-        {hasSubmenu && <ChevronRight size={12} className="text-gray-600" />}
+        {submenu && <ChevronRight size={14} className="text-gray-500" />}
       </button>
+      {activeSubmenu === submenu && children}
+    </div>
+    );
+  };
+
+  const SubMenu = ({ children }) => (
+    <div className="absolute top-0 left-full ml-1 bg-[#1f1f1f] border border-white/10 rounded-xl shadow-2xl py-2 min-w-[180px] z-[1000]">
       {children}
     </div>
-  );
-
-  const SubMenu = ({ show, children, align = 'right' }) => (
-    show && (
-      <div 
-        className={`absolute top-0 ${align === 'right' ? 'left-full ml-1' : 'right-full mr-1'} bg-[#1a1a1a] border border-white/10 rounded-lg shadow-xl py-1.5 min-w-[160px] z-[1000]`}
-      >
-        {children}
-      </div>
-    )
-  );
-
-  const ColorOption = ({ name, color, onClick, type }) => (
-    <button
-      onClick={() => onClick(color)}
-      className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white rounded transition-colors"
-    >
-      {type === 'text' ? (
-        <span className="w-5 h-5 flex items-center justify-center font-bold text-sm" style={{ color }}>A</span>
-      ) : (
-        <span className="w-5 h-5 rounded" style={{ backgroundColor: color, border: color === 'transparent' ? '1px dashed #444' : 'none' }} />
-      )}
-      <span>{name}</span>
-    </button>
   );
 
   return (
     <div
       ref={menuRef}
-      className="fixed bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl py-2 min-w-[200px] z-[999]"
+      className="fixed bg-[#1f1f1f] border border-white/10 rounded-xl shadow-2xl py-2 min-w-[200px] z-[999]"
       style={{ top: position.y, left: position.x }}
     >
       {/* Turn Into */}
-      <MenuItem icon={<Type size={14} />} label="Turn into" hasSubmenu="turnInto">
-        <SubMenu show={showTurnInto}>
+      <MenuItem icon={<Type size={14} />} label="Turn into" submenu="turnInto">
+        <SubMenu>
           {turnIntoOptions.map((opt) => (
             <button
               key={opt.name}
               onClick={() => { opt.action(); onClose(); }}
-              className="w-full flex items-center gap-2 px-3 py-1.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white rounded transition-colors"
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-200 hover:bg-white/10 rounded-lg transition-colors"
             >
-              <span className="w-5 flex items-center justify-center text-gray-500">{opt.icon}</span>
+              <span className="w-5 flex items-center justify-center text-gray-400">{opt.icon}</span>
               <span>{opt.name}</span>
             </button>
           ))}
@@ -177,31 +260,48 @@ const BlockContextMenu = ({ editor, position, onClose }) => {
       </MenuItem>
 
       {/* Text Color */}
-      <MenuItem icon={<Palette size={14} />} label="Text color" hasSubmenu="textColor">
-        <SubMenu show={showTextColor}>
-          {textColors.map((c) => (
-            <ColorOption key={c.name} name={c.name} color={c.color} onClick={handleSetTextColor} type="text" />
+      <MenuItem icon={<Palette size={14} />} label="Text color" submenu="textColor">
+        <SubMenu>
+          {TEXT_COLORS.map((c) => (
+            <button
+              key={c.name}
+              onClick={() => handleSetTextColor(c.color)}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-200 hover:bg-white/10 rounded-lg transition-colors"
+            >
+              <span className="w-5 h-5 rounded flex items-center justify-center font-bold" style={{ color: c.color }}>A</span>
+              <span>{c.name}</span>
+            </button>
           ))}
         </SubMenu>
       </MenuItem>
 
-      {/* Background Color */}
-      <MenuItem icon={<Palette size={14} />} label="Background" hasSubmenu="bgColor">
-        <SubMenu show={showBgColor}>
-          {bgColors.map((c) => (
-            <ColorOption key={c.name} name={c.name} color={c.color} onClick={handleSetBgColor} type="bg" />
+      {/* Block Background Color */}
+      <MenuItem icon={<PaintBucket size={14} />} label="Background" submenu="bgColor">
+        <SubMenu>
+          {BLOCK_BG_COLORS.map((c) => (
+            <button
+              key={c.name}
+              onClick={() => handleSetBlockBgColor(c)}
+              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-gray-200 hover:bg-white/10 rounded-lg transition-colors"
+            >
+              <span 
+                className="w-5 h-5 rounded border" 
+                style={{ backgroundColor: c.bg === 'transparent' ? '#333' : c.bg, borderColor: c.border }}
+              />
+              <span>{c.name}</span>
+            </button>
           ))}
         </SubMenu>
       </MenuItem>
 
-      <div className="border-t border-white/10 my-1.5" />
+      <div className="border-t border-white/10 my-1.5 mx-2" />
 
       {/* Duplicate */}
       <MenuItem icon={<Copy size={14} />} label="Duplicate" onClick={handleDuplicate} />
 
       {/* Delete */}
       <MenuItem 
-        icon={<Trash2 size={14} className="text-red-500" />} 
+        icon={<Trash2 size={14} className="text-red-400" />} 
         label={<span className="text-red-400">Delete</span>} 
         onClick={handleDelete} 
       />

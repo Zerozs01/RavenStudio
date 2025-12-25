@@ -368,11 +368,12 @@ const App = () => {
            <div className="py-2">
               <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setCurrentDoc(null); }} isOpen={isSidebarOpen} />
               <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => setActiveTab('writing')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => { setActiveTab('tags'); setTagPath([]); }} isOpen={isSidebarOpen} />
               <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => setActiveTab('library')} isOpen={isSidebarOpen} />
               <NavItem icon={<Users size={18}/>} label="Database" active={activeTab === 'characters'} onClick={() => setActiveTab('characters')} isOpen={isSidebarOpen} />
               <NavItem icon={<Map size={18}/>} label="Roadmap" active={activeTab === 'roadmap'} onClick={() => setActiveTab('roadmap')} isOpen={isSidebarOpen} />
               <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => setActiveTab('atlas_page')} isOpen={isSidebarOpen} />
-              <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => { setActiveTab('tags'); setTagPath([]); }} isOpen={isSidebarOpen} />
+             
               <div className="mt-4 border-t border-[#1a1a1a] pt-4">
                   <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} isOpen={isSidebarOpen} />
               </div>

@@ -9,6 +9,7 @@ export const Callout = Node.create({
   content: "block+",
 
   defining: true,
+  draggable: true,
 
   addAttributes() {
     return {
@@ -18,6 +19,26 @@ export const Callout = Node.create({
         renderHTML: (attributes) => ({
           "data-type": attributes.type,
         }),
+      },
+      backgroundColor: {
+        default: null,
+        parseHTML: (element) => element.style.backgroundColor || null,
+        renderHTML: (attributes) => {
+          if (!attributes.backgroundColor) return {};
+          return {
+            style: `background-color: ${attributes.backgroundColor}`,
+          };
+        },
+      },
+      borderColor: {
+        default: null,
+        parseHTML: (element) => element.style.borderColor || null,
+        renderHTML: (attributes) => {
+          if (!attributes.borderColor) return {};
+          return {
+            style: `border-color: ${attributes.borderColor}`,
+          };
+        },
       },
     };
   },
@@ -30,12 +51,21 @@ export const Callout = Node.create({
     ];
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ HTMLAttributes, node }) {
+    const styles = [];
+    if (node.attrs.backgroundColor) {
+      styles.push(`background-color: ${node.attrs.backgroundColor}`);
+    }
+    if (node.attrs.borderColor) {
+      styles.push(`border-color: ${node.attrs.borderColor}`);
+    }
+
     return [
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-callout": "",
         class: "callout-block",
+        style: styles.join("; "),
       }),
       0,
     ];
@@ -57,6 +87,29 @@ export const Callout = Node.create({
         () =>
         ({ commands }) => {
           return commands.lift(this.name);
+        },
+      setCalloutBackground:
+        (bgColor, borderColor) =>
+        ({ tr, state, dispatch }) => {
+          const { selection } = state;
+          const { $from } = selection;
+
+          for (let d = $from.depth; d > 0; d--) {
+            const node = $from.node(d);
+            if (node.type.name === "callout") {
+              const pos = $from.before(d);
+              if (dispatch) {
+                tr.setNodeMarkup(pos, undefined, {
+                  ...node.attrs,
+                  backgroundColor: bgColor,
+                  borderColor: borderColor,
+                });
+                dispatch(tr);
+              }
+              return true;
+            }
+          }
+          return false;
         },
     };
   },

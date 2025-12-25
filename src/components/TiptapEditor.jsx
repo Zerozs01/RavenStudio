@@ -1,7 +1,6 @@
 import React, { useEffect, useCallback, useState } from 'react';
 import { useEditor, EditorContent, ReactRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
@@ -10,6 +9,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import Dropcursor from '@tiptap/extension-dropcursor';
 import GlobalDragHandle from 'tiptap-extension-global-drag-handle';
 import { Callout } from '../extensions/Callout';
+import { CustomBlockquote } from '../extensions/CustomBlockquote';
 import { ToggleItem, ToggleSummary, ToggleContent } from '../extensions/ToggleList';
 import EditorToolbar from './EditorToolbar';
 import { SlashCommands, slashCommandItems } from '../extensions/SlashCommands';
@@ -17,6 +17,7 @@ import SlashCommandList from './SlashCommandList';
 import tippy from 'tippy.js';
 import 'tippy.js/dist/tippy.css';
 import BlockContextMenu from './BlockContextMenu';
+import FloatingMenu from './FloatingMenu';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
   const [fontSize, setFontSize] = useState(18);
@@ -99,14 +100,10 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
         heading: {
             levels: [1, 2, 3],
         },
-        blockquote: {
-          HTMLAttributes: {
-            class: 'quote-block',
-          },
-        },
-        dropcursor: false, // Disable to use custom config below
+        blockquote: false, // Disable to use CustomBlockquote
+        dropcursor: false,
       }),
-      Underline,
+      CustomBlockquote, // Custom blockquote with background color support
       TextAlign.configure({
         types: ['heading', 'paragraph'],
       }),
@@ -165,14 +162,25 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   // Handle right-click on drag handle
   useEffect(() => {
     const handleDragHandleContext = (e) => {
-      if (e.target.classList.contains('drag-handle')) {
+      if (e.target.classList.contains('drag-handle') && editor) {
         e.preventDefault();
-        setContextMenu({ show: true, x: e.clientX, y: e.clientY });
+        
+        // หาตำแหน่ง node จาก drag handle position
+        const pos = editor.view.posAtCoords({ left: e.clientX + 30, top: e.clientY });
+        if (pos) {
+          // Focus และ select block ที่ drag handle ชี้อยู่
+          editor.chain().focus().setTextSelection(pos.pos).run();
+        }
+        
+        // เปิด context menu หลังจาก focus
+        setTimeout(() => {
+          setContextMenu({ show: true, x: e.clientX, y: e.clientY });
+        }, 50);
       }
     };
     document.addEventListener('contextmenu', handleDragHandleContext);
     return () => document.removeEventListener('contextmenu', handleDragHandleContext);
-  }, []);
+  }, [editor]);
 
   return (
     <div className="tiptap-container h-full flex flex-col">
@@ -436,6 +444,9 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
         }
       `}</style>
           <EditorContent editor={editor} />
+          
+          {/* Floating Menu - appears when text is selected */}
+          {editor && <FloatingMenu editor={editor} />}
         </div>
       </div>
 
