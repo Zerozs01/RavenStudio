@@ -107,6 +107,7 @@ const App = () => {
     loadVault();
   }, []);
 
+
   const saveToVault = async (category, data) => {
     // Generate ID if new
     const id = data.id || `raven_${Date.now()}`;
@@ -271,6 +272,35 @@ const App = () => {
   // --- EDITOR TOOLBAR LOGIC (TIPTAP) ---
   const [editorRef, setEditorRef] = useState(null);
 
+  // Handle /page slash command - create sub-document
+  useEffect(() => {
+    const handleCreateSubpage = async () => {
+      if (!currentDoc) return;
+      
+      const newPageId = crypto.randomUUID();
+      const newPage = {
+        id: newPageId,
+        title: 'Untitled Page',
+        content: '',
+        type: 'document',
+        parentId: currentDoc.id, // Child of current doc
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      
+      await saveToVault('documents', newPage);
+      loadVault();
+      
+      // Insert link to the new page in the editor
+      if (editorRef) {
+        editorRef.chain().focus().insertContent(`📄 ${newPage.title} `).run();
+      }
+    };
+    
+    window.addEventListener('raven:create-subpage', handleCreateSubpage);
+    return () => window.removeEventListener('raven:create-subpage', handleCreateSubpage);
+  }, [currentDoc, editorRef]);
+
   const applyFormat = (type, val) => {
     if (!editorRef) return;
 
@@ -423,7 +453,7 @@ const App = () => {
 
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-12 bg-[#18181b]">
+          <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' ? 'p-0' : 'p-12'}`}>
                         {/* --- HOME PAGE --- */}
             {activeTab === 'home' && (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
@@ -1111,7 +1141,7 @@ const App = () => {
             )}
 
             {activeTab === 'writing' && (
-              <div className="max-w-4xl mx-auto h-full relative group animate-in fade-in duration-500 flex flex-col">
+              <div className="w-full h-full">
                   <TiptapEditor 
                     content={content} 
                     onChange={setContent} 

@@ -7,6 +7,7 @@ import { TextStyle } from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
+import Dropcursor from '@tiptap/extension-dropcursor';
 import { Callout } from '../extensions/Callout';
 import EditorToolbar from './EditorToolbar';
 import { SlashCommands, slashCommandItems } from '../extensions/SlashCommands';
@@ -92,6 +93,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       SlashCommands.configure({
         suggestion: getSuggestionConfig(),
       }),
+      Dropcursor.configure({
+        color: '#6366f1',
+        width: 3,
+        class: 'drop-cursor',
+      }),
       Placeholder.configure({
         placeholder: 'พิมพ์ / เพื่อเรียกใช้คำสั่ง...',
       }),
@@ -131,7 +137,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       <EditorToolbar editor={editor} />
       
       {/* Editor Content */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar pb-32 px-4">
+      <div className="flex-1 overflow-y-auto custom-scrollbar">
+        <div className="max-w-4xl mx-auto px-8 py-6">
         <style>{`
         /* Quote Block - Notion Style */
         .ProseMirror .quote-block,
@@ -186,8 +193,152 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           height: 0;
           pointer-events: none;
         }
+
+        /* Drag Handle - Appears on hover */
+        .ProseMirror > * {
+          position: relative;
+        }
+        
+        .ProseMirror > *:hover::before {
+          content: '⋮⋮';
+          position: absolute;
+          left: -28px;
+          top: 50%;
+          transform: translateY(-50%);
+          color: #4a5568;
+          font-size: 14px;
+          cursor: grab;
+          opacity: 0.6;
+          transition: opacity 0.2s, color 0.2s;
+          user-select: none;
+          letter-spacing: -2px;
+        }
+        
+        .ProseMirror > *:hover::before:hover {
+          opacity: 1;
+          color: #6366f1;
+        }
+        
+        .ProseMirror > *:active::before {
+          cursor: grabbing;
+        }
+
+        /* Drop Cursor Indicator */
+        .ProseMirror .drop-cursor {
+          background-color: #6366f1 !important;
+          box-shadow: 0 0 8px rgba(99, 102, 241, 0.5);
+        }
+
+        /* Dragging State */
+        .ProseMirror [draggable="true"] {
+          opacity: 0.5;
+        }
+
+        /* Block Selection Highlight */
+        .ProseMirror .ProseMirror-selectednode {
+          outline: 2px solid #6366f1;
+          outline-offset: 2px;
+          border-radius: 4px;
+        }
+
+        /* Bullet List Styling */
+        .ProseMirror ul {
+          list-style-type: disc;
+          padding-left: 1.5rem;
+          margin: 0.5rem 0;
+        }
+        
+        .ProseMirror ul li {
+          margin-bottom: 0.25rem;
+        }
+        
+        .ProseMirror ul li::marker {
+          color: #6366f1;
+        }
+
+        /* Ordered List Styling */
+        .ProseMirror ol {
+          list-style-type: decimal;
+          padding-left: 1.5rem;
+          margin: 0.5rem 0;
+        }
+        
+        .ProseMirror ol li {
+          margin-bottom: 0.25rem;
+        }
+        
+        .ProseMirror ol li::marker {
+          color: #a855f7;
+          font-weight: bold;
+        }
+
+        /* Toggle List (Details/Summary) */
+        .ProseMirror details {
+          background: rgba(99, 102, 241, 0.05);
+          border: 1px solid rgba(99, 102, 241, 0.2);
+          border-radius: 0.5rem;
+          margin: 0.5rem 0;
+          padding: 0;
+          overflow: hidden;
+        }
+        
+        .ProseMirror details summary {
+          padding: 0.75rem 1rem;
+          cursor: pointer;
+          font-weight: 600;
+          color: #a5b4fc;
+          background: rgba(99, 102, 241, 0.1);
+          list-style: none;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+        }
+        
+        .ProseMirror details summary::before {
+          content: '▶';
+          font-size: 0.7em;
+          transition: transform 0.2s;
+        }
+        
+        .ProseMirror details[open] summary::before {
+          transform: rotate(90deg);
+        }
+        
+        .ProseMirror details summary::-webkit-details-marker {
+          display: none;
+        }
+        
+        .ProseMirror details > *:not(summary) {
+          padding: 0.75rem 1rem;
+        }
+
+        /* Code Block */
+        .ProseMirror pre {
+          background: #0d0d0d;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 0.5rem;
+          padding: 1rem;
+          font-family: 'JetBrains Mono', 'Fira Code', monospace;
+          font-size: 0.9rem;
+          overflow-x: auto;
+        }
+        
+        .ProseMirror code {
+          background: rgba(99, 102, 241, 0.15);
+          color: #c4b5fd;
+          padding: 0.15rem 0.4rem;
+          border-radius: 0.25rem;
+          font-size: 0.9em;
+        }
+        
+        .ProseMirror pre code {
+          background: none;
+          color: inherit;
+          padding: 0;
+        }
       `}</style>
-        <EditorContent editor={editor} />
+          <EditorContent editor={editor} />
+        </div>
       </div>
     </div>
   );
