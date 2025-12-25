@@ -21,6 +21,7 @@ class VaultService {
       "metadata",
       "exports",
       "documents",
+      "tags",
     ];
 
     if (!fs.existsSync(this.vaultPath)) {
