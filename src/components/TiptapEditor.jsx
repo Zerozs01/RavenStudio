@@ -10,6 +10,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import Dropcursor from '@tiptap/extension-dropcursor';
 import GlobalDragHandle from 'tiptap-extension-global-drag-handle';
 import { Callout } from '../extensions/Callout';
+import { ToggleItem, ToggleSummary, ToggleContent } from '../extensions/ToggleList';
 import EditorToolbar from './EditorToolbar';
 import { SlashCommands, slashCommandItems } from '../extensions/SlashCommands';
 import SlashCommandList from './SlashCommandList';
@@ -125,6 +126,10 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       Placeholder.configure({
         placeholder: 'พิมพ์ / เพื่อเรียกใช้คำสั่ง...',
       }),
+      // Custom Toggle List
+      ToggleItem,
+      ToggleSummary,
+      ToggleContent,
     ],
     content: content,
     autofocus: 'end',
@@ -218,43 +223,60 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           pointer-events: none;
         }
 
-        /* Global Drag Handle - from tiptap-extension-global-drag-handle */
+        /* Global Drag Handle - Notion-like styling */
         .drag-handle {
           position: fixed;
-          opacity: 1;
-          transition: opacity ease-in 0.2s;
-          border-radius: 0.25rem;
+          opacity: 0;
+          transition: opacity 0.15s ease, transform 0.1s ease;
+          border-radius: 0.2rem;
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%236b7280'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
           background-size: contain;
           background-repeat: no-repeat;
           background-position: center;
-          width: 1.2rem;
-          height: 1.5rem;
-          z-index: 50;
+          width: 0.85rem;
+          height: 1.1rem;
+          z-index: 100;
           cursor: grab;
         }
         
+        /* Show drag handle when hovering over editor content */
+        .ProseMirror:hover ~ .drag-handle,
+        .drag-handle:hover,
+        .drag-handle.show {
+          opacity: 0.5;
+        }
+        
         .drag-handle:hover {
+          opacity: 1;
           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%236366f1'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
-          transition: background-image 0.2s ease;
+          transform: scale(1.1);
         }
         
         .drag-handle:active {
           cursor: grabbing;
+          opacity: 1;
         }
 
-        /* Drop Cursor Indicator */
+        /* Drop Cursor Indicator - Notion-like blue line */
         .ProseMirror .drop-cursor,
         .ProseMirror-dropcursor {
           background-color: #6366f1 !important;
-          height: 3px !important;
-          box-shadow: 0 0 8px rgba(99, 102, 241, 0.5);
+          height: 2px !important;
+          border-radius: 1px;
+          box-shadow: 0 0 10px rgba(99, 102, 241, 0.6);
+          animation: dropPulse 0.8s ease infinite;
+        }
+        
+        @keyframes dropPulse {
+          0%, 100% { box-shadow: 0 0 8px rgba(99, 102, 241, 0.4); }
+          50% { box-shadow: 0 0 15px rgba(99, 102, 241, 0.8); }
         }
 
-        /* Dragging State */
+        /* Dragging State - smooth fade */
         .ProseMirror [draggable="true"],
         .ProseMirror .is-dragging {
-          opacity: 0.5;
+          opacity: 0.4;
+          transition: opacity 0.15s ease;
         }
 
         /* Block Selection Highlight */
@@ -262,6 +284,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           outline: 2px solid #6366f1;
           outline-offset: 2px;
           border-radius: 4px;
+          box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
         }
 
         /* Bullet List Styling */
@@ -295,44 +318,82 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           font-weight: bold;
         }
 
-        /* Toggle List (Details/Summary) */
-        .ProseMirror details {
-          background: rgba(99, 102, 241, 0.05);
-          border: 1px solid rgba(99, 102, 241, 0.2);
+        /* Custom Toggle List */
+        .ProseMirror .toggle-item {
+          background: rgba(99, 102, 241, 0.02);
+          border: 1px solid rgba(99, 102, 241, 0.12);
           border-radius: 0.5rem;
           margin: 0.5rem 0;
-          padding: 0;
           overflow: hidden;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
         
-        .ProseMirror details summary {
-          padding: 0.75rem 1rem;
+        .ProseMirror .toggle-item:hover {
+          border-color: rgba(99, 102, 241, 0.25);
+        }
+        
+        .ProseMirror .toggle-summary {
+          padding: 0.5rem 0.75rem;
           cursor: pointer;
-          font-weight: 600;
-          color: #a5b4fc;
-          background: rgba(99, 102, 241, 0.1);
-          list-style: none;
+          font-weight: 500;
+          color: #c7d2fe;
+          background: rgba(99, 102, 241, 0.06);
           display: flex;
           align-items: center;
           gap: 0.5rem;
+          transition: background 0.15s ease;
         }
         
-        .ProseMirror details summary::before {
-          content: '▶';
-          font-size: 0.7em;
-          transition: transform 0.2s;
+        .ProseMirror .toggle-summary:hover {
+          background: rgba(99, 102, 241, 0.12);
         }
         
-        .ProseMirror details[open] summary::before {
+        .ProseMirror .toggle-arrow {
+          font-size: 0.6em;
+          color: #818cf8;
+          transition: transform 0.2s ease;
+          display: inline-block;
+          cursor: pointer;
+          padding: 0.25rem;
+          border-radius: 0.25rem;
+        }
+        
+        .ProseMirror .toggle-arrow:hover {
+          background: rgba(99, 102, 241, 0.2);
+        }
+        
+        .ProseMirror .toggle-summary-text {
+          flex: 1;
+        }
+        
+        .ProseMirror .toggle-item.is-open .toggle-arrow {
           transform: rotate(90deg);
         }
         
-        .ProseMirror details summary::-webkit-details-marker {
+        .ProseMirror .toggle-content {
+          padding: 0.75rem 1rem;
+          padding-left: 1.5rem;
+          border-top: 1px solid rgba(99, 102, 241, 0.08);
+          animation: toggleOpen 0.2s ease;
+        }
+        
+        @keyframes toggleOpen {
+          from {
+            opacity: 0;
+            transform: translateY(-8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        
+        .ProseMirror .toggle-item.is-closed .toggle-content {
           display: none;
         }
         
-        .ProseMirror details > *:not(summary) {
-          padding: 0.75rem 1rem;
+        .ProseMirror .toggle-item-content {
+          display: contents;
         }
 
         /* Code Block */

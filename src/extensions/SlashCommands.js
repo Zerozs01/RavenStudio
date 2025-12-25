@@ -208,17 +208,33 @@ export const slashCommandItems = [
   },
   {
     title: "Toggle",
-    description: "รายการแบบพับได้ (ยังไม่รองรับเต็ม)",
+    description: "รายการแบบพับได้",
     icon: "▶",
-    aliases: ["toggle", "collapsible"],
+    aliases: ["toggle", "collapsible", "dropdown"],
     command: ({ editor, range }) => {
-      // Use blockquote as a workaround since details/summary needs custom extension
       editor
         .chain()
         .focus()
         .deleteRange(range)
-        .toggleBlockquote()
-        .insertContent("▶ Toggle: พิมพ์เนื้อหาที่นี่...")
+        .insertContent({
+          type: "toggleItem",
+          attrs: { open: true },
+          content: [
+            {
+              type: "toggleSummary",
+              content: [{ type: "text", text: "Click to toggle" }],
+            },
+            {
+              type: "toggleContent",
+              content: [
+                {
+                  type: "paragraph",
+                  content: [{ type: "text", text: "Hidden content here..." }],
+                },
+              ],
+            },
+          ],
+        })
         .run();
     },
   },
