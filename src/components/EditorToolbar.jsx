@@ -3,10 +3,10 @@ import {
   Bold, Italic, Underline as UnderlineIcon, Strikethrough, 
   Highlighter, AlignLeft, AlignCenter, AlignRight, AlignJustify,
   List, ListOrdered, Quote, Minus, Code, Undo2, Redo2,
-  ChevronDown, Type, Palette
+  ChevronDown, Type, Plus
 } from 'lucide-react';
 
-const EditorToolbar = ({ editor }) => {
+const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   const [showHeadingDropdown, setShowHeadingDropdown] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showHighlightPicker, setShowHighlightPicker] = useState(false);
@@ -107,6 +107,29 @@ const EditorToolbar = ({ editor }) => {
             </button>
           </div>
         )}
+      </div>
+
+      <Divider />
+
+      {/* Font Size Controls */}
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => setFontSize && setFontSize(prev => Math.max(10, prev - 2))}
+          className="p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition-all"
+          title="Decrease Font Size"
+        >
+          <Minus size={14} />
+        </button>
+        <span className="text-xs text-gray-400 min-w-[28px] text-center font-mono">
+          {fontSize || 18}
+        </span>
+        <button
+          onClick={() => setFontSize && setFontSize(prev => Math.min(36, prev + 2))}
+          className="p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition-all"
+          title="Increase Font Size"
+        >
+          <Plus size={14} />
+        </button>
       </div>
 
       <Divider />

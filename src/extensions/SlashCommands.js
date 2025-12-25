@@ -10,6 +10,7 @@ export const SlashCommands = Extension.create({
     return {
       suggestion: {
         char: "/",
+        allowSpaces: true, // Allow spaces in query for commands like "/turn heading"
         command: ({ editor, range, props }) => {
           props.command({ editor, range });
         },
@@ -206,17 +207,18 @@ export const slashCommandItems = [
     },
   },
   {
-    title: "Toggle List",
-    description: "รายการแบบพับได้",
+    title: "Toggle",
+    description: "รายการแบบพับได้ (ยังไม่รองรับเต็ม)",
     icon: "▶",
+    aliases: ["toggle", "collapsible"],
     command: ({ editor, range }) => {
+      // Use blockquote as a workaround since details/summary needs custom extension
       editor
         .chain()
         .focus()
         .deleteRange(range)
-        .insertContent(
-          `<details><summary>Toggle title</summary><p>Hidden content...</p></details>`
-        )
+        .toggleBlockquote()
+        .insertContent("▶ Toggle: พิมพ์เนื้อหาที่นี่...")
         .run();
     },
   },
@@ -224,6 +226,7 @@ export const slashCommandItems = [
     title: "Page",
     description: "สร้างหน้าย่อย (Sub-page)",
     icon: "📄",
+    aliases: ["page", "subpage"],
     isPage: true,
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).run();
@@ -236,9 +239,10 @@ export const slashCommandItems = [
   },
   // --- TURN COMMANDS (Convert block type) ---
   {
-    title: "Turn into Heading 1",
-    description: "เปลี่ยนเป็นหัวข้อใหญ่",
-    icon: "↩H1",
+    title: "turn h1",
+    description: "เปลี่ยนเป็น Heading 1",
+    icon: "H1",
+    aliases: ["turn heading 1", "turn h1", "h1"],
     category: "turn",
     command: ({ editor, range }) => {
       editor
@@ -250,9 +254,10 @@ export const slashCommandItems = [
     },
   },
   {
-    title: "Turn into Heading 2",
-    description: "เปลี่ยนเป็นหัวข้อรอง",
-    icon: "↩H2",
+    title: "turn h2",
+    description: "เปลี่ยนเป็น Heading 2",
+    icon: "H2",
+    aliases: ["turn heading 2", "turn h2", "h2"],
     category: "turn",
     command: ({ editor, range }) => {
       editor
@@ -264,9 +269,10 @@ export const slashCommandItems = [
     },
   },
   {
-    title: "Turn into Heading 3",
-    description: "เปลี่ยนเป็นหัวข้อย่อย",
-    icon: "↩H3",
+    title: "turn h3",
+    description: "เปลี่ยนเป็น Heading 3",
+    icon: "H3",
+    aliases: ["turn heading 3", "turn h3", "h3"],
     category: "turn",
     command: ({ editor, range }) => {
       editor
@@ -278,45 +284,50 @@ export const slashCommandItems = [
     },
   },
   {
-    title: "Turn into Paragraph",
+    title: "turn text",
     description: "เปลี่ยนเป็นข้อความปกติ",
-    icon: "↩¶",
+    icon: "¶",
+    aliases: ["turn paragraph", "turn text", "turn p", "paragraph"],
     category: "turn",
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).setParagraph().run();
     },
   },
   {
-    title: "Turn into Bullet List",
+    title: "turn bullet",
     description: "เปลี่ยนเป็นรายการแบบจุด",
-    icon: "↩•",
+    icon: "•",
+    aliases: ["turn bullet", "turn list", "bullet list"],
     category: "turn",
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleBulletList().run();
     },
   },
   {
-    title: "Turn into Numbered List",
+    title: "turn number",
     description: "เปลี่ยนเป็นรายการแบบตัวเลข",
-    icon: "↩1.",
+    icon: "1.",
+    aliases: ["turn numbered", "turn number", "numbered list", "ordered list"],
     category: "turn",
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleOrderedList().run();
     },
   },
   {
-    title: "Turn into Quote",
+    title: "turn quote",
     description: "เปลี่ยนเป็นข้อความอ้างอิง",
-    icon: '↩"',
+    icon: '"',
+    aliases: ["turn quote", "turn blockquote", "quote"],
     category: "turn",
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleBlockquote().run();
     },
   },
   {
-    title: "Turn into Code Block",
+    title: "turn code",
     description: "เปลี่ยนเป็นบล็อกโค้ด",
-    icon: "↩</>",
+    icon: "</>",
+    aliases: ["turn code", "turn codeblock", "code block"],
     category: "turn",
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleCodeBlock().run();

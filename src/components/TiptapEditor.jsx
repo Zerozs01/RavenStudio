@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import { useEditor, EditorContent, ReactRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -16,13 +16,32 @@ import tippy from 'tippy.js';
 import 'tippy.js/dist/tippy.css';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
+  const [fontSize, setFontSize] = useState(18); // Default font size
   
   // Slash Command Suggestion Config
   const getSuggestionConfig = useCallback(() => ({
     items: ({ query }) => {
-      return slashCommandItems.filter(item =>
-        item.title.toLowerCase().startsWith(query.toLowerCase())
-      ).slice(0, 10);
+      const q = query.toLowerCase().trim();
+      if (!q) return slashCommandItems.slice(0, 10);
+      
+      return slashCommandItems.filter(item => {
+        const title = item.title.toLowerCase();
+        const aliases = item.aliases || [];
+        
+        // Check title match
+        if (title.includes(q) || title.startsWith(q)) return true;
+        
+        // Check aliases match
+        for (const alias of aliases) {
+          if (alias.toLowerCase().includes(q) || alias.toLowerCase().startsWith(q)) return true;
+        }
+        
+        // Check without spaces
+        const qNoSpace = q.replace(/\s+/g, '');
+        if (title.replace(/\s+/g, '').includes(qNoSpace)) return true;
+        
+        return false;
+      }).slice(0, 10);
     },
     render: () => {
       let component;
@@ -81,6 +100,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
             class: 'quote-block',
           },
         },
+        dropcursor: false, // Disable to use custom config below
       }),
       Underline,
       TextAlign.configure({
@@ -96,7 +116,6 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       Dropcursor.configure({
         color: '#6366f1',
         width: 3,
-        class: 'drop-cursor',
       }),
       Placeholder.configure({
         placeholder: 'พิมพ์ / เพื่อเรียกใช้คำสั่ง...',
@@ -134,11 +153,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   return (
     <div className="tiptap-container h-full flex flex-col">
       {/* Fixed Header Toolbar - Google Docs Style */}
-      <EditorToolbar editor={editor} />
+      <EditorToolbar editor={editor} fontSize={fontSize} setFontSize={setFontSize} />
       
       {/* Editor Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar">
-        <div className="max-w-4xl mx-auto px-8 py-6">
+        <div className="max-w-4xl mx-auto px-8 py-6" style={{ fontSize: `${fontSize}px` }}>
         <style>{`
         /* Quote Block - Notion Style */
         .ProseMirror .quote-block,
