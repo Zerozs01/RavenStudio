@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TiptapEditor from './components/TiptapEditor';
 import { 
-  Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, 
+  Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
   Unlock, Move, Users, Calendar, GitGraph, Activity, Droplets, Heart,
   Clipboard, CheckCircle2, AlertCircle, Info, ChevronDown, ShieldCheck, Map,
@@ -66,6 +66,12 @@ const App = () => {
   
   // Context Menu State
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null });
+
+  // Settings State
+  const [settings, setSettings] = useState({
+    screenshotProtection: false,
+    singleClickNav: false,
+  });
 
   // --- VAULT LINK ---
   const loadVault = async () => {
@@ -328,6 +334,9 @@ const App = () => {
               <NavItem icon={<Map size={18}/>} label="Roadmap" active={activeTab === 'roadmap'} onClick={() => setActiveTab('roadmap')} isOpen={isSidebarOpen} />
               <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => setActiveTab('atlas_page')} isOpen={isSidebarOpen} />
               <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => { setActiveTab('tags'); setTagPath([]); }} isOpen={isSidebarOpen} />
+              <div className="mt-4 border-t border-[#1a1a1a] pt-4">
+                  <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} isOpen={isSidebarOpen} />
+              </div>
            </div>
 
            {/* --- BINDER / FILE EXPLORER (Scrivener Style) --- */}
@@ -504,7 +513,13 @@ const App = () => {
                 </div>
 
                 {/* Documents Grid */}
-                <div className="mb-8">
+                <div 
+                    className="mb-8 min-h-[50vh]"
+                    onContextMenu={(e) => {
+                        e.preventDefault();
+                        setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { _type: 'empty_area' } });
+                    }}
+                >
                   <div className="flex items-center justify-between mb-6">
                     <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em]">
                       {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({getVisibleDocs().length})
@@ -599,22 +614,34 @@ const App = () => {
                           onClick={(e) => {
                               if (e.ctrlKey) {
                                   setSelection(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id]);
+                              } else if (settings.singleClickNav) {
+                                  if (doc.type === 'folder') {
+                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                      setSelection([]);
+                                  } else {
+                                      setCurrentDoc(doc); 
+                                      setContent(doc.content || ''); 
+                                      setActiveTab('writing');
+                                  }
                               } else {
                                   setSelection([doc.id]);
                               }
                           }}
                           onDoubleClick={() => {
-                              if (doc.type === 'folder') {
-                                  setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                  setSelection([]);
-                              } else {
-                                  setCurrentDoc(doc); 
-                                  setContent(doc.content || ''); 
-                                  setActiveTab('writing');
+                              if (!settings.singleClickNav) {
+                                  if (doc.type === 'folder') {
+                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                      setSelection([]);
+                                  } else {
+                                      setCurrentDoc(doc); 
+                                      setContent(doc.content || ''); 
+                                      setActiveTab('writing');
+                                  }
                               }
                           }}
                           onContextMenu={(e) => {
                               e.preventDefault();
+                              e.stopPropagation();
                               setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
                           }}
                           className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col items-center justify-center h-32
@@ -677,22 +704,34 @@ const App = () => {
                           onClick={(e) => {
                               if (e.ctrlKey) {
                                   setSelection(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id]);
+                              } else if (settings.singleClickNav) {
+                                  if (doc.type === 'folder') {
+                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                      setSelection([]);
+                                  } else {
+                                      setCurrentDoc(doc); 
+                                      setContent(doc.content || ''); 
+                                      setActiveTab('writing');
+                                  }
                               } else {
                                   setSelection([doc.id]);
                               }
                           }}
                           onDoubleClick={() => {
-                              if (doc.type === 'folder') {
-                                  setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                  setSelection([]);
-                              } else {
-                                  setCurrentDoc(doc); 
-                                  setContent(doc.content || ''); 
-                                  setActiveTab('writing');
+                              if (!settings.singleClickNav) {
+                                  if (doc.type === 'folder') {
+                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                      setSelection([]);
+                                  } else {
+                                      setCurrentDoc(doc); 
+                                      setContent(doc.content || ''); 
+                                      setActiveTab('writing');
+                                  }
                               }
                           }}
                           onContextMenu={(e) => {
                               e.preventDefault();
+                              e.stopPropagation();
                               setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
                           }}
                           className={`p-3 px-5 bg-[#0d0d0d] border rounded-xl relative group cursor-pointer transition-all flex items-center gap-4
@@ -818,9 +857,19 @@ const App = () => {
                                    loadVault();
                               }
                           }}
-                          onDoubleClick={() => setTagPath([...tagPath, { id: tag.id, title: tag.title }])}
+                          onClick={() => {
+                              if (settings.singleClickNav) {
+                                  setTagPath([...tagPath, { id: tag.id, title: tag.title }]);
+                              }
+                          }}
+                          onDoubleClick={() => {
+                            if (!settings.singleClickNav) {
+                                setTagPath([...tagPath, { id: tag.id, title: tag.title }]);
+                            }
+                          }}
                           onContextMenu={(e) => {
                               e.preventDefault();
+                              e.stopPropagation();
                               setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { ...tag, _type: 'tag' } });
                           }}
                           className="p-4 bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl cursor-pointer transition-all hover:border-purple-500/50"
@@ -875,7 +924,70 @@ const App = () => {
               </div>
             )}
 
-                        {activeTab === 'writing' && (
+                        {/* ====================== SETTINGS PAGE ====================== */}
+            {activeTab === 'settings' && (
+              <div className="max-w-4xl mx-auto py-12 px-6 animate-in fade-in duration-500">
+                 <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-12">Settings</h2>
+                 
+                 {/* Screenshot Protection */}
+                 <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 flex items-center justify-between group hover:border-indigo-500/30 transition-colors">
+                    <div>
+                       <h3 className="text-lg font-bold text-white mb-1">Screenshot Protection</h3>
+                       <p className="text-sm text-gray-500">Block screenshots and screen recording</p>
+                       {settings.screenshotProtection && <p className="text-[10px] text-amber-500 mt-2 font-mono">⚠️ Turn OFF for development/debugging</p>}
+                    </div>
+                    <button 
+                       onClick={() => {
+                          const newVal = !settings.screenshotProtection;
+                          setSettings({...settings, screenshotProtection: newVal});
+                          // ipcRenderer.send('set-protection', newVal);
+                       }}
+                       className={`w-14 h-8 rounded-full p-1 transition-colors ${settings.screenshotProtection ? 'bg-indigo-600' : 'bg-[#222]'}`}
+                    >
+                       <div className={`w-6 h-6 rounded-full bg-white shadow-lg transition-transform ${settings.screenshotProtection ? 'translate-x-6' : ''}`}/>
+                    </button>
+                 </div>
+                 
+                 {/* Navigation */}
+                 <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 group hover:border-indigo-500/30 transition-colors">
+                    <h4 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-6">Navigation</h4>
+                    
+                    <div className="flex items-center justify-between">
+                       <div>
+                          <h3 className="text-lg font-bold text-white mb-1">Single Click Navigation</h3>
+                          <p className="text-sm text-gray-500">Open folders and tags with a single click instead of double click</p>
+                       </div>
+                       <button 
+                          onClick={() => setSettings({...settings, singleClickNav: !settings.singleClickNav})}
+                          className={`w-14 h-8 rounded-full p-1 transition-colors ${settings.singleClickNav ? 'bg-indigo-600' : 'bg-[#222]'}`}
+                       >
+                          <div className={`w-6 h-6 rounded-full bg-white shadow-lg transition-transform ${settings.singleClickNav ? 'translate-x-6' : ''}`}/>
+                       </button>
+                    </div>
+                 </div>
+
+                 {/* Library Locations */}
+                 <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 group hover:border-indigo-500/30 transition-colors">
+                    <h4 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-6">Library Locations</h4>
+                    
+                    <div className="flex items-center justify-between">
+                       <div>
+                          <h3 className="text-lg font-bold text-white mb-1">Open Vault Folder</h3>
+                          <p className="text-sm text-gray-500">Open the vault storage location in File Explorer</p>
+                       </div>
+                       <button 
+                          onClick={() => ipcRenderer.invoke('vault:open-folder')}
+                          className="bg-[#222] hover:bg-[#333] text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors"
+                       >
+                          <FolderOpen size={16}/> Open Location
+                       </button>
+                    </div>
+                 </div>
+
+              </div>
+            )}
+
+            {activeTab === 'writing' && (
               <div className="max-w-4xl mx-auto h-full relative group animate-in fade-in duration-500 flex flex-col">
                   <TiptapEditor 
                     content={content} 
@@ -1785,3 +1897,4 @@ const NewTagModal = ({ parentId, onClose, onSubmit }) => {
 };
 
 export default App;
+
