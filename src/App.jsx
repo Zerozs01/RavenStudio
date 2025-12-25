@@ -41,6 +41,7 @@ const App = () => {
   const [activeTab, setActiveTab] = useState("home");
   const [isRawMode, setIsRawMode] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [isIncognito, setIsIncognito] = useState(false);
   const [viewMode, setViewMode] = useState("list");
   const [wordCat, setWordCat] = useState("Actions");
@@ -1142,14 +1143,119 @@ const App = () => {
             )}
 
             {activeTab === 'writing' && (
-              <div className="w-full h-full">
-                  <TiptapEditor 
-                    content={content} 
-                    onChange={setContent} 
-                    setEditorRef={setEditorRef}
-                    isIncognito={isIncognito}
-                    isRawMode={isRawMode}
-                  />
+              <div className="flex w-full h-full overflow-hidden">
+                  {/* Left: Editor Area */}
+                  <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+                     <TiptapEditor 
+                       content={content} 
+                       onChange={setContent} 
+                       setEditorRef={setEditorRef}
+                       isIncognito={isIncognito}
+                       isRawMode={isRawMode}
+                     />
+                     
+                     {/* Floating Toggle for Right Sidebar (if closed) */}
+                     {!isRightSidebarOpen && (
+                        <button 
+                          onClick={() => setIsRightSidebarOpen(true)}
+                          className="absolute right-4 top-2 z-10 p-2 bg-[#1a1a1a] text-gray-500 hover:text-white rounded-lg border border-white/5 hover:border-indigo-500 transition-all shadow-lg"
+                        >
+                           <ChevronLeft size={16} />
+                        </button>
+                     )}
+                  </div>
+                  
+                  {/* Right: Tools Sidebar */}
+                  {isRightSidebarOpen && (
+                     <div className="w-80 bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300">
+                        {/* Header */}
+                        <div className="h-10 flex items-center justify-between px-4 border-b border-[#1a1a1a]">
+                           <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">Toolkit</span>
+                           <button onClick={() => setIsRightSidebarOpen(false)} className="text-gray-600 hover:text-white transition-colors">
+                              <ChevronRight size={14} />
+                           </button>
+                        </div>
+                        
+                        {/* Tools Content */}
+                        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-8">
+                           {/* Vocabulary */}
+                           <div>
+                              <div className="flex items-center justify-between mb-3">
+                                 <h4 className="text-[10px] font-black text-indigo-500 uppercase tracking-widest flex items-center gap-2"><Book size={12}/> Vocabulary</h4>
+                                 <select 
+                                    value={wordCat} 
+                                    onChange={(e) => setWordCat(e.target.value)}
+                                    className="bg-[#111] text-[9px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
+                                 >
+                                    <option value="Actions">ACTIONS</option>
+                                    <option value="Anatomy">ANATOMY</option>
+                                    <option value="Dialogue">DIALOGUE</option>
+                                 </select>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                 {(WORD_CATEGORIES[isRawMode ? 'iron' : 'gold'][wordCat] || []).map(word => (
+                                    <button 
+                                       key={word}
+                                       onClick={() => insertText(word)}
+                                       className="px-2 py-1 bg-[#151515] hover:bg-white/10 text-gray-400 hover:text-white rounded text-[10px] border border-white/5 transition-all"
+                                    >
+                                       {word}
+                                    </button>
+                                 ))}
+                              </div>
+                           </div>
+                           
+                           {/* Poses */}
+                           <div>
+                              <div className="flex items-center justify-between mb-3">
+                                 <h4 className="text-[10px] font-black text-purple-500 uppercase tracking-widest flex items-center gap-2"><Wind size={12}/> Poses</h4>
+                                 <select 
+                                    value={atlasCat} 
+                                    onChange={(e) => setAtlasCat(e.target.value)}
+                                    className="bg-[#111] text-[9px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
+                                 >
+                                    <option value="standing">STANDING</option>
+                                    <option value="sitting">SITTING</option>
+                                    <option value="laying_down">LAYING</option>
+                                 </select>
+                              </div>
+                              <div className="grid grid-cols-3 gap-2">
+                                 {(dbAtlas[atlasCat] || []).map(pose => (
+                                    <button 
+                                       key={pose.id || pose.name}
+                                       onClick={() => insertText(`[ท่า ${pose.name}]`)}
+                                       className="aspect-square flex flex-col items-center justify-center bg-[#151515] hover:bg-indigo-900/20 border border-white/5 hover:border-indigo-500/50 rounded-lg group transition-all"
+                                       title={pose.name}
+                                    >
+                                       <span className="text-xl group-hover:scale-110 transition-transform">{pose.icon}</span>
+                                    </button>
+                                 ))}
+                                 {(dbAtlas[atlasCat] || []).length === 0 && <span className="text-[9px] text-gray-600 col-span-3 text-center py-2">No poses found</span>}
+                              </div>
+                           </div>
+                           
+                           {/* Aftermath */}
+                           <div>
+                              <h4 className="text-[10px] font-black text-red-500 uppercase tracking-widest flex items-center gap-2 mb-3"><Activity size={12}/> Aftermath</h4>
+                              <div className="space-y-2">
+                                 {AFTERMATH_TAGS.map(tag => (
+                                    <button 
+                                       key={tag.label}
+                                       onClick={() => {
+                                          insertText(tag.value);
+                                          setSelectedAftermath([...selectedAftermath, tag.label]);
+                                       }}
+                                       className="w-full text-left p-2.5 bg-[#151515] hover:bg-red-900/10 border border-white/5 hover:border-red-900/30 rounded-lg group transition-all"
+                                    >
+                                       <span className="text-[10px] font-black text-gray-300 block mb-1 group-hover:text-red-400">{tag.label}</span>
+                                       <span className="text-[9px] text-gray-600 line-clamp-1 group-hover:text-gray-400">{tag.value}</span>
+                                    </button>
+                                 ))}
+                              </div>
+                           </div>
+                        </div>
+                     </div>
+                  )}
               </div>
             )}
 

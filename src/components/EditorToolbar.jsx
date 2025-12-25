@@ -173,62 +173,65 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
 
       <Divider />
 
-      {/* Text Color */}
+      {/* Colors (Text & Highlight) */}
       <div className="relative">
         <button
           onClick={() => { setShowColorPicker(!showColorPicker); setShowHighlightPicker(false); }}
-          className="p-1.5 rounded text-gray-400 hover:bg-white/10 hover:text-white transition-all flex items-center gap-0.5"
-          title="Text Color"
+          className="p-1 px-2 rounded hover:bg-white/10 transition-all flex items-center gap-1 group"
+          title="Text & Formatting Colors"
         >
-          <Type size={16} />
-          <div className="w-3 h-1 rounded-sm" style={{ backgroundColor: editor.getAttributes('textStyle').color || '#ffffff' }} />
+          <div className="flex flex-col items-center">
+            <span className="font-serif font-black text-sm leading-none text-gray-300 group-hover:text-white">A</span>
+            <div className="w-5 h-1 rounded-full mt-0.5 transition-colors" style={{ 
+               backgroundColor: editor.getAttributes('textStyle').color || '#ffffff',
+               boxShadow: editor.isActive('highlight') ? `0 0 5px ${editor.getAttributes('highlight').color}` : 'none'
+            }} />
+          </div>
+          <ChevronDown size={10} className="text-gray-500 group-hover:text-white" />
         </button>
         
         {showColorPicker && (
-          <div className="absolute top-full left-0 mt-1 bg-[#1a1a1a] border border-white/10 rounded-lg shadow-xl p-2 z-50">
-            <div className="grid grid-cols-5 gap-1">
-              {colors.map(color => (
-                <button
-                  key={color}
-                  onClick={() => { editor.chain().focus().setColor(color).run(); setShowColorPicker(false); }}
-                  className="w-6 h-6 rounded border border-white/20 hover:scale-110 transition-transform"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
+          <div className="absolute top-full left-0 mt-2 bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl p-3 z-50 min-w-[220px] animate-in zoom-in-95">
+            <div className="mb-3">
+               <div className="text-[10px] font-black uppercase text-gray-500 mb-2 px-1 tracking-widest">Text Color</div>
+               <div className="grid grid-cols-6 gap-1.5">
+                  <button 
+                     onClick={() => editor.chain().focus().unsetColor().run()} 
+                     className="w-full aspect-square rounded-md border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all group" title="Default"
+                  >
+                     <Type size={12} className="text-gray-500 group-hover:text-white"/>
+                  </button>
+                  {colors.map(color => (
+                    <button
+                      key={color}
+                      onClick={() => { editor.chain().focus().setColor(color).run(); setShowColorPicker(false); }}
+                      className="w-full aspect-square rounded-md border border-white/10 hover:border-white hover:scale-110 transition-all"
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+               </div>
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Highlight Color */}
-      <div className="relative">
-        <button
-          onClick={() => { setShowHighlightPicker(!showHighlightPicker); setShowColorPicker(false); }}
-          className={`p-1.5 rounded transition-all flex items-center gap-0.5 ${
-            editor.isActive('highlight') ? 'bg-yellow-600/30 text-yellow-400' : 'text-gray-400 hover:bg-white/10 hover:text-white'
-          }`}
-          title="Highlight"
-        >
-          <Highlighter size={16} />
-        </button>
-        
-        {showHighlightPicker && (
-          <div className="absolute top-full left-0 mt-1 bg-[#1a1a1a] border border-white/10 rounded-lg shadow-xl p-2 z-50">
-            <div className="grid grid-cols-5 gap-1">
-              {highlightColors.map(color => (
-                <button
-                  key={color}
-                  onClick={() => { editor.chain().focus().toggleHighlight({ color }).run(); setShowHighlightPicker(false); }}
-                  className="w-6 h-6 rounded border border-white/20 hover:scale-110 transition-transform"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-              <button
-                onClick={() => { editor.chain().focus().unsetHighlight().run(); setShowHighlightPicker(false); }}
-                className="w-6 h-6 rounded border border-white/20 hover:scale-110 transition-transform text-[8px] text-gray-400 flex items-center justify-center"
-              >
-                ✕
-              </button>
+            
+            <div className="h-px bg-white/5 my-3" />
+            
+            <div>
+               <div className="text-[10px] font-black uppercase text-gray-500 mb-2 px-1 tracking-widest">Highlight</div>
+               <div className="grid grid-cols-6 gap-1.5">
+                  <button 
+                     onClick={() => editor.chain().focus().unsetHighlight().run()} 
+                     className="w-full aspect-square rounded-md border border-white/10 flex items-center justify-center hover:bg-white/10 transition-all group" title="None"
+                  >
+                     <Minus size={12} className="text-gray-500 group-hover:text-white"/>
+                  </button>
+                  {highlightColors.map(color => (
+                    <button
+                      key={color}
+                      onClick={() => { editor.chain().focus().toggleHighlight({ color }).run(); setShowColorPicker(false); }}
+                      className="w-full aspect-square rounded-md border border-white/10 hover:border-white hover:scale-110 transition-all"
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+               </div>
             </div>
           </div>
         )}
