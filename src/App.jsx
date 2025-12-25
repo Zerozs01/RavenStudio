@@ -63,15 +63,24 @@ const App = () => {
   
   // Home View Mode (grid | list)
   const [homeViewMode, setHomeViewMode] = useState('grid');
+  const [gridScale, setGridScale] = useState(4); // 2-6 columns, default 4
   
   // Context Menu State
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null });
 
-  // Settings State
-  const [settings, setSettings] = useState({
-    screenshotProtection: false,
-    singleClickNav: false,
+  // Settings State with Persistence
+  const [settings, setSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('raven-settings');
+      return saved ? JSON.parse(saved) : { screenshotProtection: false, singleClickNav: false };
+    } catch {
+      return { screenshotProtection: false, singleClickNav: false };
+    }
   });
+
+  useEffect(() => {
+    localStorage.setItem('raven-settings', JSON.stringify(settings));
+  }, [settings]);
 
   // --- VAULT LINK ---
   const loadVault = async () => {
@@ -569,7 +578,20 @@ const App = () => {
                     </div>
                   ) : homeViewMode === 'grid' ? (
                     /* --- GRID VIEW --- */
-                    <div className="grid grid-cols-4 gap-4">
+                    <div 
+                        className="grid gap-4 transition-all duration-200"
+                        style={{ gridTemplateColumns: `repeat(${gridScale}, minmax(0, 1fr))` }}
+                        onWheel={(e) => {
+                            if (e.ctrlKey) {
+                                e.preventDefault();
+                                if (e.deltaY < 0) {
+                                    setGridScale(prev => Math.max(2, prev - 1));
+                                } else {
+                                    setGridScale(prev => Math.min(6, prev + 1));
+                                }
+                            }
+                        }}
+                    >
                       {getVisibleDocs().map(doc => {
                         const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
                         return (
@@ -644,16 +666,48 @@ const App = () => {
                               e.stopPropagation();
                               setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
                           }}
-                          className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col items-center justify-center h-32
+                          className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px]
                             ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]' : 'border-[#1a1a1a] hover:border-indigo-500/50'}
                             ${isCut ? 'opacity-40 grayscale border-dashed border-gray-600' : ''}
                           `}
                         >
-                          <span className="text-3xl mb-2 drop-shadow-lg" style={doc.folderColor ? {filter: `drop-shadow(0 0 8px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
-                          <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none">{doc.title}</h4>
-                          {doc.type === 'folder' && (
-                            <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
-                          )}
+                          {/* Content Area */}
+                          <div className="flex-1 flex flex-col items-center justify-center">
+                            <span className="text-3xl mb-2 drop-shadow-lg" style={doc.folderColor ? {filter: `drop-shadow(0 0 8px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
+                            <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none">{doc.title}</h4>
+                            {doc.type === 'folder' && (
+                              <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
+                            )}
+                          </div>
+                          
+                          {/* Tags Footer */}
+                          {(() => {
+                            const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
+                            if (validTags.length === 0) return null;
+                            return (
+                              <div className="mt-2 pt-2 border-t border-white/5 flex flex-wrap gap-1 pointer-events-none">
+                                {validTags.slice(0, 2).map(tagId => {
+                                  const tag = dbTags.find(t => t.id === tagId);
+                                  return (
+                                    <span 
+                                      key={tagId}
+                                      className="px-1.5 py-0.5 rounded text-[7px] font-bold truncate max-w-[70px] border"
+                                      style={{ 
+                                        backgroundColor: (tag?.color || '#666') + '15', 
+                                        color: tag?.color || '#888',
+                                        borderColor: (tag?.color || '#666') + '30'
+                                      }}
+                                    >
+                                      {tag?.title || '?'}
+                                    </span>
+                                  );
+                                })}
+                                {validTags.length > 2 && (
+                                  <span className="text-[7px] text-gray-600 self-center">+{validTags.length - 2}</span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       )})}
                     </div>
@@ -742,6 +796,33 @@ const App = () => {
                           <span className="text-xl" style={doc.folderColor ? {filter: `drop-shadow(0 0 6px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
                           <div className="flex-1 min-w-0">
                             <h4 className="text-sm font-black text-white truncate">{doc.title}</h4>
+                                {(() => {
+                                    const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
+                                    if (validTags.length === 0) return null;
+                                    return (
+                                        <div className="flex items-center gap-1 mt-0.5">
+                                            {validTags.slice(0, 2).map(tagId => {
+                                                const tag = dbTags.find(t => t.id === tagId);
+                                                return (
+                                                    <span 
+                                                        key={tagId}
+                                                        className="px-1.5 py-0.5 rounded text-[7px] font-bold truncate max-w-[60px] border"
+                                                        style={{ 
+                                                            backgroundColor: (tag?.color || '#666') + '15', 
+                                                            color: tag?.color || '#888',
+                                                            borderColor: (tag?.color || '#666') + '30'
+                                                        }}
+                                                    >
+                                                        {tag?.title || '?'}
+                                                    </span>
+                                                );
+                                            })}
+                                            {validTags.length > 2 && (
+                                                <span className="text-[7px] text-gray-500">+{validTags.length - 2}</span>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
                             {doc.description && <p className="text-[10px] text-gray-600 truncate">{doc.description}</p>}
                           </div>
                           <div className="flex items-center gap-4 text-[9px] text-gray-600 uppercase font-mono">
@@ -921,6 +1002,48 @@ const App = () => {
                     <span className="text-xs font-black uppercase tracking-wider">Create New {tagPath.length > 0 ? 'Tag' : 'Group'}</span>
                   </button>
                 </div>
+
+                {/* Visual Separator */}
+                {tagPath.length > 0 && <div className="w-full h-px bg-white/5 my-8"></div>}
+
+                {/* Tagged Documents Grid */}
+                {tagPath.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em] mb-6">
+                       Tagged Items ({dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length})
+                    </h3>
+                    
+                    <div className="grid grid-cols-4 gap-4">
+                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => (
+                           <div 
+                               key={doc.id} 
+                               className="p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3 cursor-pointer hover:border-indigo-500/50 transition-all opacity-80 hover:opacity-100"
+                               onClick={() => {
+                                   if (doc.type === 'folder') {
+                                       setActiveTab('home');
+                                       setTimeout(() => {
+                                          setCurrentPath([{id: doc.id, title: doc.title}]); 
+                                       }, 50);
+                                   } else {
+                                       setCurrentDoc(doc);
+                                       setContent(doc.content || '');
+                                       setActiveTab('writing');
+                                   }
+                               }}
+                           >
+                               <span className="text-xl" style={doc.folderColor ? {filter: `drop-shadow(0 0 5px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
+                               <div className="min-w-0">
+                                   <h4 className="text-xs font-bold text-white truncate">{doc.title}</h4>
+                                   <p className="text-[9px] text-gray-600 uppercase font-mono">{doc.type}</p>
+                               </div>
+                           </div>
+                        ))}
+                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length === 0 && (
+                            <div className="col-span-4 text-center text-gray-600 py-4 italic text-xs">No items tagged with this tag</div>
+                        )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1612,6 +1735,48 @@ const App = () => {
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* Tags (for both folders and docs) */}
+            {!contextMenu.target?._type && (
+               <div className="p-2 border-t border-white/5">
+                 <label className="text-[8px] text-gray-600 uppercase font-bold px-2 mb-1 block">Tags</label>
+                 <div className="max-h-32 overflow-y-auto px-1 space-y-0.5 custom-scrollbar">
+                    {dbTags.map(tag => {
+                       const isApplied = (contextMenu.target?.tags || []).includes(tag.id);
+                       return (
+                          <button
+                             key={tag.id}
+                             onClick={async (e) => {
+                                 e.stopPropagation();
+                                 const target = contextMenu.target;
+                                 const currentTags = target.tags || [];
+                                 const newTags = isApplied 
+                                     ? currentTags.filter(t => t !== tag.id)
+                                     : [...currentTags, tag.id];
+                                 
+                                 const newDocs = [...dbDocuments];
+                                 const idx = newDocs.findIndex(d => d.id === target.id);
+                                 if (idx !== -1) {
+                                     newDocs[idx] = { ...newDocs[idx], tags: newTags, updatedAt: new Date().toISOString() };
+                                     await saveToVault('documents', newDocs[idx]);
+                                     setDbDocuments(newDocs);
+                                 }
+                                 setContextMenu({ ...contextMenu, target: { ...target, tags: newTags } }); 
+                             }}
+                             className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-[10px] transition-colors ${isApplied ? 'bg-indigo-900/20 text-indigo-300' : 'text-gray-400 hover:bg-white/5'}`}
+                          >
+                             <div className={`w-3 h-3 rounded-sm border flex items-center justify-center transition-colors ${isApplied ? 'border-indigo-500 bg-indigo-500' : 'border-gray-700'}`}>
+                                {isApplied && <CheckCircle2 size={8} className="text-white"/>}
+                             </div>
+                             <span className="w-1.5 h-1.5 rounded-full" style={{backgroundColor: tag.color || '#444'}}></span>
+                             <span className="truncate flex-1 text-left">{tag.title}</span>
+                          </button>
+                       );
+                    })}
+                    {dbTags.length === 0 && <div className="text-[9px] text-gray-600 italic px-2 py-1 text-center">No tags created</div>}
+                 </div>
+               </div>
             )}
 
             {/* Actions */}

@@ -1,6 +1,6 @@
 /** @format */
 
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("path");
 const vault = require("./services/vault.cjs");
 
@@ -23,6 +23,11 @@ ipcMain.handle("vault:delete", async (event, { category, id }) => {
 
 ipcMain.handle("vault:export", async (event, { filename, content }) => {
   return vault.exportData(filename, content);
+});
+
+ipcMain.handle("vault:open-folder", async () => {
+  const result = await shell.openPath(vault.vaultPath);
+  return result; // returns empty string if success, error message if failure
 });
 // --------------------
 

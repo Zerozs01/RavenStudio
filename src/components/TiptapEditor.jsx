@@ -8,6 +8,7 @@ import { Color } from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Callout } from '../extensions/Callout';
+import EditorToolbar from './EditorToolbar';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
   const editor = useEditor({
@@ -64,8 +65,13 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   }, [content, editor]);
 
   return (
-    <div className="tiptap-container h-full overflow-y-auto custom-scrollbar pt-8 pb-32">
-      <style>{`
+    <div className="tiptap-container h-full flex flex-col">
+      {/* Fixed Header Toolbar - Google Docs Style */}
+      <EditorToolbar editor={editor} />
+      
+      {/* Editor Content */}
+      <div className="flex-1 overflow-y-auto custom-scrollbar pt-6 pb-32 px-4">
+        <style>{`
         /* Quote Block - Notion Style */
         .ProseMirror .quote-block,
         .ProseMirror blockquote {
@@ -120,7 +126,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           pointer-events: none;
         }
       `}</style>
-      <EditorContent editor={editor} />
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 };
