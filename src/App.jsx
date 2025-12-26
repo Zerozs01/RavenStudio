@@ -452,6 +452,7 @@ const App = () => {
                <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => setActiveTab('atlas_page')} isOpen={isSidebarOpen} />
                <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => setActiveTab('library')} isOpen={isSidebarOpen} />
                <div className="mt-4 border-t border-[#1a1a1a] pt-4">
+                   <NavItem icon={<Trash2 size={18}/>} label="Trash" active={activeTab === 'trash'} onClick={() => setActiveTab('trash')} isOpen={isSidebarOpen} />
                    <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} isOpen={isSidebarOpen} />
                </div>
             </div>
@@ -874,128 +875,179 @@ const App = () => {
                       )})}
                     </div>
                   ) : (
-                    /* --- LIST VIEW --- */
-                    <div className="space-y-2">
-                      {getVisibleDocs().map(doc => {
-                        const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
-                        return (
-                        <div 
-                          key={doc.id}
-                          draggable
-                          onDragStart={(e) => {
-                              e.dataTransfer.setData("application/raven-doc", doc.id);
-                              e.dataTransfer.effectAllowed = "move";
-                              if (!selection.includes(doc.id)) {
-                                  setSelection([doc.id]);
-                              }
-                          }}
-                          onDragOver={(e) => {
-                              if (doc.type === 'folder') {
-                                  e.preventDefault(); 
-                                  e.currentTarget.classList.add('border-indigo-500', 'bg-indigo-900/20');
-                              }
-                          }}
-                          onDragLeave={(e) => {
-                              if (doc.type === 'folder') {
-                                  e.currentTarget.classList.remove('border-indigo-500', 'bg-indigo-900/20');
-                              }
-                          }}
-                          onDrop={async (e) => {
-                              e.preventDefault();
-                              e.currentTarget.classList.remove('border-indigo-500', 'bg-indigo-900/20');
-                              const draggedId = e.dataTransfer.getData("application/raven-doc");
-                              if (!draggedId || draggedId === doc.id) return;
+                    /* --- OUTLINER VIEW (Scrivener-style Table) --- */
+                    <div className="bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                      {/* Table Header */}
+                      <div className="sticky top-0 z-10 bg-[#0d0d0d] border-b border-[#1a1a1a] grid grid-cols-12 gap-2 px-4 py-2.5 text-[9px] font-black text-gray-500 uppercase tracking-wider">
+                        <div className="col-span-4">Title & Synopsis</div>
+                        <div className="col-span-1">Label</div>
+                        <div className="col-span-2">Status</div>
+                        <div className="col-span-2">Section Type</div>
+                        <div className="col-span-1 text-right">Target</div>
+                        <div className="col-span-2 text-right">Progress</div>
+                      </div>
+                      
+                      {/* Table Body */}
+                      <div className="divide-y divide-[#1a1a1a]">
+                        {getVisibleDocs().map(doc => {
+                          const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
+                          const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
+                          const targetWords = doc.targetWords || 1000;
+                          const progress = Math.min(100, Math.round((wordCount / targetWords) * 100));
+                          
+                          return (
+                            <div 
+                              key={doc.id}
+                              draggable
+                              onDragStart={(e) => {
+                                  e.dataTransfer.setData("application/raven-doc", doc.id);
+                                  e.dataTransfer.effectAllowed = "move";
+                                  if (!selection.includes(doc.id)) {
+                                      setSelection([doc.id]);
+                                  }
+                              }}
+                              onDragOver={(e) => {
+                                  if (doc.type === 'folder') {
+                                      e.preventDefault(); 
+                                      e.currentTarget.classList.add('bg-indigo-900/20');
+                                  }
+                              }}
+                              onDragLeave={(e) => {
+                                  if (doc.type === 'folder') {
+                                      e.currentTarget.classList.remove('bg-indigo-900/20');
+                                  }
+                              }}
+                              onDrop={async (e) => {
+                                  if (doc.type === 'folder') {
+                                      e.preventDefault();
+                                      e.currentTarget.classList.remove('bg-indigo-900/20');
+                                      const data = e.dataTransfer.getData("application/raven-doc");
+                                      if (!data || data === doc.id) return;
+                                      const newDocs = [...dbDocuments];
+                                      const index = newDocs.findIndex(d => d.id === data);
+                                      if (index !== -1) {
+                                          newDocs[index] = { ...newDocs[index], parentId: doc.id, updatedAt: new Date().toISOString() };
+                                          await saveToVault('documents', newDocs[index]);
+                                          setDbDocuments(newDocs);
+                                          loadVault();
+                                      }
+                                  }
+                              }}
+                              onClick={(e) => {
+                                  if (settings.singleClickNav && !e.ctrlKey && !e.shiftKey) {
+                                      if (doc.type === 'folder') {
+                                          setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                          setSelection([]);
+                                      } else {
+                                          setCurrentDoc(doc); 
+                                          setContent(doc.content || ''); 
+                                          setActiveTab('writing');
+                                      }
+                                      return;
+                                  }
+                                  if (e.ctrlKey) {
+                                      if (selection.includes(doc.id)) {
+                                          setSelection(selection.filter(id => id !== doc.id));
+                                      } else {
+                                          setSelection([...selection, doc.id]);
+                                      }
+                                  } else {
+                                      setSelection([doc.id]);
+                                  }
+                              }}
+                              onDoubleClick={() => {
+                                  if (!settings.singleClickNav) {
+                                      if (doc.type === 'folder') {
+                                          setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                          setSelection([]);
+                                      } else {
+                                          setCurrentDoc(doc); 
+                                          setContent(doc.content || ''); 
+                                          setActiveTab('writing');
+                                      }
+                                  }
+                              }}
+                              onContextMenu={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
+                              }}
+                              className={`grid grid-cols-12 gap-2 px-4 py-3 cursor-pointer transition-colors
+                                ${selection.includes(doc.id) ? 'bg-indigo-900/20' : 'hover:bg-white/5'}
+                                ${doc.type === 'folder' ? 'bg-amber-950/5' : ''}
+                                ${isCut ? 'opacity-40 grayscale' : ''}
+                              `}
+                            >
+                              {/* Title & Synopsis */}
+                              <div className="col-span-4 flex items-start gap-2">
+                                <span className="text-lg mt-0.5" style={doc.folderColor ? {filter: `drop-shadow(0 0 6px ${doc.folderColor})`} : {}}>
+                                  {doc.icon || (doc.type === 'folder' ? '📁' : '📄')}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-[11px] font-bold text-white truncate">{doc.title}</p>
+                                  <p className="text-[9px] text-gray-600 truncate">{doc.synopsis || doc.description || 'No synopsis'}</p>
+                                </div>
+                              </div>
                               
-                              if (doc.type === 'folder') {
-                                  const newDocs = [...dbDocuments];
-                                  const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                                  if (docIndex !== -1) {
-                                       newDocs[docIndex] = { ...newDocs[docIndex], parentId: doc.id, updatedAt: new Date().toISOString() };
-                                       await saveToVault('documents', newDocs[docIndex]);
-                                       setDbDocuments(newDocs);
-                                       loadVault();
-                                  }
-                              }
-                          }}
-                          onClick={(e) => {
-                              if (e.ctrlKey) {
-                                  setSelection(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id]);
-                              } else if (settings.singleClickNav) {
-                                  if (doc.type === 'folder') {
-                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                      setSelection([]);
-                                  } else {
-                                      setCurrentDoc(doc); 
-                                      setContent(doc.content || ''); 
-                                      setActiveTab('writing');
-                                  }
-                              } else {
-                                  setSelection([doc.id]);
-                              }
-                          }}
-                          onDoubleClick={() => {
-                              if (!settings.singleClickNav) {
-                                  if (doc.type === 'folder') {
-                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                      setSelection([]);
-                                  } else {
-                                      setCurrentDoc(doc); 
-                                      setContent(doc.content || ''); 
-                                      setActiveTab('writing');
-                                  }
-                              }
-                          }}
-                          onContextMenu={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
-                          }}
-                          className={`p-3 px-5 bg-[#0d0d0d] border rounded-xl relative group cursor-pointer transition-all flex items-center gap-4
-                            ${selection.includes(doc.id) ? 'border-indigo-500 bg-[#15151b]' : 'border-[#1a1a1a] hover:border-indigo-500/50'}
-                            ${isCut ? 'opacity-40 grayscale border-dashed border-gray-600' : ''}
-                          `}
-                        >
-                          <span className="text-xl" style={doc.folderColor ? {filter: `drop-shadow(0 0 6px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
-                          <div className="flex-1 min-w-0">
-                            <h4 className="text-sm font-black text-white truncate">{doc.title}</h4>
-                                {(() => {
-                                    const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
-                                    if (validTags.length === 0) return null;
-                                    return (
-                                        <div className="flex items-center gap-1 mt-0.5">
-                                            {validTags.slice(0, 2).map(tagId => {
-                                                const tag = dbTags.find(t => t.id === tagId);
-                                                return (
-                                                    <span 
-                                                        key={tagId}
-                                                        className="px-1.5 py-0.5 rounded text-[7px] font-bold truncate max-w-[60px] border"
-                                                        style={{ 
-                                                            backgroundColor: (tag?.color || '#666') + '15', 
-                                                            color: tag?.color || '#888',
-                                                            borderColor: (tag?.color || '#666') + '30'
-                                                        }}
-                                                    >
-                                                        {tag?.title || '?'}
-                                                    </span>
-                                                );
-                                            })}
-                                            {validTags.length > 2 && (
-                                                <span className="text-[7px] text-gray-500">+{validTags.length - 2}</span>
-                                            )}
-                                        </div>
-                                    );
-                                })()}
-                            {doc.description && <p className="text-[10px] text-gray-600 truncate">{doc.description}</p>}
-                          </div>
-                          <div className="flex items-center gap-4 text-[9px] text-gray-600 uppercase font-mono">
-                            {doc.type === 'folder' ? (
-                              <span>{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
-                            ) : (
-                              <span>{new Date(doc.updatedAt || Date.now()).toLocaleDateString('th-TH')}</span>
-                            )}
-                          </div>
-                        </div>
-                      )})}
+                              {/* Label */}
+                              <div className="col-span-1 flex items-center">
+                                <div className={`w-3 h-3 rounded-full ${
+                                  doc.label === 'red' ? 'bg-red-500' :
+                                  doc.label === 'yellow' ? 'bg-yellow-500' :
+                                  doc.label === 'green' ? 'bg-green-500' :
+                                  doc.label === 'blue' ? 'bg-blue-500' :
+                                  doc.label === 'purple' ? 'bg-purple-500' :
+                                  'bg-gray-700 border border-gray-600'
+                                }`}></div>
+                              </div>
+                              
+                              {/* Status */}
+                              <div className="col-span-2 flex items-center">
+                                <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
+                                  doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                  doc.status === 'final_draft' ? 'bg-emerald-900/30 text-emerald-400' :
+                                  doc.status === 'revised_draft' ? 'bg-blue-900/30 text-blue-400' :
+                                  doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                  doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                  'bg-gray-800 text-gray-500'
+                                }`}>
+                                  {doc.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
+                                </span>
+                              </div>
+                              
+                              {/* Section Type */}
+                              <div className="col-span-2 flex items-center">
+                                <span className="text-[9px] text-gray-500">
+                                  {doc.type === 'folder' ? 'Chapter Header' : 'Scene'}
+                                </span>
+                              </div>
+                              
+                              {/* Target */}
+                              <div className="col-span-1 flex items-center justify-end">
+                                <span className="text-[9px] text-gray-600 font-mono">{targetWords}</span>
+                              </div>
+                              
+                              {/* Progress */}
+                              <div className="col-span-2 flex items-center gap-2">
+                                <div className="flex-1 h-1.5 bg-[#1a1a1a] rounded-full overflow-hidden">
+                                  <div 
+                                    className={`h-full rounded-full transition-all ${
+                                      progress >= 100 ? 'bg-green-500' :
+                                      progress >= 75 ? 'bg-blue-500' :
+                                      progress >= 50 ? 'bg-yellow-500' :
+                                      'bg-gray-600'
+                                    }`}
+                                    style={{ width: `${progress}%` }}
+                                  ></div>
+                                </div>
+                                <span className="text-[9px] text-gray-500 font-mono w-10 text-right">
+                                  {wordCount}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1758,12 +1810,27 @@ const App = () => {
                   
                   {/* Corkboard Grid Style */}
                   <div className="grid grid-cols-3 gap-6">
-                     {dbIdeas.map(item => (
+                     {dbIdeas.filter(i => !i.isTrashed).map(item => (
                         <div key={item.id} className="bg-[#1a1810] border-t-4 border-yellow-600 p-6 shadow-xl relative group hover:-translate-y-1 transition-transform duration-300">
                            <div className="absolute top-0 right-0 p-4 opacity-5"><Lightbulb size={60} /></div>
-                           <button onClick={() => setModals({active: 'editIdea', data: item})} className="absolute top-2 right-2 p-1.5 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"><Edit3 size={14}/></button>
                            
-                           <h4 className="font-bold text-gray-200 mb-4 text-lg pr-6 leading-tight">{item.title}</h4>
+                           {/* Action Buttons */}
+                           <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button onClick={() => setModals({active: 'editIdea', data: item})} className="p-1.5 text-gray-500 hover:text-white bg-[#111] rounded"><Edit3 size={14}/></button>
+                              <button 
+                                onClick={async () => {
+                                  const trashed = { ...item, isTrashed: true, trashedAt: new Date().toISOString() };
+                                  await ipcRenderer.invoke('vault:save', { category: 'ideas', id: item.id, data: trashed });
+                                  loadVault();
+                                }} 
+                                className="p-1.5 text-gray-500 hover:text-red-500 bg-[#111] rounded"
+                                title="Move to Trash"
+                              >
+                                <Trash2 size={14}/>
+                              </button>
+                           </div>
+                           
+                           <h4 className="font-bold text-gray-200 mb-4 text-lg pr-12 leading-tight">{item.title}</h4>
                            <p className="text-xs text-gray-400 font-serif leading-relaxed line-clamp-4 mb-4 min-h-[4em]">{item.desc}</p>
                            
                            <div className="border-t border-white/5 pt-3 flex flex-wrap gap-2">
@@ -1945,7 +2012,192 @@ const App = () => {
                            <span className="font-black text-white">{dbTags.length}</span>
                         </div>
                      </div>
+                   </div>
+                </div>
+            )}
+
+            {/* TRASH PAGE */}
+            {activeTab === 'trash' && (
+               <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in pb-40 p-12">
+                  <div className="flex justify-between items-center border-l-4 border-red-600 pl-6">
+                    <div>
+                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Trash</h3>
+                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Deleted Items • Shift+Del to Permanently Delete</p>
+                    </div>
+                    <button 
+                      onClick={async () => {
+                        if (confirm('Permanently delete ALL items in trash? This cannot be undone!')) {
+                          // Delete all trashed items
+                          const trashedDocs = dbDocuments.filter(d => d.isTrashed);
+                          const trashedIdeas = dbIdeas.filter(i => i.isTrashed);
+                          const trashedTags = dbTags.filter(t => t.isTrashed);
+                          
+                          for (const doc of trashedDocs) {
+                            await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                          }
+                          for (const idea of trashedIdeas) {
+                            await ipcRenderer.invoke('vault:delete', { category: 'ideas', id: idea.id });
+                          }
+                          for (const tag of trashedTags) {
+                            await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
+                          }
+                          loadVault();
+                        }
+                      }}
+                      className="bg-red-900/30 hover:bg-red-600 px-5 py-2.5 rounded-xl text-red-400 hover:text-white font-black text-[10px] border border-red-800/30 hover:border-red-500 transition-all"
+                    >
+                      <Trash2 size={14} className="inline mr-2"/> Empty Trash
+                    </button>
                   </div>
+
+                  {/* Trashed Documents */}
+                  {dbDocuments.filter(d => d.isTrashed).length > 0 && (
+                    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                      <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
+                        <FileText size={16} className="text-gray-500"/>
+                        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Documents ({dbDocuments.filter(d => d.isTrashed).length})</span>
+                      </div>
+                      <div className="divide-y divide-[#1a1a1a]">
+                        {dbDocuments.filter(d => d.isTrashed).map(doc => (
+                          <div key={doc.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+                            <div className="flex items-center gap-3">
+                              <FileText size={16} className="text-gray-600"/>
+                              <div>
+                                <p className="text-sm font-bold text-gray-300">{doc.title}</p>
+                                <p className="text-[9px] text-gray-600">Deleted {doc.trashedAt ? new Date(doc.trashedAt).toLocaleDateString('th-TH') : 'recently'}</p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <button 
+                                onClick={async () => {
+                                  const restored = { ...doc, isTrashed: false, trashedAt: null };
+                                  await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: restored });
+                                  loadVault();
+                                }}
+                                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
+                              >
+                                Restore
+                              </button>
+                              <button 
+                                onClick={async () => {
+                                  if (confirm('Permanently delete this document?')) {
+                                    await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                                    loadVault();
+                                  }
+                                }}
+                                className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Trashed Ideas */}
+                  {dbIdeas.filter(i => i.isTrashed).length > 0 && (
+                    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                      <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
+                        <Lightbulb size={16} className="text-yellow-500"/>
+                        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Ideas ({dbIdeas.filter(i => i.isTrashed).length})</span>
+                      </div>
+                      <div className="divide-y divide-[#1a1a1a]">
+                        {dbIdeas.filter(i => i.isTrashed).map(idea => (
+                          <div key={idea.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+                            <div className="flex items-center gap-3">
+                              <Lightbulb size={16} className="text-yellow-600"/>
+                              <div>
+                                <p className="text-sm font-bold text-gray-300">{idea.title}</p>
+                                <p className="text-[9px] text-gray-600">Deleted {idea.trashedAt ? new Date(idea.trashedAt).toLocaleDateString('th-TH') : 'recently'}</p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <button 
+                                onClick={async () => {
+                                  const restored = { ...idea, isTrashed: false, trashedAt: null };
+                                  await ipcRenderer.invoke('vault:save', { category: 'ideas', id: idea.id, data: restored });
+                                  loadVault();
+                                }}
+                                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
+                              >
+                                Restore
+                              </button>
+                              <button 
+                                onClick={async () => {
+                                  if (confirm('Permanently delete this idea?')) {
+                                    await ipcRenderer.invoke('vault:delete', { category: 'ideas', id: idea.id });
+                                    loadVault();
+                                  }
+                                }}
+                                className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Trashed Tags */}
+                  {dbTags.filter(t => t.isTrashed).length > 0 && (
+                    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                      <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
+                        <Hash size={16} className="text-purple-500"/>
+                        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Tags ({dbTags.filter(t => t.isTrashed).length})</span>
+                      </div>
+                      <div className="divide-y divide-[#1a1a1a]">
+                        {dbTags.filter(t => t.isTrashed).map(tag => (
+                          <div key={tag.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+                            <div className="flex items-center gap-3">
+                              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: tag.color || '#8b5cf6' }}></div>
+                              <div>
+                                <p className="text-sm font-bold text-gray-300">#{tag.title}</p>
+                                <p className="text-[9px] text-gray-600">Deleted {tag.trashedAt ? new Date(tag.trashedAt).toLocaleDateString('th-TH') : 'recently'}</p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <button 
+                                onClick={async () => {
+                                  const restored = { ...tag, isTrashed: false, trashedAt: null };
+                                  await ipcRenderer.invoke('vault:save', { category: 'tags', id: tag.id, data: restored });
+                                  loadVault();
+                                }}
+                                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
+                              >
+                                Restore
+                              </button>
+                              <button 
+                                onClick={async () => {
+                                  if (confirm('Permanently delete this tag?')) {
+                                    await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
+                                    loadVault();
+                                  }
+                                }}
+                                className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Empty State */}
+                  {dbDocuments.filter(d => d.isTrashed).length === 0 && 
+                   dbIdeas.filter(i => i.isTrashed).length === 0 && 
+                   dbTags.filter(t => t.isTrashed).length === 0 && (
+                    <div className="text-center py-20">
+                      <Trash2 size={64} className="mx-auto text-gray-800 mb-6"/>
+                      <p className="text-lg font-black text-gray-600 uppercase tracking-widest">Trash is Empty</p>
+                      <p className="text-xs text-gray-700 mt-2">Items you delete will appear here</p>
+                    </div>
+                  )}
                </div>
             )}
           </div>
