@@ -21,6 +21,12 @@ ipcMain.handle("vault:delete", async (event, { category, id }) => {
   return vault.deleteItem(category, id);
 });
 
+// === NEW: Get Full Item with Content (Phase 1.2) ===
+// Use this when opening a document for editing
+ipcMain.handle("vault:getFullItem", async (event, { category, id }) => {
+  return vault.getFullItem(category, id);
+});
+
 ipcMain.handle("vault:export", async (event, { filename, content }) => {
   return vault.exportData(filename, content);
 });

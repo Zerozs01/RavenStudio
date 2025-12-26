@@ -34,6 +34,11 @@ const FloatingMenu = ({ editor }) => {
 
   useEffect(() => {
     if (!editor) return;
+    
+    // === GUARD: Wait for editor view to be available ===
+    if (!editor.view || !editor.view.dom) {
+      return;
+    }
 
     let isDragging = false;
 
@@ -52,6 +57,9 @@ const FloatingMenu = ({ editor }) => {
 
     const updateMenuPosition = () => {
       if (isDragging) return;
+      
+      // Guard against unmounted editor
+      if (!editor.view || !editor.state) return;
       
       const { from, to, empty } = editor.state.selection;
       
@@ -89,7 +97,7 @@ const FloatingMenu = ({ editor }) => {
       editorElement.removeEventListener('mousedown', handleMouseDown);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [editor]);
+  }, [editor, editor?.view]);
 
   if (!editor || !isVisible) return null;
 

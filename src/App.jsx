@@ -101,6 +101,8 @@ const App = () => {
   const [renameValue, setRenameValue] = useState('');
   const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean }
   const isDeletingRef = useRef(false);
+  const autoSaveTimerRef = useRef(null); // For debounced auto-save
+  const lastSavedContentRef = useRef(""); // Track last saved content to avoid duplicate saves
   const [isBinderOpen, setIsBinderOpen] = useState(true);
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
 
@@ -114,6 +116,63 @@ const App = () => {
   useEffect(() => {
     localStorage.setItem('raven-settings', JSON.stringify(settings));
   }, [settings]);
+
+  // === DEBOUNCED AUTO-SAVE (Phase 1.1) ===
+  // Automatically saves 2 seconds after user stops typing
+  // This prevents data loss if app crashes or power goes out
+  useEffect(() => {
+    // Only auto-save when we have a selected scene and content has changed
+    if (!selectedScene || !currentDoc) return;
+    if (content === lastSavedContentRef.current) return; // No changes
+    
+    // Clear previous timer
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+    }
+    
+    // Set hasUnsavedChanges immediately
+    setHasUnsavedChanges(true);
+    
+    // Set new timer (2 seconds after stop typing)
+    autoSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const manuscript = [...getManuscript()];
+        const { chapterIdx, sceneIdx } = selectedScene;
+        
+        if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+          manuscript[chapterIdx].scenes[sceneIdx].content = content;
+          
+          const updatedDoc = {
+            ...currentDoc,
+            manuscript: manuscript,
+            updatedAt: new Date().toISOString()
+          };
+          
+          await ipcRenderer.invoke('vault:save', { 
+            category: 'documents', 
+            id: currentDoc.id, 
+            data: updatedDoc 
+          });
+          
+          // Update refs and state
+          lastSavedContentRef.current = content;
+          setCurrentDoc(updatedDoc);
+          setHasUnsavedChanges(false);
+          
+          console.log('✅ Auto-saved at', new Date().toLocaleTimeString());
+        }
+      } catch (err) {
+        console.error('❌ Auto-save failed:', err);
+      }
+    }, 2000); // 2 second debounce
+    
+    // Cleanup on unmount
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [content, selectedScene, currentDoc]);
 
   // Keyboard shortcuts for saving (Ctrl+S)
   useEffect(() => {
@@ -258,6 +317,35 @@ const App = () => {
     await ipcRenderer.invoke('vault:save', { category, id, data: { ...data, id } });
     await loadVault(); // Refresh
     closeModals();
+  };
+  
+  // === OPEN DOCUMENT (Phase 1.2) ===
+  // Use this when opening a document for editing
+  // Loads FULL content from vault (not cached metadata)
+  const openDocument = async (doc) => {
+    if (!doc) return;
+    
+    // Load full document with content from vault
+    const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { 
+      category: 'documents', 
+      id: doc.id 
+    });
+    
+    if (fullDoc) {
+      setCurrentDoc(fullDoc);
+      setContent('');
+      setSelectedScene(null);
+      setSelectedChapter(null);
+      lastSavedContentRef.current = "";
+      setActiveTab('writing');
+    } else {
+      // Fallback to cached doc if full load fails
+      setCurrentDoc(doc);
+      setContent('');
+      setSelectedScene(null);
+      setSelectedChapter(null);
+      setActiveTab('writing');
+    }
   };
   
   // Manuscript Helper Functions (Project-specific)
@@ -1377,11 +1465,7 @@ const App = () => {
                                       setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
                                       setSelection([]);
                                   } else {
-                                      setCurrentDoc(doc); 
-                                      setContent(''); 
-                                      setSelectedScene(null);
-                                      setSelectedChapter(null);
-                                      setActiveTab('writing');
+                                      openDocument(doc);
                                   }
                               } else {
                                   setSelection([doc.id]);
@@ -1393,11 +1477,7 @@ const App = () => {
                                       setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
                                       setSelection([]);
                                   } else {
-                                      setCurrentDoc(doc); 
-                                      setContent(''); 
-                                      setSelectedScene(null);
-                                      setSelectedChapter(null);
-                                      setActiveTab('writing');
+                                      openDocument(doc);
                                   }
                               }
                           }}
@@ -1470,9 +1550,7 @@ const App = () => {
                                     if (doc.type === 'folder') {
                                         setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
                                     } else {
-                                        setCurrentDoc(doc); 
-                                        setContent(doc.content || ''); 
-                                        setActiveTab('writing');
+                                        openDocument(doc);
                                     }
                                 } else if (e.ctrlKey) {
                                     setSelection(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id]);
@@ -1485,9 +1563,7 @@ const App = () => {
                                     if (doc.type === 'folder') {
                                         setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
                                     } else {
-                                        setCurrentDoc(doc); 
-                                        setContent(doc.content || ''); 
-                                        setActiveTab('writing');
+                                        openDocument(doc);
                                     }
                                 }
                             }}
@@ -1608,9 +1684,7 @@ const App = () => {
                                           setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
                                           setSelection([]);
                                       } else {
-                                          setCurrentDoc(doc); 
-                                          setContent(doc.content || ''); 
-                                          setActiveTab('writing');
+                                          openDocument(doc);
                                       }
                                       return;
                                   }
@@ -1630,9 +1704,7 @@ const App = () => {
                                           setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
                                           setSelection([]);
                                       } else {
-                                          setCurrentDoc(doc); 
-                                          setContent(doc.content || ''); 
-                                          setActiveTab('writing');
+                                          openDocument(doc);
                                       }
                                   }
                               }}
@@ -1908,9 +1980,7 @@ const App = () => {
                                           setCurrentPath([{id: doc.id, title: doc.title}]); 
                                        }, 50);
                                    } else {
-                                       setCurrentDoc(doc);
-                                       setContent(doc.content || '');
-                                       setActiveTab('writing');
+                                       openDocument(doc);
                                    }
                                }}
                            >
