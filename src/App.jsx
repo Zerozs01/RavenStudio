@@ -697,16 +697,25 @@ const App = () => {
                       {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({getVisibleDocs().length})
                     </h3>
                     <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-xl border border-white/5">
-                       {/* View Toggles */}
+                       {/* View Toggles: Grid, Corkboard, Outliner */}
                       <button 
                         onClick={() => setHomeViewMode('grid')} 
                         className={`p-2 rounded-lg transition-colors ${homeViewMode === 'grid' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                        title="Grid View"
                       >
                         <LayoutGrid size={14}/>
                       </button>
                       <button 
+                        onClick={() => setHomeViewMode('corkboard')} 
+                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'corkboard' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                        title="Corkboard View"
+                      >
+                        <Layers size={14}/>
+                      </button>
+                      <button 
                         onClick={() => setHomeViewMode('list')} 
                         className={`p-2 rounded-lg transition-colors ${homeViewMode === 'list' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                        title="Outliner View"
                       >
                         <LayoutList size={14}/>
                       </button>
@@ -873,6 +882,98 @@ const App = () => {
                           })()}
                         </div>
                       )})}
+                    </div>
+                  ) : homeViewMode === 'corkboard' ? (
+                    /* --- CORKBOARD VIEW (Cards with Synopsis) --- */
+                    <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                      {getVisibleDocs().map(doc => {
+                        const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
+                        const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
+                        return (
+                          <div 
+                            key={doc.id}
+                            draggable
+                            onDragStart={(e) => {
+                                e.dataTransfer.setData("application/raven-doc", doc.id);
+                                e.dataTransfer.effectAllowed = "move";
+                            }}
+                            onClick={(e) => {
+                                if (settings.singleClickNav && !e.ctrlKey) {
+                                    if (doc.type === 'folder') {
+                                        setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                    } else {
+                                        setCurrentDoc(doc); 
+                                        setContent(doc.content || ''); 
+                                        setActiveTab('writing');
+                                    }
+                                } else if (e.ctrlKey) {
+                                    setSelection(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id]);
+                                } else {
+                                    setSelection([doc.id]);
+                                }
+                            }}
+                            onDoubleClick={() => {
+                                if (!settings.singleClickNav) {
+                                    if (doc.type === 'folder') {
+                                        setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                    } else {
+                                        setCurrentDoc(doc); 
+                                        setContent(doc.content || ''); 
+                                        setActiveTab('writing');
+                                    }
+                                }
+                            }}
+                            onContextMenu={(e) => {
+                                e.preventDefault();
+                                setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
+                            }}
+                            className={`bg-[#1a1a1a] border rounded-xl overflow-hidden cursor-pointer group transition-all hover:shadow-lg hover:shadow-indigo-900/10
+                              ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50' : 'border-white/5 hover:border-indigo-500/50'}
+                              ${isCut ? 'opacity-40 grayscale' : ''}
+                            `}
+                          >
+                            {/* Label Color Bar */}
+                            <div className={`h-1.5 w-full ${
+                              doc.label === 'red' ? 'bg-red-500' : 
+                              doc.label === 'yellow' ? 'bg-yellow-500' : 
+                              doc.label === 'green' ? 'bg-green-500' : 
+                              doc.label === 'blue' ? 'bg-blue-500' : 
+                              doc.label === 'purple' ? 'bg-purple-500' : 
+                              'bg-gray-700'
+                            }`}></div>
+                            
+                            {/* Card Content */}
+                            <div className="p-4">
+                              {/* Title */}
+                              <h4 className="text-sm font-bold text-white mb-2 group-hover:text-indigo-300 transition-colors line-clamp-1 flex items-center gap-2">
+                                <span className="text-lg">{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
+                                {doc.title}
+                              </h4>
+                              
+                              {/* Synopsis Preview */}
+                              <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-4 mb-3 min-h-[3.5em]">
+                                {doc.synopsis || doc.content?.replace(/<[^>]*>/g, '').substring(0, 150) || 'No content yet...'}
+                              </p>
+                              
+                              {/* Footer Meta */}
+                              <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                                <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
+                                  doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                  doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                  doc.status === 'revised_draft' ? 'bg-blue-900/30 text-blue-400' :
+                                  doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                  'bg-gray-800 text-gray-500'
+                                }`}>
+                                  {doc.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
+                                </span>
+                                <span className="text-[9px] text-gray-600 font-mono">
+                                  {wordCount} words
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : (
                     /* --- OUTLINER VIEW (Scrivener-style Table) --- */
@@ -1324,9 +1425,182 @@ const App = () => {
               </div>
             )}
 
-            {activeTab === 'writing' && (
+            {activeTab === 'writing' && currentDoc && (
               <div className="flex w-full h-full overflow-hidden">
-                  {/* Left: Main Content Area */}
+                  {/* Left: Scrivener-style Binder Sidebar (Project-specific) */}
+                  <div className="w-56 bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col h-full">
+                    {/* Binder Header - Project Title */}
+                    <div className="h-9 flex items-center px-3 border-b border-[#1a1a1a] bg-[#080808]">
+                      <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest truncate">{currentDoc.title}</span>
+                    </div>
+                    
+                    {/* Binder Tree - Scrivener Structure */}
+                    <div className="flex-1 overflow-y-auto custom-scrollbar py-2">
+                      
+                      {/* MANUSCRIPT Section */}
+                      <div className="px-2 mb-3">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-amber-500 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                          <FolderOpen size={14}/>
+                          <span>Manuscript</span>
+                        </div>
+                        
+                        {/* Chapter > Scenes */}
+                        <div className="ml-2 border-l border-[#1a1a1a]">
+                          {/* Get project's manuscript children */}
+                          {(currentDoc.manuscript || [{ id: 'chapter_default', title: 'Chapter 1', type: 'folder', scenes: [{ id: 'scene_default', title: 'Untitled' }] }]).map((chapter, chapterIdx) => (
+                            <div key={chapter.id || chapterIdx}>
+                              <div 
+                                className="flex items-center gap-2 px-2 py-1.5 mx-1 rounded cursor-pointer text-gray-400 hover:bg-white/5 hover:text-white transition-all"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    // Create new scene in this chapter
+                                    const newManuscript = [...(currentDoc.manuscript || [])];
+                                    if (newManuscript[chapterIdx]) {
+                                      newManuscript[chapterIdx].scenes = [...(newManuscript[chapterIdx].scenes || []), { id: 'scene_' + Date.now(), title: 'Untitled', content: '' }];
+                                      const updated = { ...currentDoc, manuscript: newManuscript };
+                                      setCurrentDoc(updated);
+                                      ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updated });
+                                    }
+                                  }
+                                }}
+                                tabIndex={0}
+                              >
+                                <span className="text-sm">📁</span>
+                                <span className="text-[11px] font-bold truncate flex-1">{chapter.title}</span>
+                                <span className="text-[8px] text-gray-600">{(chapter.scenes || []).length}</span>
+                              </div>
+                              
+                              {/* Scenes */}
+                              <div className="ml-4 border-l border-[#1a1a1a]/50">
+                                {(chapter.scenes || []).map((scene, sceneIdx) => (
+                                  <div 
+                                    key={scene.id || sceneIdx}
+                                    className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white transition-all"
+                                  >
+                                    <span className="text-xs">📄</span>
+                                    <span className="text-[10px] truncate">{scene.title}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      
+                      {/* CHARACTERS Section */}
+                      <div className="px-2 mb-3">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                          <Users size={14}/>
+                          <span>Characters</span>
+                        </div>
+                        <div className="ml-4 border-l border-[#1a1a1a]/50">
+                          {(currentDoc.characters || []).length === 0 ? (
+                            <div className="text-[9px] text-gray-700 px-2 py-1 italic">No characters yet</div>
+                          ) : (
+                            (currentDoc.characters || []).map((char, idx) => (
+                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
+                                <span className="text-xs">👤</span>
+                                <span className="text-[10px] truncate">{char.name}</span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                      
+                      {/* PLACES Section */}
+                      <div className="px-2 mb-3">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                          <MapPin size={14}/>
+                          <span>Places</span>
+                        </div>
+                        <div className="ml-4 border-l border-[#1a1a1a]/50">
+                          {(currentDoc.places || []).length === 0 ? (
+                            <div className="text-[9px] text-gray-700 px-2 py-1 italic">No places yet</div>
+                          ) : (
+                            (currentDoc.places || []).map((place, idx) => (
+                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
+                                <span className="text-xs">📍</span>
+                                <span className="text-[10px] truncate">{place.name}</span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                      
+                      {/* FRONT MATTER Section */}
+                      <div className="px-2 mb-3">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-purple-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                          <Layers size={14}/>
+                          <span>Front Matter</span>
+                        </div>
+                      </div>
+                      
+                      {/* NOTES Section */}
+                      <div className="px-2 mb-3">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-yellow-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                          <StickyNote size={14}/>
+                          <span>Notes</span>
+                        </div>
+                        <div className="ml-4 border-l border-[#1a1a1a]/50">
+                          {(currentDoc.notes || []).length === 0 ? (
+                            <div className="text-[9px] text-gray-700 px-2 py-1 italic">No notes yet</div>
+                          ) : (
+                            (currentDoc.notes || []).map((note, idx) => (
+                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
+                                <span className="text-xs">📝</span>
+                                <span className="text-[10px] truncate">{note.title}</span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                      
+                      {/* RESEARCH Section */}
+                      <div className="px-2 mb-3">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-cyan-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                          <FileSearch size={14}/>
+                          <span>Research</span>
+                        </div>
+                        <div className="ml-4 border-l border-[#1a1a1a]/50">
+                          {(currentDoc.research || []).length === 0 ? (
+                            <div className="text-[9px] text-gray-700 px-2 py-1 italic">No research yet</div>
+                          ) : (
+                            (currentDoc.research || []).map((res, idx) => (
+                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
+                                <span className="text-xs">🔗</span>
+                                <span className="text-[10px] truncate">{res.title}</span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                      
+                      {/* TRASH Section */}
+                      <div className="px-2 mb-3 border-t border-[#1a1a1a] pt-2 mt-2">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                          <Trash2 size={14}/>
+                          <span>Trash</span>
+                        </div>
+                      </div>
+                      
+                    </div>
+                    
+                    {/* Current Scene Info Footer */}
+                    <div className="border-t border-[#1a1a1a] px-3 py-2 bg-[#080808]">
+                      <div className="text-[9px] text-gray-600 flex items-center justify-between">
+                        <span>{content.split(/\s+/).filter(Boolean).length} words</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold ${
+                          currentDoc.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                          currentDoc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                          'bg-gray-800 text-gray-500'
+                        }`}>
+                          {currentDoc.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Center: Main Content Area */}
                   <div className="flex-1 flex flex-col h-full overflow-hidden relative">
                      
                      {/* Document View - TiptapEditor */}
@@ -1724,6 +1998,24 @@ const App = () => {
                       </div>
                    )}
                </div>
+            )}
+            
+            {/* Writer Tab - No Project Selected */}
+            {activeTab === 'writing' && !currentDoc && (
+              <div className="max-w-2xl mx-auto py-20 text-center animate-in fade-in">
+                <div className="mb-8">
+                  <Layers size={80} className="mx-auto text-gray-700 mb-6"/>
+                  <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-3">Select a Project</h2>
+                  <p className="text-gray-500 text-sm">Choose a document from the Home tab to start writing.</p>
+                  <p className="text-gray-600 text-xs mt-2">Each document is a separate project with its own manuscript, characters, places, and notes.</p>
+                </div>
+                <button 
+                  onClick={() => setActiveTab('home')}
+                  className="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-sm uppercase tracking-wider transition-all"
+                >
+                  <Home size={16} className="inline mr-2"/> Go to Home
+                </button>
+              </div>
             )}
 
             {activeTab === 'library' && (
