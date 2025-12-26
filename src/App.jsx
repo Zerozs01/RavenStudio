@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TiptapEditor from './components/TiptapEditor';
+import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -9,7 +10,7 @@ import {
   Code, List, Type as TypeIcon, Strikethrough, Highlighter, Hash, GripVertical, 
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
-  Target
+  Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -52,6 +53,9 @@ const App = () => {
   const [dbCharacters, setDbCharacters] = useState([]);
   const [dbLibrary, setDbLibrary] = useState([]);
   const [dbAtlas, setDbAtlas] = useState({ standing: [], sitting: [], laying_down: [] });
+  const [dbIdeas, setDbIdeas] = useState([]);
+  const [dbPlaces, setDbPlaces] = useState([]);
+  const [dbResearch, setDbResearch] = useState([]);
   const [dbDocuments, setDbDocuments] = useState([]);
   const [currentDoc, setCurrentDoc] = useState(null);
   
@@ -88,6 +92,9 @@ const App = () => {
     const chars = await ipcRenderer.invoke('vault:list', { category: 'characters' });
     const library = await ipcRenderer.invoke('vault:list', { category: 'archive' });
     const atlasItems = await ipcRenderer.invoke('vault:list', { category: 'atlas' });
+    const ideas = await ipcRenderer.invoke('vault:list', { category: 'ideas' });
+    const places = await ipcRenderer.invoke('vault:list', { category: 'places' });
+    const research = await ipcRenderer.invoke('vault:list', { category: 'research' });
     const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
     const tags = await ipcRenderer.invoke('vault:list', { category: 'tags' });
     
@@ -99,9 +106,68 @@ const App = () => {
 
     setDbCharacters(chars);
     setDbLibrary(library);
+    setDbIdeas(ideas || []);
+    setDbPlaces(places || []);
+    setDbResearch(research || []);
     setDbAtlas(processedAtlas);
     setDbDocuments(docs);
     setDbTags(tags || []);
+  };
+
+  // --- MAINTENANCE: Cleanup orphan tags ---
+  const runOrphanTagCleanup = async () => {
+    const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
+    const ideas = await ipcRenderer.invoke('vault:list', { category: 'ideas' });
+    let tags = await ipcRenderer.invoke('vault:list', { category: 'tags' });
+    
+    let cleanedCount = 0;
+
+    // STEP 1: Cleanup orphan sub-tags (tags whose parent no longer exists)
+    let hasOrphanSubTags = true;
+    while (hasOrphanSubTags) {
+      hasOrphanSubTags = false;
+      const validTagIds = (tags || []).map(t => t.id);
+      
+      for (const tag of (tags || [])) {
+        // If tag has a parentId but parent doesn't exist, it's an orphan sub-tag
+        if (tag.parentId && !validTagIds.includes(tag.parentId)) {
+          await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
+          tags = tags.filter(t => t.id !== tag.id);
+          cleanedCount++;
+          hasOrphanSubTags = true; // Check again in case there are nested orphans
+          break;
+        }
+      }
+    }
+
+    // STEP 2: Cleanup orphan tag references from documents
+    const validTagIds = (tags || []).map(t => t.id);
+    for (const doc of (docs || [])) {
+      if (doc.tags && doc.tags.length > 0) {
+        const filteredTags = doc.tags.filter(tagId => validTagIds.includes(tagId));
+        if (filteredTags.length !== doc.tags.length) {
+          const cleanedDoc = { ...doc, tags: filteredTags };
+          await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: cleanedDoc });
+          cleanedCount++;
+        }
+      }
+    }
+
+    // STEP 3: Cleanup orphan tag references from ideas
+    for (const idea of (ideas || [])) {
+      if (idea.tags && idea.tags.length > 0) {
+        const filteredTags = idea.tags.filter(tagId => validTagIds.includes(tagId));
+        if (filteredTags.length !== idea.tags.length) {
+          const cleanedIdea = { ...idea, tags: filteredTags };
+          await ipcRenderer.invoke('vault:save', { category: 'ideas', id: idea.id, data: cleanedIdea });
+          cleanedCount++;
+        }
+      }
+    }
+
+    // Reload vault to reflect changes
+    await loadVault();
+    alert(`Maintenance complete! Cleaned ${cleanedCount} items.`);
   };
 
   useEffect(() => {
@@ -366,40 +432,20 @@ const App = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar">
-           <div className="py-2">
-              <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setCurrentDoc(null); }} isOpen={isSidebarOpen} />
-              <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => setActiveTab('writing')} isOpen={isSidebarOpen} />
+            <div className="py-2">
+               <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setCurrentDoc(null); }} isOpen={isSidebarOpen} />
+               <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => setActiveTab('writing')} isOpen={isSidebarOpen} />
                <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => { setActiveTab('tags'); setTagPath([]); }} isOpen={isSidebarOpen} />
-              <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => setActiveTab('library')} isOpen={isSidebarOpen} />
-              <NavItem icon={<Users size={18}/>} label="Database" active={activeTab === 'characters'} onClick={() => setActiveTab('characters')} isOpen={isSidebarOpen} />
-              <NavItem icon={<Map size={18}/>} label="Roadmap" active={activeTab === 'roadmap'} onClick={() => setActiveTab('roadmap')} isOpen={isSidebarOpen} />
-              <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => setActiveTab('atlas_page')} isOpen={isSidebarOpen} />
-             
-              <div className="mt-4 border-t border-[#1a1a1a] pt-4">
-                  <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} isOpen={isSidebarOpen} />
-              </div>
-           </div>
-
-           {/* --- BINDER / FILE EXPLORER (Scrivener Style) --- */}
-           {isSidebarOpen && (activeTab === 'home' || currentDoc) && (
-             <div className="px-3 py-4 border-t border-[#1a1a1a]">
-               <div className="text-[8px] font-black text-gray-600 uppercase tracking-[0.25em] mb-3 px-2">Binder</div>
-               <BinderSection icon="💡" label="Ideas" count={0} isOpen={isSidebarOpen} />
-               <BinderSection icon="👤" label="Characters" count={dbCharacters.length} isOpen={isSidebarOpen}>
-                 {dbCharacters.slice(0, 5).map(c => (
-                   <button key={c.id} onClick={() => setModals({active: 'editChar', data: c})} className="w-full text-left px-6 py-1.5 text-[10px] text-gray-500 hover:text-white hover:bg-white/5 transition-colors truncate">{c.name}</button>
-                 ))}
-               </BinderSection>
-               <BinderSection icon="📍" label="Places" count={0} isOpen={isSidebarOpen} />
-               <BinderSection icon="📝" label="Notes" count={dbLibrary.length} isOpen={isSidebarOpen}>
-                 {dbLibrary.slice(0, 5).map(n => (
-                   <button key={n.id} className="w-full text-left px-6 py-1.5 text-[10px] text-gray-500 hover:text-white hover:bg-white/5 transition-colors truncate">{n.title}</button>
-                 ))}
-               </BinderSection>
-               <BinderSection icon="🔬" label="Research" count={0} isOpen={isSidebarOpen} />
-               <BinderSection icon="🗑️" label="Trash" count={0} isOpen={isSidebarOpen} />
-             </div>
-           )}
+               <NavItem icon={<Lightbulb size={18}/>} label="Ideas" active={activeTab === 'ideas'} onClick={() => setActiveTab('ideas')} isOpen={isSidebarOpen} />
+               <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => setActiveTab('research')} isOpen={isSidebarOpen} />
+               <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => setActiveTab('places')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => setActiveTab('characters')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => setActiveTab('atlas_page')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => setActiveTab('library')} isOpen={isSidebarOpen} />
+               <div className="mt-4 border-t border-[#1a1a1a] pt-4">
+                   <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} isOpen={isSidebarOpen} />
+               </div>
+            </div>
         </div>
 
         <div className="p-4 border-t border-[#1a1a1a] bg-[#080808]">
@@ -1309,7 +1355,7 @@ const App = () => {
             {activeTab === 'characters' && (
                <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
                   <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6">
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Database Profiles</h3>
+                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Character Profiles</h3>
                     <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40"><UserPlus size={14} className="inline mr-2"/> NEW TARGET</button>
                   </div>
                   <div className="grid grid-cols-2 gap-10">
@@ -1331,27 +1377,205 @@ const App = () => {
                </div>
             )}
 
-            {activeTab === 'roadmap' && (
-               <div className="max-w-3xl mx-auto py-10 space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6 mb-12">
-                     <h3 className="text-3xl font-black italic uppercase tracking-widest text-white tracking-tighter">STORY ROADMAP</h3>
-                     <button onClick={() => setModals({active: 'timelineConfig', data: null})} className="text-[10px] bg-[#111] px-6 py-2.5 rounded-xl border border-[#222] hover:text-white uppercase font-black flex items-center gap-2 shadow-xl"><GitGraph size={14}/> Config System</button>
+            {activeTab === 'ideas' && (
+               <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
+                  <div className="flex justify-between items-center border-l-4 border-yellow-500 pl-6">
+                    <div>
+                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Idea Board</h3>
+                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Brainstorming & Concept Fragments</p>
+                    </div>
+                    <button onClick={() => setModals({active: 'addIdea', data: null})} className="bg-yellow-600 hover:bg-yellow-500 px-5 py-2.5 rounded-xl text-black font-black text-[10px] shadow-[0_0_20px_rgba(234,179,8,0.2)]"><Plus size={16} className="inline mr-2"/> NEW SPARK</button>
                   </div>
-                  <div className="space-y-12 relative pb-40">
-                     <div className="absolute left-[31px] top-0 bottom-0 w-[2px] bg-gradient-to-b from-indigo-600 to-transparent opacity-30"></div>
-                     {[
-                        { title: "The Breaking Point", status: "Done" },
-                        { title: "Desk Servant Ritual", status: "In Progress" },
-                        { title: "Total Submission", status: "Planned" }
-                     ].map((step, i) => (
-                        <div key={i} className="flex items-start gap-10 group relative z-10">
-                           <div className={`w-16 h-16 rounded-full flex items-center justify-center text-3xl font-black transition-all shadow-2xl border-2 bg-[#0d0d0d] border-[#1a1a1a] text-gray-800 group-hover:border-indigo-500 group-hover:text-white`}>{i + 1}</div>
-                           <div className="flex-1 p-10 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3rem] group-hover:bg-black group-hover:border-indigo-900/50 transition-all cursor-pointer shadow-2xl relative overflow-hidden">
-                              <h4 className="font-black text-white text-2xl italic tracking-tight uppercase mb-2">{step.title}</h4>
-                              <span className={`text-[10px] font-black uppercase px-3 py-1 rounded-full border ${step.status === 'Done' ? 'bg-green-900/30 text-green-500 border-green-800' : 'bg-indigo-950/30 text-indigo-400 border-indigo-800'}`}>{step.status}</span>
+                  
+                  {/* Corkboard Grid Style */}
+                  <div className="grid grid-cols-3 gap-6">
+                     {dbIdeas.map(item => (
+                        <div key={item.id} className="bg-[#1a1810] border-t-4 border-yellow-600 p-6 shadow-xl relative group hover:-translate-y-1 transition-transform duration-300">
+                           <div className="absolute top-0 right-0 p-4 opacity-5"><Lightbulb size={60} /></div>
+                           <button onClick={() => setModals({active: 'editIdea', data: item})} className="absolute top-2 right-2 p-1.5 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity"><Edit3 size={14}/></button>
+                           
+                           <h4 className="font-bold text-gray-200 mb-4 text-lg pr-6 leading-tight">{item.title}</h4>
+                           <p className="text-xs text-gray-400 font-serif leading-relaxed line-clamp-4 mb-4 min-h-[4em]">{item.desc}</p>
+                           
+                           <div className="border-t border-white/5 pt-3 flex flex-wrap gap-2">
+                                                           {item.tags && item.tags.map(tagId => {
+                                const tag = dbTags.find(t => t.id === tagId);
+                                return tag ? (
+                                  <span key={tagId} className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded" style={{ color: tag.color || '#ca8a04', backgroundColor: (tag.color || '#ca8a04') + '15' }}>
+                                    #{tag.title}
+                                  </span>
+                                ) : null;
+                              })}
                            </div>
                         </div>
                      ))}
+                     {dbIdeas.length === 0 && (
+                        <div className="col-span-3 border-2 border-dashed border-[#222] rounded-2xl p-12 text-center text-gray-600">
+                           <Lightbulb size={48} className="mx-auto mb-4 opacity-20"/>
+                           <p className="text-sm font-bold uppercase tracking-widest">No signals detected</p>
+                        </div>
+                     )}
+                  </div>
+               </div>
+            )}
+
+            {activeTab === 'places' && (
+               <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
+                  <div className="flex justify-between items-center border-l-4 border-emerald-600 pl-6">
+                     <div>
+                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">World Setting</h3>
+                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Locations & Atmosphere</p>
+                    </div>
+                    <button onClick={() => setModals({active: 'addPlace', data: null})} className="bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(5,150,105,0.3)]"><Plus size={14} className="inline mr-2"/> NEW LOCATION</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-10">
+                     {dbPlaces.map(place => (
+                        <div key={place.id} className="group relative h-72 rounded-[2rem] overflow-hidden bg-[#0a0a0a] border border-[#1a1a1a] shadow-2xl">
+                           {/* Background Image */}
+                           <div className="absolute inset-0 bg-cover bg-center opacity-50 group-hover:opacity-30 transition-all duration-700 group-hover:scale-110" style={{backgroundImage: place.cover ? `url(${place.cover})` : 'none'}}>
+                              {!place.cover && <div className="w-full h-full bg-gradient-to-br from-emerald-900/10 to-black"></div>}
+                           </div>
+                           
+                           {/* Gradient Overlay */}
+                           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent"></div>
+                           
+                           {/* Content */}
+                           <div className="absolute inset-0 p-8 flex flex-col justify-end">
+                              <div className="mb-auto flex justify-between items-start">
+                                 <span className="bg-black/50 backdrop-blur px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest text-emerald-500 border border-emerald-900/30">{place.type || 'Unknown Type'}</span>
+                                 <button onClick={() => setModals({active: 'editPlace', data: place})} className="p-2 rounded-full bg-black/50 backdrop-blur text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-emerald-600"><Edit3 size={14}/></button>
+                              </div>
+                              
+                              <h3 className="text-3xl font-black italic text-white mb-2 uppercase tracking-tighter">{place.name}</h3>
+                              <div className="h-0 group-hover:h-auto overflow-hidden transition-all duration-500">
+                                 <p className="text-xs text-gray-400 leading-relaxed font-serif italic border-l-2 border-emerald-600 pl-4 opacity-0 group-hover:opacity-100 transition-opacity delay-100">{place.desc}</p>
+                              </div>
+                           </div>
+                        </div>
+                     ))}
+                  </div>
+               </div>
+            )}
+
+            {activeTab === 'research' && (
+               <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
+                  <div className="flex justify-between items-center border-l-4 border-blue-500 pl-6">
+                    <div>
+                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Research Dossier</h3>
+                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">References & Materials</p>
+                    </div>
+                    <button onClick={() => setModals({active: 'addResearch', data: null})} className="bg-blue-600 hover:bg-blue-500 px-5 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(37,99,235,0.3)]"><Plus size={16} className="inline mr-2"/> ADD SOURCE</button>
+                  </div>
+                  
+                  <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] overflow-hidden">
+                     <table className="w-full text-left">
+                        <thead className="bg-[#111] text-[9px] font-black uppercase tracking-widest text-gray-500">
+                           <tr>
+                              <th className="p-6 w-16">Type</th>
+                              <th className="p-6">Title / Topic</th>
+                              <th className="p-6">Source / Origin</th>
+                              <th className="p-6 w-24 text-right">Actions</th>
+                           </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#1a1a1a]">
+                           {dbResearch.map(item => (
+                              <tr key={item.id} className="group hover:bg-white/5 transition-colors cursor-default">
+                                 <td className="p-6 py-4">
+                                    {item.type === 'Video' && <div className="w-8 h-8 rounded-lg bg-red-900/20 text-red-500 flex items-center justify-center"><Volume2 size={14}/></div>} 
+                                    {item.type === 'Image' && <div className="w-8 h-8 rounded-lg bg-purple-900/20 text-purple-500 flex items-center justify-center"><Eye size={14}/></div>}
+                                    {item.type === 'Article' && <div className="w-8 h-8 rounded-lg bg-blue-900/20 text-blue-500 flex items-center justify-center"><FileText size={14}/></div>}
+                                    {(!item.type || item.type === 'Other') && <div className="w-8 h-8 rounded-lg bg-gray-800 text-gray-400 flex items-center justify-center"><Link2 size={14}/></div>}
+                                 </td>
+                                 <td className="p-6 py-4">
+                                    <div className="font-bold text-gray-200 text-sm">{item.title}</div>
+                                 </td>
+                                 <td className="p-6 py-4">
+                                    {item.link ? (
+                                       <a href={item.link} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-blue-400 hover:text-blue-300 flex items-center gap-1"><ExternalLink size={10}/> {new URL(item.link).hostname}</a>
+                                    ) : (
+                                       <span className="text-[10px] font-mono text-gray-600">Local Reference</span>
+                                    )}
+                                 </td>
+                                 <td className="p-6 py-4 text-right">
+                                    <button onClick={() => setModals({active: 'editResearch', data: item})} className="p-2 text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all"><Edit3 size={14}/></button>
+                                 </td>
+                              </tr>
+                           ))}
+                           {dbResearch.length === 0 && (
+                              <tr>
+                                 <td colSpan="4" className="p-10 text-center text-gray-600 italic text-xs">No research materials collected yet.</td>
+                              </tr>
+                           )}
+                        </tbody>
+                     </table>
+                  </div>
+               </div>
+            )}
+
+            {activeTab === 'settings' && (
+               <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in pb-40 p-12">
+                  <div className="border-l-4 border-gray-600 pl-6">
+                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Settings</h3>
+                    <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">System Configuration & Maintenance</p>
+                  </div>
+
+                  {/* Maintenance Section */}
+                  <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] p-8 space-y-6">
+                     <div className="flex items-center gap-4 border-b border-white/5 pb-6">
+                        <div className="p-4 bg-red-900/20 rounded-xl">
+                           <Trash2 size={24} className="text-red-500" />
+                        </div>
+                        <div>
+                           <h4 className="text-xl font-black text-white">Maintenance</h4>
+                           <p className="text-xs text-gray-500">Cleanup invalid data and orphan references</p>
+                        </div>
+                     </div>
+
+                     <div className="space-y-4">
+                        <div className="flex items-center justify-between p-6 bg-[#111] rounded-xl border border-white/5">
+                           <div>
+                              <h5 className="text-sm font-black text-white">Cleanup Orphan Tags</h5>
+                              <p className="text-[10px] text-gray-500 mt-1">Remove tag references from documents/ideas where the tag no longer exists</p>
+                           </div>
+                           <button 
+                              onClick={runOrphanTagCleanup}
+                              className="px-6 py-3 bg-red-900/30 hover:bg-red-600 text-red-400 hover:text-white font-black text-xs rounded-xl border border-red-800/30 hover:border-red-500 transition-all uppercase tracking-wider"
+                           >
+                              Run Cleanup
+                           </button>
+                        </div>
+                     </div>
+                  </div>
+
+                  {/* App Info */}
+                  <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] p-8 space-y-6">
+                     <div className="flex items-center gap-4 border-b border-white/5 pb-6">
+                        <div className="p-4 bg-indigo-900/20 rounded-xl">
+                           <Info size={24} className="text-indigo-500" />
+                        </div>
+                        <div>
+                           <h4 className="text-xl font-black text-white">About Raven Studio</h4>
+                           <p className="text-xs text-gray-500">Version & System Information</p>
+                        </div>
+                     </div>
+                     <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
+                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Version</span>
+                           <span className="font-black text-white">9.0.0</span>
+                        </div>
+                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
+                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Encryption</span>
+                           <span className="font-black text-green-500">AES-256</span>
+                        </div>
+                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
+                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Documents</span>
+                           <span className="font-black text-white">{dbDocuments.length}</span>
+                        </div>
+                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
+                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Tags</span>
+                           <span className="font-black text-white">{dbTags.length}</span>
+                        </div>
+                     </div>
                   </div>
                </div>
             )}
@@ -1398,23 +1622,103 @@ const App = () => {
                 </form>
               )}
 
-              {/* addDoc */}
-              {modals.active === 'addDoc' && (
-                <form onSubmit={(e) => {
-                    e.preventDefault();
-                    const fd = new FormData(e.target);
-                    const data = {
-                        title: fd.get('title'),
-                        desc: fd.get('desc'),
-                        tags: ['General'] // Default tag for now
-                    };
-                    saveToVault('archive', data);
-                }} className="space-y-10 animate-in slide-in-from-bottom-4">
-                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Knowledge Document Title</label><input name="title" type="text" placeholder="Artifact Name" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" required /></div>
-                  <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Abstract Content</label><textarea name="desc" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-60 resize-none shadow-inner text-lg italic" /></div>
-                  <button type="submit" className="w-full bg-purple-600 text-white font-black py-7 rounded-[2.5rem] shadow-2xl shadow-purple-900/40 uppercase tracking-widest text-xl">Archive Document</button>
-                </form>
-              )}
+               {/* addIdea / editIdea */}
+               {(modals.active === 'addIdea' || modals.active === 'editIdea') && (
+                 <IdeaFormModal
+                   idea={modals.data}
+                   allTags={dbTags}
+                   onClose={closeModals}
+                   onCreateTag={async (tagData) => {
+                     // Create new tag and add to database
+                     const newTag = {
+                       id: 'tag_' + Date.now(),
+                       ...tagData,
+                       createdAt: new Date().toISOString(),
+                     };
+                     await saveToVault('tags', newTag);
+                     setDbTags([...dbTags, newTag]);
+                     return newTag;
+                   }}
+                   onSubmit={async (data) => {
+                     await saveToVault('ideas', data);
+                     loadVault();
+                     closeModals();
+                   }}
+                 />
+               )}
+
+               {/* addPlace / editPlace */}
+               {(modals.active === 'addPlace' || modals.active === 'editPlace') && (
+                 <form onSubmit={async (e) => {
+                     e.preventDefault();
+                     const fd = new FormData(e.target);
+                     const data = {
+                         id: modals.data?.id || 'place_' + Date.now(),
+                         name: fd.get('name'),
+                         type: fd.get('type'),
+                         cover: fd.get('cover'),
+                         desc: fd.get('desc'),
+                         createdAt: new Date().toISOString()
+                     };
+                     await saveToVault('places', data);
+                     loadVault();
+                     closeModals();
+                 }} className="space-y-8 animate-in slide-in-from-bottom-4">
+                   <div className="grid grid-cols-2 gap-6">
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Location Name</label><input name="name" defaultValue={modals.data?.name} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-lg font-black" required /></div>
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Location Type</label><input name="type" placeholder="e.g. City, Room, Park" defaultValue={modals.data?.type} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-lg font-black" /></div>
+                   </div>
+                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Cover Image URL</label><input name="cover" defaultValue={modals.data?.cover} placeholder="https://..." className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-sm font-mono" /></div>
+                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Description / Lore</label><textarea name="desc" defaultValue={modals.data?.desc} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 h-40 resize-none shadow-inner text-sm" /></div>
+                   <button type="submit" className="w-full bg-emerald-600 text-white font-black py-5 rounded-[2.5rem] shadow-2xl uppercase tracking-widest text-lg">Save Location</button>
+                 </form>
+               )}
+
+               {/* addResearch / editResearch */}
+               {(modals.active === 'addResearch' || modals.active === 'editResearch') && (
+                 <form onSubmit={async (e) => {
+                     e.preventDefault();
+                     const fd = new FormData(e.target);
+                     const data = {
+                         id: modals.data?.id || 'res_' + Date.now(),
+                         title: fd.get('title'),
+                         link: fd.get('link'),
+                         type: fd.get('type'),
+                         createdAt: new Date().toISOString()
+                     };
+                     await saveToVault('research', data);
+                     loadVault();
+                     closeModals();
+                 }} className="space-y-8 animate-in slide-in-from-bottom-4">
+                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Title / Topic</label><input name="title" defaultValue={modals.data?.title} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-blue-600 shadow-inner text-lg font-black" required /></div>
+                   <div className="grid grid-cols-2 gap-6">
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Link / Source URL</label><input name="link" defaultValue={modals.data?.link} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-blue-600 shadow-inner text-sm font-mono" /></div>
+                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Type</label><select name="type" defaultValue={modals.data?.type || 'Article'} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-blue-600 shadow-inner text-sm font-bold"><option>Article</option><option>Video</option><option>Image</option><option>Other</option></select></div>
+                   </div>
+                   <button type="submit" className="w-full bg-blue-600 text-white font-black py-5 rounded-[2.5rem] shadow-2xl uppercase tracking-widest text-lg">Save Source</button>
+                 </form>
+               )}
+
+               {/* addDoc */}
+               {modals.active === 'addDoc' && (
+                 <form onSubmit={(e) => {
+                     e.preventDefault();
+                     const fd = new FormData(e.target);
+                     const data = {
+                         id: 'doc_' + Date.now(),
+                         title: fd.get('title'),
+                         desc: fd.get('desc'),
+                         tags: ['General'] // Default tag for now
+                     };
+                     saveToVault('archive', data);
+                     loadVault();
+                     closeModals();
+                 }} className="space-y-10 animate-in slide-in-from-bottom-4">
+                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Knowledge Document Title</label><input name="title" type="text" placeholder="Artifact Name" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" required /></div>
+                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Abstract Content</label><textarea name="desc" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-60 resize-none shadow-inner text-lg italic" /></div>
+                   <button type="submit" className="w-full bg-purple-600 text-white font-black py-7 rounded-[2.5rem] shadow-2xl shadow-purple-900/40 uppercase tracking-widest text-xl">Archive Document</button>
+                 </form>
+               )}
 
               {/* editPose / addPose */}
               {(modals.active === 'editPose' || modals.active === 'addPose') && (
@@ -1619,7 +1923,26 @@ const App = () => {
                 </div>
               )}
 
-              {/* export */}
+                            {/* renameTag */}
+               {modals.active === 'renameTag' && modals.data && (
+                 <RenameTagModal 
+                   tag={modals.data}
+                   onClose={closeModals}
+                   onSubmit={async (updatedTag) => {
+                     const newTags = [...dbTags];
+                     const idx = newTags.findIndex(t => t.id === updatedTag.id);
+                     if (idx !== -1) {
+                       newTags[idx] = { ...newTags[idx], title: updatedTag.title, updatedAt: new Date().toISOString() };
+                       await saveToVault('tags', newTags[idx]);
+                       setDbTags(newTags);
+                       loadVault();
+                     }
+                     closeModals();
+                   }}
+                 />
+               )}
+
+               {/* export */}
               {modals.active === 'export' && (
                 <div className="space-y-12 animate-in zoom-in-95 py-10">
                    <div className="grid grid-cols-2 gap-10">
@@ -1688,7 +2011,8 @@ const App = () => {
               <span className="text-xs font-black text-white truncate">{contextMenu.target?.title}</span>
             </div>
             
-            {/* Change Icon */}
+                        {/* Change Icon - NOT for tags */}
+            {!contextMenu.target?._type && (
             <div className="p-2">
               <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Change Icon</label>
               <div className="grid grid-cols-6 gap-1 p-2">
@@ -1713,6 +2037,34 @@ const App = () => {
                 ))}
               </div>
             </div>
+            )}
+
+            {/* Tag Color - ONLY for tags */}
+            {contextMenu.target?._type === 'tag' && (
+              <div className="p-2">
+                <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Tag Color</label>
+                <div className="flex flex-wrap gap-1 p-2">
+                  {['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#06b6d4', '#84cc16', '#f97316'].map((color, i) => (
+                    <button 
+                      key={i}
+                      onClick={async () => {
+                        const newTags = [...dbTags];
+                        const idx = newTags.findIndex(t => t.id === contextMenu.target?.id);
+                        if (idx !== -1) {
+                          newTags[idx] = { ...newTags[idx], color: color, updatedAt: new Date().toISOString() };
+                          await saveToVault('tags', newTags[idx]);
+                          setDbTags(newTags);
+                          loadVault();
+                        }
+                        setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                      }}
+                      className={`w-5 h-5 rounded-full border-2 hover:scale-125 transition-transform ${contextMenu.target?.color === color ? 'ring-2 ring-white ring-offset-2 ring-offset-black' : 'border-white/20'}`}
+                      style={{ backgroundColor: color }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Change Color (Folder Only) */}
             {contextMenu.target?.type === 'folder' && (
@@ -1824,7 +2176,20 @@ const App = () => {
                 >
                   <FileText size={12}/> Rename
                 </button>
-              )}
+               )}
+               
+               {/* Rename Tag */}
+               {contextMenu.target?._type === 'tag' && (
+                 <button 
+                   onClick={() => {
+                     setModals({ active: 'renameTag', data: contextMenu.target });
+                     setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                   }}
+                   className="w-full px-4 py-2.5 text-left text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
+                 >
+                   <Edit3 size={12}/> Rename Tag
+                 </button>
+               )}
               
               {/* Delete */}
               <button 
@@ -1832,9 +2197,29 @@ const App = () => {
                   const isTag = contextMenu.target?._type === 'tag';
                   if (confirm(`Delete "${contextMenu.target?.title}"?`)) {
                     if (isTag) {
-                      // Delete tag
-                      await ipcRenderer.invoke('vault:delete', { category: 'tags', id: contextMenu.target.id });
-                      setDbTags(dbTags.filter(t => t.id !== contextMenu.target.id));
+                      const deletedTagId = contextMenu.target.id;
+                      
+                      // Delete the tag itself
+                      await ipcRenderer.invoke('vault:delete', { category: 'tags', id: deletedTagId });
+                      
+                      // Also remove this tag from all documents that have it
+                      const docsWithTag = dbDocuments.filter(d => (d.tags || []).includes(deletedTagId));
+                      for (const doc of docsWithTag) {
+                        const updatedDoc = {
+                          ...doc,
+                          tags: (doc.tags || []).filter(t => t !== deletedTagId),
+                          updatedAt: new Date().toISOString()
+                        };
+                        await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: updatedDoc });
+                      }
+                      
+                      // Also delete child tags recursively
+                      const childTags = dbTags.filter(t => t.parentId === deletedTagId);
+                      for (const child of childTags) {
+                        await ipcRenderer.invoke('vault:delete', { category: 'tags', id: child.id });
+                      }
+                      
+                      setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
                     } else {
                       // Move doc to trash
                       const newDocs = [...dbDocuments];

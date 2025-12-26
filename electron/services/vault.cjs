@@ -22,6 +22,9 @@ class VaultService {
       "exports",
       "documents",
       "tags",
+      "ideas",
+      "places",
+      "research",
     ];
 
     if (!fs.existsSync(this.vaultPath)) {
@@ -82,38 +85,6 @@ class VaultService {
         icon: "🎒",
         desc: "อุ้มแตงยกร่างลอย กระแทกเน้นจุดตาย",
       },
-      {
-        id: "mock_pose_3",
-        category: "sitting",
-        name: "The Lotus",
-        target: "Full",
-        icon: "🌸",
-        desc: "นั่งขัดสมาธิโอบกอดหลอมรวมร่าง",
-      },
-      {
-        id: "mock_pose_4",
-        category: "sitting",
-        name: "Chair Bound",
-        target: "Angle",
-        icon: "🪑",
-        desc: "นั่งเก้าอี้แหกขาให้กระจก",
-      },
-      {
-        id: "mock_pose_5",
-        category: "laying_down",
-        name: "Butter Churner",
-        target: "Cervix",
-        icon: "🧘",
-        desc: "พับขาแนบหู ตำเนยจากมุมสูง",
-      },
-      {
-        id: "mock_pose_6",
-        category: "laying_down",
-        name: "Missionary Plus",
-        target: "G-Spot",
-        icon: "🛏️",
-        desc: "นอนหงายฉีกขาออกกว้างติดพื้น",
-      },
     ];
 
     const LIB = [
@@ -123,17 +94,43 @@ class VaultService {
         tags: ["Theory"],
         desc: "ความขัดแย้งระหว่างศีลธรรมและปฏิกิริยาตอบสนองของร่างกาย",
       },
+    ];
+
+    const IDEAS = [
       {
-        id: "mock_lib_2",
-        title: "Atmospheric Pressure",
-        tags: ["Vibe"],
-        desc: "การใช้พื้นที่ปิดเพื่อกดดันอารมณ์ของตัวละคร",
+        id: "mock_idea_1",
+        title: "The Office Encounter",
+        desc: "Scene concept: Late night at the office, rain hitting the windows. The silence is broken only by the printer rhythmically printing reports, masking the sound of...",
+        tags: ["Atmosphere", "Intro"],
+      },
+    ];
+
+    const PLACES = [
+      {
+        id: "mock_place_1",
+        name: "The Executive Suite",
+        type: "Office",
+        desc: "Modern minimalist design, floor-to-ceiling windows overlooking the city rain. Leather furniture, cold temperature, scent of expensive cologne and coffee.",
+        cover:
+          "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200q=80",
+      },
+    ];
+
+    const RESEARCH = [
+      {
+        id: "mock_res_1",
+        title: "Office Power Dynamics Study",
+        link: "https://example.com/power-dynamics",
+        type: "Article",
       },
     ];
 
     CHARACTERS.forEach((d) => this.saveData("characters", d.id, d));
     ATLAS.forEach((d) => this.saveData("atlas", d.id, d));
     LIB.forEach((d) => this.saveData("archive", d.id, d));
+    IDEAS.forEach((d) => this.saveData("ideas", d.id, d));
+    PLACES.forEach((d) => this.saveData("places", d.id, d));
+    RESEARCH.forEach((d) => this.saveData("research", d.id, d));
   }
 
   // Generic Save
