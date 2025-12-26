@@ -31,6 +31,7 @@ class VaultService {
       "ideas",
       "places",
       "research",
+      "versions", // Phase 3: Local Version History
     ];
 
     if (!fs.existsSync(this.vaultPath)) {
@@ -311,6 +312,145 @@ class VaultService {
       return false;
     } catch (error) {
       return false;
+    }
+  }
+
+  // === PHASE 3: VERSION HISTORY (Time Machine) ===
+
+  /**
+   * Create a snapshot of a document
+   * @param {string} docId - Document ID
+   * @param {object} data - Full document data to snapshot
+   * @returns {object} - { success, snapshotId }
+   */
+  createSnapshot(docId, data) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (!fs.existsSync(versionsDir)) {
+        fs.mkdirSync(versionsDir, { recursive: true });
+      }
+
+      // Create timestamp-based filename
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const snapshotId = `${timestamp}`;
+      const filePath = path.join(versionsDir, `${snapshotId}.snapshot`);
+
+      // Encrypt and save
+      const encrypted = security.encrypt(data);
+      fs.writeFileSync(filePath, JSON.stringify(encrypted));
+
+      // Prune old versions (keep last 20)
+      this.pruneOldVersions(docId, 20);
+
+      console.log(`📸 Snapshot created: ${docId}/${snapshotId}`);
+      return { success: true, snapshotId };
+    } catch (error) {
+      console.error("Snapshot creation error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * List all versions of a document
+   * @param {string} docId - Document ID
+   * @returns {array} - Array of { snapshotId, timestamp }
+   */
+  listVersions(docId) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (!fs.existsSync(versionsDir)) return [];
+
+      const files = fs
+        .readdirSync(versionsDir)
+        .filter((f) => f.endsWith(".snapshot"))
+        .map((f) => {
+          const snapshotId = f.replace(".snapshot", "");
+          const stat = fs.statSync(path.join(versionsDir, f));
+          return {
+            snapshotId,
+            timestamp: stat.mtime.toISOString(),
+            size: stat.size,
+          };
+        })
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)); // Newest first
+
+      return files;
+    } catch (error) {
+      console.error("List versions error:", error);
+      return [];
+    }
+  }
+
+  /**
+   * Get a specific version
+   * @param {string} docId - Document ID
+   * @param {string} snapshotId - Snapshot ID (timestamp)
+   * @returns {object|null} - Decrypted document data
+   */
+  getVersion(docId, snapshotId) {
+    try {
+      const filePath = path.join(
+        this.vaultPath,
+        "versions",
+        docId,
+        `${snapshotId}.snapshot`
+      );
+      if (!fs.existsSync(filePath)) return null;
+
+      const fileContent = fs.readFileSync(filePath, "utf-8");
+      const encrypted = JSON.parse(fileContent);
+      return security.decrypt(encrypted);
+    } catch (error) {
+      console.error("Get version error:", error);
+      return null;
+    }
+  }
+
+  /**
+   * Prune old versions, keeping only the most recent N
+   * @param {string} docId - Document ID
+   * @param {number} keepCount - Number of versions to keep
+   */
+  pruneOldVersions(docId, keepCount = 20) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (!fs.existsSync(versionsDir)) return;
+
+      const files = fs
+        .readdirSync(versionsDir)
+        .filter((f) => f.endsWith(".snapshot"))
+        .map((f) => ({
+          name: f,
+          time: fs.statSync(path.join(versionsDir, f)).mtime.getTime(),
+        }))
+        .sort((a, b) => b.time - a.time); // Newest first
+
+      // Delete files beyond the keep count
+      if (files.length > keepCount) {
+        const toDelete = files.slice(keepCount);
+        toDelete.forEach((f) => {
+          fs.unlinkSync(path.join(versionsDir, f.name));
+        });
+        console.log(`🗑️ Pruned ${toDelete.length} old versions for ${docId}`);
+      }
+    } catch (error) {
+      console.error("Prune versions error:", error);
+    }
+  }
+
+  /**
+   * Delete all versions of a document
+   * @param {string} docId - Document ID
+   */
+  deleteAllVersions(docId) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (fs.existsSync(versionsDir)) {
+        fs.rmSync(versionsDir, { recursive: true });
+        console.log(`🗑️ Deleted all versions for ${docId}`);
+      }
+    } catch (error) {
+      console.error("Delete versions error:", error);
     }
   }
 }

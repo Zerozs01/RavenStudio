@@ -48,6 +48,24 @@ ipcMain.handle("toggle-content-protection", async (_, enabled) => {
   }
   return false;
 });
+
+// === PHASE 3: VERSION HISTORY ===
+ipcMain.handle("vault:createSnapshot", async (_, { docId, data }) => {
+  return vault.createSnapshot(docId, data);
+});
+
+ipcMain.handle("vault:listVersions", async (_, { docId }) => {
+  return vault.listVersions(docId);
+});
+
+ipcMain.handle("vault:getVersion", async (_, { docId, snapshotId }) => {
+  return vault.getVersion(docId, snapshotId);
+});
+
+ipcMain.handle("vault:deleteAllVersions", async (_, { docId }) => {
+  vault.deleteAllVersions(docId);
+  return true;
+});
 // --------------------
 
 function createWindow() {

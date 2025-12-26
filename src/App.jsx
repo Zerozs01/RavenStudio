@@ -107,6 +107,8 @@ const App = () => {
   const isDeletingRef = useRef(false);
   const autoSaveTimerRef = useRef(null); // For debounced auto-save
   const lastSavedContentRef = useRef(""); // Track last saved content to avoid duplicate saves
+  const lastSnapshotTimeRef = useRef(0); // Phase 3: Track last snapshot time (ms)
+  const SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes between snapshots
   const [isBinderOpen, setIsBinderOpen] = useState(true);
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
 
@@ -155,6 +157,17 @@ const App = () => {
             id: currentDoc.id, 
             data: updatedDoc 
           });
+          
+          // === PHASE 3: Create snapshot every 10 minutes ===
+          const now = Date.now();
+          if (now - lastSnapshotTimeRef.current > SNAPSHOT_INTERVAL) {
+            await ipcRenderer.invoke('vault:createSnapshot', {
+              docId: currentDoc.id,
+              data: updatedDoc
+            });
+            lastSnapshotTimeRef.current = now;
+            console.log('📸 Snapshot created at', new Date().toLocaleTimeString());
+          }
           
           // Update refs and state
           lastSavedContentRef.current = content;
