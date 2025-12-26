@@ -1,5 +1,18 @@
-# Logs
-logs
+# ===========================================
+# NODE & PACKAGE MANAGERS
+# ===========================================
+node_modules/
+.npm
+.pnpm-store/
+.yarn/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# ===========================================
+# LOGS
+# ===========================================
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,12 +20,29 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Node
-node_modules
-.npm
-.node_repl_history
+# ===========================================
+# BUILD OUTPUT
+# ===========================================
+dist/
+dist-electron/
+build/
+release/
+out/
+.vite/
 
-# OS
+# ===========================================
+# ELECTRON SPECIFIC
+# ===========================================
+*.exe
+*.dmg
+*.AppImage
+*.snap
+*.deb
+*.rpm
+
+# ===========================================
+# OS FILES
+# ===========================================
 .DS_Store
 .DS_Store?
 ._*
@@ -20,26 +50,48 @@ node_modules
 .Trashes
 ehthumbs.db
 Thumbs.db
+desktop.ini
 
-# Build
-dist
-dist-electron
-release
-build
-
-# Env
+# ===========================================
+# ENVIRONMENT & SECRETS
+# ===========================================
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
-# Editor
+# ===========================================
+# EDITOR & IDE
+# ===========================================
 .vscode/*
 !.vscode/extensions.json
-.idea
+!.vscode/settings.json
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.swp
+*.swo
+*~
+
+# ===========================================
+# USER DATA (Private Vault)
+# ===========================================
+vault/
+*.vault
+userdata/
+
+# ===========================================
+# TEMP & CACHE
+# ===========================================
+*.tmp
+*.temp
+.cache/
+.parcel-cache/
+
+# ===========================================
+# TESTING
+# ===========================================
+coverage/
+.nyc_output/
