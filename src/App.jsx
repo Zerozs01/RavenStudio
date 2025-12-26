@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
+// === ZUSTAND STORES (Phase 2) ===
+import { useSettingsStore } from './stores';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -76,15 +78,17 @@ const App = () => {
   // Context Menu State
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null });
 
-  // Settings State with Persistence
-  const [settings, setSettings] = useState(() => {
-    try {
-      const saved = localStorage.getItem('raven-settings');
-      return saved ? JSON.parse(saved) : { screenshotProtection: false, singleClickNav: false };
-    } catch {
-      return { screenshotProtection: false, singleClickNav: false };
-    }
-  });
+  // === ZUSTAND: Settings (Phase 2) ===
+  // Settings are now managed by Zustand with automatic localStorage persistence
+  const { 
+    screenshotProtection, 
+    singleClickNav, 
+    setScreenshotProtection, 
+    setSingleClickNav 
+  } = useSettingsStore();
+  
+  // Legacy compatibility wrapper (for gradual migration)
+  const settings = { screenshotProtection, singleClickNav };
 
   // NEW: Writer Toolkit States
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -113,9 +117,7 @@ const App = () => {
     return manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx] || null;
   };
 
-  useEffect(() => {
-    localStorage.setItem('raven-settings', JSON.stringify(settings));
-  }, [settings]);
+  // NOTE: Settings localStorage persistence is now handled by Zustand persist middleware
 
   // === DEBOUNCED AUTO-SAVE (Phase 1.1) ===
   // Automatically saves 2 seconds after user stops typing
@@ -2013,10 +2015,11 @@ const App = () => {
                        {settings.screenshotProtection && <p className="text-[10px] text-amber-500 mt-2 font-mono">⚠️ Turn OFF for development/debugging</p>}
                     </div>
                     <button 
-                       onClick={() => {
-                          const newVal = !settings.screenshotProtection;
-                          setSettings({...settings, screenshotProtection: newVal});
-                          // ipcRenderer.send('set-protection', newVal);
+                       onClick={async () => {
+                          const newVal = !screenshotProtection;
+                          setScreenshotProtection(newVal);
+                          // Call Electron to actually enable/disable protection
+                          await ipcRenderer.invoke('toggle-content-protection', newVal);
                        }}
                        className={`w-14 h-8 rounded-full p-1 transition-colors ${settings.screenshotProtection ? 'bg-indigo-600' : 'bg-[#222]'}`}
                     >
@@ -2034,7 +2037,7 @@ const App = () => {
                           <p className="text-sm text-gray-500">Open folders and tags with a single click instead of double click</p>
                        </div>
                        <button 
-                          onClick={() => setSettings({...settings, singleClickNav: !settings.singleClickNav})}
+                          onClick={() => setSingleClickNav(!singleClickNav)}
                           className={`w-14 h-8 rounded-full p-1 transition-colors ${settings.singleClickNav ? 'bg-indigo-600' : 'bg-[#222]'}`}
                        >
                           <div className={`w-6 h-6 rounded-full bg-white shadow-lg transition-transform ${settings.singleClickNav ? 'translate-x-6' : ''}`}/>

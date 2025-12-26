@@ -1,0 +1,250 @@
+/**
+ * Document Store - จัดการ Document และ Manuscript State
+ *
+ * ใช้สำหรับ:
+ * - Current document
+ * - Manuscript (chapters/scenes)
+ * - Selected scene/chapter
+ * - Content editing
+ * - Auto-save state
+ *
+ * @format
+ */
+
+import { create } from "zustand";
+
+const { ipcRenderer } = window.require("electron");
+
+export const useDocumentStore = create((set, get) => ({
+  // === CURRENT DOCUMENT ===
+  currentDoc: null,
+  content: "",
+  hasUnsavedChanges: false,
+
+  // === SELECTION ===
+  selectedScene: null, // { chapterIdx, sceneIdx }
+  selectedChapter: null, // chapterIdx only
+
+  // === EDITING STATE ===
+  isEditingTitle: false,
+  editingTitleValue: "",
+  isRenamingBinder: null, // { type: 'chapter'|'scene', chapterIdx, sceneIdx }
+  renameValue: "",
+  expandedChapters: {}, // { [chapterIdx]: boolean }
+
+  // === REFS (stored as simple values) ===
+  lastSavedContent: "",
+
+  // === ACTIONS ===
+
+  // Set current document (loads full content)
+  setCurrentDoc: (doc) =>
+    set({
+      currentDoc: doc,
+      content: "",
+      selectedScene: null,
+      selectedChapter: null,
+      lastSavedContent: "",
+      hasUnsavedChanges: false,
+    }),
+
+  // Open document (async - loads from vault)
+  openDocument: async (docMeta) => {
+    if (!docMeta) return;
+
+    try {
+      const fullDoc = await ipcRenderer.invoke("vault:getFullItem", {
+        category: "documents",
+        id: docMeta.id,
+      });
+
+      if (fullDoc) {
+        set({
+          currentDoc: fullDoc,
+          content: "",
+          selectedScene: null,
+          selectedChapter: null,
+          lastSavedContent: "",
+          hasUnsavedChanges: false,
+        });
+        return fullDoc;
+      } else {
+        // Fallback
+        set({
+          currentDoc: docMeta,
+          content: "",
+          selectedScene: null,
+          selectedChapter: null,
+        });
+        return docMeta;
+      }
+    } catch (err) {
+      console.error("Failed to open document:", err);
+      return null;
+    }
+  },
+
+  // Close document
+  closeDocument: () =>
+    set({
+      currentDoc: null,
+      content: "",
+      selectedScene: null,
+      selectedChapter: null,
+      hasUnsavedChanges: false,
+      lastSavedContent: "",
+    }),
+
+  // Set content
+  setContent: (content) => set({ content, hasUnsavedChanges: true }),
+
+  // Mark as saved
+  markAsSaved: () =>
+    set((state) => ({
+      hasUnsavedChanges: false,
+      lastSavedContent: state.content,
+    })),
+
+  // === MANUSCRIPT HELPERS ===
+
+  getManuscript: () => {
+    const { currentDoc } = get();
+    if (!currentDoc) return [];
+    return (
+      currentDoc.manuscript || [
+        {
+          id: "chapter_1",
+          title: "Chapter 1",
+          scenes: [{ id: "scene_1", title: "Untitled", content: "" }],
+        },
+      ]
+    );
+  },
+
+  // Update manuscript and save
+  updateManuscript: async (newManuscript) => {
+    const { currentDoc } = get();
+    if (!currentDoc) return;
+
+    const updated = {
+      ...currentDoc,
+      manuscript: newManuscript,
+      updatedAt: new Date().toISOString(),
+    };
+
+    set({ currentDoc: updated });
+    await ipcRenderer.invoke("vault:save", {
+      category: "documents",
+      id: currentDoc.id,
+      data: updated,
+    });
+  },
+
+  // === SELECTION ===
+
+  selectScene: (chapterIdx, sceneIdx) => {
+    const manuscript = get().getManuscript();
+    const scene = manuscript[chapterIdx]?.scenes?.[sceneIdx];
+
+    if (scene) {
+      set({
+        selectedChapter: null,
+        selectedScene: { chapterIdx, sceneIdx },
+        content: scene.content || "",
+        lastSavedContent: scene.content || "",
+        hasUnsavedChanges: false,
+      });
+    }
+  },
+
+  selectChapter: (chapterIdx) => {
+    set({
+      selectedChapter: chapterIdx,
+      selectedScene: null,
+    });
+  },
+
+  clearSelection: () =>
+    set({
+      selectedScene: null,
+      selectedChapter: null,
+    }),
+
+  // === CHAPTER/SCENE CRUD ===
+
+  addChapter: async () => {
+    const manuscript = [...get().getManuscript()];
+    const newChapter = {
+      id: "chapter_" + Date.now(),
+      title: "New Chapter",
+      scenes: [{ id: "scene_" + Date.now(), title: "Untitled", content: "" }],
+    };
+    manuscript.push(newChapter);
+    await get().updateManuscript(manuscript);
+  },
+
+  addScene: async (chapterIdx) => {
+    const manuscript = [...get().getManuscript()];
+    if (manuscript[chapterIdx]) {
+      const newScene = {
+        id: "scene_" + Date.now(),
+        title: "Untitled",
+        content: "",
+      };
+      manuscript[chapterIdx].scenes = [
+        ...(manuscript[chapterIdx].scenes || []),
+        newScene,
+      ];
+      await get().updateManuscript(manuscript);
+    }
+  },
+
+  renameChapter: async (chapterIdx, newTitle) => {
+    const manuscript = [...get().getManuscript()];
+    if (manuscript[chapterIdx]) {
+      manuscript[chapterIdx].title = newTitle;
+      await get().updateManuscript(manuscript);
+    }
+  },
+
+  renameScene: async (chapterIdx, sceneIdx, newTitle) => {
+    const manuscript = [...get().getManuscript()];
+    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+      manuscript[chapterIdx].scenes[sceneIdx].title = newTitle;
+      await get().updateManuscript(manuscript);
+    }
+  },
+
+  // === EDITING UI STATE ===
+
+  setEditingTitle: (editing, value = "") =>
+    set({
+      isEditingTitle: editing,
+      editingTitleValue: value,
+    }),
+
+  setRenamingBinder: (renaming, value = "") =>
+    set({
+      isRenamingBinder: renaming,
+      renameValue: value,
+    }),
+
+  setRenameValue: (value) => set({ renameValue: value }),
+  setEditingTitleValue: (value) => set({ editingTitleValue: value }),
+
+  toggleChapterExpanded: (chapterIdx) =>
+    set((state) => ({
+      expandedChapters: {
+        ...state.expandedChapters,
+        [chapterIdx]:
+          state.expandedChapters[chapterIdx] === false ? true : false,
+      },
+    })),
+
+  setChapterExpanded: (chapterIdx, expanded) =>
+    set((state) => ({
+      expandedChapters: { ...state.expandedChapters, [chapterIdx]: expanded },
+    })),
+}));
+
+export default useDocumentStore;

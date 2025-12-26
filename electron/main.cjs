@@ -35,9 +35,24 @@ ipcMain.handle("vault:open-folder", async () => {
   const result = await shell.openPath(vault.vaultPath);
   return result; // returns empty string if success, error message if failure
 });
+
+// === SCREENSHOT PROTECTION ===
+// Toggle content protection from renderer
+let mainWindow = null;
+
+ipcMain.handle("toggle-content-protection", async (_, enabled) => {
+  if (mainWindow) {
+    mainWindow.setContentProtection(enabled);
+    console.log(`🛡️ Content protection: ${enabled ? "ON" : "OFF"}`);
+    return true;
+  }
+  return false;
+});
 // --------------------
 
 function createWindow() {
+  const isDev = !app.isPackaged;
+
   const win = new BrowserWindow({
     width: 1600,
     height: 1000,
@@ -50,7 +65,16 @@ function createWindow() {
     },
   });
 
-  const isDev = !app.isPackaged;
+  // Store reference for IPC
+  mainWindow = win;
+
+  // === CONTENT PROTECTION ===
+  // ON in production, OFF in dev for debugging
+  // Can be toggled via Settings UI
+  win.setContentProtection(!isDev);
+  console.log(
+    `🛡️ Initial content protection: ${!isDev ? "ON" : "OFF (dev mode)"}`
+  );
 
   if (isDev) {
     win.loadURL("http://localhost:5173");
