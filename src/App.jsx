@@ -10,7 +10,8 @@ import {
   Code, List, Type as TypeIcon, Strikethrough, Highlighter, Hash, GripVertical, 
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
-  Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft
+  Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
+  FilePlus, FolderPlus
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -39,6 +40,8 @@ const AFTERMATH_TAGS = [
 
 const App = () => {
   const [content, setContent] = useState("");
+  const contentRef = useRef("");
+  useEffect(() => { contentRef.current = content; }, [content]);
   const [activeTab, setActiveTab] = useState("home");
   const [isRawMode, setIsRawMode] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -97,7 +100,16 @@ const App = () => {
   const [isRenamingBinder, setIsRenamingBinder] = useState(null); // { type: 'chapter'|'scene', chapterIdx, sceneIdx }
   const [renameValue, setRenameValue] = useState('');
   const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean }
+  const isDeletingRef = useRef(false);
   const [isBinderOpen, setIsBinderOpen] = useState(true);
+  const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
+
+  // Helper: Get currently selected scene object
+  const getSelectedSceneObj = () => {
+    if (!selectedScene) return null;
+    const manuscript = getManuscript();
+    return manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx] || null;
+  };
 
   useEffect(() => {
     localStorage.setItem('raven-settings', JSON.stringify(settings));
@@ -106,6 +118,7 @@ const App = () => {
   // Keyboard shortcuts for saving (Ctrl+S)
   useEffect(() => {
     const handleKeyDown = async (e) => {
+      // Ctrl+S - Save
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
         if (selectedScene && currentDoc) {
@@ -117,10 +130,39 @@ const App = () => {
           setHasUnsavedChanges(false);
         }
       }
+      
+      // Delete key - request delete for selected scene/chapter
+      if (e.key === 'Delete' && activeTab === 'writing' && !isRenamingBinder) {
+        e.preventDefault();
+        if (selectedScene) {
+          requestDelete('scene', selectedScene.chapterIdx, selectedScene.sceneIdx);
+        } else if (selectedChapter !== null) {
+          requestDelete('chapter', selectedChapter);
+        }
+      }
+      
+      // F2 - Rename selected scene/chapter
+      if (e.key === 'F2' && activeTab === 'writing' && !isRenamingBinder) {
+        e.preventDefault();
+        const manuscript = getManuscript();
+        if (selectedScene) {
+          const scene = manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
+          if (scene) {
+            setRenameValue(scene.title);
+            setIsRenamingBinder({ type: 'scene', chapterIdx: selectedScene.chapterIdx, sceneIdx: selectedScene.sceneIdx });
+          }
+        } else if (selectedChapter !== null) {
+          const chapter = manuscript[selectedChapter];
+          if (chapter) {
+            setRenameValue(chapter.title);
+            setIsRenamingBinder({ type: 'chapter', chapterIdx: selectedChapter });
+          }
+        }
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedScene, currentDoc, content]);
+  }, [selectedScene, selectedChapter, currentDoc, content, activeTab, isRenamingBinder]);
 
   // --- VAULT LINK ---
   const loadVault = async () => {
@@ -266,20 +308,152 @@ const App = () => {
     }
   };
   
-  const deleteChapter = async (chapterIdx) => {
+  // Request delete - show confirmation popup
+  const requestDelete = (type, chapterIdx, sceneIdx = null) => {
+    setDeleteConfirm({ show: true, type, chapterIdx, sceneIdx });
+  };
+  
+  // Confirm delete - move to PROJECT-SPECIFIC Trash (inside currentDoc.trash)
+  const confirmDelete = async () => {
+    isDeletingRef.current = true;
+    const { type, chapterIdx, sceneIdx } = deleteConfirm;
     const manuscript = [...getManuscript()];
-    manuscript.splice(chapterIdx, 1);
-    await updateManuscript(manuscript);
-    setSelectedScene(null);
+    const projectTrash = currentDoc?.trash ? [...currentDoc.trash] : [];
+    
+    // 1. Deselect immediately
+    if (type === 'scene' && selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx) {
+      setSelectedScene(null);
+    }
+    if (type === 'chapter') {
+      if (selectedChapter === chapterIdx) setSelectedChapter(null);
+      if (selectedScene?.chapterIdx === chapterIdx) setSelectedScene(null);
+    }
+    
+    if (type === 'chapter' && manuscript[chapterIdx]) {
+      // Move chapter to project trash
+      const trashedItem = {
+        id: crypto.randomUUID(),
+        type: 'chapter',
+        data: manuscript[chapterIdx], // Full chapter with scenes
+        trashedAt: new Date().toISOString(),
+        originalIndex: chapterIdx
+      };
+      projectTrash.unshift(trashedItem);
+      manuscript.splice(chapterIdx, 1);
+      
+    } else if (type === 'scene' && manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+      // Move scene to project trash
+      const scene = manuscript[chapterIdx].scenes[sceneIdx];
+      const trashedItem = {
+        id: crypto.randomUUID(),
+        type: 'scene',
+        data: scene,
+        trashedAt: new Date().toISOString(),
+        originalChapterIdx: chapterIdx,
+        originalChapterTitle: manuscript[chapterIdx].title
+      };
+      projectTrash.unshift(trashedItem);
+      manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
+    }
+    
+    // Save updated project with new manuscript and trash
+    const updatedDoc = {
+      ...currentDoc,
+      manuscript: manuscript, // Use manuscript property (not content JSON string)
+      trash: projectTrash,
+      updatedAt: new Date().toISOString()
+    };
+    
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+    
+    setDeleteConfirm({ show: false, type: null, chapterIdx: null, sceneIdx: null });
+    
+    // Fix lost focus
+    setTimeout(() => {
+        isDeletingRef.current = false;
+        window.focus();
+    }, 100);
+  };
+  
+  // Restore from project trash
+  const restoreFromProjectTrash = async (trashItem) => {
+    if (!currentDoc) return;
+    
+    const manuscript = [...getManuscript()];
+    const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
+    const trashIdx = projectTrash.findIndex(t => t.id === trashItem.id);
+    
+    if (trashIdx === -1) return;
+    
+    if (trashItem.type === 'chapter') {
+      // Restore chapter (append to end or original position)
+      const insertIdx = trashItem.originalIndex !== undefined && trashItem.originalIndex <= manuscript.length 
+        ? trashItem.originalIndex 
+        : manuscript.length;
+      manuscript.splice(insertIdx, 0, trashItem.data);
+      
+    } else if (trashItem.type === 'scene') {
+      // Find chapter by title or use first chapter
+      let chapterIdx = manuscript.findIndex(c => c.title === trashItem.originalChapterTitle);
+      if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
+      
+      if (chapterIdx !== -1) {
+        if (!manuscript[chapterIdx].scenes) manuscript[chapterIdx].scenes = [];
+        manuscript[chapterIdx].scenes.push(trashItem.data);
+      } else {
+        // No chapters exist, create a recovery chapter
+        manuscript.push({
+          id: crypto.randomUUID(),
+          title: 'Restored Items',
+          scenes: [trashItem.data]
+        });
+      }
+    }
+    
+    // Remove from trash
+    projectTrash.splice(trashIdx, 1);
+    
+    // Save
+    const updatedDoc = {
+      ...currentDoc,
+      manuscript: manuscript, // Use manuscript property
+      trash: projectTrash,
+      updatedAt: new Date().toISOString()
+    };
+    
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+  
+  // Permanently delete from project trash
+  const deleteFromProjectTrash = async (trashItem) => {
+    if (!currentDoc) return;
+    
+    const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
+    const trashIdx = projectTrash.findIndex(t => t.id === trashItem.id);
+    
+    if (trashIdx === -1) return;
+    
+    projectTrash.splice(trashIdx, 1);
+    
+    const updatedDoc = {
+      ...currentDoc,
+      trash: projectTrash,
+      updatedAt: new Date().toISOString()
+    };
+    
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+  
+  // Legacy functions (kept for backwards compatibility)
+  const deleteChapter = async (chapterIdx) => {
+    requestDelete('chapter', chapterIdx);
   };
   
   const deleteScene = async (chapterIdx, sceneIdx) => {
-    const manuscript = [...getManuscript()];
-    if (manuscript[chapterIdx]?.scenes) {
-      manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
-      await updateManuscript(manuscript);
-      setSelectedScene(null);
-    }
+    requestDelete('scene', chapterIdx, sceneIdx);
   };
   
   const selectChapter = (chapterIdx) => {
@@ -356,6 +530,55 @@ const App = () => {
   
   const updateSceneStatus = async (chapterIdx, sceneIdx, status) => {
     await updateSceneMetadata(chapterIdx, sceneIdx, { status });
+  };
+
+  // Handle tab switching: Auto-save and auto-close document if leaving writer
+  const handleTabSwitch = async (newTab) => {
+    if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
+      
+      // Auto-save current scene content if applicable
+      if (selectedScene) {
+         try {
+             // Use DEEP COPY to ensure we work with fresh data structure
+             const manuscript = JSON.parse(JSON.stringify(getManuscript()));
+             const { chapterIdx, sceneIdx } = selectedScene;
+             
+             if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+               // USE REF FOR LATEST CONTENT
+               manuscript[chapterIdx].scenes[sceneIdx].content = contentRef.current;
+               
+               // We use direct IPC here to ensure it saves before state clears
+               // Also update 'content' (JSON string) of the doc
+               const updatedDoc = { 
+                   ...currentDoc, 
+                   content: JSON.stringify(manuscript), // Ensure content is stringified JSON manuscript
+                   updatedAt: new Date().toISOString() 
+               };
+               await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+               await loadVault(); 
+             }
+         } catch (err) {
+             console.error("Auto-save failed on tab switch:", err);
+         }
+      }
+      
+      // Auto-close document (Hides Writer tab)
+      setCurrentDoc(null);
+      setSelectedScene(null);
+      setSelectedChapter(null);
+      setContent('');
+    }
+    
+    // Switch Tab AFTER Save
+    setActiveTab(newTab);
+    // Check specific logic for Tags tab (clear path)
+    if (newTab === 'tags') setTagPath([]);
+    
+    // Check if going to Home -> ensure currentDoc is cleared (redundant but safe)
+    if (newTab === 'home') {
+        setCurrentDoc(null);
+        await loadVault(); // Ensure home has latest data
+    }
   };
 
   // Export System (Phase 4)
@@ -507,7 +730,7 @@ const App = () => {
   const getVisibleDocs = () => {
       const currentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
       return dbDocuments.filter(d => {
-          if (d.isTrashed) return false;
+          if (d.isTrashed || d.isTrashed === 'true') return false;
           // Loose equality for null/undefined check if needed, but safe to be strict if we manage well
           return d.parentId === currentId || (!d.parentId && currentId === null);
       });
@@ -610,18 +833,18 @@ const App = () => {
 
         <div className="flex-1 overflow-y-auto custom-scrollbar">
             <div className="py-2">
-               <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => { setActiveTab('home'); setCurrentDoc(null); }} isOpen={isSidebarOpen} />
-               <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => setActiveTab('writing')} isOpen={isSidebarOpen} />
-               <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => { setActiveTab('tags'); setTagPath([]); }} isOpen={isSidebarOpen} />
-               <NavItem icon={<Lightbulb size={18}/>} label="Ideas" active={activeTab === 'ideas'} onClick={() => setActiveTab('ideas')} isOpen={isSidebarOpen} />
-               <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => setActiveTab('research')} isOpen={isSidebarOpen} />
-               <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => setActiveTab('places')} isOpen={isSidebarOpen} />
-               <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => setActiveTab('characters')} isOpen={isSidebarOpen} />
-               <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => setActiveTab('atlas_page')} isOpen={isSidebarOpen} />
-               <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => setActiveTab('library')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => handleTabSwitch('home')} isOpen={isSidebarOpen} />
+               {currentDoc && <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => handleTabSwitch('writing')} isOpen={isSidebarOpen} />}
+               <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => handleTabSwitch('tags')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Lightbulb size={18}/>} label="Ideas" active={activeTab === 'ideas'} onClick={() => handleTabSwitch('ideas')} isOpen={isSidebarOpen} />
+               <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => handleTabSwitch('research')} isOpen={isSidebarOpen} />
+               <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => handleTabSwitch('places')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => handleTabSwitch('characters')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => handleTabSwitch('atlas_page')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => handleTabSwitch('library')} isOpen={isSidebarOpen} />
                <div className="mt-4 border-t border-[#1a1a1a] pt-4">
-                   <NavItem icon={<Trash2 size={18}/>} label="Trash" active={activeTab === 'trash'} onClick={() => setActiveTab('trash')} isOpen={isSidebarOpen} />
-                   <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => setActiveTab('settings')} isOpen={isSidebarOpen} />
+                   <NavItem icon={<Trash2 size={18}/>} label="Trash" active={activeTab === 'trash'} onClick={() => handleTabSwitch('trash')} isOpen={isSidebarOpen} />
+                   <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => handleTabSwitch('settings')} isOpen={isSidebarOpen} />
                </div>
             </div>
         </div>
@@ -720,10 +943,6 @@ const App = () => {
           <div className="flex items-center gap-2">
              <button onClick={() => setIsIncognito(!isIncognito)} className={`p-1.5 rounded transition-all ${isIncognito ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-white'}`} title="Incognito Mode"><EyeOff size={14}/></button>
              <button onClick={() => setModals({active: 'export', data: null})} className="p-1.5 text-gray-600 hover:text-white transition-all" title="Export"><Download size={14}/></button>
-             
-             <div onClick={() => setIsRawMode(!isRawMode)} className={`flex items-center gap-1.5 px-3 py-1 rounded-full cursor-pointer border text-[8px] font-black tracking-widest transition-all ${isRawMode ? 'bg-red-950/30 border-red-600 text-red-500' : 'bg-purple-950/30 border-purple-600 text-purple-400'}`}>
-                <Flame size={10} /> {isRawMode ? 'IRON' : 'GOLD'}
-             </div>
              <button 
                onClick={saveCurrentDoc} 
                disabled={saveStatus === 'saving'}
@@ -774,24 +993,8 @@ const App = () => {
                   </button>
                 </div>
 
-                {/* Quick Actions */}
-                <div className="flex gap-4 mb-12">
-                  <button 
-                    onClick={() => setModals({active: 'newDocument', data: null})}
-                    className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-5 rounded-2xl font-black uppercase tracking-widest text-sm shadow-2xl shadow-indigo-900/30 transition-all flex items-center justify-center gap-3"
-                  >
-                    <Plus size={20}/> New Document
-                  </button>
-                  <button 
-                    onClick={() => setModals({active: 'newFolder', data: null})}
-                    className="flex-1 bg-[#1a1a1a] hover:bg-[#222] text-white py-5 rounded-2xl font-black uppercase tracking-widest text-sm border border-white/5 shadow-xl transition-all flex items-center justify-center gap-3"
-                  >
-                    <Layers size={20}/> New Folder
-                  </button>
-                </div>
-
-                {/* Breadcrumbs */}
-                <div className="flex items-center gap-2 mb-6 text-sm">
+                {/* Breadcrumbs - Compact */}
+                <div className="flex items-center gap-2 mb-2 text-sm">
                   <div
                     onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('text-indigo-400'); }}
                     onDragLeave={(e) => { e.currentTarget.classList.remove('text-indigo-400'); }}
@@ -860,12 +1063,33 @@ const App = () => {
                         setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { _type: 'empty_area' } });
                     }}
                 >
-                  <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center justify-between mb-4">
                     <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em]">
                       {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({getVisibleDocs().length})
                     </h3>
-                    <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-xl border border-white/5">
-                       {/* View Toggles: Grid, Corkboard, Outliner */}
+                    <div className="flex items-center gap-2">
+                       {/* Quick Add Icons */}
+                       <div className="flex gap-1">
+                         <button 
+                           onClick={() => setModals({active: 'newDocument', data: null})}
+                           className="p-2 text-indigo-400 hover:text-white hover:bg-indigo-600 rounded-lg transition-all"
+                           title="New Document"
+                         >
+                           <FilePlus size={16}/>
+                         </button>
+                         <button 
+                           onClick={() => setModals({active: 'newFolder', data: null})}
+                           className="p-2 text-amber-400 hover:text-white hover:bg-amber-600 rounded-lg transition-all"
+                           title="New Folder"
+                         >
+                           <FolderPlus size={16}/>
+                         </button>
+                       </div>
+                       
+                       <div className="w-px h-5 bg-white/10"></div>
+                       
+                       {/* View Toggles */}
+                       <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-xl border border-white/5">
                       <button 
                         onClick={() => setHomeViewMode('grid')} 
                         className={`p-2 rounded-lg transition-colors ${homeViewMode === 'grid' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
@@ -885,21 +1109,21 @@ const App = () => {
                         className={`p-2 rounded-lg transition-colors ${homeViewMode === 'list' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
                         title="Outliner View"
                       >
-                        <LayoutList size={14}/>
                       </button>
                     </div>
                   </div>
+                </div>
 
-                  {getVisibleDocs().length === 0 ? (
-                    <div className="border-2 border-dashed border-[#222] rounded-[2rem] p-16 text-center shadow-inner hover:border-indigo-900/30 transition-colors"
-                         onDragOver={(e) => e.preventDefault()}
-                         onContextMenu={(e) => {
-                           e.preventDefault();
-                           setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { _type: 'empty_area' } });
-                         }}
-                         onDrop={async (e) => {
-                           e.preventDefault();
-                           const data = e.dataTransfer.getData("application/raven-doc");
+                {getVisibleDocs().length === 0 ? (
+                  <div className="border-2 border-dashed border-[#222] rounded-[2rem] p-16 text-center shadow-inner hover:border-indigo-900/30 transition-colors"
+                       onDragOver={(e) => e.preventDefault()}
+                       onContextMenu={(e) => {
+                         e.preventDefault();
+                         setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { _type: 'empty_area' } });
+                       }}
+                       onDrop={async (e) => {
+                         e.preventDefault();
+                         const data = e.dataTransfer.getData("application/raven-doc");
                            if (!data) return;
                            const draggedId = data;
                            const currentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
@@ -982,7 +1206,9 @@ const App = () => {
                                       setSelection([]);
                                   } else {
                                       setCurrentDoc(doc); 
-                                      setContent(doc.content || ''); 
+                                      setContent(''); 
+                                      setSelectedScene(null);
+                                      setSelectedChapter(null);
                                       setActiveTab('writing');
                                   }
                               } else {
@@ -996,7 +1222,9 @@ const App = () => {
                                       setSelection([]);
                                   } else {
                                       setCurrentDoc(doc); 
-                                      setContent(doc.content || ''); 
+                                      setContent(''); 
+                                      setSelectedScene(null);
+                                      setSelectedChapter(null);
                                       setActiveTab('writing');
                                   }
                               }
@@ -1593,6 +1821,29 @@ const App = () => {
               </div>
             )}
 
+            {activeTab === 'writing' && !currentDoc && (
+              <div className="flex w-full h-[calc(100vh-2rem)] items-center justify-center bg-[#111]">
+                 <div className="text-center animate-in fade-in zoom-in duration-300">
+                     <div className="relative mx-auto mb-6 w-20 h-20 flex items-center justify-center rounded-full bg-gradient-to-tr from-indigo-900/20 to-purple-900/20 border border-white/5">
+                        <Book size={40} className="text-gray-700"/>
+                        <div className="absolute inset-0 border border-white/5 rounded-full animate-ping opacity-20"></div>
+                     </div>
+                     <h2 className="text-2xl font-black text-gray-700 uppercase tracking-widest mb-3">Select a Project</h2>
+                     <p className="text-gray-500 mb-8 max-w-sm mx-auto text-xs leading-relaxed">
+                       Choose a document from the Home tab to start writing.<br/>
+                       Each document is a separate project with its own manuscript, characters, places, and notes.
+                     </p>
+                     
+                     <button 
+                       onClick={() => setActiveTab('home')}
+                       className="px-6 py-2 bg-[#1a1a1a] hover:bg-[#222] text-xs font-black uppercase tracking-widest text-indigo-400 hover:text-white rounded-full border border-white/5 transition-all shadow-lg hover:shadow-indigo-900/20 flex items-center gap-2 mx-auto"
+                     >
+                       <ArrowLeft size={12}/> Go to Home
+                     </button>
+                 </div>
+              </div>
+            )}
+
             {activeTab === 'writing' && currentDoc && (
               <div className="flex w-full h-full overflow-hidden">
                   {/* Left: Scrivener-style Binder Sidebar (Project-specific) */}
@@ -1638,7 +1889,8 @@ const App = () => {
                               {/* Chapter Row */}
                               {isRenamingBinder?.type === 'chapter' && isRenamingBinder?.chapterIdx === chapterIdx ? (
                                 <input
-                                  ref={(el) => el && setTimeout(() => el.focus(), 10)}
+                                  autoFocus
+                                  onFocus={(e) => e.target.select()}
                                   value={renameValue}
                                   onChange={(e) => setRenameValue(e.target.value)}
                                   onKeyDown={(e) => {
@@ -1655,6 +1907,7 @@ const App = () => {
                                     setIsRenamingBinder(null);
                                   }}
                                   onClick={(e) => e.stopPropagation()}
+                                  onMouseDown={(e) => e.stopPropagation()}
                                   className="w-full mx-1 px-2 py-1 bg-[#111] border border-indigo-500 rounded text-[11px] text-white outline-none"
                                 />
                               ) : (
@@ -1724,7 +1977,8 @@ const App = () => {
                                     isRenamingBinder?.type === 'scene' && isRenamingBinder?.chapterIdx === chapterIdx && isRenamingBinder?.sceneIdx === sceneIdx ? (
                                       <input
                                         key={scene.id || sceneIdx}
-                                        ref={(el) => el && setTimeout(() => el.focus(), 10)}
+                                        autoFocus
+                                        onFocus={(e) => e.target.select()}
                                         value={renameValue}
                                         onChange={(e) => setRenameValue(e.target.value)}
                                         onKeyDown={(e) => {
@@ -1741,6 +1995,7 @@ const App = () => {
                                           setIsRenamingBinder(null);
                                         }}
                                         onClick={(e) => e.stopPropagation()}
+                                        onMouseDown={(e) => e.stopPropagation()}
                                         className="w-full mx-1 px-2 py-0.5 bg-[#111] border border-indigo-500 rounded text-[10px] text-white outline-none"
                                       />
                                     ) : (
@@ -1899,7 +2154,47 @@ const App = () => {
                       <div className="px-2 mb-3 border-t border-[#1a1a1a] pt-2 mt-2">
                         <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
                           <Trash2 size={14}/>
-                          <span>Trash</span>
+                          <span>Trash ({(currentDoc.trash || []).length})</span>
+                        </div>
+                        <div className="ml-4 border-l border-[#1a1a1a]/50">
+                          {(currentDoc.trash || []).length === 0 ? (
+                            <div className="text-[9px] text-gray-700 px-2 py-1 italic">Empty</div>
+                          ) : (
+                            (currentDoc.trash || []).map((trashItem) => (
+                              <div 
+                                key={trashItem.id} 
+                                className="flex items-center gap-2 px-2 py-1 mx-1 rounded text-gray-500 hover:bg-white/5 group relative"
+                              >
+                                <span className="text-xs opacity-50">{trashItem.type === 'chapter' ? '📁' : '📄'}</span>
+                                <span className="text-[10px] truncate flex-1 line-through decoration-gray-700 opacity-60">
+                                  {trashItem.data?.title || 'Untitled'}
+                                </span>
+                                
+                                {/* Hover Actions */}
+                                <div className="hidden group-hover:flex items-center gap-1 bg-[#0c0c0c] pl-2">
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); restoreFromProjectTrash(trashItem); }}
+                                    className="p-1 hover:bg-green-900/30 text-green-700 hover:text-green-400 rounded transition-colors"
+                                    title="Restore"
+                                  >
+                                    <RefreshCw size={10}/>
+                                  </button>
+                                  <button 
+                                    onClick={(e) => { 
+                                      e.stopPropagation(); 
+                                      if (confirm('Permanently delete this item?')) {
+                                        deleteFromProjectTrash(trashItem);
+                                      }
+                                    }}
+                                    className="p-1 hover:bg-red-900/30 text-red-700 hover:text-red-400 rounded transition-colors"
+                                    title="Delete Permanently"
+                                  >
+                                    <Trash2 size={10}/>
+                                  </button>
+                                </div>
+                              </div>
+                            ))
+                          )}
                         </div>
                       </div>
                       
@@ -1994,7 +2289,7 @@ const App = () => {
                      {/* Document View - TiptapEditor */}
                      {viewMode === 'document' && (
                        <TiptapEditor 
-                         content={content} 
+                         content={activeTab === 'writing' && !selectedScene ? '' : content} 
                          onChange={(val) => { 
                            setContent(val); 
                            setHasUnsavedChanges(true);
@@ -2295,111 +2590,130 @@ const App = () => {
                          
                          {/* Upper Section: Tools Content */}
                          <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
-                            {/* Scene Tab - Synopsis */}
+                            {/* Scene Tab - Synopsis & Info (synced with selected scene) */}
                             {toolkitTab === 'scene' && (
                               <div className="space-y-4">
-                                {/* Synopsis (editable) */}
-                                <div>
-                                  <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2">Synopsis</h4>
-                                  <textarea
-                                    value={currentDoc?.synopsis || ''}
-                                    onChange={async (e) => {
-                                      if (currentDoc) {
-                                        const updated = { ...currentDoc, synopsis: e.target.value };
-                                        setCurrentDoc(updated);
-                                        // Auto-save synopsis after typing stops
-                                      }
-                                    }}
-                                    placeholder="Write a brief summary of this scene..."
-                                    className="w-full h-24 bg-[#111] border border-white/5 rounded-lg p-2 text-[11px] text-gray-300 outline-none resize-none placeholder:text-gray-700 focus:border-indigo-500/50 transition-colors"
-                                  />
-                                </div>
-                                
-                                {/* Document Info */}
-                                <div>
-                                  <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2">Document Info</h4>
-                                  <div className="space-y-2 text-[10px]">
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Status</span>
-                                      <select 
-                                        value={currentDoc?.status || 'todo'}
-                                        onChange={async (e) => {
-                                          if (currentDoc) {
-                                            const updated = { ...currentDoc, status: e.target.value };
-                                            setCurrentDoc(updated);
-                                          }
-                                        }}
-                                        className="bg-[#111] text-[9px] text-indigo-400 border border-white/10 rounded px-1 py-0.5 outline-none font-bold"
-                                      >
-                                        <option value="todo">TODO</option>
-                                        <option value="in_progress">IN PROGRESS</option>
-                                        <option value="first_draft">FIRST DRAFT</option>
-                                        <option value="revised_draft">REVISED DRAFT</option>
-                                        <option value="final_draft">FINAL DRAFT</option>
-                                        <option value="done">DONE</option>
-                                      </select>
+                                {selectedScene ? (
+                                  <>
+                                    {/* Scene Title */}
+                                    <div className="text-center py-2 border-b border-white/5 mb-3">
+                                      <p className="text-[10px] text-amber-500/70">{getManuscript()[selectedScene.chapterIdx]?.title}</p>
+                                      <p className="text-sm font-bold text-white">{getSelectedSceneObj()?.title}</p>
                                     </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Label</span>
-                                      <div className="flex gap-1">
-                                        {['gray', 'red', 'yellow', 'green', 'blue', 'purple'].map(color => (
-                                          <button
-                                            key={color}
-                                            onClick={() => {
-                                              if (currentDoc) {
-                                                const updated = { ...currentDoc, label: color };
-                                                setCurrentDoc(updated);
-                                              }
-                                            }}
-                                            className={`w-4 h-4 rounded-full transition-all ${
-                                              color === 'gray' ? 'bg-gray-600' :
-                                              color === 'red' ? 'bg-red-500' :
-                                              color === 'yellow' ? 'bg-yellow-500' :
-                                              color === 'green' ? 'bg-green-500' :
-                                              color === 'blue' ? 'bg-blue-500' :
-                                              'bg-purple-500'
-                                            } ${currentDoc?.label === color ? 'ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]' : 'hover:scale-110'}`}
-                                          />
-                                        ))}
-                                      </div>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Word Count</span>
-                                      <span className="text-white font-mono">{content.split(/\s+/).filter(Boolean).length}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Target</span>
-                                      <input
-                                        type="number"
-                                        value={currentDoc?.targetWords || 1000}
+                                    
+                                    {/* Synopsis (editable) */}
+                                    <div>
+                                      <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2">Synopsis</h4>
+                                      <textarea
+                                        value={getSelectedSceneObj()?.synopsis || ''}
                                         onChange={(e) => {
-                                          if (currentDoc) {
-                                            const updated = { ...currentDoc, targetWords: parseInt(e.target.value) || 1000 };
-                                            setCurrentDoc(updated);
+                                          if (selectedScene) {
+                                            updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, { synopsis: e.target.value });
                                           }
                                         }}
-                                        className="w-16 bg-[#111] text-[9px] text-white border border-white/10 rounded px-1 py-0.5 outline-none text-right font-mono"
+                                        placeholder="Write a brief summary of this scene..."
+                                        className="w-full h-24 bg-[#111] border border-white/5 rounded-lg p-2 text-[11px] text-gray-300 outline-none resize-none placeholder:text-gray-700 focus:border-indigo-500/50 transition-colors"
                                       />
                                     </div>
+                                    
+                                    {/* Scene Info */}
+                                    <div>
+                                      <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2">Scene Info</h4>
+                                      <div className="space-y-2 text-[10px]">
+                                        <div className="flex justify-between">
+                                          <span className="text-gray-600">Status</span>
+                                          <select 
+                                            value={getSelectedSceneObj()?.status || 'todo'}
+                                            onChange={(e) => {
+                                              if (selectedScene) {
+                                                updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, { status: e.target.value });
+                                              }
+                                            }}
+                                            className="bg-[#111] text-[9px] text-indigo-400 border border-white/10 rounded px-1 py-0.5 outline-none font-bold"
+                                          >
+                                            <option value="todo">TODO</option>
+                                            <option value="in_progress">IN PROGRESS</option>
+                                            <option value="first_draft">FIRST DRAFT</option>
+                                            <option value="revised_draft">REVISED DRAFT</option>
+                                            <option value="final_draft">FINAL DRAFT</option>
+                                            <option value="done">DONE</option>
+                                          </select>
+                                        </div>
+                                        <div className="flex justify-between">
+                                          <span className="text-gray-600">Label</span>
+                                          <div className="flex gap-1">
+                                            {[null, 'red', 'yellow', 'green', 'blue', 'purple'].map(color => (
+                                              <button
+                                                key={color || 'none'}
+                                                onClick={() => {
+                                                  if (selectedScene) {
+                                                    updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, { label: color });
+                                                  }
+                                                }}
+                                                className={`w-4 h-4 rounded-full transition-all ${
+                                                  color === null ? 'bg-gray-600' :
+                                                  color === 'red' ? 'bg-red-500' :
+                                                  color === 'yellow' ? 'bg-yellow-500' :
+                                                  color === 'green' ? 'bg-green-500' :
+                                                  color === 'blue' ? 'bg-blue-500' :
+                                                  'bg-purple-500'
+                                                } ${getSelectedSceneObj()?.label === color ? 'ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]' : 'hover:scale-110'}`}
+                                              />
+                                            ))}
+                                          </div>
+                                        </div>
+                                        <div className="flex justify-between">
+                                          <span className="text-gray-600">Word Count</span>
+                                          <span className="text-white font-mono">{content.split(/\s+/).filter(Boolean).length}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                          <span className="text-gray-600">Target</span>
+                                          <input
+                                            type="number"
+                                            value={getSelectedSceneObj()?.targetWords || 1000}
+                                            onChange={(e) => {
+                                              if (selectedScene) {
+                                                updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, { targetWords: parseInt(e.target.value) || 1000 });
+                                              }
+                                            }}
+                                            className="w-16 bg-[#111] text-[9px] text-white border border-white/10 rounded px-1 py-0.5 outline-none text-right font-mono"
+                                          />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="text-center py-8 text-gray-600">
+                                    <Layers size={32} className="mx-auto mb-3 opacity-30"/>
+                                    <p className="text-[10px]">Select a scene from the Binder</p>
                                   </div>
-                                </div>
+                                )}
                               </div>
                             )}
 
                             {/* Vocabulary Tab */}
                             {toolkitTab === 'vocab' && (
                               <div className="space-y-3">
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between mb-3">
                                   <h4 className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Vocabulary</h4>
-                                  <select 
-                                     value={wordCat} 
-                                     onChange={(e) => setWordCat(e.target.value)}
-                                     className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
-                                  >
-                                     <option value="Actions">ACTIONS</option>
-                                     <option value="Anatomy">ANATOMY</option>
-                                     <option value="Dialogue">DIALOGUE</option>
-                                  </select>
+                                  <div className="flex items-center gap-2">
+                                    {/* Gold/Iron Mode Toggle */}
+                                    <div 
+                                      onClick={() => setIsRawMode(!isRawMode)} 
+                                      className={`flex items-center gap-1 px-2 py-0.5 rounded-full cursor-pointer border text-[7px] font-black tracking-widest transition-all ${isRawMode ? 'bg-red-950/30 border-red-600 text-red-500' : 'bg-purple-950/30 border-purple-600 text-purple-400'}`}
+                                    >
+                                       <Flame size={8} /> {isRawMode ? 'IRON' : 'GOLD'}
+                                    </div>
+                                    <select 
+                                       value={wordCat} 
+                                       onChange={(e) => setWordCat(e.target.value)}
+                                       className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
+                                    >
+                                       <option value="Actions">ACTIONS</option>
+                                       <option value="Anatomy">ANATOMY</option>
+                                       <option value="Dialogue">DIALOGUE</option>
+                                    </select>
+                                  </div>
                                 </div>
                                 <div className="flex flex-wrap gap-1.5">
                                   {(WORD_CATEGORIES[isRawMode ? 'iron' : 'gold'][wordCat] || []).map(word => (
@@ -2849,9 +3163,106 @@ const App = () => {
                             <div className="flex gap-2">
                               <button 
                                 onClick={async () => {
-                                  const restored = { ...doc, isTrashed: false, trashedAt: null };
+                                  // --- Smart Restore Logic ---
+                                  if ((doc.type === 'manuscript-chapter' || doc.type === 'manuscript-scene') && doc.sourceProjectId) {
+                                      const project = dbDocuments.find(d => d.id === doc.sourceProjectId && !d.isTrashed);
+                                      
+                                      // DEBUG: Show what we're looking for
+                                      console.log('Smart Restore Debug:', {
+                                          docType: doc.type,
+                                          sourceProjectId: doc.sourceProjectId,
+                                          projectFound: !!project,
+                                          projectTitle: project?.title
+                                      });
+                                      
+                                      if (project) {
+                                          try {
+                                              let manuscript = [];
+                                              try { manuscript = JSON.parse(project.content || '[]'); } catch(e) { console.error('Parse error:', e); }
+                                              
+                                              if (doc.type === 'manuscript-chapter') {
+                                                  const chapterData = JSON.parse(doc.content);
+                                                  manuscript.push(chapterData); // Append to end
+                                              } else if (doc.type === 'manuscript-scene') {
+                                                  let chapterIdx = -1;
+                                                  if (doc.sourceChapterIdx !== undefined && manuscript[doc.sourceChapterIdx]) {
+                                                      chapterIdx = doc.sourceChapterIdx;
+                                                  } else {
+                                                      chapterIdx = manuscript.findIndex(c => c.title === doc.sourceChapterTitle);
+                                                  }
+
+                                                  if (chapterIdx !== -1) {
+                                                      const sceneData = {
+                                                          id: crypto.randomUUID(),
+                                                          title: doc.title.replace('[Scene] ', ''),
+                                                          content: doc.content,
+                                                          synopsis: doc.synopsis || '',
+                                                          status: doc.status || 'draft',
+                                                          label: doc.label || 'none'
+                                                      };
+                                                      manuscript[chapterIdx].scenes.push(sceneData);
+                                                  } else {
+                                                      // Create recovery chapter
+                                                      manuscript.push({
+                                                          id: crypto.randomUUID(),
+                                                          title: `Restored Scenes - ${doc.sourceChapterTitle || 'Unknown'}`,
+                                                          scenes: [{
+                                                              id: crypto.randomUUID(),
+                                                              title: doc.title.replace('[Scene] ', ''),
+                                                              content: doc.content,
+                                                              status: doc.status,
+                                                              label: doc.label
+                                                          }]
+                                                      });
+                                                  }
+                                              }
+                                              
+                                              // Save Project & Delete Trash
+                                              const updatedProject = { ...project, content: JSON.stringify(manuscript), updatedAt: new Date().toISOString() };
+                                              await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: updatedProject });
+                                              await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                                              
+                                              // CRITICAL: Update currentDoc if it's the same project being viewed
+                                              if (currentDoc?.id === project.id) {
+                                                  setCurrentDoc(updatedProject);
+                                              }
+                                              
+                                              loadVault();
+                                              alert(`Restored to project: ${project.title}`);
+                                              return;
+                                          } catch (err) {
+                                              console.error("Smart Restore Failed:", err);
+                                              alert('Smart Restore failed: ' + err.message);
+                                          }
+                                      } else {
+                                          // Project not found - show message
+                                          alert(`Original project "${doc.sourceProjectTitle}" not found or was deleted. Will restore as standalone document.`);
+                                      }
+                                  }
+
+                                  // Default Restore (Fallback: Create as new Standalone Document)
+                                  // Use originalParentId if available, otherwise use parentId
+                                  const restoreParentId = doc.originalParentId !== undefined ? doc.originalParentId : doc.parentId;
+                                  const parentExists = restoreParentId ? dbDocuments.find(d => d.id === restoreParentId && !d.isTrashed) : true;
+                                  
+                                  const restored = { 
+                                      ...doc, 
+                                      type: (doc.type === 'manuscript-chapter' || doc.type === 'manuscript-scene') ? 'document' : doc.type, 
+                                      isTrashed: false, 
+                                      trashedAt: null,
+                                      parentId: parentExists ? restoreParentId : null // Restore to original path if possible
+                                  };
+                                  // Remove tracking properties
+                                  delete restored.sourceProjectId;
+                                  delete restored.sourceProjectTitle;
+                                  delete restored.sourceChapterIdx;
+                                  delete restored.originalParentId; // Clean up
+                                  
                                   await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: restored });
                                   loadVault();
+                                  if (!parentExists && restoreParentId) {
+                                      alert('Original folder not found. Restored to Home (Root).');
+                                  }
                                 }}
                                 className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
                               >
@@ -3021,11 +3432,7 @@ const App = () => {
               </button>
               <div className="my-1 border-t border-white/10"></div>
               <button 
-                onClick={() => {
-                  if (confirm('Delete this chapter and all its scenes?')) {
-                    deleteChapter(binderContextMenu.chapterIdx);
-                  }
-                }}
+                onClick={() => deleteChapter(binderContextMenu.chapterIdx)}
                 className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-600 hover:text-white flex items-center gap-2 transition-colors"
               >
                 <Trash2 size={14}/> Delete Chapter
@@ -3059,11 +3466,7 @@ const App = () => {
               </button>
               <div className="my-1 border-t border-white/10"></div>
               <button 
-                onClick={() => {
-                  if (confirm('Delete this scene?')) {
-                    deleteScene(binderContextMenu.chapterIdx, binderContextMenu.sceneIdx);
-                  }
-                }}
+                onClick={() => deleteScene(binderContextMenu.chapterIdx, binderContextMenu.sceneIdx)}
                 className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-600 hover:text-white flex items-center gap-2 transition-colors"
               >
                 <Trash2 size={14}/> Delete Scene
@@ -3079,6 +3482,51 @@ const App = () => {
           className="fixed inset-0 z-[199]" 
           onClick={() => setBinderContextMenu({ visible: false })}
         />
+      )}
+
+      {/* DELETE CONFIRMATION MODAL */}
+      {deleteConfirm.show && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[250]" 
+            onClick={() => setDeleteConfirm({ show: false, type: null, chapterIdx: null, sceneIdx: null })}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[251] bg-[#0d0d0d] border border-[#2a2a2a] rounded-2xl shadow-2xl shadow-black/80 p-8 min-w-[400px] animate-in zoom-in fade-in duration-200">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="p-3 bg-red-900/30 rounded-xl">
+                <Trash2 size={24} className="text-red-500"/>
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-white">Move to Trash?</h3>
+                <p className="text-sm text-gray-500">
+                  {deleteConfirm.type === 'chapter' 
+                    ? `Chapter "${getManuscript()[deleteConfirm.chapterIdx]?.title}" and all its scenes`
+                    : `Scene "${getManuscript()[deleteConfirm.chapterIdx]?.scenes?.[deleteConfirm.sceneIdx]?.title}"`
+                  }
+                </p>
+              </div>
+            </div>
+            
+            <p className="text-xs text-gray-600 mb-6 bg-yellow-900/10 border border-yellow-800/30 rounded-lg p-3">
+              💡 This item will be moved to Project Trash. You can restore it later.
+            </p>
+            
+            <div className="flex gap-3 justify-end">
+              <button 
+                onClick={() => setDeleteConfirm({ show: false, type: null, chapterIdx: null, sceneIdx: null })}
+                className="px-5 py-2.5 text-sm font-bold text-gray-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={confirmDelete}
+                className="px-5 py-2.5 text-sm font-bold bg-red-600 hover:bg-red-500 text-white rounded-lg transition-colors flex items-center gap-2"
+              >
+                <Trash2 size={14}/> Move to Trash
+              </button>
+            </div>
+          </div>
+        </>
       )}
 
       {/* --- RE-USABLE MODAL SYSTEM (RE-IMPLEMENTED ALL POPUPS) --- */}
@@ -3719,11 +4167,16 @@ const App = () => {
                       
                       setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
                     } else {
-                      // Move doc to trash
+                      // Move doc to trash - PRESERVE original parentId for restore
                       const newDocs = [...dbDocuments];
                       const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
                       if (idx !== -1) {
-                        newDocs[idx] = { ...newDocs[idx], isTrashed: true, parentId: 'trash' };
+                        newDocs[idx] = { 
+                            ...newDocs[idx], 
+                            isTrashed: true, 
+                            trashedAt: new Date().toISOString(),
+                            originalParentId: newDocs[idx].parentId // Save original location
+                        };
                         await saveToVault('documents', newDocs[idx]);
                         setDbDocuments(newDocs);
                       }
