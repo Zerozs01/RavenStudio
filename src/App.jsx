@@ -10,7 +10,7 @@ import {
   Code, List, Type as TypeIcon, Strikethrough, Highlighter, Hash, GripVertical, 
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
-  Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2
+  Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -89,10 +89,38 @@ const App = () => {
   const [docNotes, setDocNotes] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitleValue, setEditingTitleValue] = useState('');
+  
+  // Binder States (Project-specific manuscript structure)
+  const [selectedScene, setSelectedScene] = useState(null); // { chapterIdx, sceneIdx }
+  const [selectedChapter, setSelectedChapter] = useState(null); // chapterIdx only (when no scene selected)
+  const [binderContextMenu, setBinderContextMenu] = useState({ visible: false, x: 0, y: 0, type: null, chapterIdx: null, sceneIdx: null });
+  const [isRenamingBinder, setIsRenamingBinder] = useState(null); // { type: 'chapter'|'scene', chapterIdx, sceneIdx }
+  const [renameValue, setRenameValue] = useState('');
+  const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean }
+  const [isBinderOpen, setIsBinderOpen] = useState(true);
 
   useEffect(() => {
     localStorage.setItem('raven-settings', JSON.stringify(settings));
   }, [settings]);
+
+  // Keyboard shortcuts for saving (Ctrl+S)
+  useEffect(() => {
+    const handleKeyDown = async (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        if (selectedScene && currentDoc) {
+          await saveSceneContent();
+          setHasUnsavedChanges(false);
+        } else if (currentDoc) {
+          const updated = { ...currentDoc, content, updatedAt: new Date().toISOString() };
+          await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updated });
+          setHasUnsavedChanges(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedScene, currentDoc, content]);
 
   // --- VAULT LINK ---
   const loadVault = async () => {
@@ -188,6 +216,146 @@ const App = () => {
     await ipcRenderer.invoke('vault:save', { category, id, data: { ...data, id } });
     await loadVault(); // Refresh
     closeModals();
+  };
+  
+  // Manuscript Helper Functions (Project-specific)
+  const getManuscript = () => {
+    if (!currentDoc) return [];
+    return currentDoc.manuscript || [{ id: 'chapter_1', title: 'Chapter 1', scenes: [{ id: 'scene_1', title: 'Untitled', content: '' }] }];
+  };
+  
+  const updateManuscript = async (newManuscript) => {
+    if (!currentDoc) return;
+    const updated = { ...currentDoc, manuscript: newManuscript, updatedAt: new Date().toISOString() };
+    setCurrentDoc(updated);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updated });
+  };
+  
+  const addChapter = async () => {
+    const manuscript = getManuscript();
+    const newChapter = {
+      id: 'chapter_' + Date.now(),
+      title: 'New Chapter',
+      scenes: [{ id: 'scene_' + Date.now(), title: 'Untitled', content: '' }]
+    };
+    await updateManuscript([...manuscript, newChapter]);
+  };
+  
+  const addScene = async (chapterIdx) => {
+    const manuscript = [...getManuscript()];
+    if (manuscript[chapterIdx]) {
+      const newScene = { id: 'scene_' + Date.now(), title: 'Untitled', content: '' };
+      manuscript[chapterIdx].scenes = [...(manuscript[chapterIdx].scenes || []), newScene];
+      await updateManuscript(manuscript);
+    }
+  };
+  
+  const renameChapter = async (chapterIdx, newTitle) => {
+    const manuscript = [...getManuscript()];
+    if (manuscript[chapterIdx]) {
+      manuscript[chapterIdx].title = newTitle;
+      await updateManuscript(manuscript);
+    }
+  };
+  
+  const renameScene = async (chapterIdx, sceneIdx, newTitle) => {
+    const manuscript = [...getManuscript()];
+    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+      manuscript[chapterIdx].scenes[sceneIdx].title = newTitle;
+      await updateManuscript(manuscript);
+    }
+  };
+  
+  const deleteChapter = async (chapterIdx) => {
+    const manuscript = [...getManuscript()];
+    manuscript.splice(chapterIdx, 1);
+    await updateManuscript(manuscript);
+    setSelectedScene(null);
+  };
+  
+  const deleteScene = async (chapterIdx, sceneIdx) => {
+    const manuscript = [...getManuscript()];
+    if (manuscript[chapterIdx]?.scenes) {
+      manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
+      await updateManuscript(manuscript);
+      setSelectedScene(null);
+    }
+  };
+  
+  const selectChapter = (chapterIdx) => {
+    setSelectedChapter(chapterIdx);
+    setSelectedScene(null);
+    setViewMode('document'); // Switch to document view
+  };
+  
+  const selectScene = (chapterIdx, sceneIdx) => {
+    const manuscript = getManuscript();
+    const scene = manuscript[chapterIdx]?.scenes?.[sceneIdx];
+    if (scene) {
+      setSelectedChapter(null);
+      setSelectedScene({ chapterIdx, sceneIdx });
+      setContent(scene.content || '');
+      setViewMode('document'); // Switch to document view
+    }
+  };
+  
+  // Drag and Drop for chapters
+  const moveChapter = async (fromIdx, toIdx) => {
+    if (fromIdx === toIdx) return;
+    const manuscript = [...getManuscript()];
+    const [moved] = manuscript.splice(fromIdx, 1);
+    manuscript.splice(toIdx, 0, moved);
+    await updateManuscript(manuscript);
+  };
+  
+  // Drag and Drop for scenes
+  const moveScene = async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) => {
+    const manuscript = [...getManuscript()];
+    const [movedScene] = manuscript[fromChapterIdx].scenes.splice(fromSceneIdx, 1);
+    manuscript[toChapterIdx].scenes.splice(toSceneIdx, 0, movedScene);
+    await updateManuscript(manuscript);
+  };
+  
+  const updateSceneContent = (newContent) => {
+    if (!selectedScene) return;
+    const manuscript = [...getManuscript()];
+    const { chapterIdx, sceneIdx } = selectedScene;
+    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+      manuscript[chapterIdx].scenes[sceneIdx].content = newContent;
+      // Don't await here - will be saved on explicit save
+      setCurrentDoc(prev => ({ ...prev, manuscript }));
+    }
+  };
+  
+  // Save current scene content to manuscript
+  const saveSceneContent = async () => {
+    if (!selectedScene || !currentDoc) return;
+    const manuscript = [...getManuscript()];
+    const { chapterIdx, sceneIdx } = selectedScene;
+    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+      manuscript[chapterIdx].scenes[sceneIdx].content = content;
+      await updateManuscript(manuscript);
+    }
+  };
+  
+  // Update scene metadata (label, status, synopsis, etc.)
+  const updateSceneMetadata = async (chapterIdx, sceneIdx, updates) => {
+    const manuscript = [...getManuscript()];
+    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+      manuscript[chapterIdx].scenes[sceneIdx] = {
+        ...manuscript[chapterIdx].scenes[sceneIdx],
+        ...updates
+      };
+      await updateManuscript(manuscript);
+    }
+  };
+  
+  const updateSceneLabel = async (chapterIdx, sceneIdx, label) => {
+    await updateSceneMetadata(chapterIdx, sceneIdx, { label });
+  };
+  
+  const updateSceneStatus = async (chapterIdx, sceneIdx, status) => {
+    await updateSceneMetadata(chapterIdx, sceneIdx, { status });
   };
 
   // Export System (Phase 4)
@@ -1428,10 +1596,14 @@ const App = () => {
             {activeTab === 'writing' && currentDoc && (
               <div className="flex w-full h-full overflow-hidden">
                   {/* Left: Scrivener-style Binder Sidebar (Project-specific) */}
-                  <div className="w-56 bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col h-full">
+                  {isBinderOpen && (
+                  <div className="w-56 bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col h-full flex-shrink-0 transition-all duration-300">
                     {/* Binder Header - Project Title */}
                     <div className="h-9 flex items-center px-3 border-b border-[#1a1a1a] bg-[#080808]">
-                      <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest truncate">{currentDoc.title}</span>
+                      <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest truncate flex-1">{currentDoc.title}</span>
+                      <button onClick={() => setIsBinderOpen(false)} className="text-gray-500 hover:text-white p-1 rounded hover:bg-white/10">
+                        <ArrowLeft size={12}/>
+                      </button>
                     </div>
                     
                     {/* Binder Tree - Scrivener Structure */}
@@ -1439,55 +1611,203 @@ const App = () => {
                       
                       {/* MANUSCRIPT Section */}
                       <div className="px-2 mb-3">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-amber-500 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div 
+                          className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-amber-500 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            setBinderContextMenu({ visible: true, x: e.clientX, y: e.clientY, type: 'manuscript' });
+                          }}
+                        >
                           <FolderOpen size={14}/>
-                          <span>Manuscript</span>
+                          <span className="flex-1">Manuscript</span>
+                          <button 
+                            onClick={(e) => { e.stopPropagation(); addChapter(); }}
+                            className="p-0.5 text-amber-600 hover:text-amber-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                            title="Add Chapter"
+                          >
+                            <Plus size={10}/>
+                          </button>
                         </div>
                         
                         {/* Chapter > Scenes */}
                         <div className="ml-2 border-l border-[#1a1a1a]">
-                          {/* Get project's manuscript children */}
-                          {(currentDoc.manuscript || [{ id: 'chapter_default', title: 'Chapter 1', type: 'folder', scenes: [{ id: 'scene_default', title: 'Untitled' }] }]).map((chapter, chapterIdx) => (
-                            <div key={chapter.id || chapterIdx}>
-                              <div 
-                                className="flex items-center gap-2 px-2 py-1.5 mx-1 rounded cursor-pointer text-gray-400 hover:bg-white/5 hover:text-white transition-all"
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    // Create new scene in this chapter
-                                    const newManuscript = [...(currentDoc.manuscript || [])];
-                                    if (newManuscript[chapterIdx]) {
-                                      newManuscript[chapterIdx].scenes = [...(newManuscript[chapterIdx].scenes || []), { id: 'scene_' + Date.now(), title: 'Untitled', content: '' }];
-                                      const updated = { ...currentDoc, manuscript: newManuscript };
-                                      setCurrentDoc(updated);
-                                      ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updated });
+                          {getManuscript().map((chapter, chapterIdx) => {
+                            const isExpanded = expandedChapters[chapterIdx] !== false; // Default true
+                            return (
+                            <div key={chapter.id || chapterIdx} className="group/chapter">
+                              {/* Chapter Row */}
+                              {isRenamingBinder?.type === 'chapter' && isRenamingBinder?.chapterIdx === chapterIdx ? (
+                                <input
+                                  ref={(el) => el && setTimeout(() => el.focus(), 10)}
+                                  value={renameValue}
+                                  onChange={(e) => setRenameValue(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    e.stopPropagation();
+                                    if (e.key === 'Enter') {
+                                      renameChapter(chapterIdx, renameValue);
+                                      setIsRenamingBinder(null);
+                                    } else if (e.key === 'Escape') {
+                                      setIsRenamingBinder(null);
                                     }
-                                  }
-                                }}
-                                tabIndex={0}
-                              >
-                                <span className="text-sm">📁</span>
-                                <span className="text-[11px] font-bold truncate flex-1">{chapter.title}</span>
-                                <span className="text-[8px] text-gray-600">{(chapter.scenes || []).length}</span>
-                              </div>
-                              
-                              {/* Scenes */}
-                              <div className="ml-4 border-l border-[#1a1a1a]/50">
-                                {(chapter.scenes || []).map((scene, sceneIdx) => (
-                                  <div 
-                                    key={scene.id || sceneIdx}
-                                    className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white transition-all"
+                                  }}
+                                  onBlur={() => {
+                                    renameChapter(chapterIdx, renameValue);
+                                    setIsRenamingBinder(null);
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="w-full mx-1 px-2 py-1 bg-[#111] border border-indigo-500 rounded text-[11px] text-white outline-none"
+                                />
+                              ) : (
+                                <div 
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.setData('binder-chapter', String(chapterIdx));
+                                    e.dataTransfer.effectAllowed = 'move';
+                                  }}
+                                  onDragOver={(e) => {
+                                    e.preventDefault();
+                                    e.currentTarget.classList.add('border-t-2', 'border-indigo-500');
+                                  }}
+                                  onDragLeave={(e) => {
+                                    e.currentTarget.classList.remove('border-t-2', 'border-indigo-500');
+                                  }}
+                                  onDrop={(e) => {
+                                    e.preventDefault();
+                                    e.currentTarget.classList.remove('border-t-2', 'border-indigo-500');
+                                    const fromIdx = parseInt(e.dataTransfer.getData('binder-chapter'));
+                                    if (!isNaN(fromIdx)) {
+                                      moveChapter(fromIdx, chapterIdx);
+                                    }
+                                  }}
+                                  className={`flex items-center gap-1 px-1 py-1 mx-1 rounded cursor-pointer transition-all group
+                                    ${selectedChapter === chapterIdx 
+                                      ? 'bg-amber-600/20 text-amber-300' 
+                                      : 'text-gray-400 hover:bg-white/5 hover:text-white'}
+                                  `}
+                                  onClick={() => selectChapter(chapterIdx)}
+                                  onDoubleClick={() => {
+                                    setRenameValue(chapter.title);
+                                    setIsRenamingBinder({ type: 'chapter', chapterIdx });
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      addScene(chapterIdx);
+                                    }
+                                  }}
+                                  onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setBinderContextMenu({ visible: true, x: e.clientX, y: e.clientY, type: 'chapter', chapterIdx });
+                                  }}
+                                  tabIndex={0}
+                                >
+                                  <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setExpandedChapters(prev => ({...prev, [chapterIdx]: !isExpanded}));
+                                    }}
+                                    className="p-0.5 hover:bg-white/10 rounded"
                                   >
-                                    <span className="text-xs">📄</span>
-                                    <span className="text-[10px] truncate">{scene.title}</span>
-                                  </div>
-                                ))}
-                              </div>
+                                    {isExpanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+                                  </button>
+                                  <span className="text-sm cursor-grab">📁</span>
+                                  <span className="text-[11px] font-bold truncate flex-1">{chapter.title}</span>
+                                  <span className="text-[8px] text-gray-600">{(chapter.scenes || []).length}</span>
+                                </div>
+                              )}
+                              
+                              {/* Scenes - Render only if expanded */}
+                              {isExpanded && (
+                                <div className="ml-4 border-l border-[#1a1a1a]/50">
+                                  {(chapter.scenes || []).map((scene, sceneIdx) => (
+                                    isRenamingBinder?.type === 'scene' && isRenamingBinder?.chapterIdx === chapterIdx && isRenamingBinder?.sceneIdx === sceneIdx ? (
+                                      <input
+                                        key={scene.id || sceneIdx}
+                                        ref={(el) => el && setTimeout(() => el.focus(), 10)}
+                                        value={renameValue}
+                                        onChange={(e) => setRenameValue(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          e.stopPropagation();
+                                          if (e.key === 'Enter') {
+                                            renameScene(chapterIdx, sceneIdx, renameValue);
+                                            setIsRenamingBinder(null);
+                                          } else if (e.key === 'Escape') {
+                                            setIsRenamingBinder(null);
+                                          }
+                                        }}
+                                        onBlur={() => {
+                                          renameScene(chapterIdx, sceneIdx, renameValue);
+                                          setIsRenamingBinder(null);
+                                        }}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="w-full mx-1 px-2 py-0.5 bg-[#111] border border-indigo-500 rounded text-[10px] text-white outline-none"
+                                      />
+                                    ) : (
+                                      <div 
+                                        key={scene.id || sceneIdx}
+                                        draggable
+                                        onDragStart={(e) => {
+                                          e.stopPropagation();
+                                          e.dataTransfer.setData('binder-scene', JSON.stringify({ chapterIdx, sceneIdx }));
+                                          e.dataTransfer.effectAllowed = 'move';
+                                        }}
+                                        onDragOver={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          e.currentTarget.classList.add('border-t-2', 'border-indigo-500');
+                                        }}
+                                        onDragLeave={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          e.currentTarget.classList.remove('border-t-2', 'border-indigo-500');
+                                        }}
+                                        onDrop={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          e.currentTarget.classList.remove('border-t-2', 'border-indigo-500');
+                                          const data = e.dataTransfer.getData('binder-scene');
+                                          if (data) {
+                                            const source = JSON.parse(data);
+                                            moveScene(source.chapterIdx, source.sceneIdx, chapterIdx, sceneIdx);
+                                          }
+                                        }}
+                                        onClick={(e) => { e.stopPropagation(); selectScene(chapterIdx, sceneIdx); }}
+                                        onDoubleClick={(e) => {
+                                          e.stopPropagation();
+                                          setRenameValue(scene.title);
+                                          setIsRenamingBinder({ type: 'scene', chapterIdx, sceneIdx });
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.stopPropagation();
+                                            addScene(chapterIdx);
+                                          }
+                                        }}
+                                        onContextMenu={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          setBinderContextMenu({ visible: true, x: e.clientX, y: e.clientY, type: 'scene', chapterIdx, sceneIdx });
+                                        }}
+                                        tabIndex={0}
+                                        className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-all
+                                          ${selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx 
+                                            ? 'bg-indigo-600/20 text-indigo-300' 
+                                            : 'text-gray-500 hover:bg-white/5 hover:text-white'}
+                                        `}
+                                      >
+                                        <span className="text-xs cursor-grab">📄</span>
+                                        <span className="text-[10px] truncate">{scene.title}</span>
+                                      </div>
+                                    )
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
-                      
-                      {/* CHARACTERS Section */}
                       <div className="px-2 mb-3">
                         <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
                           <Users size={14}/>
@@ -1599,77 +1919,200 @@ const App = () => {
                       </div>
                     </div>
                   </div>
+                  )}
 
                   {/* Center: Main Content Area */}
                   <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+                     
+                     {/* Writer Toolbar - Clean Layout */}
+                     <div className="h-10 border-b border-[#1a1a1a] bg-[#0c0c0c] flex items-center justify-between px-3 flex-shrink-0">
+                       {/* Left: Toggle Sidebar + Add + Trash */}
+                       <div className="flex items-center gap-1">
+                         {!isBinderOpen && (
+                           <button 
+                             onClick={() => setIsBinderOpen(true)}
+                             className="p-1.5 text-gray-500 hover:text-white hover:bg-white/10 rounded transition-colors"
+                             title="Show Binder"
+                           >
+                             <PanelLeft size={16}/>
+                           </button>
+                         )}
+                         
+                         {/* Add Scene */}
+                         <button 
+                           onClick={() => {
+                             const manuscript = getManuscript();
+                             if (selectedChapter !== null) {
+                               addScene(selectedChapter);
+                             } else if (selectedScene) {
+                               addScene(selectedScene.chapterIdx);
+                             } else if (manuscript.length > 0) {
+                               addScene(0);
+                             } else {
+                               addChapter();
+                             }
+                           }}
+                           className="p-1.5 text-gray-500 hover:text-green-400 hover:bg-green-900/20 rounded transition-colors"
+                           title="Add Scene"
+                         >
+                           <Plus size={16}/>
+                         </button>
+                         
+                         {/* Trash Selected */}
+                         <button 
+                           onClick={() => {
+                             if (selectedScene) {
+                               deleteScene(selectedScene.chapterIdx, selectedScene.sceneIdx);
+                             } else if (selectedChapter !== null) {
+                               deleteChapter(selectedChapter);
+                             }
+                           }}
+                           className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-900/20 rounded transition-colors"
+                           title="Delete Selected"
+                           disabled={!selectedScene && selectedChapter === null}
+                         >
+                           <Trash2 size={16}/>
+                         </button>
+                       </div>
+                       
+                       {/* Right: Breadcrumb Path */}
+                       <div className="text-[10px] text-gray-500 flex items-center gap-1">
+                         {selectedScene ? (
+                           <>
+                             <span className="text-amber-500">{getManuscript()[selectedScene.chapterIdx]?.title}</span>
+                             <ChevronRight size={10}/>
+                             <span className="text-white">{getManuscript()[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]?.title}</span>
+                           </>
+                         ) : selectedChapter !== null ? (
+                           <span className="text-amber-500">{getManuscript()[selectedChapter]?.title}</span>
+                         ) : (
+                           <span className="text-gray-600 italic">Select a scene to edit</span>
+                         )}
+                       </div>
+                     </div>
                      
                      {/* Document View - TiptapEditor */}
                      {viewMode === 'document' && (
                        <TiptapEditor 
                          content={content} 
-                         onChange={(val) => { setContent(val); setHasUnsavedChanges(true); }} 
+                         onChange={(val) => { 
+                           setContent(val); 
+                           setHasUnsavedChanges(true);
+                           // Also update scene content in manuscript
+                           if (selectedScene && currentDoc) {
+                             updateSceneContent(val);
+                           }
+                         }} 
                          setEditorRef={setEditorRef}
                          isIncognito={isIncognito}
                          isRawMode={isRawMode}
                        />
                      )}
 
-                     {/* Corkboard View - Cards Overview */}
+                     {/* Corkboard View - Cards Overview Grouped by Chapter */}
                      {viewMode === 'corkboard' && (
                        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 bg-[#0d0d0d]">
-                         <div className="mb-4 flex items-center justify-between">
+                         <div className="mb-6 flex items-center justify-between">
                            <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
-                             Manuscript Overview • {dbDocuments.filter(d => !d.isTrashed && !d.isFolder).length} Scenes
+                             {currentDoc?.title} • {getManuscript().reduce((acc, ch) => acc + (ch.scenes?.length || 0), 0)} Scenes
                            </h3>
-                           <button 
-                             onClick={() => setModals({active: 'newDocument', data: null})}
-                             className="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-[9px] font-bold rounded-lg flex items-center gap-1.5"
-                           >
-                             <Plus size={12}/> Add Scene
-                           </button>
                          </div>
-                         <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                           {dbDocuments.filter(d => !d.isTrashed && !d.isFolder).map(doc => (
-                             <div 
-                               key={doc.id}
-                               onClick={() => { setCurrentDoc(doc); setContent(doc.content || ''); setViewMode('document'); }}
-                               className="bg-[#1a1a1a] border border-white/5 hover:border-indigo-500/50 rounded-xl p-4 cursor-pointer group transition-all hover:shadow-lg hover:shadow-indigo-900/10"
-                             >
-                               {/* Label Color Bar */}
-                               <div className={`h-1 w-full rounded-full mb-3 ${doc.label === 'red' ? 'bg-red-500' : doc.label === 'yellow' ? 'bg-yellow-500' : doc.label === 'green' ? 'bg-green-500' : doc.label === 'blue' ? 'bg-blue-500' : doc.label === 'purple' ? 'bg-purple-500' : 'bg-gray-700'}`}></div>
-                               
-                               {/* Title */}
-                               <h4 className="text-sm font-bold text-white mb-2 group-hover:text-indigo-300 transition-colors line-clamp-1">
-                                 {doc.title}
-                               </h4>
-                               
-                               {/* Synopsis */}
-                               <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-4 mb-3">
-                                 {doc.synopsis || doc.content?.substring(0, 150) || 'No content yet...'}
-                               </p>
-                               
-                               {/* Footer Meta */}
-                               <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                                 <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
-                                   doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
-                                   doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
-                                   doc.status === 'revised' ? 'bg-blue-900/30 text-blue-400' :
-                                   doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
-                                   'bg-gray-800 text-gray-500'
-                                 }`}>
-                                   {doc.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
-                                 </span>
-                                 <span className="text-[9px] text-gray-600 font-mono">
-                                   {doc.content?.split(/\s+/).filter(Boolean).length || 0} words
-                                 </span>
+                         
+                         {/* Group by Chapter */}
+                         <div className="space-y-8">
+                           {getManuscript().map((chapter, chapterIdx) => (
+                             <div key={chapter.id || chapterIdx} className="group/chapter-section">
+                               {/* Chapter Header */}
+                               <div className="flex items-center gap-3 mb-4 pb-2 border-b border-amber-900/30">
+                                 <div className="flex items-center gap-2">
+                                   <span className="text-amber-500">📁</span>
+                                   <h4 className="text-sm font-bold text-amber-400">{chapter.title}</h4>
+                                   <span className="text-[9px] text-gray-600">({(chapter.scenes || []).length} scenes)</span>
+                                 </div>
+                                 <button 
+                                   onClick={() => addScene(chapterIdx)}
+                                   className="ml-auto px-2 py-1 text-[9px] text-gray-500 hover:text-green-400 hover:bg-green-900/20 rounded transition-colors flex items-center gap-1 opacity-0 group-hover/chapter-section:opacity-100"
+                                 >
+                                   <Plus size={10}/> Add Scene
+                                 </button>
                                </div>
+                               
+                               {/* Scenes Grid */}
+                               {(chapter.scenes || []).length === 0 ? (
+                                 <div className="text-center py-8 text-gray-600 text-[10px] italic border border-dashed border-[#222] rounded-xl">
+                                   No scenes yet. Click "Add Scene" to create one.
+                                 </div>
+                               ) : (
+                                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                   {(chapter.scenes || []).map((scene, sceneIdx) => (
+                                     <div 
+                                       key={scene.id || sceneIdx}
+                                       onClick={() => selectScene(chapterIdx, sceneIdx)}
+                                       className={`bg-[#1a1a1a] border rounded-xl p-4 cursor-pointer group transition-all hover:shadow-lg hover:shadow-indigo-900/10
+                                         ${selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx 
+                                           ? 'border-indigo-500 ring-1 ring-indigo-500/50' 
+                                           : 'border-white/5 hover:border-indigo-500/50'}
+                                       `}
+                                     >
+                                       {/* Label Color Bar */}
+                                       <div className={`h-1 w-full rounded-full mb-3 ${
+                                         scene.label === 'red' ? 'bg-red-500' : 
+                                         scene.label === 'yellow' ? 'bg-yellow-500' : 
+                                         scene.label === 'green' ? 'bg-green-500' : 
+                                         scene.label === 'blue' ? 'bg-blue-500' : 
+                                         scene.label === 'purple' ? 'bg-purple-500' : 
+                                         'bg-gray-700'
+                                       }`}></div>
+                                       
+                                       {/* Title */}
+                                       <h4 className="text-sm font-bold text-white mb-1 group-hover:text-indigo-300 transition-colors line-clamp-1">
+                                         {scene.title}
+                                       </h4>
+                                       
+                                       {/* Synopsis */}
+                                       <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-3 mb-3">
+                                         {scene.synopsis || scene.content?.replace(/<[^>]*>/g, '').substring(0, 100) || 'No content yet...'}
+                                       </p>
+                                       
+                                       {/* Footer Meta */}
+                                       <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                                         <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
+                                           scene.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                           scene.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                           scene.status === 'revised' ? 'bg-blue-900/30 text-blue-400' :
+                                           scene.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                           'bg-gray-800 text-gray-500'
+                                         }`}>
+                                           {scene.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
+                                         </span>
+                                         <span className="text-[9px] text-gray-600 font-mono">
+                                           {scene.content?.split(/\s+/).filter(Boolean).length || 0} words
+                                         </span>
+                                       </div>
+                                     </div>
+                                   ))}
+                                 </div>
+                               )}
                              </div>
                            ))}
+                           
+                           {/* Add Chapter Button */}
+                           {getManuscript().length === 0 && (
+                             <div className="text-center py-12">
+                               <p className="text-gray-600 text-sm mb-4">Your manuscript is empty</p>
+                               <button 
+                                 onClick={() => addChapter()}
+                                 className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold rounded-lg flex items-center gap-2 mx-auto"
+                               >
+                                 <Plus size={16}/> Create First Chapter
+                               </button>
+                             </div>
+                           )}
                          </div>
                        </div>
                      )}
 
-                     {/* Outliner View - Table with Metadata */}
+                     {/* Outliner View - Table with Metadata from Project Manuscript */}
                      {viewMode === 'outliner' && (
                        <div className="flex-1 overflow-auto custom-scrollbar bg-[#0a0a0a]">
                          {/* Table Header */}
@@ -1677,73 +2120,117 @@ const App = () => {
                            <div className="col-span-4">Title & Synopsis</div>
                            <div className="col-span-1">Label</div>
                            <div className="col-span-2">Status</div>
-                           <div className="col-span-2">Section Type</div>
+                           <div className="col-span-2">Chapter</div>
                            <div className="col-span-1 text-right">Target</div>
                            <div className="col-span-2 text-right">Progress</div>
                          </div>
                          
-                         {/* Table Body */}
+                         {/* Table Body - Show chapters and scenes from manuscript */}
                          <div className="divide-y divide-[#1a1a1a]">
-                           {dbDocuments.filter(d => !d.isTrashed).map(doc => {
-                             const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
-                             const targetWords = doc.targetWords || 1000;
-                             const progress = Math.min(100, Math.round((wordCount / targetWords) * 100));
+                           {getManuscript().flatMap((chapter, chapterIdx) => [
+                             // Chapter row
+                             {
+                               type: 'chapter',
+                               id: chapter.id,
+                               title: chapter.title,
+                               chapterIdx,
+                               sceneIdx: null,
+                               wordCount: (chapter.scenes || []).reduce((acc, s) => acc + (s.content?.split(/\s+/).filter(Boolean).length || 0), 0),
+                               targetWords: chapter.targetWords || 5000
+                             },
+                             // Scene rows
+                             ...(chapter.scenes || []).map((scene, sceneIdx) => ({
+                               type: 'scene',
+                               id: scene.id,
+                               title: scene.title,
+                               synopsis: scene.synopsis,
+                               label: scene.label,
+                               status: scene.status,
+                               chapterTitle: chapter.title,
+                               chapterIdx,
+                               sceneIdx,
+                               content: scene.content,
+                               wordCount: scene.content?.split(/\s+/).filter(Boolean).length || 0,
+                               targetWords: scene.targetWords || 1000
+                             }))
+                           ]).map((item) => {
+                             const progress = Math.min(100, Math.round((item.wordCount / item.targetWords) * 100));
+                             const isSelected = item.type === 'chapter' 
+                               ? selectedChapter === item.chapterIdx 
+                               : (selectedScene?.chapterIdx === item.chapterIdx && selectedScene?.sceneIdx === item.sceneIdx);
                              
                              return (
                                <div 
-                                 key={doc.id}
-                                 onClick={() => { setCurrentDoc(doc); setContent(doc.content || ''); setViewMode('document'); }}
-                                 className={`grid grid-cols-12 gap-2 px-4 py-3 hover:bg-white/5 cursor-pointer transition-colors ${doc.isFolder ? 'bg-amber-950/10' : ''}`}
+                                 key={item.id}
+                                 onClick={() => {
+                                   if (item.type === 'chapter') {
+                                     selectChapter(item.chapterIdx);
+                                   } else {
+                                     selectScene(item.chapterIdx, item.sceneIdx);
+                                   }
+                                 }}
+                                 className={`grid grid-cols-12 gap-2 px-4 py-3 cursor-pointer transition-colors
+                                   ${item.type === 'chapter' ? 'bg-amber-950/10 hover:bg-amber-950/20' : 'hover:bg-white/5'}
+                                   ${isSelected ? 'ring-1 ring-indigo-500/50 bg-indigo-950/20' : ''}
+                                 `}
                                >
                                  {/* Title & Synopsis */}
                                  <div className="col-span-4 flex items-start gap-2">
-                                   {doc.isFolder ? (
+                                   {item.type === 'chapter' ? (
                                      <FolderOpen size={14} className="text-amber-500 mt-0.5 flex-shrink-0"/>
                                    ) : (
-                                     <FileText size={14} className="text-gray-600 mt-0.5 flex-shrink-0"/>
+                                     <FileText size={14} className="text-gray-600 mt-0.5 flex-shrink-0 ml-4"/>
                                    )}
                                    <div className="min-w-0">
-                                     <p className="text-[11px] font-bold text-white truncate">{doc.title}</p>
-                                     <p className="text-[9px] text-gray-600 truncate">{doc.synopsis || 'No synopsis'}</p>
+                                     <p className={`text-[11px] font-bold truncate ${item.type === 'chapter' ? 'text-amber-400' : 'text-white'}`}>
+                                       {item.title}
+                                     </p>
+                                     {item.type === 'scene' && (
+                                       <p className="text-[9px] text-gray-600 truncate">{item.synopsis || 'No synopsis'}</p>
+                                     )}
                                    </div>
                                  </div>
                                  
                                  {/* Label */}
                                  <div className="col-span-1 flex items-center">
-                                   <div className={`w-3 h-3 rounded-full ${
-                                     doc.label === 'red' ? 'bg-red-500' :
-                                     doc.label === 'yellow' ? 'bg-yellow-500' :
-                                     doc.label === 'green' ? 'bg-green-500' :
-                                     doc.label === 'blue' ? 'bg-blue-500' :
-                                     doc.label === 'purple' ? 'bg-purple-500' :
-                                     'bg-gray-700 border border-gray-600'
-                                   }`}></div>
+                                   {item.type === 'scene' && (
+                                     <div className={`w-3 h-3 rounded-full ${
+                                       item.label === 'red' ? 'bg-red-500' :
+                                       item.label === 'yellow' ? 'bg-yellow-500' :
+                                       item.label === 'green' ? 'bg-green-500' :
+                                       item.label === 'blue' ? 'bg-blue-500' :
+                                       item.label === 'purple' ? 'bg-purple-500' :
+                                       'bg-gray-700 border border-gray-600'
+                                     }`}></div>
+                                   )}
                                  </div>
                                  
                                  {/* Status */}
                                  <div className="col-span-2 flex items-center">
-                                   <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
-                                     doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
-                                     doc.status === 'final_draft' ? 'bg-emerald-900/30 text-emerald-400' :
-                                     doc.status === 'revised_draft' ? 'bg-blue-900/30 text-blue-400' :
-                                     doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
-                                     doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
-                                     'bg-gray-800 text-gray-500'
-                                   }`}>
-                                     {doc.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
-                                   </span>
+                                   {item.type === 'scene' && (
+                                     <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
+                                       item.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                       item.status === 'final_draft' ? 'bg-emerald-900/30 text-emerald-400' :
+                                       item.status === 'revised_draft' ? 'bg-blue-900/30 text-blue-400' :
+                                       item.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                       item.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                       'bg-gray-800 text-gray-500'
+                                     }`}>
+                                       {item.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
+                                     </span>
+                                   )}
                                  </div>
                                  
-                                 {/* Section Type */}
+                                 {/* Chapter */}
                                  <div className="col-span-2 flex items-center">
                                    <span className="text-[9px] text-gray-500">
-                                     {doc.isFolder ? 'Chapter Header' : 'Scene'}
+                                     {item.type === 'chapter' ? 'Chapter' : item.chapterTitle}
                                    </span>
                                  </div>
                                  
                                  {/* Target */}
                                  <div className="col-span-1 flex items-center justify-end">
-                                   <span className="text-[9px] text-gray-600 font-mono">{targetWords}</span>
+                                   <span className="text-[9px] text-gray-600 font-mono">{item.targetWords}</span>
                                  </div>
                                  
                                  {/* Progress */}
@@ -1760,7 +2247,7 @@ const App = () => {
                                      ></div>
                                    </div>
                                    <span className="text-[9px] text-gray-500 font-mono w-12 text-right">
-                                     {wordCount}
+                                     {item.wordCount}
                                    </span>
                                  </div>
                                </div>
@@ -2495,6 +2982,104 @@ const App = () => {
           </div>
         </div>
       </main>
+
+      {/* BINDER CONTEXT MENU */}
+      {binderContextMenu.visible && (
+        <div 
+          className="fixed z-[200] bg-[#0d0d0d] border border-[#2a2a2a] rounded-xl shadow-2xl shadow-black/80 py-1 min-w-[160px] animate-in fade-in zoom-in duration-150"
+          style={{ left: binderContextMenu.x, top: binderContextMenu.y }}
+          onClick={() => setBinderContextMenu({ visible: false })}
+        >
+          {binderContextMenu.type === 'manuscript' && (
+            <>
+              <button 
+                onClick={() => addChapter()}
+                className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <Plus size={14}/> Add Chapter
+              </button>
+            </>
+          )}
+          
+          {binderContextMenu.type === 'chapter' && (
+            <>
+              <button 
+                onClick={() => addScene(binderContextMenu.chapterIdx)}
+                className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <Plus size={14}/> Add Scene
+              </button>
+              <button 
+                onClick={() => {
+                  const manuscript = getManuscript();
+                  setRenameValue(manuscript[binderContextMenu.chapterIdx]?.title || '');
+                  setIsRenamingBinder({ type: 'chapter', chapterIdx: binderContextMenu.chapterIdx });
+                }}
+                className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <Edit3 size={14}/> Rename
+              </button>
+              <div className="my-1 border-t border-white/10"></div>
+              <button 
+                onClick={() => {
+                  if (confirm('Delete this chapter and all its scenes?')) {
+                    deleteChapter(binderContextMenu.chapterIdx);
+                  }
+                }}
+                className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <Trash2 size={14}/> Delete Chapter
+              </button>
+            </>
+          )}
+          
+          {binderContextMenu.type === 'scene' && (
+            <>
+              <button 
+                onClick={() => selectScene(binderContextMenu.chapterIdx, binderContextMenu.sceneIdx)}
+                className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <FileText size={14}/> Open Scene
+              </button>
+              <button 
+                onClick={() => {
+                  const manuscript = getManuscript();
+                  setRenameValue(manuscript[binderContextMenu.chapterIdx]?.scenes?.[binderContextMenu.sceneIdx]?.title || '');
+                  setIsRenamingBinder({ type: 'scene', chapterIdx: binderContextMenu.chapterIdx, sceneIdx: binderContextMenu.sceneIdx });
+                }}
+                className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <Edit3 size={14}/> Rename
+              </button>
+              <button 
+                onClick={() => addScene(binderContextMenu.chapterIdx)}
+                className="w-full px-4 py-2 text-left text-sm text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <Plus size={14}/> Add Scene Below
+              </button>
+              <div className="my-1 border-t border-white/10"></div>
+              <button 
+                onClick={() => {
+                  if (confirm('Delete this scene?')) {
+                    deleteScene(binderContextMenu.chapterIdx, binderContextMenu.sceneIdx);
+                  }
+                }}
+                className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-red-600 hover:text-white flex items-center gap-2 transition-colors"
+              >
+                <Trash2 size={14}/> Delete Scene
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      
+      {/* Click outside to close binder context menu */}
+      {binderContextMenu.visible && (
+        <div 
+          className="fixed inset-0 z-[199]" 
+          onClick={() => setBinderContextMenu({ visible: false })}
+        />
+      )}
 
       {/* --- RE-USABLE MODAL SYSTEM (RE-IMPLEMENTED ALL POPUPS) --- */}
       {modals.active && (

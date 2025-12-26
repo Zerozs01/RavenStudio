@@ -150,12 +150,10 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
     }
   }, [editor, setEditorRef]);
 
-  // Handle external content updates (e.g. loading from DB)
+  // Handle external content updates (e.g. loading from DB, switching scenes)
   useEffect(() => {
       if (editor && content !== editor.getHTML()) {
-            if(Math.abs(content.length - editor.getHTML().length) > 10) {
-                 editor.commands.setContent(content);
-            }
+           editor.commands.setContent(content || '');
       }
   }, [content, editor]);
 
