@@ -35,10 +35,35 @@ const FloatingMenu = ({ editor }) => {
   useEffect(() => {
     if (!editor) return;
 
-    const updateMenu = () => {
+    let isDragging = false;
+
+    const handleMouseDown = () => {
+      isDragging = true;
+      setIsVisible(false);
+    };
+
+    const handleMouseUp = () => {
+      // Small delay to ensure selection is complete
+      setTimeout(() => {
+        isDragging = false;
+        updateMenuPosition();
+      }, 10);
+    };
+
+    const updateMenuPosition = () => {
+      if (isDragging) return;
+      
       const { from, to, empty } = editor.state.selection;
       
+      // Only show if there's actual text selected
       if (empty || from === to) {
+        setIsVisible(false);
+        return;
+      }
+
+      // Check if selection has content (not just cursor)
+      const selectedText = editor.state.doc.textBetween(from, to, '');
+      if (!selectedText || selectedText.length === 0) {
         setIsVisible(false);
         return;
       }
@@ -54,11 +79,15 @@ const FloatingMenu = ({ editor }) => {
       setIsVisible(true);
     };
 
-    editor.on('selectionUpdate', updateMenu);
+    // Listen to mouse events on editor
+    const editorElement = editor.view.dom;
+    editorElement.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('mouseup', handleMouseUp);
     editor.on('blur', () => { setIsVisible(false); setShowColors(false); setShowBgColors(false); });
 
     return () => {
-      editor.off('selectionUpdate', updateMenu);
+      editorElement.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('mouseup', handleMouseUp);
     };
   }, [editor]);
 

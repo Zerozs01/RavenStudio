@@ -44,7 +44,7 @@ const App = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
   const [isIncognito, setIsIncognito] = useState(false);
-  const [viewMode, setViewMode] = useState("list");
+  const [viewMode, setViewMode] = useState("document");
   const [wordCat, setWordCat] = useState("Actions");
   const [atlasCat, setAtlasCat] = useState("standing");
   const [selectedAftermath, setSelectedAftermath] = useState([]);
@@ -82,6 +82,13 @@ const App = () => {
       return { screenshotProtection: false, singleClickNav: false };
     }
   });
+
+  // NEW: Writer Toolkit States
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [toolkitTab, setToolkitTab] = useState('scene'); // 'scene' | 'vocab' | 'pose' | 'aftermath'
+  const [docNotes, setDocNotes] = useState('');
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editingTitleValue, setEditingTitleValue] = useState('');
 
   useEffect(() => {
     localStorage.setItem('raven-settings', JSON.stringify(settings));
@@ -226,6 +233,32 @@ const App = () => {
   // Save notification state
   const [saveStatus, setSaveStatus] = useState(null); // 'saving' | 'success' | 'error' | null
 
+  // Save current document function
+  const saveCurrentDoc = async () => {
+    if (!currentDoc) return;
+    setSaveStatus('saving');
+    try {
+      const updatedDoc = { 
+        ...currentDoc, 
+        content: content, 
+        updatedAt: new Date().toISOString() 
+      };
+      await ipcRenderer.invoke('vault:save', { 
+        category: 'documents', 
+        id: currentDoc.id, 
+        data: updatedDoc 
+      });
+      setCurrentDoc(updatedDoc);
+      setHasUnsavedChanges(false);
+      setSaveStatus('success');
+      setTimeout(() => setSaveStatus(null), 2000);
+    } catch (err) {
+      console.error('Save failed:', err);
+      setSaveStatus('error');
+      setTimeout(() => setSaveStatus(null), 3000);
+    }
+  };
+
   // --- FILE MANAGER LOGIC ---
   const [currentPath, setCurrentPath] = useState([]); // Array of folder objects
   const [selection, setSelection] = useState([]); // Array of IDs
@@ -310,30 +343,6 @@ const App = () => {
           // Loose equality for null/undefined check if needed, but safe to be strict if we manage well
           return d.parentId === currentId || (!d.parentId && currentId === null);
       });
-  };
-
-  // Save current document with notification
-  const saveCurrentDoc = async () => {
-    if (!currentDoc) {
-      setSaveStatus('error');
-      setTimeout(() => setSaveStatus(null), 2000);
-      return;
-    }
-    setSaveStatus('saving');
-    try {
-      const updatedDoc = {
-        ...currentDoc,
-        content: content,
-        updatedAt: new Date().toISOString()
-      };
-      await saveToVault('documents', updatedDoc);
-      setCurrentDoc(updatedDoc);
-      setSaveStatus('success');
-      loadVault(); // Sync
-    } catch (e) {
-      setSaveStatus('error');
-    }
-    setTimeout(() => setSaveStatus(null), 2000);
   };
 
   // --- EDITOR TOOLBAR LOGIC (TIPTAP) ---
@@ -458,42 +467,117 @@ const App = () => {
 
       {/* --- MAIN AREA --- */}
       <main className="flex-1 flex flex-col bg-[#050505] relative overflow-hidden">
-        {/* Header - Only show in Writing mode */}
+        {/* Header - Compact Scrivener-style */}
         {activeTab === 'writing' && (
-        <header className="h-14 border-b border-[#1a1a1a] bg-[#080808] flex items-center justify-between px-8 z-20 shadow-lg">
-          <div className="flex items-center gap-6">
-            <div className={`w-2 h-2 rounded-full ${isRawMode ? 'bg-red-500 shadow-[0_0_10px_red] animate-pulse' : 'bg-purple-500 shadow-[0_0_10px_purple]'}`}></div>
-            <div className="flex flex-col">
-               <span className="text-[10px] font-black text-white italic tracking-tighter uppercase">{currentDoc?.title || 'RavenVault v.9.0'}</span>
-               <span className="text-[8px] text-gray-700 uppercase font-bold tracking-widest">Sovereign Studio Active</span>
+        <header className="h-10 border-b border-[#1a1a1a] bg-[#0d0d0d] flex items-center justify-between px-4 z-20">
+          {/* Left: Status Indicator & Title (double-click to rename) */}
+          <div className="flex items-center gap-3">
+            {/* Save Status Indicator */}
+            <div 
+              className={`w-2 h-2 rounded-full transition-all ${
+                hasUnsavedChanges 
+                  ? 'bg-yellow-500 shadow-[0_0_8px_#eab308]' 
+                  : 'bg-green-500 shadow-[0_0_8px_#22c55e]'
+              }`}
+              title={hasUnsavedChanges ? 'Unsaved changes' : 'All changes saved'}
+            ></div>
+            
+            {/* Editable Title */}
+            {isEditingTitle ? (
+              <input
+                type="text"
+                value={editingTitleValue}
+                onChange={(e) => setEditingTitleValue(e.target.value)}
+                onBlur={async () => {
+                  if (editingTitleValue.trim() && currentDoc && editingTitleValue !== currentDoc.title) {
+                    const updatedDoc = { ...currentDoc, title: editingTitleValue.trim(), updatedAt: new Date().toISOString() };
+                    await saveToVault('documents', updatedDoc);
+                    setCurrentDoc(updatedDoc);
+                    loadVault();
+                  }
+                  setIsEditingTitle(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.target.blur();
+                  if (e.key === 'Escape') { setIsEditingTitle(false); setEditingTitleValue(currentDoc?.title || ''); }
+                }}
+                autoFocus
+                className="bg-transparent text-[10px] font-black text-white uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px]"
+              />
+            ) : (
+              <span 
+                className="text-[10px] font-black text-white/80 uppercase tracking-wider truncate max-w-[180px] cursor-pointer hover:text-white transition-colors"
+                onDoubleClick={() => {
+                  if (currentDoc) {
+                    setEditingTitleValue(currentDoc.title);
+                    setIsEditingTitle(true);
+                  }
+                }}
+                title="Double-click to rename"
+              >
+                {currentDoc?.title || 'RAVENVAULT V9.0'}
+              </span>
+            )}
+          </div>
+
+          {/* Center: View Mode Switcher (Scrivener-style) */}
+          <div className="absolute left-1/2 -translate-x-1/2 flex items-center">
+            <div className="flex bg-black/50 border border-white/10 rounded-lg p-0.5">
+              <button 
+                onClick={() => setViewMode('document')} 
+                className={`p-1.5 px-3 rounded transition-all flex items-center gap-1.5 ${viewMode === 'document' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                title="Document View"
+              >
+                <FileText size={12}/>
+              </button>
+              <button 
+                onClick={() => setViewMode('corkboard')} 
+                className={`p-1.5 px-3 rounded transition-all flex items-center gap-1.5 ${viewMode === 'corkboard' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                title="Corkboard View"
+              >
+                <LayoutGrid size={12}/>
+              </button>
+              <button 
+                onClick={() => setViewMode('outliner')} 
+                className={`p-1.5 px-3 rounded transition-all flex items-center gap-1.5 ${viewMode === 'outliner' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                title="Outliner View"
+              >
+                <LayoutList size={12}/>
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-             <div className="flex bg-black border border-[#1a1a1a] rounded-lg p-0.5 mr-2">
-                <button onClick={() => setViewMode('list')} className={`p-1.5 rounded ${viewMode === 'list' ? 'bg-[#1a1a1a] text-white shadow-inner' : 'text-gray-600'}`}><LayoutList size={14}/></button>
-                <button onClick={() => setViewMode('corkboard')} className={`p-1.5 rounded ${viewMode === 'corkboard' ? 'bg-[#1a1a1a] text-white shadow-inner' : 'text-gray-600'}`}><LayoutGrid size={14}/></button>
-             </div>
-             <button onClick={() => setIsIncognito(!isIncognito)} className={`p-2 rounded-lg transition-all ${isIncognito ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-white'}`}><EyeOff size={16}/></button>
-             <button onClick={() => setModals({active: 'export', data: null})} className="p-2 text-gray-600 hover:text-white transition-all"><Download size={16}/></button>
+          {/* Right: Actions */}
+          <div className="flex items-center gap-2">
+             <button onClick={() => setIsIncognito(!isIncognito)} className={`p-1.5 rounded transition-all ${isIncognito ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-white'}`} title="Incognito Mode"><EyeOff size={14}/></button>
+             <button onClick={() => setModals({active: 'export', data: null})} className="p-1.5 text-gray-600 hover:text-white transition-all" title="Export"><Download size={14}/></button>
              
-             <div onClick={() => setIsRawMode(!isRawMode)} className={`flex items-center gap-2 px-4 py-1.5 rounded-full cursor-pointer border text-[9px] font-black tracking-widest transition-all ${isRawMode ? 'bg-red-950/20 border-red-500 text-red-500' : 'bg-purple-950/20 border-purple-500 text-purple-500'}`}>
-                <Flame size={12} /> {isRawMode ? 'IRON' : 'GOLD'}
+             <div onClick={() => setIsRawMode(!isRawMode)} className={`flex items-center gap-1.5 px-3 py-1 rounded-full cursor-pointer border text-[8px] font-black tracking-widest transition-all ${isRawMode ? 'bg-red-950/30 border-red-600 text-red-500' : 'bg-purple-950/30 border-purple-600 text-purple-400'}`}>
+                <Flame size={10} /> {isRawMode ? 'IRON' : 'GOLD'}
              </div>
              <button 
                onClick={saveCurrentDoc} 
                disabled={saveStatus === 'saving'}
-               className={`px-6 py-1.5 rounded-lg text-[10px] font-black shadow-xl transition-all flex items-center gap-2 ${
-                 saveStatus === 'saving' ? 'bg-gray-500 text-white cursor-wait' :
-                 saveStatus === 'success' ? 'bg-green-500 text-white animate-pulse' :
-                 saveStatus === 'error' ? 'bg-red-500 text-white' :
-                 'bg-white text-black hover:bg-gray-100'
+               className={`px-4 py-1 rounded-lg text-[9px] font-black transition-all flex items-center gap-1.5 ${
+                 saveStatus === 'saving' ? 'bg-gray-600 text-white cursor-wait' :
+                 saveStatus === 'success' ? 'bg-green-600 text-white' :
+                 saveStatus === 'error' ? 'bg-red-600 text-white' :
+                 'bg-white text-black hover:bg-gray-200'
                }`}
              >
-               {saveStatus === 'saving' && <RefreshCw size={12} className="animate-spin"/>}
-               {saveStatus === 'success' && <CheckCircle2 size={12}/>}
-               {saveStatus === 'error' && <AlertCircle size={12}/>}
-               {saveStatus === 'saving' ? 'SAVING...' : saveStatus === 'success' ? 'SAVED!' : saveStatus === 'error' ? 'ERROR' : 'SAVE'}
+               {saveStatus === 'saving' && <RefreshCw size={10} className="animate-spin"/>}
+               {saveStatus === 'success' && <CheckCircle2 size={10}/>}
+               {saveStatus === 'error' && <AlertCircle size={10}/>}
+               {saveStatus === 'saving' ? 'SAVING' : saveStatus === 'success' ? 'SAVED' : saveStatus === 'error' ? 'ERROR' : 'SAVE'}
+             </button>
+             
+             {/* Toggle Right Sidebar */}
+             <button 
+               onClick={() => setIsRightSidebarOpen(!isRightSidebarOpen)} 
+               className={`p-1.5 rounded transition-all ${isRightSidebarOpen ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:text-white'}`} 
+               title="Toggle Inspector"
+             >
+               <Info size={14}/>
              </button>
           </div>
         </header>
@@ -1190,119 +1274,404 @@ const App = () => {
 
             {activeTab === 'writing' && (
               <div className="flex w-full h-full overflow-hidden">
-                  {/* Left: Editor Area */}
+                  {/* Left: Main Content Area */}
                   <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-                     <TiptapEditor 
-                       content={content} 
-                       onChange={setContent} 
-                       setEditorRef={setEditorRef}
-                       isIncognito={isIncognito}
-                       isRawMode={isRawMode}
-                     />
                      
-                     {/* Floating Toggle for Right Sidebar (if closed) */}
-                     {!isRightSidebarOpen && (
-                        <button 
-                          onClick={() => setIsRightSidebarOpen(true)}
-                          className="absolute right-4 top-2 z-10 p-2 bg-[#1a1a1a] text-gray-500 hover:text-white rounded-lg border border-white/5 hover:border-indigo-500 transition-all shadow-lg"
-                        >
-                           <ChevronLeft size={16} />
-                        </button>
+                     {/* Document View - TiptapEditor */}
+                     {viewMode === 'document' && (
+                       <TiptapEditor 
+                         content={content} 
+                         onChange={(val) => { setContent(val); setHasUnsavedChanges(true); }} 
+                         setEditorRef={setEditorRef}
+                         isIncognito={isIncognito}
+                         isRawMode={isRawMode}
+                       />
+                     )}
+
+                     {/* Corkboard View - Cards Overview */}
+                     {viewMode === 'corkboard' && (
+                       <div className="flex-1 overflow-y-auto custom-scrollbar p-6 bg-[#0d0d0d]">
+                         <div className="mb-4 flex items-center justify-between">
+                           <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
+                             Manuscript Overview • {dbDocuments.filter(d => !d.isTrashed && !d.isFolder).length} Scenes
+                           </h3>
+                           <button 
+                             onClick={() => setModals({active: 'newDocument', data: null})}
+                             className="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white text-[9px] font-bold rounded-lg flex items-center gap-1.5"
+                           >
+                             <Plus size={12}/> Add Scene
+                           </button>
+                         </div>
+                         <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                           {dbDocuments.filter(d => !d.isTrashed && !d.isFolder).map(doc => (
+                             <div 
+                               key={doc.id}
+                               onClick={() => { setCurrentDoc(doc); setContent(doc.content || ''); setViewMode('document'); }}
+                               className="bg-[#1a1a1a] border border-white/5 hover:border-indigo-500/50 rounded-xl p-4 cursor-pointer group transition-all hover:shadow-lg hover:shadow-indigo-900/10"
+                             >
+                               {/* Label Color Bar */}
+                               <div className={`h-1 w-full rounded-full mb-3 ${doc.label === 'red' ? 'bg-red-500' : doc.label === 'yellow' ? 'bg-yellow-500' : doc.label === 'green' ? 'bg-green-500' : doc.label === 'blue' ? 'bg-blue-500' : doc.label === 'purple' ? 'bg-purple-500' : 'bg-gray-700'}`}></div>
+                               
+                               {/* Title */}
+                               <h4 className="text-sm font-bold text-white mb-2 group-hover:text-indigo-300 transition-colors line-clamp-1">
+                                 {doc.title}
+                               </h4>
+                               
+                               {/* Synopsis */}
+                               <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-4 mb-3">
+                                 {doc.synopsis || doc.content?.substring(0, 150) || 'No content yet...'}
+                               </p>
+                               
+                               {/* Footer Meta */}
+                               <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                                 <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
+                                   doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                   doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                   doc.status === 'revised' ? 'bg-blue-900/30 text-blue-400' :
+                                   doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                   'bg-gray-800 text-gray-500'
+                                 }`}>
+                                   {doc.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
+                                 </span>
+                                 <span className="text-[9px] text-gray-600 font-mono">
+                                   {doc.content?.split(/\s+/).filter(Boolean).length || 0} words
+                                 </span>
+                               </div>
+                             </div>
+                           ))}
+                         </div>
+                       </div>
+                     )}
+
+                     {/* Outliner View - Table with Metadata */}
+                     {viewMode === 'outliner' && (
+                       <div className="flex-1 overflow-auto custom-scrollbar bg-[#0a0a0a]">
+                         {/* Table Header */}
+                         <div className="sticky top-0 z-10 bg-[#0d0d0d] border-b border-[#1a1a1a] grid grid-cols-12 gap-2 px-4 py-2 text-[9px] font-black text-gray-500 uppercase tracking-wider">
+                           <div className="col-span-4">Title & Synopsis</div>
+                           <div className="col-span-1">Label</div>
+                           <div className="col-span-2">Status</div>
+                           <div className="col-span-2">Section Type</div>
+                           <div className="col-span-1 text-right">Target</div>
+                           <div className="col-span-2 text-right">Progress</div>
+                         </div>
+                         
+                         {/* Table Body */}
+                         <div className="divide-y divide-[#1a1a1a]">
+                           {dbDocuments.filter(d => !d.isTrashed).map(doc => {
+                             const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
+                             const targetWords = doc.targetWords || 1000;
+                             const progress = Math.min(100, Math.round((wordCount / targetWords) * 100));
+                             
+                             return (
+                               <div 
+                                 key={doc.id}
+                                 onClick={() => { setCurrentDoc(doc); setContent(doc.content || ''); setViewMode('document'); }}
+                                 className={`grid grid-cols-12 gap-2 px-4 py-3 hover:bg-white/5 cursor-pointer transition-colors ${doc.isFolder ? 'bg-amber-950/10' : ''}`}
+                               >
+                                 {/* Title & Synopsis */}
+                                 <div className="col-span-4 flex items-start gap-2">
+                                   {doc.isFolder ? (
+                                     <FolderOpen size={14} className="text-amber-500 mt-0.5 flex-shrink-0"/>
+                                   ) : (
+                                     <FileText size={14} className="text-gray-600 mt-0.5 flex-shrink-0"/>
+                                   )}
+                                   <div className="min-w-0">
+                                     <p className="text-[11px] font-bold text-white truncate">{doc.title}</p>
+                                     <p className="text-[9px] text-gray-600 truncate">{doc.synopsis || 'No synopsis'}</p>
+                                   </div>
+                                 </div>
+                                 
+                                 {/* Label */}
+                                 <div className="col-span-1 flex items-center">
+                                   <div className={`w-3 h-3 rounded-full ${
+                                     doc.label === 'red' ? 'bg-red-500' :
+                                     doc.label === 'yellow' ? 'bg-yellow-500' :
+                                     doc.label === 'green' ? 'bg-green-500' :
+                                     doc.label === 'blue' ? 'bg-blue-500' :
+                                     doc.label === 'purple' ? 'bg-purple-500' :
+                                     'bg-gray-700 border border-gray-600'
+                                   }`}></div>
+                                 </div>
+                                 
+                                 {/* Status */}
+                                 <div className="col-span-2 flex items-center">
+                                   <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${
+                                     doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                     doc.status === 'final_draft' ? 'bg-emerald-900/30 text-emerald-400' :
+                                     doc.status === 'revised_draft' ? 'bg-blue-900/30 text-blue-400' :
+                                     doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                     doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                     'bg-gray-800 text-gray-500'
+                                   }`}>
+                                     {doc.status?.replace('_', ' ')?.toUpperCase() || 'TODO'}
+                                   </span>
+                                 </div>
+                                 
+                                 {/* Section Type */}
+                                 <div className="col-span-2 flex items-center">
+                                   <span className="text-[9px] text-gray-500">
+                                     {doc.isFolder ? 'Chapter Header' : 'Scene'}
+                                   </span>
+                                 </div>
+                                 
+                                 {/* Target */}
+                                 <div className="col-span-1 flex items-center justify-end">
+                                   <span className="text-[9px] text-gray-600 font-mono">{targetWords}</span>
+                                 </div>
+                                 
+                                 {/* Progress */}
+                                 <div className="col-span-2 flex items-center gap-2">
+                                   <div className="flex-1 h-1.5 bg-[#1a1a1a] rounded-full overflow-hidden">
+                                     <div 
+                                       className={`h-full rounded-full transition-all ${
+                                         progress >= 100 ? 'bg-green-500' :
+                                         progress >= 75 ? 'bg-blue-500' :
+                                         progress >= 50 ? 'bg-yellow-500' :
+                                         'bg-gray-600'
+                                       }`}
+                                       style={{ width: `${progress}%` }}
+                                     ></div>
+                                   </div>
+                                   <span className="text-[9px] text-gray-500 font-mono w-12 text-right">
+                                     {wordCount}
+                                   </span>
+                                 </div>
+                               </div>
+                             );
+                           })}
+                         </div>
+                       </div>
                      )}
                   </div>
-                  
-                  {/* Right: Tools Sidebar */}
-                  {isRightSidebarOpen && (
-                     <div className="w-80 bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300">
-                        {/* Header */}
-                        <div className="h-10 flex items-center justify-between px-4 border-b border-[#1a1a1a]">
-                           <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">Toolkit</span>
-                           <button onClick={() => setIsRightSidebarOpen(false)} className="text-gray-600 hover:text-white transition-colors">
-                              <ChevronRight size={14} />
-                           </button>
-                        </div>
-                        
-                        {/* Tools Content */}
-                        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-8">
-                           {/* Vocabulary */}
-                           <div>
-                              <div className="flex items-center justify-between mb-3">
-                                 <h4 className="text-[10px] font-black text-indigo-500 uppercase tracking-widest flex items-center gap-2"><Book size={12}/> Vocabulary</h4>
-                                 <select 
-                                    value={wordCat} 
-                                    onChange={(e) => setWordCat(e.target.value)}
-                                    className="bg-[#111] text-[9px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
-                                 >
-                                    <option value="Actions">ACTIONS</option>
-                                    <option value="Anatomy">ANATOMY</option>
-                                    <option value="Dialogue">DIALOGUE</option>
-                                 </select>
+                   
+                   {/* Right: Inspector Sidebar (Scrivener-style) */}
+                   {isRightSidebarOpen && (
+                      <div className="w-72 bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300">
+                         {/* Tab Icons Row */}
+                         <div className="h-9 flex items-center justify-center gap-1 px-2 border-b border-[#1a1a1a] bg-[#080808]">
+                            <button 
+                              onClick={() => setToolkitTab('scene')}
+                              className={`p-1.5 rounded transition-all ${toolkitTab === 'scene' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                              title="Scene Info"
+                            >
+                              <Layers size={14}/>
+                            </button>
+                            <button 
+                              onClick={() => setToolkitTab('vocab')}
+                              className={`p-1.5 rounded transition-all ${toolkitTab === 'vocab' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                              title="Vocabulary"
+                            >
+                              <Book size={14}/>
+                            </button>
+                            <button 
+                              onClick={() => setToolkitTab('pose')}
+                              className={`p-1.5 rounded transition-all ${toolkitTab === 'pose' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                              title="Poses"
+                            >
+                              <Wind size={14}/>
+                            </button>
+                            <button 
+                              onClick={() => setToolkitTab('aftermath')}
+                              className={`p-1.5 rounded transition-all ${toolkitTab === 'aftermath' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
+                              title="Aftermath"
+                            >
+                              <Activity size={14}/>
+                            </button>
+                         </div>
+                         
+                         {/* Upper Section: Tools Content */}
+                         <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
+                            {/* Scene Tab - Synopsis */}
+                            {toolkitTab === 'scene' && (
+                              <div className="space-y-4">
+                                {/* Synopsis (editable) */}
+                                <div>
+                                  <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2">Synopsis</h4>
+                                  <textarea
+                                    value={currentDoc?.synopsis || ''}
+                                    onChange={async (e) => {
+                                      if (currentDoc) {
+                                        const updated = { ...currentDoc, synopsis: e.target.value };
+                                        setCurrentDoc(updated);
+                                        // Auto-save synopsis after typing stops
+                                      }
+                                    }}
+                                    placeholder="Write a brief summary of this scene..."
+                                    className="w-full h-24 bg-[#111] border border-white/5 rounded-lg p-2 text-[11px] text-gray-300 outline-none resize-none placeholder:text-gray-700 focus:border-indigo-500/50 transition-colors"
+                                  />
+                                </div>
+                                
+                                {/* Document Info */}
+                                <div>
+                                  <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2">Document Info</h4>
+                                  <div className="space-y-2 text-[10px]">
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Status</span>
+                                      <select 
+                                        value={currentDoc?.status || 'todo'}
+                                        onChange={async (e) => {
+                                          if (currentDoc) {
+                                            const updated = { ...currentDoc, status: e.target.value };
+                                            setCurrentDoc(updated);
+                                          }
+                                        }}
+                                        className="bg-[#111] text-[9px] text-indigo-400 border border-white/10 rounded px-1 py-0.5 outline-none font-bold"
+                                      >
+                                        <option value="todo">TODO</option>
+                                        <option value="in_progress">IN PROGRESS</option>
+                                        <option value="first_draft">FIRST DRAFT</option>
+                                        <option value="revised_draft">REVISED DRAFT</option>
+                                        <option value="final_draft">FINAL DRAFT</option>
+                                        <option value="done">DONE</option>
+                                      </select>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Label</span>
+                                      <div className="flex gap-1">
+                                        {['gray', 'red', 'yellow', 'green', 'blue', 'purple'].map(color => (
+                                          <button
+                                            key={color}
+                                            onClick={() => {
+                                              if (currentDoc) {
+                                                const updated = { ...currentDoc, label: color };
+                                                setCurrentDoc(updated);
+                                              }
+                                            }}
+                                            className={`w-4 h-4 rounded-full transition-all ${
+                                              color === 'gray' ? 'bg-gray-600' :
+                                              color === 'red' ? 'bg-red-500' :
+                                              color === 'yellow' ? 'bg-yellow-500' :
+                                              color === 'green' ? 'bg-green-500' :
+                                              color === 'blue' ? 'bg-blue-500' :
+                                              'bg-purple-500'
+                                            } ${currentDoc?.label === color ? 'ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]' : 'hover:scale-110'}`}
+                                          />
+                                        ))}
+                                      </div>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Word Count</span>
+                                      <span className="text-white font-mono">{content.split(/\s+/).filter(Boolean).length}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Target</span>
+                                      <input
+                                        type="number"
+                                        value={currentDoc?.targetWords || 1000}
+                                        onChange={(e) => {
+                                          if (currentDoc) {
+                                            const updated = { ...currentDoc, targetWords: parseInt(e.target.value) || 1000 };
+                                            setCurrentDoc(updated);
+                                          }
+                                        }}
+                                        className="w-16 bg-[#111] text-[9px] text-white border border-white/10 rounded px-1 py-0.5 outline-none text-right font-mono"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
                               </div>
-                              <div className="flex flex-wrap gap-2">
-                                 {(WORD_CATEGORIES[isRawMode ? 'iron' : 'gold'][wordCat] || []).map(word => (
-                                    <button 
-                                       key={word}
-                                       onClick={() => insertText(word)}
-                                       className="px-2 py-1 bg-[#151515] hover:bg-white/10 text-gray-400 hover:text-white rounded text-[10px] border border-white/5 transition-all"
-                                    >
-                                       {word}
-                                    </button>
-                                 ))}
+                            )}
+
+                            {/* Vocabulary Tab */}
+                            {toolkitTab === 'vocab' && (
+                              <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <h4 className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Vocabulary</h4>
+                                  <select 
+                                     value={wordCat} 
+                                     onChange={(e) => setWordCat(e.target.value)}
+                                     className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
+                                  >
+                                     <option value="Actions">ACTIONS</option>
+                                     <option value="Anatomy">ANATOMY</option>
+                                     <option value="Dialogue">DIALOGUE</option>
+                                  </select>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(WORD_CATEGORIES[isRawMode ? 'iron' : 'gold'][wordCat] || []).map(word => (
+                                     <button 
+                                        key={word}
+                                        onClick={() => insertText(word)}
+                                        className="px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 text-gray-400 hover:text-white rounded text-[9px] border border-white/5 hover:border-indigo-500/50 transition-all"
+                                     >
+                                        {word}
+                                     </button>
+                                  ))}
+                                </div>
                               </div>
-                           </div>
-                           
-                           {/* Poses */}
-                           <div>
-                              <div className="flex items-center justify-between mb-3">
-                                 <h4 className="text-[10px] font-black text-purple-500 uppercase tracking-widest flex items-center gap-2"><Wind size={12}/> Poses</h4>
-                                 <select 
-                                    value={atlasCat} 
-                                    onChange={(e) => setAtlasCat(e.target.value)}
-                                    className="bg-[#111] text-[9px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
-                                 >
-                                    <option value="standing">STANDING</option>
-                                    <option value="sitting">SITTING</option>
-                                    <option value="laying_down">LAYING</option>
-                                 </select>
+                            )}
+
+                            {/* Poses Tab */}
+                            {toolkitTab === 'pose' && (
+                              <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <h4 className="text-[9px] font-black text-purple-500 uppercase tracking-widest">Poses</h4>
+                                  <select 
+                                     value={atlasCat} 
+                                     onChange={(e) => setAtlasCat(e.target.value)}
+                                     className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
+                                  >
+                                     <option value="standing">STANDING</option>
+                                     <option value="sitting">SITTING</option>
+                                     <option value="laying_down">LAYING</option>
+                                  </select>
+                                </div>
+                                <div className="grid grid-cols-4 gap-1.5">
+                                  {(dbAtlas[atlasCat] || []).map(pose => (
+                                     <button 
+                                        key={pose.id || pose.name}
+                                        onClick={() => insertText(`[ท่า ${pose.name}]`)}
+                                        className="aspect-square flex flex-col items-center justify-center bg-[#151515] hover:bg-purple-900/20 border border-white/5 hover:border-purple-500/50 rounded-lg group transition-all"
+                                        title={pose.name}
+                                     >
+                                        <span className="text-lg group-hover:scale-110 transition-transform">{pose.icon}</span>
+                                     </button>
+                                  ))}
+                                  {(dbAtlas[atlasCat] || []).length === 0 && <span className="text-[8px] text-gray-600 col-span-4 text-center py-2">No poses found</span>}
+                                </div>
                               </div>
-                              <div className="grid grid-cols-3 gap-2">
-                                 {(dbAtlas[atlasCat] || []).map(pose => (
-                                    <button 
-                                       key={pose.id || pose.name}
-                                       onClick={() => insertText(`[ท่า ${pose.name}]`)}
-                                       className="aspect-square flex flex-col items-center justify-center bg-[#151515] hover:bg-indigo-900/20 border border-white/5 hover:border-indigo-500/50 rounded-lg group transition-all"
-                                       title={pose.name}
-                                    >
-                                       <span className="text-xl group-hover:scale-110 transition-transform">{pose.icon}</span>
-                                    </button>
-                                 ))}
-                                 {(dbAtlas[atlasCat] || []).length === 0 && <span className="text-[9px] text-gray-600 col-span-3 text-center py-2">No poses found</span>}
-                              </div>
-                           </div>
-                           
-                           {/* Aftermath */}
-                           <div>
-                              <h4 className="text-[10px] font-black text-red-500 uppercase tracking-widest flex items-center gap-2 mb-3"><Activity size={12}/> Aftermath</h4>
+                            )}
+
+                            {/* Aftermath Tab */}
+                            {toolkitTab === 'aftermath' && (
                               <div className="space-y-2">
-                                 {AFTERMATH_TAGS.map(tag => (
-                                    <button 
-                                       key={tag.label}
-                                       onClick={() => {
-                                          insertText(tag.value);
-                                          setSelectedAftermath([...selectedAftermath, tag.label]);
-                                       }}
-                                       className="w-full text-left p-2.5 bg-[#151515] hover:bg-red-900/10 border border-white/5 hover:border-red-900/30 rounded-lg group transition-all"
-                                    >
-                                       <span className="text-[10px] font-black text-gray-300 block mb-1 group-hover:text-red-400">{tag.label}</span>
-                                       <span className="text-[9px] text-gray-600 line-clamp-1 group-hover:text-gray-400">{tag.value}</span>
-                                    </button>
-                                 ))}
+                                <h4 className="text-[9px] font-black text-red-500 uppercase tracking-widest mb-2">Aftermath</h4>
+                                {AFTERMATH_TAGS.map(tag => (
+                                   <button 
+                                      key={tag.label}
+                                      onClick={() => {
+                                         insertText(tag.value);
+                                         setSelectedAftermath([...selectedAftermath, tag.label]);
+                                      }}
+                                      className="w-full text-left p-2 bg-[#111] hover:bg-red-900/10 border border-white/5 hover:border-red-900/30 rounded-lg group transition-all"
+                                   >
+                                      <span className="text-[9px] font-black text-gray-300 block group-hover:text-red-400">{tag.label}</span>
+                                      <span className="text-[8px] text-gray-600 line-clamp-1 group-hover:text-gray-400">{tag.value}</span>
+                                   </button>
+                                ))}
                               </div>
-                           </div>
-                        </div>
-                     </div>
-                  )}
-              </div>
+                            )}
+                         </div>
+                         
+                         {/* Lower Section: Notes (collapsible) */}
+                         <div className="border-t border-[#1a1a1a]">
+                            <div className="px-3 py-2 flex items-center justify-between bg-[#080808]">
+                              <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Notes</span>
+                              <StickyNote size={12} className="text-gray-600"/>
+                            </div>
+                            <div className="h-32 bg-amber-950/10">
+                              <textarea
+                                value={docNotes}
+                                onChange={(e) => setDocNotes(e.target.value)}
+                                placeholder="Add notes for this document..."
+                                className="w-full h-full bg-transparent text-[10px] text-gray-300 p-3 outline-none resize-none placeholder:text-gray-700"
+                              />
+                            </div>
+                         </div>
+                      </div>
+                   )}
+               </div>
             )}
 
             {activeTab === 'library' && (
