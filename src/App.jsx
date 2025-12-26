@@ -308,9 +308,70 @@ const App = () => {
     }
   };
   
-  // Request delete - show confirmation popup
+  // Request delete - DIRECT delete (no confirmation for move to trash)
   const requestDelete = (type, chapterIdx, sceneIdx = null) => {
-    setDeleteConfirm({ show: true, type, chapterIdx, sceneIdx });
+    // Set state and immediately call confirmDelete
+    setDeleteConfirm({ show: false, type, chapterIdx, sceneIdx });
+    // Need to use setTimeout to ensure state is updated first
+    setTimeout(() => {
+      confirmDeleteDirect(type, chapterIdx, sceneIdx);
+    }, 0);
+  };
+  
+  // Direct delete without confirmation popup
+  const confirmDeleteDirect = async (type, chapterIdx, sceneIdx) => {
+    isDeletingRef.current = true;
+    const manuscript = [...getManuscript()];
+    const projectTrash = currentDoc?.trash ? [...currentDoc.trash] : [];
+    
+    // Deselect immediately
+    if (type === 'scene' && selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx) {
+      setSelectedScene(null);
+    }
+    if (type === 'chapter') {
+      if (selectedChapter === chapterIdx) setSelectedChapter(null);
+      if (selectedScene?.chapterIdx === chapterIdx) setSelectedScene(null);
+    }
+    
+    if (type === 'chapter' && manuscript[chapterIdx]) {
+      const trashedItem = {
+        id: crypto.randomUUID(),
+        type: 'chapter',
+        data: manuscript[chapterIdx],
+        trashedAt: new Date().toISOString(),
+        originalIndex: chapterIdx
+      };
+      projectTrash.unshift(trashedItem);
+      manuscript.splice(chapterIdx, 1);
+      
+    } else if (type === 'scene' && manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+      const scene = manuscript[chapterIdx].scenes[sceneIdx];
+      const trashedItem = {
+        id: crypto.randomUUID(),
+        type: 'scene',
+        data: scene,
+        trashedAt: new Date().toISOString(),
+        originalChapterIdx: chapterIdx,
+        originalChapterTitle: manuscript[chapterIdx].title
+      };
+      projectTrash.unshift(trashedItem);
+      manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
+    }
+    
+    const updatedDoc = {
+      ...currentDoc,
+      manuscript: manuscript,
+      trash: projectTrash,
+      updatedAt: new Date().toISOString()
+    };
+    
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+    
+    setTimeout(() => {
+        isDeletingRef.current = false;
+        window.focus();
+    }, 100);
   };
   
   // Confirm delete - move to PROJECT-SPECIFIC Trash (inside currentDoc.trash)
@@ -447,6 +508,112 @@ const App = () => {
     await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
   };
   
+  // === MAIN TRASH PAGE FUNCTIONS ===
+  
+  // Get all trash items from all projects (for Main Trash Page)
+  const getAllProjectsTrash = () => {
+    const result = [];
+    dbDocuments.forEach(doc => {
+      if (doc.trash && doc.trash.length > 0 && !doc.isTrashed) {
+        result.push({
+          projectId: doc.id,
+          projectTitle: doc.title,
+          projectIcon: doc.icon || '📄',
+          trashItems: doc.trash
+        });
+      }
+    });
+    return result;
+  };
+  
+  // Restore item from Main Trash Page (works on any project)
+  const restoreFromMainTrash = async (projectId, trashItemId) => {
+    const project = dbDocuments.find(d => d.id === projectId);
+    if (!project) return;
+    
+    const manuscript = project.manuscript || [];
+    const projectTrash = project.trash ? [...project.trash] : [];
+    const trashIdx = projectTrash.findIndex(t => t.id === trashItemId);
+    
+    if (trashIdx === -1) return;
+    
+    const trashItem = projectTrash[trashIdx];
+    
+    if (trashItem.type === 'chapter') {
+      // Restore chapter
+      const insertIdx = trashItem.originalIndex !== undefined && trashItem.originalIndex <= manuscript.length 
+        ? trashItem.originalIndex 
+        : manuscript.length;
+      manuscript.splice(insertIdx, 0, trashItem.data);
+      
+    } else if (trashItem.type === 'scene') {
+      // Find chapter by title or use first chapter
+      let chapterIdx = manuscript.findIndex(c => c.title === trashItem.originalChapterTitle);
+      if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
+      
+      if (chapterIdx !== -1) {
+        if (!manuscript[chapterIdx].scenes) manuscript[chapterIdx].scenes = [];
+        manuscript[chapterIdx].scenes.push(trashItem.data);
+      } else {
+        // Create recovery chapter
+        manuscript.push({
+          id: crypto.randomUUID(),
+          title: 'Restored Items',
+          scenes: [trashItem.data]
+        });
+      }
+    }
+    
+    // Remove from trash
+    projectTrash.splice(trashIdx, 1);
+    
+    // Save
+    const updatedDoc = {
+      ...project,
+      manuscript: manuscript,
+      trash: projectTrash,
+      updatedAt: new Date().toISOString()
+    };
+    
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: updatedDoc });
+    
+    // Update currentDoc if same project
+    if (currentDoc?.id === project.id) {
+      setCurrentDoc(updatedDoc);
+    }
+    
+    loadVault();
+  };
+  
+  // Delete item permanently from Main Trash Page
+  const deleteFromMainTrash = async (projectId, trashItemId) => {
+    const project = dbDocuments.find(d => d.id === projectId);
+    if (!project) return;
+    
+    const projectTrash = project.trash ? [...project.trash] : [];
+    const trashIdx = projectTrash.findIndex(t => t.id === trashItemId);
+    
+    if (trashIdx === -1) return;
+    
+    projectTrash.splice(trashIdx, 1);
+    
+    const updatedDoc = {
+      ...project,
+      trash: projectTrash,
+      updatedAt: new Date().toISOString()
+    };
+    
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: updatedDoc });
+    
+    // Update currentDoc if same project
+    if (currentDoc?.id === project.id) {
+      setCurrentDoc(updatedDoc);
+    }
+    
+    loadVault();
+  };
+
+  
   // Legacy functions (kept for backwards compatibility)
   const deleteChapter = async (chapterIdx) => {
     requestDelete('chapter', chapterIdx);
@@ -574,10 +741,15 @@ const App = () => {
     // Check specific logic for Tags tab (clear path)
     if (newTab === 'tags') setTagPath([]);
     
-    // Check if going to Home -> ensure currentDoc is cleared (redundant but safe)
+    // Check if going to Home -> ensure currentDoc is cleared and refresh data
     if (newTab === 'home') {
         setCurrentDoc(null);
-        await loadVault(); // Ensure home has latest data
+        await loadVault();
+    }
+    
+    // Auto-refresh when going to Trash page to sync latest deleted items
+    if (newTab === 'trash') {
+        await loadVault();
     }
   };
 
@@ -2152,9 +2324,42 @@ const App = () => {
                       
                       {/* TRASH Section */}
                       <div className="px-2 mb-3 border-t border-[#1a1a1a] pt-2 mt-2">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
                           <Trash2 size={14}/>
-                          <span>Trash ({(currentDoc.trash || []).length})</span>
+                          <span className="flex-1">Trash ({(currentDoc.trash || []).length})</span>
+                          {/* Trash Actions */}
+                          {(currentDoc.trash || []).length > 0 && (
+                            <div className="hidden group-hover:flex items-center gap-1">
+                              <button 
+                                onClick={async (e) => { 
+                                  e.stopPropagation(); 
+                                  // Restore all
+                                  for (const item of (currentDoc.trash || [])) {
+                                    await restoreFromProjectTrash(item);
+                                  }
+                                }}
+                                className="p-1 hover:bg-green-900/30 text-green-700 hover:text-green-400 rounded transition-colors"
+                                title="Restore All"
+                              >
+                                <RefreshCw size={10}/>
+                              </button>
+                              <button 
+                                onClick={(e) => { 
+                                  e.stopPropagation(); 
+                                  if (confirm('Permanently delete ALL items in project trash?')) {
+                                    // Clear all trash
+                                    const updatedDoc = { ...currentDoc, trash: [], updatedAt: new Date().toISOString() };
+                                    setCurrentDoc(updatedDoc);
+                                    ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+                                  }
+                                }}
+                                className="p-1 hover:bg-red-900/30 text-red-700 hover:text-red-400 rounded transition-colors"
+                                title="Delete All"
+                              >
+                                <Trash2 size={10}/>
+                              </button>
+                            </div>
+                          )}
                         </div>
                         <div className="ml-4 border-l border-[#1a1a1a]/50">
                           {(currentDoc.trash || []).length === 0 ? (
@@ -3120,7 +3325,7 @@ const App = () => {
                     <button 
                       onClick={async () => {
                         if (confirm('Permanently delete ALL items in trash? This cannot be undone!')) {
-                          // Delete all trashed items
+                          // 1. Delete all globally trashed items (documents with isTrashed=true)
                           const trashedDocs = dbDocuments.filter(d => d.isTrashed);
                           const trashedIdeas = dbIdeas.filter(i => i.isTrashed);
                           const trashedTags = dbTags.filter(t => t.isTrashed);
@@ -3134,7 +3339,19 @@ const App = () => {
                           for (const tag of trashedTags) {
                             await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
                           }
-                          loadVault();
+                          
+                          // 2. Clear project-specific trash arrays
+                          const projectsWithTrash = dbDocuments.filter(d => d.trash && d.trash.length > 0 && !d.isTrashed);
+                          for (const project of projectsWithTrash) {
+                            const clearedProject = { ...project, trash: [], updatedAt: new Date().toISOString() };
+                            await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: clearedProject });
+                            // Update currentDoc if same project
+                            if (currentDoc?.id === project.id) {
+                              setCurrentDoc(clearedProject);
+                            }
+                          }
+                          
+                          await loadVault();
                         }
                       }}
                       className="bg-red-900/30 hover:bg-red-600 px-5 py-2.5 rounded-xl text-red-400 hover:text-white font-black text-[10px] border border-red-800/30 hover:border-red-500 transition-all"
@@ -3142,6 +3359,98 @@ const App = () => {
                       <Trash2 size={14} className="inline mr-2"/> Empty Trash
                     </button>
                   </div>
+
+                  {/* === PROJECT TRASH SECTION === */}
+                  {getAllProjectsTrash().length > 0 && (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3 px-2">
+                        <Book size={16} className="text-amber-500"/>
+                        <span className="text-xs font-black text-amber-400 uppercase tracking-widest">
+                          Project Trash ({getAllProjectsTrash().reduce((acc, p) => acc + p.trashItems.length, 0)} items)
+                        </span>
+                      </div>
+                      
+                      {getAllProjectsTrash().map(project => (
+                        <div key={project.projectId} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                          <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3 bg-[#0a0a0a]">
+                            <span className="text-lg">{project.projectIcon}</span>
+                            <div className="flex-1">
+                              <p className="text-sm font-bold text-white">{project.projectTitle}</p>
+                              <p className="text-[9px] text-gray-600">{project.trashItems.length} deleted items</p>
+                            </div>
+                            {/* Project Actions */}
+                            <div className="flex items-center gap-2">
+                              <button 
+                                onClick={async () => {
+                                  // Restore all items in this project
+                                  for (const item of project.trashItems) {
+                                    await restoreFromMainTrash(project.projectId, item.id);
+                                  }
+                                }}
+                                className="px-2 py-1 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[8px] font-bold rounded border border-green-800/30 transition-all flex items-center gap-1"
+                                title="Restore All"
+                              >
+                                <RefreshCw size={10}/> Restore All
+                              </button>
+                              <button 
+                                onClick={async () => {
+                                  if (confirm(`Permanently delete all ${project.trashItems.length} items from "${project.projectTitle}"?`)) {
+                                    for (const item of project.trashItems) {
+                                      await deleteFromMainTrash(project.projectId, item.id);
+                                    }
+                                  }
+                                }}
+                                className="px-2 py-1 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[8px] font-bold rounded border border-red-800/30 transition-all flex items-center gap-1"
+                                title="Delete All"
+                              >
+                                <Trash2 size={10}/> Delete All
+                              </button>
+                            </div>
+                          </div>
+                          <div className="divide-y divide-[#1a1a1a]">
+                            {project.trashItems.map(item => (
+                              <div key={item.id} className="px-6 py-3 flex items-center justify-between hover:bg-white/5 transition-colors group">
+                                <div className="flex items-center gap-3">
+                                  <span className="text-sm opacity-60">{item.type === 'chapter' ? '📁' : '📄'}</span>
+                                  <div>
+                                    <p className="text-sm text-gray-400 line-through decoration-gray-700">
+                                      {item.data?.title || 'Untitled'}
+                                    </p>
+                                    <p className="text-[9px] text-gray-700">
+                                      {item.type === 'chapter' ? 'Chapter' : 'Scene'} • 
+                                      Deleted {item.trashedAt ? new Date(item.trashedAt).toLocaleDateString('th-TH') : 'recently'}
+                                      {item.type === 'scene' && item.originalChapterTitle && (
+                                        <span className="text-gray-600"> • from "{item.originalChapterTitle}"</span>
+                                      )}
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <button 
+                                    onClick={() => restoreFromMainTrash(project.projectId, item.id)}
+                                    className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
+                                  >
+                                    Restore
+                                  </button>
+                                  <button 
+                                    onClick={() => {
+                                      if (confirm('Permanently delete this item?')) {
+                                        deleteFromMainTrash(project.projectId, item.id);
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
 
                   {/* Trashed Documents */}
                   {dbDocuments.filter(d => d.isTrashed).length > 0 && (
