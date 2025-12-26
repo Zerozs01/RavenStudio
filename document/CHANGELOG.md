@@ -1,0 +1,113 @@
+# 📜 Changelog - RavenStudio
+
+All notable changes to this project will be documented in this file.
+
+---
+
+## [9.1.0] - 2024-12-27
+
+### 🎉 Major Features
+
+#### 🗑️ Project-Specific Trash System
+- **Moved away from Global Trash**: Each project now has its own trash bin (`project.trash` array)
+- **Instant Delete**: Deleting Chapters/Scenes no longer shows confirmation dialog (moves to trash immediately)
+- **Binder Trash Section**: Sidebar now displays trash items with hover actions (Restore/Delete)
+- **Restore All / Delete All**: Bulk actions for project trash in both Binder sidebar and Main Trash Page
+- **Smart Restore**: Restores chapters/scenes back to their original position in manuscript
+
+#### 🏠 Main Trash Page Enhancement
+- **Project Trash Cards**: Displays trash from all projects grouped by project with icons
+- **Restore All / Delete All per Project**: Bulk actions for each project's trash
+- **Empty Trash**: Clears both global trash and all project-specific trash arrays
+- **Auto-Refresh**: Trash page auto-syncs when opened (no more Ctrl+R needed)
+
+#### 💾 Auto-Save System
+- **Tab Switch Auto-Save**: Content is automatically saved when switching away from Writer tab
+- **`contentRef` for Latest Data**: Uses React ref to ensure latest content is saved, not stale state
+- **Vault Refresh After Save**: Calls `loadVault()` after auto-save to ensure data consistency
+
+#### 📂 Folder Restore Fix (Home Page)
+- **`originalParentId` Preservation**: When trashing from Home page, original folder path is saved
+- **Smart Path Restore**: Restoring returns item to original folder if it still exists
+- **Fallback to Root**: If original folder was deleted, item is restored to Home root with notification
+
+#### 🖼️ Writer Page Improvements
+- **No Raw JSON Display**: Opening a project no longer shows raw JSON in editor
+- **Clean State on Document Open**: Clears editor and resets selection when opening from Home
+- **Manuscript Property Fix**: All manuscript operations now use `currentDoc.manuscript` consistently
+
+### 🐛 Bug Fixes
+- **Fixed `isDeletingRef` ReferenceError**: Added missing `useRef` declaration
+- **Fixed Focus Loss After Delete**: Added `window.focus()` after deletion operations
+- **Fixed Rename Input Freeze**: Simplified rename logic with `autoFocus` instead of complex refs
+- **Fixed Tab Switch Not Saving**: Auto-save now properly persists content before tab change
+
+### 🔧 Technical Improvements
+- **`confirmDeleteDirect` Function**: Direct delete without popup confirmation
+- **`restoreFromMainTrash` / `deleteFromMainTrash`**: Functions to operate on any project's trash
+- **`getAllProjectsTrash` Helper**: Aggregates trash from all projects for Main Trash Page
+- **Manuscript Consistency**: Fixed inconsistency between `content` (JSON string) and `manuscript` (object)
+
+---
+
+## [9.0.0] - 2024-12-XX (Base Version)
+
+### Core Features
+- **Local-First Writing Tool**: Works 100% offline on user's machine
+- **AES-256 Encryption**: All data stored locally with encryption
+- **Electron + Vite + React**: Modern desktop app stack
+- **Tailwind CSS**: Premium dark theme UI
+
+### Writing Features
+- **Manuscript Structure**: Chapters → Scenes hierarchy
+- **Tiptap Editor**: Rich text editing with formatting toolbar
+- **View Modes**: Document, Corkboard, Outliner
+- **Scene Metadata**: Synopsis, Status (TODO → DONE), Color Labels
+
+### Binder Sidebar
+- **Drag & Drop**: Reorder chapters and scenes
+- **Inline Rename**: Double-click or F2 to rename
+- **Context Menu**: Add/Rename/Delete actions
+- **Collapsible Sections**: Manuscript, Characters, Places, Notes, Research, Trash
+
+### Database Systems
+- **Documents Vault**: Projects/Folders/Files with hierarchical structure
+- **Characters Database**: Store character profiles
+- **Places/Atlas Database**: Location and pose reference data
+- **Ideas Database**: Capture creative ideas with tags
+- **Tags System**: Hierarchical tags with colors
+
+### Navigation
+- **Home**: File explorer with folders and documents
+- **Writer**: Main writing interface with binder
+- **Tags/Ideas**: Organize and filter by tags
+- **Library**: Knowledge archive
+- **Atlas**: Physicality reference database
+- **Characters**: Character profiles
+- **Research**: External references
+- **Settings**: Maintenance and app info
+- **Trash**: Deleted items management
+
+### Utility Features
+- **Export to Markdown**: Bundle project for AI context
+- **Incognito Mode**: Hide sensitive content
+- **Raw Mode**: View HTML source
+- **Color Picker**: Text coloring
+- **Word Count**: Live word counter
+
+---
+
+## Roadmap Status
+
+| Phase | Description | Status |
+|-------|-------------|--------|
+| Phase 1 | The Shell - Electron Setup | ✅ Complete |
+| Phase 2 | The Vault - Database CRUD | ✅ Complete |
+| Phase 3 | Intelligent Editor | ✅ Complete |
+| Phase 4 | The Bridge - Export .md | ✅ Complete |
+| Phase 5 | Polish - UX & Incognito | ✅ Complete |
+| Phase 6 | Trash System Revamp | ✅ Complete (v9.1.0) |
+
+---
+
+*Last Updated: 2024-12-27*

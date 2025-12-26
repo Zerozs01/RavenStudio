@@ -1,0 +1,71 @@
+/** @format */
+
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const path = require("path");
+const vault = require("./services/vault.cjs");
+
+// --- IPC HANDLERS ---
+ipcMain.handle("vault:save", async (event, { category, id, data }) => {
+  return vault.saveData(category, id, data);
+});
+
+ipcMain.handle("vault:load", async (event, { category, id }) => {
+  return vault.loadData(category, id);
+});
+
+ipcMain.handle("vault:list", async (event, { category }) => {
+  return vault.listItems(category);
+});
+
+ipcMain.handle("vault:delete", async (event, { category, id }) => {
+  return vault.deleteItem(category, id);
+});
+
+ipcMain.handle("vault:export", async (event, { filename, content }) => {
+  return vault.exportData(filename, content);
+});
+
+ipcMain.handle("vault:open-folder", async () => {
+  const result = await shell.openPath(vault.vaultPath);
+  return result; // returns empty string if success, error message if failure
+});
+// --------------------
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1600,
+    height: 1000,
+    backgroundColor: "#050505",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      nodeIntegration: true,
+      contextIsolation: false, // For direct FS access in Sovereign mode
+      webSecurity: false, // Often needed for local file loading in dev
+    },
+  });
+
+  const isDev = !app.isPackaged;
+
+  if (isDev) {
+    win.loadURL("http://localhost:5173");
+    // win.webContents.openDevTools()
+  } else {
+    win.loadFile(path.join(__dirname, "../dist/index.html"));
+  }
+}
+
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+  }
+});
