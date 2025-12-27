@@ -19,7 +19,9 @@ const TrashPage = ({
     loadVault,
     getAllProjectsTrash,
     restoreFromMainTrash,
-    deleteFromMainTrash
+    restoreAllFromProject,
+    deleteFromMainTrash,
+    deleteAllFromProject
 }) => {
     return (
                <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in pb-40 p-12">
@@ -90,10 +92,8 @@ const TrashPage = ({
                             <div className="flex items-center gap-2">
                               <button 
                                 onClick={async () => {
-                                  // Restore all items in this project
-                                  for (const item of project.trashItems) {
-                                    await restoreFromMainTrash(project.projectId, item.id);
-                                  }
+                                  // Restore all items in this project (SINGLE operation)
+                                  await restoreAllFromProject(project.projectId);
                                 }}
                                 className="px-2 py-1 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[8px] font-bold rounded border border-green-800/30 transition-all flex items-center gap-1"
                                 title="Restore All"
@@ -103,11 +103,7 @@ const TrashPage = ({
                               <button 
                                 onClick={async () => {
                                   if (await ipcRenderer.invoke('dialog:confirm', { message: `Permanently delete all ${project.trashItems.length} items from "${project.projectTitle}"?` })) {
-                                    for (const item of project.trashItems) {
-                                      await deleteFromMainTrash(project.projectId, item.id);
-                                    }
-                                    // Fix: Restore focus after confirm dialog
-                                    ipcRenderer.invoke('window:focus');
+                                    await deleteAllFromProject(project.projectId);
                                   }
                                 }}
                                 className="px-2 py-1 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[8px] font-bold rounded border border-red-800/30 transition-all flex items-center gap-1"

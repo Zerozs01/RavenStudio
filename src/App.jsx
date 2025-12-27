@@ -671,11 +671,13 @@ const App = () => {
   
   // Restore item from Main Trash Page (works on any project)
   const restoreFromMainTrash = async (projectId, trashItemId) => {
-    const project = dbDocuments.find(d => d.id === projectId);
-    if (!project) return;
+    // CRITICAL: Must fetch FULL document from vault, not cached metadata from dbDocuments
+    // dbDocuments only contains metadata, not the full content/manuscript
+    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
+    if (!fullProject) return;
     
-    const manuscript = project.manuscript || [];
-    const projectTrash = project.trash ? [...project.trash] : [];
+    const manuscript = fullProject.manuscript ? [...fullProject.manuscript] : [];
+    const projectTrash = fullProject.trash ? [...fullProject.trash] : [];
     const trashIdx = projectTrash.findIndex(t => t.id === trashItemId);
     
     if (trashIdx === -1) return;
@@ -712,16 +714,69 @@ const App = () => {
     
     // Save
     const updatedDoc = {
-      ...project,
+      ...fullProject,
       manuscript: manuscript,
       trash: projectTrash,
       updatedAt: new Date().toISOString()
     };
     
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: updatedDoc });
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
     
     // Update currentDoc if same project
-    if (currentDoc?.id === project.id) {
+    if (currentDoc?.id === projectId) {
+      setCurrentDoc(updatedDoc);
+    }
+    
+    loadVault();
+  };
+  
+  // Restore ALL items from a project's trash in SINGLE operation (prevents data loss from stale loops)
+  const restoreAllFromProject = async (projectId) => {
+    // CRITICAL: Must fetch FULL document from vault
+    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
+    if (!fullProject) return;
+    
+    const manuscript = fullProject.manuscript ? [...fullProject.manuscript] : [];
+    const projectTrash = fullProject.trash ? [...fullProject.trash] : [];
+    
+    if (projectTrash.length === 0) return;
+    
+    // Restore ALL items at once
+    for (const trashItem of projectTrash) {
+      if (trashItem.type === 'chapter') {
+        const insertIdx = trashItem.originalIndex !== undefined && trashItem.originalIndex <= manuscript.length 
+          ? trashItem.originalIndex 
+          : manuscript.length;
+        manuscript.splice(insertIdx, 0, trashItem.data);
+        
+      } else if (trashItem.type === 'scene') {
+        let chapterIdx = manuscript.findIndex(c => c.title === trashItem.originalChapterTitle);
+        if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
+        
+        if (chapterIdx !== -1) {
+          if (!manuscript[chapterIdx].scenes) manuscript[chapterIdx].scenes = [];
+          manuscript[chapterIdx].scenes.push(trashItem.data);
+        } else {
+          manuscript.push({
+            id: crypto.randomUUID(),
+            title: 'Restored Items',
+            scenes: [trashItem.data]
+          });
+        }
+      }
+    }
+    
+    // Clear trash completely
+    const updatedDoc = {
+      ...fullProject,
+      manuscript: manuscript,
+      trash: [],
+      updatedAt: new Date().toISOString()
+    };
+    
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
+    
+    if (currentDoc?.id === projectId) {
       setCurrentDoc(updatedDoc);
     }
     
@@ -730,10 +785,12 @@ const App = () => {
   
   // Delete item permanently from Main Trash Page
   const deleteFromMainTrash = async (projectId, trashItemId) => {
-    const project = dbDocuments.find(d => d.id === projectId);
-    if (!project) return;
+    // CRITICAL: Must fetch FULL document from vault, not cached metadata from dbDocuments
+    // dbDocuments only contains metadata, not the full content/manuscript
+    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
+    if (!fullProject) return;
     
-    const projectTrash = project.trash ? [...project.trash] : [];
+    const projectTrash = fullProject.trash ? [...fullProject.trash] : [];
     const trashIdx = projectTrash.findIndex(t => t.id === trashItemId);
     
     if (trashIdx === -1) return;
@@ -741,15 +798,37 @@ const App = () => {
     projectTrash.splice(trashIdx, 1);
     
     const updatedDoc = {
-      ...project,
+      ...fullProject,
       trash: projectTrash,
       updatedAt: new Date().toISOString()
     };
     
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: updatedDoc });
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
     
     // Update currentDoc if same project
-    if (currentDoc?.id === project.id) {
+    if (currentDoc?.id === projectId) {
+      setCurrentDoc(updatedDoc);
+    }
+    
+    loadVault();
+  };
+
+  // Delete ALL items from a project's trash in SINGLE operation (prevents data loss from stale loops)
+  const deleteAllFromProject = async (projectId) => {
+    // CRITICAL: Must fetch FULL document from vault
+    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
+    if (!fullProject) return;
+    
+    // Clear trash completely
+    const updatedDoc = {
+      ...fullProject,
+      trash: [],
+      updatedAt: new Date().toISOString()
+    };
+    
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
+    
+    if (currentDoc?.id === projectId) {
       setCurrentDoc(updatedDoc);
     }
     
@@ -3328,7 +3407,7 @@ const App = () => {
                     </div>
                     <button 
                       onClick={async () => {
-                        if (confirm('Permanently delete ALL items in trash? This cannot be undone!')) {
+                        if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete ALL items in trash? This cannot be undone!' })) {
                           // 1. Delete all globally trashed items (documents with isTrashed=true)
                           const trashedDocs = dbDocuments.filter(d => d.isTrashed);
                           const trashedIdeas = dbIdeas.filter(i => i.isTrashed);
@@ -3386,10 +3465,8 @@ const App = () => {
                             <div className="flex items-center gap-2">
                               <button 
                                 onClick={async () => {
-                                  // Restore all items in this project
-                                  for (const item of project.trashItems) {
-                                    await restoreFromMainTrash(project.projectId, item.id);
-                                  }
+                                  // Restore all items in this project (SINGLE operation)
+                                  await restoreAllFromProject(project.projectId);
                                 }}
                                 className="px-2 py-1 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[8px] font-bold rounded border border-green-800/30 transition-all flex items-center gap-1"
                                 title="Restore All"
@@ -3398,10 +3475,8 @@ const App = () => {
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (confirm(`Permanently delete all ${project.trashItems.length} items from "${project.projectTitle}"?`)) {
-                                    for (const item of project.trashItems) {
-                                      await deleteFromMainTrash(project.projectId, item.id);
-                                    }
+                                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Permanently delete all ${project.trashItems.length} items from "${project.projectTitle}"?` })) {
+                                    await deleteAllFromProject(project.projectId);
                                   }
                                 }}
                                 className="px-2 py-1 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[8px] font-bold rounded border border-red-800/30 transition-all flex items-center gap-1"
@@ -3437,9 +3512,9 @@ const App = () => {
                                     Restore
                                   </button>
                                   <button 
-                                    onClick={() => {
-                                      if (confirm('Permanently delete this item?')) {
-                                        deleteFromMainTrash(project.projectId, item.id);
+                                    onClick={async () => {
+                                      if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this item?' })) {
+                                        await deleteFromMainTrash(project.projectId, item.id);
                                       }
                                     }}
                                     className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
@@ -3583,7 +3658,7 @@ const App = () => {
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (confirm('Permanently delete this document?')) {
+                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this document?' })) {
                                     await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
                                     loadVault();
                                   }
@@ -3629,7 +3704,7 @@ const App = () => {
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (confirm('Permanently delete this idea?')) {
+                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this idea?' })) {
                                     await ipcRenderer.invoke('vault:delete', { category: 'ideas', id: idea.id });
                                     loadVault();
                                   }
@@ -3675,7 +3750,7 @@ const App = () => {
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (confirm('Permanently delete this tag?')) {
+                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this tag?' })) {
                                     await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
                                     loadVault();
                                   }
