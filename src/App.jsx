@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
-import { useSettingsStore } from './stores';
+import { useSettingsStore, useUIStore } from './stores';
+// === PAGE COMPONENTS (Phase 4) ===
+import { SettingsPage } from './components/pages';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -44,14 +46,25 @@ const App = () => {
   const [content, setContent] = useState("");
   const contentRef = useRef("");
   useEffect(() => { contentRef.current = content; }, [content]);
-  const [activeTab, setActiveTab] = useState("home");
-  const [isRawMode, setIsRawMode] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(true);
-  const [isIncognito, setIsIncognito] = useState(false);
-  const [viewMode, setViewMode] = useState("document");
-  const [wordCat, setWordCat] = useState("Actions");
-  const [atlasCat, setAtlasCat] = useState("standing");
+  
+  // === ZUSTAND: UI State (Phase 2.2) ===
+  const {
+    activeTab, setActiveTab,
+    isSidebarOpen, isRightSidebarOpen, isBinderOpen,
+    toggleSidebar, toggleRightSidebar, toggleBinder,
+    setSidebarOpen, setRightSidebarOpen, setBinderOpen,
+    viewMode, setViewMode,
+    homeViewMode, setHomeViewMode,
+    gridScale, setGridScale,
+    isIncognito, toggleIncognito,
+    isRawMode, toggleRawMode,
+    toolkitTab, setToolkitTab,
+    wordCat, setWordCat,
+    atlasCat, setAtlasCat,
+    contextMenu, showContextMenu, hideContextMenu, updateContextMenuTarget,
+    binderContextMenu, showBinderContextMenu, hideBinderContextMenu,
+  } = useUIStore();
+  
   const [selectedAftermath, setSelectedAftermath] = useState([]);
   
   // Real Database State
@@ -70,13 +83,6 @@ const App = () => {
 
   // Advanced Modal State
   const [modals, setModals] = useState({ active: null, data: null });
-  
-  // Home View Mode (grid | list)
-  const [homeViewMode, setHomeViewMode] = useState('grid');
-  const [gridScale, setGridScale] = useState(4); // 2-6 columns, default 4
-  
-  // Context Menu State
-  const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null });
 
   // === ZUSTAND: Settings (Phase 2) ===
   // Settings are now managed by Zustand with automatic localStorage persistence
@@ -92,7 +98,7 @@ const App = () => {
 
   // NEW: Writer Toolkit States
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [toolkitTab, setToolkitTab] = useState('scene'); // 'scene' | 'vocab' | 'pose' | 'aftermath'
+  // NOTE: toolkitTab is now managed by useUIStore
   const [docNotes, setDocNotes] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitleValue, setEditingTitleValue] = useState('');
@@ -100,7 +106,7 @@ const App = () => {
   // Binder States (Project-specific manuscript structure)
   const [selectedScene, setSelectedScene] = useState(null); // { chapterIdx, sceneIdx }
   const [selectedChapter, setSelectedChapter] = useState(null); // chapterIdx only (when no scene selected)
-  const [binderContextMenu, setBinderContextMenu] = useState({ visible: false, x: 0, y: 0, type: null, chapterIdx: null, sceneIdx: null });
+  // NOTE: binderContextMenu is now managed by useUIStore
   const [isRenamingBinder, setIsRenamingBinder] = useState(null); // { type: 'chapter'|'scene', chapterIdx, sceneIdx }
   const [renameValue, setRenameValue] = useState('');
   const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean }
@@ -109,7 +115,7 @@ const App = () => {
   const lastSavedContentRef = useRef(""); // Track last saved content to avoid duplicate saves
   const lastSnapshotTimeRef = useRef(0); // Phase 3: Track last snapshot time (ms)
   const SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes between snapshots
-  const [isBinderOpen, setIsBinderOpen] = useState(true);
+  // NOTE: isBinderOpen is now managed by useUIStore
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
 
   // Helper: Get currently selected scene object
@@ -1095,12 +1101,12 @@ const App = () => {
                  </div>
                  <span className="font-black tracking-widest text-sm text-white italic uppercase">RAVENSTUDIO</span>
               </div>
-              <button onClick={() => setIsSidebarOpen(false)} className="bg-indigo-600 text-white p-1.5 rounded-lg hover:bg-indigo-500 shadow-[0_0_15px_rgba(79,70,229,0.5)] transition-all transform hover:scale-105">
+              <button onClick={() => setSidebarOpen(false)} className="bg-indigo-600 text-white p-1.5 rounded-lg hover:bg-indigo-500 shadow-[0_0_15px_rgba(79,70,229,0.5)] transition-all transform hover:scale-105">
                 <ChevronLeft size={14} />
               </button>
             </>
           ) : (
-             <button onClick={() => setIsSidebarOpen(true)} className="bg-[#111] text-indigo-500 border border-indigo-900/30 p-2 rounded-lg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 shadow-lg transition-all transform hover:scale-110">
+             <button onClick={() => setSidebarOpen(true)} className="bg-[#111] text-indigo-500 border border-indigo-900/30 p-2 rounded-lg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 shadow-lg transition-all transform hover:scale-110">
                 <ChevronRight size={18} />
              </button>
           )}
@@ -1236,7 +1242,7 @@ const App = () => {
              
              {/* Toggle Right Sidebar */}
              <button 
-               onClick={() => setIsRightSidebarOpen(!isRightSidebarOpen)} 
+               onClick={() => toggleRightSidebar()} 
                className={`p-1.5 rounded transition-all ${isRightSidebarOpen ? 'bg-indigo-600 text-white' : 'text-gray-600 hover:text-white'}`} 
                title="Toggle Inspector"
              >
@@ -1335,7 +1341,7 @@ const App = () => {
                     className="mb-8 min-h-[50vh]"
                     onContextMenu={(e) => {
                         e.preventDefault();
-                        setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { _type: 'empty_area' } });
+                        showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
                     }}
                 >
                   <div className="flex items-center justify-between mb-4">
@@ -1394,7 +1400,7 @@ const App = () => {
                        onDragOver={(e) => e.preventDefault()}
                        onContextMenu={(e) => {
                          e.preventDefault();
-                         setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { _type: 'empty_area' } });
+                         showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
                        }}
                        onDrop={async (e) => {
                          e.preventDefault();
@@ -1499,7 +1505,7 @@ const App = () => {
                           onContextMenu={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
+                              showContextMenu(e.clientX, e.clientY, doc);
                           }}
                           className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px]
                             ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]' : 'border-[#1a1a1a] hover:border-indigo-500/50'}
@@ -1584,7 +1590,7 @@ const App = () => {
                             }}
                             onContextMenu={(e) => {
                                 e.preventDefault();
-                                setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
+                                showContextMenu(e.clientX, e.clientY, doc);
                             }}
                             className={`bg-[#1a1a1a] border rounded-xl overflow-hidden cursor-pointer group transition-all hover:shadow-lg hover:shadow-indigo-900/10
                               ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50' : 'border-white/5 hover:border-indigo-500/50'}
@@ -1726,7 +1732,7 @@ const App = () => {
                               onContextMenu={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
-                                  setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: doc });
+                                  showContextMenu(e.clientX, e.clientY, doc);
                               }}
                               className={`grid grid-cols-12 gap-2 px-4 py-3 cursor-pointer transition-colors
                                 ${selection.includes(doc.id) ? 'bg-indigo-900/20' : 'hover:bg-white/5'}
@@ -1921,7 +1927,7 @@ const App = () => {
                           onContextMenu={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
-                              setContextMenu({ visible: true, x: e.clientX, y: e.clientY, target: { ...tag, _type: 'tag' } });
+                              showContextMenu(e.clientX, e.clientY, { ...tag, _type: 'tag' });
                           }}
                           className="p-4 bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl cursor-pointer transition-all hover:border-purple-500/50"
                           style={{ borderLeftColor: tag.color || '#3b3b3b', borderLeftWidth: '4px' }}
@@ -2016,68 +2022,8 @@ const App = () => {
             )}
 
                         {/* ====================== SETTINGS PAGE ====================== */}
-            {activeTab === 'settings' && (
-              <div className="max-w-4xl mx-auto py-12 px-6 animate-in fade-in duration-500">
-                 <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-12">Settings</h2>
-                 
-                 {/* Screenshot Protection */}
-                 <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 flex items-center justify-between group hover:border-indigo-500/30 transition-colors">
-                    <div>
-                       <h3 className="text-lg font-bold text-white mb-1">Screenshot Protection</h3>
-                       <p className="text-sm text-gray-500">Block screenshots and screen recording</p>
-                       {settings.screenshotProtection && <p className="text-[10px] text-amber-500 mt-2 font-mono">⚠️ Turn OFF for development/debugging</p>}
-                    </div>
-                    <button 
-                       onClick={async () => {
-                          const newVal = !screenshotProtection;
-                          setScreenshotProtection(newVal);
-                          // Call Electron to actually enable/disable protection
-                          await ipcRenderer.invoke('toggle-content-protection', newVal);
-                       }}
-                       className={`w-14 h-8 rounded-full p-1 transition-colors ${settings.screenshotProtection ? 'bg-indigo-600' : 'bg-[#222]'}`}
-                    >
-                       <div className={`w-6 h-6 rounded-full bg-white shadow-lg transition-transform ${settings.screenshotProtection ? 'translate-x-6' : ''}`}/>
-                    </button>
-                 </div>
-                 
-                 {/* Navigation */}
-                 <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 group hover:border-indigo-500/30 transition-colors">
-                    <h4 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-6">Navigation</h4>
-                    
-                    <div className="flex items-center justify-between">
-                       <div>
-                          <h3 className="text-lg font-bold text-white mb-1">Single Click Navigation</h3>
-                          <p className="text-sm text-gray-500">Open folders and tags with a single click instead of double click</p>
-                       </div>
-                       <button 
-                          onClick={() => setSingleClickNav(!singleClickNav)}
-                          className={`w-14 h-8 rounded-full p-1 transition-colors ${settings.singleClickNav ? 'bg-indigo-600' : 'bg-[#222]'}`}
-                       >
-                          <div className={`w-6 h-6 rounded-full bg-white shadow-lg transition-transform ${settings.singleClickNav ? 'translate-x-6' : ''}`}/>
-                       </button>
-                    </div>
-                 </div>
-
-                 {/* Library Locations */}
-                 <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 group hover:border-indigo-500/30 transition-colors">
-                    <h4 className="text-xs font-black text-gray-500 uppercase tracking-widest mb-6">Library Locations</h4>
-                    
-                    <div className="flex items-center justify-between">
-                       <div>
-                          <h3 className="text-lg font-bold text-white mb-1">Open Vault Folder</h3>
-                          <p className="text-sm text-gray-500">Open the vault storage location in File Explorer</p>
-                       </div>
-                       <button 
-                          onClick={() => ipcRenderer.invoke('vault:open-folder')}
-                          className="bg-[#222] hover:bg-[#333] text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors"
-                       >
-                          <FolderOpen size={16}/> Open Location
-                       </button>
-                    </div>
-                 </div>
-
-              </div>
-            )}
+            {/* === PHASE 4: Extracted to separate component === */}
+            {activeTab === 'settings' && <SettingsPage />}
 
             {activeTab === 'writing' && !currentDoc && (
               <div className="flex w-full h-[calc(100vh-2rem)] items-center justify-center bg-[#111]">
@@ -2110,7 +2056,7 @@ const App = () => {
                     {/* Binder Header - Project Title */}
                     <div className="h-9 flex items-center px-3 border-b border-[#1a1a1a] bg-[#080808]">
                       <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest truncate flex-1">{currentDoc.title}</span>
-                      <button onClick={() => setIsBinderOpen(false)} className="text-gray-500 hover:text-white p-1 rounded hover:bg-white/10">
+                      <button onClick={() => setBinderOpen(false)} className="text-gray-500 hover:text-white p-1 rounded hover:bg-white/10">
                         <ArrowLeft size={12}/>
                       </button>
                     </div>
@@ -2124,7 +2070,7 @@ const App = () => {
                           className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-amber-500 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
                           onContextMenu={(e) => {
                             e.preventDefault();
-                            setBinderContextMenu({ visible: true, x: e.clientX, y: e.clientY, type: 'manuscript' });
+                            showBinderContextMenu(e.clientX, e.clientY, 'manuscript');
                           }}
                         >
                           <FolderOpen size={14}/>
@@ -2209,7 +2155,7 @@ const App = () => {
                                   onContextMenu={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    setBinderContextMenu({ visible: true, x: e.clientX, y: e.clientY, type: 'chapter', chapterIdx });
+                                    showBinderContextMenu(e.clientX, e.clientY, 'chapter', chapterIdx);
                                   }}
                                   tabIndex={0}
                                 >
@@ -2300,7 +2246,7 @@ const App = () => {
                                         onContextMenu={(e) => {
                                           e.preventDefault();
                                           e.stopPropagation();
-                                          setBinderContextMenu({ visible: true, x: e.clientX, y: e.clientY, type: 'scene', chapterIdx, sceneIdx });
+                                          showBinderContextMenu(e.clientX, e.clientY, 'scene', chapterIdx, sceneIdx);
                                         }}
                                         tabIndex={0}
                                         className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-all
@@ -2516,7 +2462,7 @@ const App = () => {
                        <div className="flex items-center gap-1">
                          {!isBinderOpen && (
                            <button 
-                             onClick={() => setIsBinderOpen(true)}
+                             onClick={() => setBinderOpen(true)}
                              className="p-1.5 text-gray-500 hover:text-white hover:bg-white/10 rounded transition-colors"
                              title="Show Binder"
                            >
@@ -3332,73 +3278,7 @@ const App = () => {
                </div>
             )}
 
-            {activeTab === 'settings' && (
-               <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in pb-40 p-12">
-                  <div className="border-l-4 border-gray-600 pl-6">
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Settings</h3>
-                    <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">System Configuration & Maintenance</p>
-                  </div>
-
-                  {/* Maintenance Section */}
-                  <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] p-8 space-y-6">
-                     <div className="flex items-center gap-4 border-b border-white/5 pb-6">
-                        <div className="p-4 bg-red-900/20 rounded-xl">
-                           <Trash2 size={24} className="text-red-500" />
-                        </div>
-                        <div>
-                           <h4 className="text-xl font-black text-white">Maintenance</h4>
-                           <p className="text-xs text-gray-500">Cleanup invalid data and orphan references</p>
-                        </div>
-                     </div>
-
-                     <div className="space-y-4">
-                        <div className="flex items-center justify-between p-6 bg-[#111] rounded-xl border border-white/5">
-                           <div>
-                              <h5 className="text-sm font-black text-white">Cleanup Orphan Tags</h5>
-                              <p className="text-[10px] text-gray-500 mt-1">Remove tag references from documents/ideas where the tag no longer exists</p>
-                           </div>
-                           <button 
-                              onClick={runOrphanTagCleanup}
-                              className="px-6 py-3 bg-red-900/30 hover:bg-red-600 text-red-400 hover:text-white font-black text-xs rounded-xl border border-red-800/30 hover:border-red-500 transition-all uppercase tracking-wider"
-                           >
-                              Run Cleanup
-                           </button>
-                        </div>
-                     </div>
-                  </div>
-
-                  {/* App Info */}
-                  <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] p-8 space-y-6">
-                     <div className="flex items-center gap-4 border-b border-white/5 pb-6">
-                        <div className="p-4 bg-indigo-900/20 rounded-xl">
-                           <Info size={24} className="text-indigo-500" />
-                        </div>
-                        <div>
-                           <h4 className="text-xl font-black text-white">About Raven Studio</h4>
-                           <p className="text-xs text-gray-500">Version & System Information</p>
-                        </div>
-                     </div>
-                     <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
-                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Version</span>
-                           <span className="font-black text-white">9.0.0</span>
-                        </div>
-                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
-                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Encryption</span>
-                           <span className="font-black text-green-500">AES-256</span>
-                        </div>
-                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
-                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Documents</span>
-                           <span className="font-black text-white">{dbDocuments.length}</span>
-                        </div>
-                        <div className="p-4 bg-[#111] rounded-xl border border-white/5">
-                           <span className="text-[9px] text-gray-600 uppercase block mb-1">Tags</span>
-                           <span className="font-black text-white">{dbTags.length}</span>
-                        </div>
-                     </div>
-                   </div>
-                </div>
-            )}
+            {/* NOTE: Settings page is now rendered earlier via SettingsPage component */}
 
             {/* TRASH PAGE */}
             {activeTab === 'trash' && (
@@ -3794,7 +3674,7 @@ const App = () => {
         <div 
           className="fixed z-[200] bg-[#0d0d0d] border border-[#2a2a2a] rounded-xl shadow-2xl shadow-black/80 py-1 min-w-[160px] animate-in fade-in zoom-in duration-150"
           style={{ left: binderContextMenu.x, top: binderContextMenu.y }}
-          onClick={() => setBinderContextMenu({ visible: false })}
+          onClick={() => hideBinderContextMenu()}
         >
           {binderContextMenu.type === 'manuscript' && (
             <>
@@ -3875,7 +3755,7 @@ const App = () => {
       {binderContextMenu.visible && (
         <div 
           className="fixed inset-0 z-[199]" 
-          onClick={() => setBinderContextMenu({ visible: false })}
+          onClick={() => hideBinderContextMenu()}
         />
       )}
 
@@ -4317,7 +4197,7 @@ const App = () => {
         <div 
           className="fixed z-[200] animate-in zoom-in-95 duration-150"
           style={{ left: contextMenu.x, top: contextMenu.y }}
-          onClick={() => setContextMenu({ visible: false, x: 0, y: 0, target: null })}
+          onClick={() => hideContextMenu()}
         >
           <div 
             className="bg-[#111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden min-w-[200px]"
@@ -4329,7 +4209,7 @@ const App = () => {
                 <button 
                   onClick={() => {
                     setModals({ active: 'newFolder', data: null });
-                    setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                    hideContextMenu();
                   }}
                   className="w-full px-4 py-2.5 text-left text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 rounded-lg"
                 >
@@ -4338,7 +4218,7 @@ const App = () => {
                 <button 
                   onClick={() => {
                     setModals({ active: 'newDocument', data: null });
-                    setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                    hideContextMenu();
                   }}
                   className="w-full px-4 py-2.5 text-left text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 rounded-lg"
                 >
@@ -4369,7 +4249,7 @@ const App = () => {
                         setDbDocuments(newDocs);
                         loadVault();
                       }
-                      setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                      hideContextMenu();
                     }}
                     className="text-lg p-1 hover:bg-white/10 rounded transition-colors"
                   >
@@ -4397,7 +4277,7 @@ const App = () => {
                           setDbTags(newTags);
                           loadVault();
                         }
-                        setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                        hideContextMenu();
                       }}
                       className={`w-5 h-5 rounded-full border-2 hover:scale-125 transition-transform ${contextMenu.target?.color === color ? 'ring-2 ring-white ring-offset-2 ring-offset-black' : 'border-white/20'}`}
                       style={{ backgroundColor: color }}
@@ -4424,7 +4304,7 @@ const App = () => {
                           setDbDocuments(newDocs);
                           loadVault();
                         }
-                        setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                        hideContextMenu();
                       }}
                       className={`w-5 h-5 rounded-full border border-white/20 hover:scale-125 transition-transform ${!color ? 'bg-gradient-to-br from-gray-600 to-gray-800' : ''}`}
                       style={color ? { backgroundColor: color } : {}}
@@ -4460,7 +4340,7 @@ const App = () => {
                                      await saveToVault('documents', newDocs[idx]);
                                      setDbDocuments(newDocs);
                                  }
-                                 setContextMenu({ ...contextMenu, target: { ...target, tags: newTags } }); 
+                                 updateContextMenuTarget({ tags: newTags }); 
                              }}
                              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-[10px] transition-colors ${isApplied ? 'bg-indigo-900/20 text-indigo-300' : 'text-gray-400 hover:bg-white/5'}`}
                           >
@@ -4485,7 +4365,7 @@ const App = () => {
                   onClick={() => {
                     setCurrentPath([...currentPath, {id: contextMenu.target.id, title: contextMenu.target.title}]);
                     setModals({ active: 'newFolder', data: null });
-                    setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                    hideContextMenu();
                   }}
                   className="w-full px-4 py-2.5 text-left text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
                 >
@@ -4498,7 +4378,7 @@ const App = () => {
                 <button 
                   onClick={() => {
                     setModals({ active: 'newTag', data: { parentId: contextMenu.target.id } });
-                    setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                    hideContextMenu();
                   }}
                   className="w-full px-4 py-2.5 text-left text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
                 >
@@ -4511,7 +4391,7 @@ const App = () => {
                 <button 
                   onClick={() => {
                     setModals({ active: 'renameItem', data: contextMenu.target });
-                    setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                    hideContextMenu();
                   }}
                   className="w-full px-4 py-2.5 text-left text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
                 >
@@ -4524,7 +4404,7 @@ const App = () => {
                  <button 
                    onClick={() => {
                      setModals({ active: 'renameTag', data: contextMenu.target });
-                     setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                     hideContextMenu();
                    }}
                    className="w-full px-4 py-2.5 text-left text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
                  >
@@ -4578,7 +4458,7 @@ const App = () => {
                     }
                     loadVault();
                   }
-                  setContextMenu({ visible: false, x: 0, y: 0, target: null });
+                  hideContextMenu();
                 }}
                 className="w-full px-4 py-2.5 text-left text-xs text-red-400 hover:text-red-300 hover:bg-red-950/30 transition-colors flex items-center gap-2"
               >
@@ -4595,7 +4475,7 @@ const App = () => {
       {contextMenu.visible && (
         <div 
           className="fixed inset-0 z-[150]" 
-          onClick={() => setContextMenu({ visible: false, x: 0, y: 0, target: null })}
+          onClick={() => hideContextMenu()}
         />
       )}
     </div>

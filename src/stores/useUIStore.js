@@ -69,6 +69,13 @@ export const useUIStore = create((set, get) => ({
     set({ contextMenu: { visible: true, x, y, target } }),
   hideContextMenu: () =>
     set({ contextMenu: { visible: false, x: 0, y: 0, target: null } }),
+  updateContextMenuTarget: (updates) =>
+    set((state) => ({
+      contextMenu: {
+        ...state.contextMenu,
+        target: { ...state.contextMenu.target, ...updates },
+      },
+    })),
   showBinderContextMenu: (x, y, type, chapterIdx = null, sceneIdx = null) =>
     set({
       binderContextMenu: { visible: true, x, y, type, chapterIdx, sceneIdx },
