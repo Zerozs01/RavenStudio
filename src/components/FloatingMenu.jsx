@@ -34,6 +34,17 @@ const FloatingMenu = ({ editor }) => {
 
   useEffect(() => {
     if (!editor) return;
+    
+    // === GUARD: Wait for editor view to be available ===
+    // editor.view may throw error if accessed too early
+    try {
+      if (!editor.view || !editor.view.dom) {
+        return;
+      }
+    } catch (e) {
+      // editor.view throws when not ready
+      return;
+    }
 
     let isDragging = false;
 
@@ -52,6 +63,13 @@ const FloatingMenu = ({ editor }) => {
 
     const updateMenuPosition = () => {
       if (isDragging) return;
+      
+      // Guard against unmounted editor
+      try {
+        if (!editor.view || !editor.state) return;
+      } catch (e) {
+        return;
+      }
       
       const { from, to, empty } = editor.state.selection;
       
@@ -80,16 +98,24 @@ const FloatingMenu = ({ editor }) => {
     };
 
     // Listen to mouse events on editor
-    const editorElement = editor.view.dom;
+    let editorElement;
+    try {
+      editorElement = editor.view.dom;
+    } catch (e) {
+      return;
+    }
+    
     editorElement.addEventListener('mousedown', handleMouseDown);
     document.addEventListener('mouseup', handleMouseUp);
     editor.on('blur', () => { setIsVisible(false); setShowColors(false); setShowBgColors(false); });
 
     return () => {
-      editorElement.removeEventListener('mousedown', handleMouseDown);
+      if (editorElement) {
+        editorElement.removeEventListener('mousedown', handleMouseDown);
+      }
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [editor]);
+  }, [editor, editor?.view]);
 
   if (!editor || !isVisible) return null;
 

@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [9.1.1] - 2024-12-27 (Hot Fix)
+
+### 🔴 Critical Bug Fixes - Data Loss Prevention
+
+#### 🛡️ Trash Page Data Loss Fix
+- **Root Cause**: ใช้ `dbDocuments` (cached metadata) แทน `vault:getFullItem` (full data) ก่อน save
+- **Fixed Functions**:
+  - `deleteFromMainTrash()` - ใช้ `vault:getFullItem` ก่อน save
+  - `restoreFromMainTrash()` - ใช้ `vault:getFullItem` ก่อน save
+  - `restoreAllFromProject()` - **NEW** single operation restore ป้องกัน stale data
+  - `deleteAllFromProject()` - **NEW** single operation delete ป้องกัน stale data
+  - **Empty Trash button** - ใช้ `vault:getFullItem` สำหรับทุก project ก่อน clear trash
+
+#### 🎯 Focus Loss Fix (Electron)
+- **Root Cause**: Browser `confirm()` dialog ทำให้ Electron window blur
+- **Solution**: 
+  - เพิ่ม IPC handler `dialog:confirm` ใน `main.cjs` ใช้ `dialog.showMessageBoxSync()`
+  - Electron native dialog รักษา focus ได้ถูกต้อง
+- **Files Changed**:
+  - `electron/main.cjs` - เพิ่ม `dialog:confirm` และ `window:focus` IPC handlers
+  - `src/App.jsx` - เปลี่ยน `confirm()` เป็น `ipcRenderer.invoke('dialog:confirm', ...)`
+  - `src/components/pages/TrashPage.jsx` - เปลี่ยน `confirm()` เป็น `ipcRenderer.invoke('dialog:confirm', ...)`
+
+### 🐛 Bug Fixes
+- **Fixed Binder Rename Focus**: เปลี่ยน `autoFocus` เป็น `ref={(el) => el?.focus()}` callback
+- **Fixed Renaming State Cleanup**: เพิ่ม `useEffect` reset `isRenamingBinder` เมื่อเปลี่ยน tab
+- **Fixed Restore All Loop Bug**: Loop เรียก restore หลายครั้งทำให้ data stale → ใช้ single operation แทน
+- **Fixed Delete All Loop Bug**: Loop เรียก delete หลายครั้งทำให้ data stale → ใช้ single operation แทน
+
+### 🔧 Technical Notes
+
+> ⚠️ **กฎสำคัญ**: เมื่อจะ save document กลับไป ต้องใช้ `vault:getFullItem` เพื่อดึงข้อมูลเต็มก่อนเสมอ!
+> `dbDocuments` เป็นแค่ cached metadata ไม่มี content/manuscript
+
+---
+
 ## [9.1.0] - 2024-12-27
 
 ### 🎉 Major Features

@@ -10,6 +10,12 @@ class VaultService {
     // Define the Vault location (usually in Documents/RavenVault or AppData)
     // For Prototype v9, we put it in the user's documents folder for easy access
     this.vaultPath = path.join(app.getPath("documents"), "RavenVault");
+
+    // === METADATA CACHE (Phase 1.2) ===
+    // In-memory cache to avoid decrypting full content on every list
+    // Structure: { category: { id: { title, icon, updatedAt, ... } } }
+    this.metadataCache = {};
+
     this.initVault();
   }
 
@@ -25,6 +31,7 @@ class VaultService {
       "ideas",
       "places",
       "research",
+      "versions", // Phase 3: Local Version History
     ];
 
     if (!fs.existsSync(this.vaultPath)) {
@@ -139,6 +146,49 @@ class VaultService {
       const encrypted = security.encrypt(data);
       const filePath = path.join(this.vaultPath, category, `${id}.raven`);
       fs.writeFileSync(filePath, JSON.stringify(encrypted));
+
+      // === UPDATE METADATA CACHE ===
+      // Extract metadata (everything except heavy 'content' fields)
+      if (!this.metadataCache[category]) {
+        this.metadataCache[category] = {};
+      }
+
+      // Clone data and remove heavy content for cache
+      const metadata = { ...data };
+      // Don't cache heavy content fields
+      if (
+        metadata.content &&
+        typeof metadata.content === "string" &&
+        metadata.content.length > 1000
+      ) {
+        metadata._hasContent = true;
+        metadata._contentLength = metadata.content.length;
+        delete metadata.content;
+      }
+      // Don't cache full manuscript scenes content
+      if (metadata.manuscript && Array.isArray(metadata.manuscript)) {
+        metadata._hasManuscript = true;
+        metadata._sceneCount = metadata.manuscript.reduce(
+          (acc, ch) => acc + (ch.scenes?.length || 0),
+          0
+        );
+        // Keep structure but remove scene content
+        metadata.manuscript = metadata.manuscript.map((ch) => ({
+          id: ch.id,
+          title: ch.title,
+          scenes: (ch.scenes || []).map((s) => ({
+            id: s.id,
+            title: s.title,
+            status: s.status,
+            label: s.label,
+            synopsis: s.synopsis,
+            // NOTE: 'content' is NOT included
+          })),
+        }));
+      }
+
+      this.metadataCache[category][id] = metadata;
+
       return { success: true, path: filePath };
     } catch (error) {
       console.error("Vault Save Error:", error);
@@ -174,22 +224,75 @@ class VaultService {
   }
 
   // List all items in a category
+  // === OPTIMIZED (Phase 1.2) ===
+  // Uses metadata cache for fast listing, avoids full decryption
   listItems(category) {
     try {
       const dirPath = path.join(this.vaultPath, category);
       if (!fs.existsSync(dirPath)) return [];
 
       const files = fs.readdirSync(dirPath).filter((f) => f.endsWith(".raven"));
+
+      // Initialize category cache if not exists
+      if (!this.metadataCache[category]) {
+        this.metadataCache[category] = {};
+      }
+
       return files.map((file) => {
         const id = file.replace(".raven", "");
-        // Performance: In a real app we might only read metadata, but here we read content
-        // Optimization: Maybe separate metadata file? For now, load all for prototype
+
+        // CHECK CACHE FIRST (Fast path)
+        if (this.metadataCache[category][id]) {
+          return { id, ...this.metadataCache[category][id] };
+        }
+
+        // CACHE MISS: Load from disk and cache (Slow path - only on first load)
         const data = this.loadData(category, id);
+        if (data) {
+          // Store in cache (strip heavy content)
+          const metadata = { ...data };
+          if (
+            metadata.content &&
+            typeof metadata.content === "string" &&
+            metadata.content.length > 1000
+          ) {
+            metadata._hasContent = true;
+            metadata._contentLength = metadata.content.length;
+            delete metadata.content;
+          }
+          if (metadata.manuscript && Array.isArray(metadata.manuscript)) {
+            metadata._hasManuscript = true;
+            metadata._sceneCount = metadata.manuscript.reduce(
+              (acc, ch) => acc + (ch.scenes?.length || 0),
+              0
+            );
+            metadata.manuscript = metadata.manuscript.map((ch) => ({
+              id: ch.id,
+              title: ch.title,
+              scenes: (ch.scenes || []).map((s) => ({
+                id: s.id,
+                title: s.title,
+                status: s.status,
+                label: s.label,
+                synopsis: s.synopsis,
+              })),
+            }));
+          }
+          this.metadataCache[category][id] = metadata;
+        }
+
         return { id, ...data };
       });
     } catch (error) {
+      console.error("Vault List Error:", error);
       return [];
     }
+  }
+
+  // === NEW: Get Full Item with Content (Phase 1.2) ===
+  // Use this when you need the full content (e.g., opening a document for editing)
+  getFullItem(category, id) {
+    return this.loadData(category, id);
   }
 
   // Delete
@@ -198,11 +301,156 @@ class VaultService {
       const filePath = path.join(this.vaultPath, category, `${id}.raven`);
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
+
+        // === REMOVE FROM CACHE ===
+        if (this.metadataCache[category] && this.metadataCache[category][id]) {
+          delete this.metadataCache[category][id];
+        }
+
         return true;
       }
       return false;
     } catch (error) {
       return false;
+    }
+  }
+
+  // === PHASE 3: VERSION HISTORY (Time Machine) ===
+
+  /**
+   * Create a snapshot of a document
+   * @param {string} docId - Document ID
+   * @param {object} data - Full document data to snapshot
+   * @returns {object} - { success, snapshotId }
+   */
+  createSnapshot(docId, data) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (!fs.existsSync(versionsDir)) {
+        fs.mkdirSync(versionsDir, { recursive: true });
+      }
+
+      // Create timestamp-based filename
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const snapshotId = `${timestamp}`;
+      const filePath = path.join(versionsDir, `${snapshotId}.snapshot`);
+
+      // Encrypt and save
+      const encrypted = security.encrypt(data);
+      fs.writeFileSync(filePath, JSON.stringify(encrypted));
+
+      // Prune old versions (keep last 20)
+      this.pruneOldVersions(docId, 20);
+
+      console.log(`📸 Snapshot created: ${docId}/${snapshotId}`);
+      return { success: true, snapshotId };
+    } catch (error) {
+      console.error("Snapshot creation error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * List all versions of a document
+   * @param {string} docId - Document ID
+   * @returns {array} - Array of { snapshotId, timestamp }
+   */
+  listVersions(docId) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (!fs.existsSync(versionsDir)) return [];
+
+      const files = fs
+        .readdirSync(versionsDir)
+        .filter((f) => f.endsWith(".snapshot"))
+        .map((f) => {
+          const snapshotId = f.replace(".snapshot", "");
+          const stat = fs.statSync(path.join(versionsDir, f));
+          return {
+            snapshotId,
+            timestamp: stat.mtime.toISOString(),
+            size: stat.size,
+          };
+        })
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)); // Newest first
+
+      return files;
+    } catch (error) {
+      console.error("List versions error:", error);
+      return [];
+    }
+  }
+
+  /**
+   * Get a specific version
+   * @param {string} docId - Document ID
+   * @param {string} snapshotId - Snapshot ID (timestamp)
+   * @returns {object|null} - Decrypted document data
+   */
+  getVersion(docId, snapshotId) {
+    try {
+      const filePath = path.join(
+        this.vaultPath,
+        "versions",
+        docId,
+        `${snapshotId}.snapshot`
+      );
+      if (!fs.existsSync(filePath)) return null;
+
+      const fileContent = fs.readFileSync(filePath, "utf-8");
+      const encrypted = JSON.parse(fileContent);
+      return security.decrypt(encrypted);
+    } catch (error) {
+      console.error("Get version error:", error);
+      return null;
+    }
+  }
+
+  /**
+   * Prune old versions, keeping only the most recent N
+   * @param {string} docId - Document ID
+   * @param {number} keepCount - Number of versions to keep
+   */
+  pruneOldVersions(docId, keepCount = 20) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (!fs.existsSync(versionsDir)) return;
+
+      const files = fs
+        .readdirSync(versionsDir)
+        .filter((f) => f.endsWith(".snapshot"))
+        .map((f) => ({
+          name: f,
+          time: fs.statSync(path.join(versionsDir, f)).mtime.getTime(),
+        }))
+        .sort((a, b) => b.time - a.time); // Newest first
+
+      // Delete files beyond the keep count
+      if (files.length > keepCount) {
+        const toDelete = files.slice(keepCount);
+        toDelete.forEach((f) => {
+          fs.unlinkSync(path.join(versionsDir, f.name));
+        });
+        console.log(`🗑️ Pruned ${toDelete.length} old versions for ${docId}`);
+      }
+    } catch (error) {
+      console.error("Prune versions error:", error);
+    }
+  }
+
+  /**
+   * Delete all versions of a document
+   * @param {string} docId - Document ID
+   */
+  deleteAllVersions(docId) {
+    try {
+      const versionsDir = path.join(this.vaultPath, "versions", docId);
+      if (fs.existsSync(versionsDir)) {
+        fs.rmSync(versionsDir, { recursive: true });
+        console.log(`🗑️ Deleted all versions for ${docId}`);
+      }
+    } catch (error) {
+      console.error("Delete versions error:", error);
     }
   }
 }
