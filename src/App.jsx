@@ -303,9 +303,13 @@ const App = () => {
       if (doc.tags && doc.tags.length > 0) {
         const filteredTags = doc.tags.filter(tagId => validTagIds.includes(tagId));
         if (filteredTags.length !== doc.tags.length) {
-          const cleanedDoc = { ...doc, tags: filteredTags };
-          await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: cleanedDoc });
-          cleanedCount++;
+          // CRITICAL: Load FULL content before saving, otherwise content is lost!
+          const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: doc.id });
+          if (fullDoc) {
+            const cleanedDoc = { ...fullDoc, tags: filteredTags };
+            await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: cleanedDoc });
+            cleanedCount++;
+          }
         }
       }
     }
@@ -315,9 +319,13 @@ const App = () => {
       if (idea.tags && idea.tags.length > 0) {
         const filteredTags = idea.tags.filter(tagId => validTagIds.includes(tagId));
         if (filteredTags.length !== idea.tags.length) {
-          const cleanedIdea = { ...idea, tags: filteredTags };
-          await ipcRenderer.invoke('vault:save', { category: 'ideas', id: idea.id, data: cleanedIdea });
-          cleanedCount++;
+          // CRITICAL: Load FULL content before saving!
+          const fullIdea = await ipcRenderer.invoke('vault:getFullItem', { category: 'ideas', id: idea.id });
+          if (fullIdea) {
+             const cleanedIdea = { ...fullIdea, tags: filteredTags };
+             await ipcRenderer.invoke('vault:save', { category: 'ideas', id: idea.id, data: cleanedIdea });
+             cleanedCount++;
+          }
         }
       }
     }
@@ -4090,10 +4098,16 @@ const App = () => {
                     const newDocs = [...dbDocuments];
                     const idx = newDocs.findIndex(d => d.id === modals.data.id);
                     if (idx !== -1) {
-                      newDocs[idx] = { ...newDocs[idx], title: newTitle, updatedAt: new Date().toISOString() };
-                      await saveToVault('documents', newDocs[idx]);
-                      setDbDocuments(newDocs);
-                      loadVault();
+                      // CRITICAL: Load FULL content!
+                      const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: modals.data.id });
+                      if (fullDoc) {
+                          const updatedDoc = { ...fullDoc, title: newTitle, updatedAt: new Date().toISOString() };
+                          await saveToVault('documents', updatedDoc);
+                          
+                          newDocs[idx] = { ...newDocs[idx], title: newTitle, updatedAt: updatedDoc.updatedAt };
+                          setDbDocuments(newDocs);
+                          loadVault();
+                      }
                     }
                     closeModals();
                 }} className="space-y-8 animate-in slide-in-from-bottom-4">
@@ -4336,9 +4350,16 @@ const App = () => {
                                  const newDocs = [...dbDocuments];
                                  const idx = newDocs.findIndex(d => d.id === target.id);
                                  if (idx !== -1) {
-                                     newDocs[idx] = { ...newDocs[idx], tags: newTags, updatedAt: new Date().toISOString() };
-                                     await saveToVault('documents', newDocs[idx]);
-                                     setDbDocuments(newDocs);
+                                     // CRITICAL: Load FULL content!
+                                     const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: target.id });
+                                     if (fullDoc) {
+                                         const updatedDoc = { ...fullDoc, tags: newTags, updatedAt: new Date().toISOString() };
+                                         await saveToVault('documents', updatedDoc);
+                                         
+                                         // Update local metadata state
+                                         newDocs[idx] = { ...newDocs[idx], tags: newTags, updatedAt: updatedDoc.updatedAt };
+                                         setDbDocuments(newDocs);
+                                     }
                                  }
                                  updateContextMenuTarget({ tags: newTags }); 
                              }}
