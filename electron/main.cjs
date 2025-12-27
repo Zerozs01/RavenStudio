@@ -1,6 +1,6 @@
 /** @format */
 
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const path = require("path");
 const vault = require("./services/vault.cjs");
 
@@ -36,6 +36,24 @@ ipcMain.handle("vault:open-folder", async () => {
   return result; // returns empty string if success, error message if failure
 });
 
+// === CONFIRM DIALOG ===
+// Use Electron's native dialog instead of browser confirm() to maintain focus
+ipcMain.handle("dialog:confirm", async (_, { message, title = "Confirm" }) => {
+  if (!mainWindow) return false;
+
+  const result = dialog.showMessageBoxSync(mainWindow, {
+    type: "warning",
+    buttons: ["Cancel", "OK"],
+    defaultId: 1,
+    cancelId: 0,
+    title: title,
+    message: message,
+  });
+
+  // result === 1 means "OK" was clicked
+  return result === 1;
+});
+
 // === SCREENSHOT PROTECTION ===
 // Toggle content protection from renderer
 let mainWindow = null;
@@ -44,6 +62,17 @@ ipcMain.handle("toggle-content-protection", async (_, enabled) => {
   if (mainWindow) {
     mainWindow.setContentProtection(enabled);
     console.log(`🛡️ Content protection: ${enabled ? "ON" : "OFF"}`);
+    return true;
+  }
+  return false;
+});
+
+// === WINDOW FOCUS ===
+// Fix: Restore focus to BrowserWindow after native confirm() dialog
+ipcMain.handle("window:focus", async () => {
+  if (mainWindow) {
+    mainWindow.focus();
+    mainWindow.webContents.focus();
     return true;
   }
   return false;

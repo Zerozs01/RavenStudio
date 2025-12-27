@@ -244,6 +244,32 @@ const App = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedScene, selectedChapter, currentDoc, content, activeTab, isRenamingBinder]);
 
+  // Ref for tracking Ctrl/Shift key state globally (e.g., for drag-and-drop modifiers)
+  const isCtrlPressedRef = useRef(false);
+  const isShiftPressedRef = useRef(false);
+
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === 'Control') isCtrlPressedRef.current = true;
+      if (e.key === 'Shift') isShiftPressedRef.current = true;
+    };
+    const handleUp = (e) => {
+      if (e.key === 'Control') isCtrlPressedRef.current = false;
+      if (e.key === 'Shift') isShiftPressedRef.current = false;
+    };
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('keyup', handleUp);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('keyup', handleUp);
+    };
+  }, []);
+
+  // Cleanup renaming state when switching tabs
+  useEffect(() => {
+    setIsRenamingBinder(null);
+  }, [activeTab]);
+
   // --- VAULT LINK ---
   const loadVault = async () => {
     const chars = await ipcRenderer.invoke('vault:list', { category: 'characters' });
@@ -2101,7 +2127,7 @@ const App = () => {
                               {/* Chapter Row */}
                               {isRenamingBinder?.type === 'chapter' && isRenamingBinder?.chapterIdx === chapterIdx ? (
                                 <input
-                                  autoFocus
+                                  ref={(input) => input && input.focus()}
                                   onFocus={(e) => e.target.select()}
                                   value={renameValue}
                                   onChange={(e) => setRenameValue(e.target.value)}
@@ -2189,7 +2215,7 @@ const App = () => {
                                     isRenamingBinder?.type === 'scene' && isRenamingBinder?.chapterIdx === chapterIdx && isRenamingBinder?.sceneIdx === sceneIdx ? (
                                       <input
                                         key={scene.id || sceneIdx}
-                                        autoFocus
+                                        ref={(input) => input && input.focus()}
                                         onFocus={(e) => e.target.select()}
                                         value={renameValue}
                                         onChange={(e) => setRenameValue(e.target.value)}
@@ -2384,13 +2410,15 @@ const App = () => {
                                 <RefreshCw size={10}/>
                               </button>
                               <button 
-                                onClick={(e) => { 
+                                onClick={async (e) => { 
                                   e.stopPropagation(); 
-                                  if (confirm('Permanently delete ALL items in project trash?')) {
+                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete ALL items in project trash?' })) {
                                     // Clear all trash
                                     const updatedDoc = { ...currentDoc, trash: [], updatedAt: new Date().toISOString() };
                                     setCurrentDoc(updatedDoc);
-                                    ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+                                    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+                                    // Fix: Restore focus after confirm dialog
+                                    ipcRenderer.invoke('window:focus');
                                   }
                                 }}
                                 className="p-1 hover:bg-red-900/30 text-red-700 hover:text-red-400 rounded transition-colors"
@@ -2425,10 +2453,12 @@ const App = () => {
                                     <RefreshCw size={10}/>
                                   </button>
                                   <button 
-                                    onClick={(e) => { 
+                                    onClick={async (e) => { 
                                       e.stopPropagation(); 
-                                      if (confirm('Permanently delete this item?')) {
-                                        deleteFromProjectTrash(trashItem);
+                                      if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this item?' })) {
+                                        await deleteFromProjectTrash(trashItem);
+                                        // Fix: Restore focus after confirm dialog
+                                        ipcRenderer.invoke('window:focus');
                                       }
                                     }}
                                     className="p-1 hover:bg-red-900/30 text-red-700 hover:text-red-400 rounded transition-colors"
