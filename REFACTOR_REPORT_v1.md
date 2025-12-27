@@ -1,50 +1,153 @@
-# รายงานสรุปการเปลี่ยนแปลง (Refactoring Report)
+# รายงานสรุปการเปลี่ยนแปลง (Phase 4 - Upgrade 1)
 
-เอกสารนี้สรุปสิ่งที่ถูกแก้ไขและเปลี่ยนแปลงโครงสร้าง Code ทั้งหมด โดยเฉพาะส่วนที่กระทบ UX/UI เพื่อใช้เป็นข้อมูลอ้างอิงสำหรับการย้อนกลับ (Revert) และเริ่มงานใหม่
-
-## 1. การเปลี่ยนแปลงโครงสร้างไฟล์ (Files Structure)
-*   **`src/App.jsx`**:
-    *   **ลบ Code มหาศาล**: ลบ Logic และ UI ของหน้า Home (Grid/List/Corkboard), Trash, และ Tags ที่เคยเขียนแบบ Inline ออกไปกว่า 1,000 บรรทัด
-    *   **แทนที่ด้วย Component**: ใส่ `<HomePage />`, `<TrashPage />`, `<TagsPage />` เข้าไปแทน
-*   **สร้างไฟล์ใหม่**:
-    *   `src/components/pages/HomePage.jsx`: สร้างใหม่ โดยพยายามเขียน Logic การแสดงผล (View Mode) และ Filter ใหม่ทั้งหมด
-    *   `src/components/pages/TrashPage.jsx`: แยกส่วนถังขยะออกมา
-    *   `src/components/pages/TagsPage.jsx`: แยกส่วนจัดการ Tag ออกมา
-    *   `src/components/pages/index.js`: เพิ่มการ Export ไฟล์ใหม่เหล่านี้
-
-## 2. การเปลี่ยนแปลง UX/UI (จุดที่กระทบหนัก)
-การแยก Component ทำให้มีการเขียน UI Logic ใหม่ ซึ่งส่งผลให้หน้าตาและการใช้งานเปลี่ยนไปจากเดิม:
-
-### 🏠 Home Page (`HomePage.jsx`)
-*   **Layout & Styling**: ถูกเขียนใหม่เกือบทั้งหมด
-    *   **Navbar**: เปลี่ยนโครงสร้าง Toolbar ด้านบน
-    *   **View Modes**: เขียน Logic การแสดงผล Grid / List / Corkboard ใหม่ (ซึ่งอาจไม่เหมือนของเดิมที่ User ดีไซน์ไว้)
-    *   **Glassy Effect**: มีการเพิ่ม Logic `glassy` เข้าไปใน Store และบังคับใช้ใน UI
-*   **Features ที่หายไป / ทำงานต่างจากเดิม (Regressions)**:
-    *   **Multi-select**: ระบบเลือกหลายไฟล์ (Selection State) ไม่ถูกส่งเข้าไปใน Component ทำให้กดเลือกหลายไฟล์ไม่ได้ หรือลากหลายไฟล์ไม่ได้
-    *   **Drag & Drop**: Logic การลากวางถูกเขียนใหม่แบบย่อ อาจไม่ครอบคลุม Behavior เดิม
-    *   **Context Menu**: มีการเชื่อมต่อ Context Menu แต่ Logic อาจไม่สมบูรณ์เท่าของเดิมที่อยู่ใน `App.jsx`
-
-### ⚙️ State Management
-*   **`src/stores/useSettingsStore.js`**:
-    *   เพิ่มค่า `glassy` (Default: `true`) เข้าไป ซึ่งไปกระทบ Theme ของหน้าเว็บ
-
-## 3. ส่วนที่เป็น Bug Fixes (ต้องระวังอย่าให้หายตอน Revert)
-ก่อนที่จะเริ่ม Refactor UI ผมได้ทำการแก้ Bug สำคัญเรื่องข้อมูลหายไว้ใน `src/App.jsx` ซึ่ง **ควรเก็บ logic เหล่านี้ไว้** หรือนำกลับมาใส่ใหม่หลังจาก Revert UI แล้ว:
-
-1.  **Orphan Tag Cleanup**:
-    *   แก้การเซฟทับ metadata ในฟังก์ชันลบ Tag ขยะ
-    *   **Key Logic**: ต้องเรียก `vault:getFullItem` เพื่อโหลดเนื้อหาเต็มก่อน `vault:save` เสมอ
-2.  **Context Menu Updates**:
-    *   การเปลี่ยน Tag/Status ผ่านคลิกขวา ต้องโหลดเนื้อหาเต็มก่อนเซฟ
-3.  **Rename Modal**:
-    *   การเปลี่ยนชื่อไฟล์ ต้องโหลดเนื้อหาเต็มก่อนเซฟ
-
-## 🛠️ คำแนะนำสำหรับการ Revert
-หากคุณจะย้อนกลับไปใช้ Git Commit ก่อนหน้าการ Refactor (แต่หลังแก้ Bug Data Loss):
-1.  **Discard Changes** ในไฟล์ `src/App.jsx` (เพื่อให้ UI เดิมกลับมา)
-2.  **ลบไฟล์ใหม่ที่สร้างขึ้น**: `src/components/pages/HomePage.jsx`, `TrashPage.jsx`, `TagsPage.jsx` (หรือเก็บไว้ดูเป็นแนวทาง Logic แต่ไม่ใช้ Render)
-3.  **ตรวจสอบ Bug Fixes**: เช็คว่า Logic ใน `App.jsx` ที่เกี่ยวกับการ `save` ข้อมูล (ในส่วน Cleanup/Rename) ยังมี `vault:getFullItem` อยู่หรือไม่ ถ้าไม่มีต้องใส่กลับเข้าไป
+เอกสารนี้สรุปสิ่งที่ถูกแก้ไขทั้งหมดใน Session วันที่ 27 ธ.ค. 2024 เวลา 10:00 - 17:00
 
 ---
-*Created by: Antigravity (Assistant)*
+
+## ✅ สถานะ Phase 4: **เสร็จสมบูรณ์**
+
+---
+
+## 📋 สรุปการแก้ไขหลัก
+
+### 1. 🛡️ Critical Bug Fixes - Data Loss Prevention
+
+#### สาเหตุหลัก
+`dbDocuments` เป็นแค่ **cached metadata** ไม่มี `content` หรือ `manuscript` เต็ม เมื่อใช้ `...project` แล้ว save กลับ มันจะ **เขียนทับข้อมูลเต็ม** ด้วย metadata ที่ไม่มี content
+
+#### วิธีแก้
+> ⚠️ **กฎสำคัญ**: เมื่อจะ save document กลับไป ต้องใช้ `vault:getFullItem` เพื่อดึงข้อมูลเต็มก่อนเสมอ!
+
+#### Functions ที่แก้ไข
+| Function | ไฟล์ | การเปลี่ยนแปลง |
+|----------|------|----------------|
+| `deleteFromMainTrash()` | App.jsx | ใช้ `vault:getFullItem` ก่อน save |
+| `restoreFromMainTrash()` | App.jsx | ใช้ `vault:getFullItem` ก่อน save |
+| `restoreAllFromProject()` | App.jsx | **NEW** - single operation restore |
+| `deleteAllFromProject()` | App.jsx | **NEW** - single operation delete |
+| Empty Trash button | App.jsx, TrashPage.jsx | ใช้ `vault:getFullItem` สำหรับทุก project |
+
+---
+
+### 2. 🎯 Focus Loss Fix (Electron)
+
+#### สาเหตุ
+Browser `confirm()` dialog เป็น **synchronous blocking call** ที่ทำให้ Electron window blur ไป OS level
+
+#### วิธีแก้
+เปลี่ยนจาก `confirm()` เป็น Electron's native dialog
+
+#### Files Changed
+| ไฟล์ | การเปลี่ยนแปลง |
+|------|----------------|
+| `electron/main.cjs` | เพิ่ม `dialog:confirm` IPC handler ใช้ `dialog.showMessageBoxSync()` |
+| `electron/main.cjs` | เพิ่ม `window:focus` IPC handler สำหรับ fallback |
+| `src/App.jsx` | เปลี่ยน `confirm()` → `ipcRenderer.invoke('dialog:confirm', ...)` |
+| `src/components/pages/TrashPage.jsx` | เปลี่ยน `confirm()` → `ipcRenderer.invoke('dialog:confirm', ...)` |
+
+---
+
+### 3. 🎨 Binder Rename Focus Fix
+
+#### สาเหตุ
+`autoFocus` ไม่ทำงานสม่ำเสมอเมื่อมีการ Render ใหม่
+
+#### วิธีแก้
+- เปลี่ยน `autoFocus` เป็น `ref={(input) => input && input.focus()}`
+- เพิ่ม `useEffect` reset `isRenamingBinder` เมื่อเปลี่ยน tab
+
+---
+
+## 📁 ไฟล์ที่แก้ไข
+
+```
+electron/main.cjs           # เพิ่ม dialog:confirm, window:focus IPC handlers
+src/App.jsx                 # แก้ไข Trash functions, confirm dialogs, rename logic
+src/components/pages/TrashPage.jsx  # แก้ไข confirm dialogs
+document/CHANGELOG.md       # อัปเดต v9.1.1
+```
+
+---
+
+## 🔧 New IPC Handlers
+
+```javascript
+// electron/main.cjs
+
+// Confirm dialog ที่รักษา focus ได้
+ipcMain.handle("dialog:confirm", async (_, { message, title = "Confirm" }) => {
+  const result = dialog.showMessageBoxSync(mainWindow, {
+    type: "warning",
+    buttons: ["Cancel", "OK"],
+    defaultId: 1,
+    cancelId: 0,
+    title: title,
+    message: message,
+  });
+  return result === 1;
+});
+
+// Focus window กลับมาหลัง dialog
+ipcMain.handle("window:focus", async () => {
+  if (mainWindow) {
+    mainWindow.focus();
+    mainWindow.webContents.focus();
+    return true;
+  }
+  return false;
+});
+```
+
+---
+
+## 🆕 New Functions in App.jsx
+
+```javascript
+// Restore ALL items from a project's trash in SINGLE operation
+const restoreAllFromProject = async (projectId) => {
+  const fullProject = await ipcRenderer.invoke('vault:getFullItem', { ... });
+  // ... restore all in one operation
+  await ipcRenderer.invoke('vault:save', { ... });
+};
+
+// Delete ALL items from a project's trash in SINGLE operation  
+const deleteAllFromProject = async (projectId) => {
+  const fullProject = await ipcRenderer.invoke('vault:getFullItem', { ... });
+  // ... clear trash in one operation
+  await ipcRenderer.invoke('vault:save', { ... });
+};
+```
+
+---
+
+## ✅ Tests Passed
+
+- [x] ลบไฟล์จาก Trash Project → Focus กลับมาปกติ
+- [x] ลบไฟล์จาก Trash Page → Focus กลับมาปกติ
+- [x] Empty Trash → ข้อมูลไม่หาย
+- [x] Delete All (per folder) → ข้อมูลไม่หาย
+- [x] Restore All → ข้อมูลไม่หาย
+- [x] New Chapter/Scene → Rename input focus ทำงาน
+
+---
+
+## 📝 Commit Message Suggestion
+
+```
+fix: Critical data loss & focus bugs in Trash operations
+
+- Fix data loss when deleting/restoring from Main Trash Page
+  (use vault:getFullItem instead of cached dbDocuments)
+- Add restoreAllFromProject() and deleteAllFromProject() 
+  for single-operation bulk actions (prevents stale data loops)
+- Fix Electron focus loss after confirm dialogs
+  (use dialog.showMessageBoxSync instead of browser confirm())
+- Add dialog:confirm and window:focus IPC handlers
+- Fix Binder rename input focus with callback ref
+
+BREAKING: None
+```
+
+---
+
+*Created by: Claude (Anthropic) - 2024-12-27*
