@@ -49,19 +49,21 @@ const TrashPage = ({
                           }
                           
                           // 2. Clear project-specific trash arrays
+                          // CRITICAL: Must fetch FULL document to avoid data loss!
                           const projectsWithTrash = dbDocuments.filter(d => d.trash && d.trash.length > 0 && !d.isTrashed);
-                          for (const project of projectsWithTrash) {
-                            const clearedProject = { ...project, trash: [], updatedAt: new Date().toISOString() };
-                            await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: clearedProject });
-                            // Update currentDoc if same project
-                            if (currentDoc?.id === project.id) {
-                              setCurrentDoc(clearedProject);
+                          for (const projectMeta of projectsWithTrash) {
+                            const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectMeta.id });
+                            if (fullProject) {
+                              const clearedProject = { ...fullProject, trash: [], updatedAt: new Date().toISOString() };
+                              await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectMeta.id, data: clearedProject });
+                              // Update currentDoc if same project
+                              if (currentDoc?.id === projectMeta.id) {
+                                setCurrentDoc(clearedProject);
+                              }
                             }
                           }
                           
                           await loadVault();
-                          // Fix: Restore focus after confirm dialog
-                          ipcRenderer.invoke('window:focus');
                         }
                       }}
                       className="bg-red-900/30 hover:bg-red-600 px-5 py-2.5 rounded-xl text-red-400 hover:text-white font-black text-[10px] border border-red-800/30 hover:border-red-500 transition-all"
