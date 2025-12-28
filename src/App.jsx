@@ -109,7 +109,8 @@ const App = () => {
   // NOTE: binderContextMenu is now managed by useUIStore
   const [isRenamingBinder, setIsRenamingBinder] = useState(null); // { type: 'chapter'|'scene', chapterIdx, sceneIdx }
   const [renameValue, setRenameValue] = useState('');
-  const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean }
+  const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean } - for Binder
+  const [viewExpandedChapters, setViewExpandedChapters] = useState({}); // { [chapterIdx]: boolean } - for Corkboard/Outliner (default: expanded)
   const isDeletingRef = useRef(false);
   const autoSaveTimerRef = useRef(null); // For debounced auto-save
   const lastSavedContentRef = useRef(""); // Track last saved content to avoid duplicate saves
@@ -117,6 +118,48 @@ const App = () => {
   const SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes between snapshots
   // NOTE: isBinderOpen is now managed by useUIStore
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
+
+  // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
+  const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
+    try {
+      const saved = localStorage.getItem('raven-notes-panel-height');
+      return saved ? parseInt(saved, 10) : 150;
+    } catch {
+      return 150;
+    }
+  });
+  const [isResizingNotes, setIsResizingNotes] = useState(false);
+  const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
+
+  // Save notes panel height to localStorage
+  useEffect(() => {
+    localStorage.setItem('raven-notes-panel-height', String(notesPanelHeight));
+  }, [notesPanelHeight]);
+
+  // Mouse move/up handlers for Notes panel resize
+  useEffect(() => {
+    if (!isResizingNotes) return;
+
+    const handleMouseMove = (e) => {
+      const delta = notesResizeRef.current.startY - e.clientY;
+      const newHeight = Math.max(60, Math.min(400, notesResizeRef.current.startHeight + delta));
+      setNotesPanelHeight(newHeight);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingNotes(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizingNotes]);
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
@@ -2669,25 +2712,31 @@ const App = () => {
                          
                          {/* Group by Chapter */}
                          <div className="space-y-8">
-                           {getManuscript().map((chapter, chapterIdx) => (
+                           {getManuscript().map((chapter, chapterIdx) => {
+                             const isViewExpanded = viewExpandedChapters[chapterIdx] !== false;
+                             return (
                              <div key={chapter.id || chapterIdx} className="group/chapter-section">
-                               {/* Chapter Header */}
-                               <div className="flex items-center gap-3 mb-4 pb-2 border-b border-amber-900/30">
+                               {/* Chapter Header - Clickable to toggle */}
+                               <div 
+                                 className="flex items-center gap-3 mb-4 pb-2 border-b border-amber-900/30 cursor-pointer select-none hover:bg-amber-950/10 rounded-t transition-colors"
+                                 onClick={() => setViewExpandedChapters(prev => ({...prev, [chapterIdx]: !isViewExpanded}))}
+                               >
                                  <div className="flex items-center gap-2">
+                                   <span className="text-amber-500">{isViewExpanded ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</span>
                                    <span className="text-amber-500">📁</span>
                                    <h4 className="text-sm font-bold text-amber-400">{chapter.title}</h4>
                                    <span className="text-[9px] text-gray-600">({(chapter.scenes || []).length} scenes)</span>
                                  </div>
                                  <button 
-                                   onClick={() => addScene(chapterIdx)}
+                                   onClick={(e) => { e.stopPropagation(); addScene(chapterIdx); }}
                                    className="ml-auto px-2 py-1 text-[9px] text-gray-500 hover:text-green-400 hover:bg-green-900/20 rounded transition-colors flex items-center gap-1 opacity-0 group-hover/chapter-section:opacity-100"
                                  >
                                    <Plus size={10}/> Add Scene
                                  </button>
                                </div>
                                
-                               {/* Scenes Grid */}
-                               {(chapter.scenes || []).length === 0 ? (
+                               {/* Scenes Grid - Collapsible */}
+                               {isViewExpanded && ((chapter.scenes || []).length === 0 ? (
                                  <div className="text-center py-8 text-gray-600 text-[10px] italic border border-dashed border-[#222] rounded-xl">
                                    No scenes yet. Click "Add Scene" to create one.
                                  </div>
@@ -2741,9 +2790,9 @@ const App = () => {
                                      </div>
                                    ))}
                                  </div>
-                               )}
+                               ))}
                              </div>
-                           ))}
+                           );})}
                            
                            {/* Add Chapter Button */}
                            {getManuscript().length === 0 && (
@@ -2776,9 +2825,12 @@ const App = () => {
                          
                          {/* Table Body - Show chapters and scenes from manuscript */}
                          <div className="divide-y divide-[#1a1a1a]">
-                           {getManuscript().flatMap((chapter, chapterIdx) => [
+                           {getManuscript().flatMap((chapter, chapterIdx) => {
+                             const isViewExpanded = viewExpandedChapters[chapterIdx] !== false;
+                             return [
                              // Chapter row
                              {
+                               isExpanded: isViewExpanded,
                                type: 'chapter',
                                id: chapter.id,
                                title: chapter.title,
@@ -2788,7 +2840,7 @@ const App = () => {
                                targetWords: chapter.targetWords || 5000
                              },
                              // Scene rows
-                             ...(chapter.scenes || []).map((scene, sceneIdx) => ({
+                             ...(isViewExpanded ? (chapter.scenes || []).map((scene, sceneIdx) => ({
                                type: 'scene',
                                id: scene.id,
                                title: scene.title,
@@ -2801,8 +2853,8 @@ const App = () => {
                                content: scene.content,
                                wordCount: scene.content?.split(/\s+/).filter(Boolean).length || 0,
                                targetWords: scene.targetWords || 1000
-                             }))
-                           ]).map((item) => {
+                             })) : [])
+                           ];}).map((item) => {
                              const progress = Math.min(100, Math.round((item.wordCount / item.targetWords) * 100));
                              const isSelected = item.type === 'chapter' 
                                ? selectedChapter === item.chapterIdx 
@@ -2826,7 +2878,18 @@ const App = () => {
                                  {/* Title & Synopsis */}
                                  <div className="col-span-4 flex items-start gap-2">
                                    {item.type === 'chapter' ? (
-                                     <FolderOpen size={14} className="text-amber-500 mt-0.5 flex-shrink-0"/>
+                                     <div className="flex items-center gap-1 flex-shrink-0">
+                                       <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setViewExpandedChapters(prev => ({...prev, [item.chapterIdx]: !item.isExpanded}));
+                                          }}
+                                          className="text-amber-500 hover:text-amber-400 p-0.5 rounded hover:bg-amber-900/40 transition-colors"
+                                        >
+                                          {item.isExpanded ? <ChevronDown size={12}/> : <ChevronRight size={12}/>}
+                                        </button>
+                                        <FolderOpen size={14} className="text-amber-500"/>
+                                     </div>
                                    ) : (
                                      <FileText size={14} className="text-gray-600 mt-0.5 flex-shrink-0 ml-4"/>
                                    )}
@@ -3135,13 +3198,30 @@ const App = () => {
                             )}
                          </div>
                          
-                         {/* Lower Section: Notes (collapsible) */}
-                         <div className="border-t border-[#1a1a1a]">
-                            <div className="px-3 py-2 flex items-center justify-between bg-[#080808]">
-                              <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Notes</span>
+                         {/* Lower Section: Notes (resizable - Clip Studio Paint style) */}
+                         <div className="border-t border-[#1a1a1a] flex flex-col" style={{ flexShrink: 0 }}>
+                            {/* Resize Handle / Header */}
+                            <div 
+                              className={`px-3 py-2 flex items-center justify-between bg-[#080808] cursor-ns-resize select-none transition-colors ${isResizingNotes ? 'bg-indigo-950/30' : 'hover:bg-[#0c0c0c]'}`}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                notesResizeRef.current = { startY: e.clientY, startHeight: notesPanelHeight };
+                                setIsResizingNotes(true);
+                                document.body.style.cursor = 'ns-resize';
+                                document.body.style.userSelect = 'none';
+                              }}
+                            >
+                              {/* Drag indicator */}
+                              <div className="flex items-center gap-2">
+                                <div className="flex flex-col gap-0.5 opacity-40">
+                                  <div className="w-4 h-0.5 bg-gray-500 rounded-full"></div>
+                                  <div className="w-4 h-0.5 bg-gray-500 rounded-full"></div>
+                                </div>
+                                <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Notes</span>
+                              </div>
                               <StickyNote size={12} className="text-gray-600"/>
                             </div>
-                            <div className="h-32 bg-amber-950/10">
+                            <div className="bg-amber-950/10 overflow-hidden" style={{ height: notesPanelHeight }}>
                               <textarea
                                 value={docNotes}
                                 onChange={(e) => setDocNotes(e.target.value)}
