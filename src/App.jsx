@@ -1526,28 +1526,30 @@ const App = () => {
                        <div className="w-px h-5 bg-white/10"></div>
                        
                        {/* View Toggles */}
-                       <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-xl border border-white/5">
-                      <button 
-                        onClick={() => setHomeViewMode('grid')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'grid' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Grid View"
-                      >
-                        <LayoutGrid size={14}/>
-                      </button>
-                      <button 
-                        onClick={() => setHomeViewMode('corkboard')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'corkboard' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Corkboard View"
-                      >
-                        <Layers size={14}/>
-                      </button>
-                      <button 
-                        onClick={() => setHomeViewMode('list')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'list' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Outliner View"
-                      >
-                      </button>
-                    </div>
+                       {/* View Toggles - Segmented Control */}
+                       <div className="flex bg-[#0d0d0d] p-0.5 rounded-lg border border-white/10">
+                         <button 
+                           onClick={() => setHomeViewMode('grid')} 
+                           className={`p-1.5 rounded-md transition-all ${homeViewMode === 'grid' ? 'bg-[#222] text-white shadow-sm' : 'text-gray-600 hover:text-gray-400'}`}
+                           title="Grid View"
+                         >
+                           <LayoutGrid size={14}/>
+                         </button>
+                         <button 
+                           onClick={() => setHomeViewMode('corkboard')} 
+                           className={`p-1.5 rounded-md transition-all ${homeViewMode === 'corkboard' ? 'bg-[#222] text-white shadow-sm' : 'text-gray-600 hover:text-gray-400'}`}
+                           title="Corkboard View"
+                         >
+                           <Layers size={14}/>
+                         </button>
+                         <button 
+                           onClick={() => setHomeViewMode('list')} 
+                           className={`p-1.5 rounded-md transition-all ${homeViewMode === 'list' ? 'bg-[#222] text-white shadow-sm' : 'text-gray-600 hover:text-gray-400'}`}
+                           title="Outliner View"
+                         >
+                            <List size={14}/>
+                         </button>
+                       </div>
                   </div>
                 </div>
 
@@ -1773,7 +1775,18 @@ const App = () => {
                               
                               {/* Synopsis Preview */}
                               <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-4 mb-3 min-h-[3.5em]">
-                                {doc.synopsis || doc.content?.replace(/<[^>]*>/g, '').substring(0, 150) || 'No content yet...'}
+                                {doc.synopsis || (() => {
+                                  if (doc.content?.trim().startsWith('[')) {
+                                    try {
+                                      const p = JSON.parse(doc.content);
+                                      const sCount = p.reduce((acc, ch) => acc + (ch.scenes?.length || 0), 0);
+                                      return `${p.length} Chapters • ${sCount} Scenes`;
+                                    } catch {
+                                      return 'Project Data'; 
+                                    }
+                                  }
+                                  return doc.content?.replace(/<[^>]*>/g, '').substring(0, 150) || 'No content yet...';
+                                })()}
                               </p>
                               
                               {/* Footer Meta */}
@@ -4516,6 +4529,85 @@ const App = () => {
                   ))}
                 </div>
               </div>
+            )}
+
+            {/* Set Label (For Projects/Docs) */}
+            {!contextMenu.target?._type && (
+               <div className="p-2 border-t border-white/5">
+                 <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Project Label</label>
+                 <div className="flex gap-1 p-2">
+                   {['red', 'yellow', 'green', 'blue', 'purple', null].map((label, i) => (
+                     <button 
+                       key={i}
+                       onClick={async () => {
+                         const newDocs = [...dbDocuments];
+                         const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                         if (idx !== -1) {
+                           newDocs[idx] = { ...newDocs[idx], label: label || 'gray', updatedAt: new Date().toISOString() };
+                           setDbDocuments(newDocs);
+                           
+                           const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: contextMenu.target.id });
+                           if (fullDoc) {
+                             const updatedDoc = { ...fullDoc, label: label || 'gray', updatedAt: new Date().toISOString() };
+                             await saveToVault('documents', updatedDoc);
+                             loadVault();
+                           }
+                         }
+                         hideContextMenu();
+                       }}
+                       className={`w-5 h-5 rounded-full border border-white/20 hover:scale-125 transition-transform ${
+                         !label ? 'bg-gray-700' : 
+                         label === 'red' ? 'bg-red-500' :
+                         label === 'yellow' ? 'bg-yellow-500' :
+                         label === 'green' ? 'bg-green-500' :
+                         label === 'blue' ? 'bg-blue-500' :
+                         'bg-purple-500'
+                       }`}
+                       title={label || 'None'}
+                     />
+                   ))}
+                 </div>
+               </div>
+            )}
+
+            {/* Set Status (For Projects/Docs) */}
+            {!contextMenu.target?._type && (
+               <div className="p-2 border-t border-white/5">
+                 <label className="text-[8px] text-gray-600 uppercase font-bold px-2 mb-1 block">Project Status</label>
+                 <div className="grid grid-cols-2 gap-1 px-1">
+                   {[
+                     { id: 'todo', label: 'TODO', color: 'text-gray-500 bg-gray-900/50' },
+                     { id: 'in_progress', label: 'IN PROGRESS', color: 'text-purple-400 bg-purple-900/30' },
+                     { id: 'first_draft', label: '1ST DRAFT', color: 'text-yellow-400 bg-yellow-900/30' },
+                     { id: 'revised_draft', label: 'REVISED', color: 'text-blue-400 bg-blue-900/30' },
+                     { id: 'final_draft', label: 'FINAL', color: 'text-emerald-400 bg-emerald-900/30' },
+                     { id: 'done', label: 'DONE', color: 'text-green-400 bg-green-900/30' }
+                   ].map(status => (
+                     <button
+                       key={status.id}
+                       onClick={async () => {
+                         const newDocs = [...dbDocuments];
+                         const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                         if (idx !== -1) {
+                           newDocs[idx] = { ...newDocs[idx], status: status.id, updatedAt: new Date().toISOString() };
+                           setDbDocuments(newDocs);
+                           
+                           const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: contextMenu.target.id });
+                           if (fullDoc) {
+                             const updatedDoc = { ...fullDoc, status: status.id, updatedAt: new Date().toISOString() };
+                             await saveToVault('documents', updatedDoc);
+                             loadVault();
+                           }
+                         }
+                         hideContextMenu();
+                       }}
+                       className={`text-[9px] font-bold px-2 py-1.5 rounded text-center transition-all hover:brightness-125 border border-white/5 ${status.color} ${contextMenu.target?.status === status.id ? 'ring-1 ring-white/50' : ''}`}
+                     >
+                       {status.label}
+                     </button>
+                   ))}
+                 </div>
+               </div>
             )}
 
             {/* Tags (for both folders and docs) */}
