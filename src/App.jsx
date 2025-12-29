@@ -3191,7 +3191,7 @@ const App = () => {
                                     </button>
                                     {/* Gold/Iron Mode Toggle */}
                                     <div 
-                                      onClick={() => setIsRawMode(!isRawMode)} 
+                                      onClick={() => toggleRawMode()} 
                                       className={`flex items-center gap-1 px-2 py-0.5 rounded-full cursor-pointer border text-[7px] font-black tracking-widest transition-all ${isRawMode ? 'bg-red-950/30 border-red-600 text-red-500' : 'bg-purple-950/30 border-purple-600 text-purple-400'}`}
                                     >
                                        <Flame size={8} /> {isRawMode ? 'IRON' : 'GOLD'}
@@ -3213,34 +3213,55 @@ const App = () => {
                                     const catData = VOCABULARY_DATABASE[wordCat];
                                     if (!catData) return <span className="text-[8px] text-gray-600">No data for this category</span>;
                                     
-                                    // Determine which sub-category to use based on tone mode
+                                    // Collect all words from all sub-categories
                                     const toneKey = isRawMode ? 'iron' : 'gold';
-                                    let words = [];
+                                    let allWords = [];
                                     
-                                    // Try to get words from tone-specific sub-category first
-                                    if (catData[toneKey]) {
-                                      words = catData[toneKey];
-                                    } else {
-                                      // Otherwise, get from first available sub-category
-                                      const firstKey = Object.keys(catData)[0];
-                                      if (firstKey) {
-                                        words = catData[firstKey].filter(w => 
-                                          !w.tone || w.tone === toneKey || w.tone === 'neutral'
-                                        );
-                                      }
+                                    for (const [subType, items] of Object.entries(catData)) {
+                                      if (!Array.isArray(items)) continue;
+                                      
+                                      // Filter items based on tone
+                                      const filtered = items.filter(item => {
+                                        // If item has explicit tone, check it matches
+                                        if (item.tone) {
+                                          return item.tone === toneKey || item.tone === 'neutral';
+                                        }
+                                        // Legacy format: sub-type name IS the tone
+                                        if (subType === 'gold' || subType === 'iron') {
+                                          return subType === toneKey;
+                                        }
+                                        // For other sub-types (sound, scent, etc.), include all
+                                        return true;
+                                      });
+                                      
+                                      allWords.push(...filtered);
                                     }
                                     
-                                    return words.slice(0, 20).map((item, idx) => {
+                                    // Remove duplicates by word
+                                    const uniqueWords = allWords.filter((item, idx, arr) => 
+                                      arr.findIndex(i => i.word === item.word) === idx
+                                    );
+                                    
+                                    if (uniqueWords.length === 0) {
+                                      return <span className="text-[8px] text-gray-600">No words for {toneKey.toUpperCase()} mode</span>;
+                                    }
+                                    
+                                    return uniqueWords.slice(0, 24).map((item, idx) => {
                                       const word = typeof item === 'string' ? item : item.word;
                                       const intensity = typeof item === 'object' ? item.intensity : 1;
+                                      const itemTone = item.tone || 'neutral';
                                       return (
                                         <button 
                                           key={word + idx}
                                           onClick={() => insertText(word)}
-                                          className={`px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 rounded text-[9px] border border-white/5 hover:border-indigo-500/50 transition-all ${
-                                            intensity >= 4 ? 'text-red-400' : 'text-gray-400 hover:text-white'
+                                          className={`px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 rounded text-[9px] border transition-all ${
+                                            intensity >= 4 
+                                              ? 'text-red-400 border-red-900/30 hover:border-red-500/50' 
+                                              : itemTone === 'iron' 
+                                                ? 'text-orange-400 border-white/5 hover:border-orange-500/50'
+                                                : 'text-gray-400 hover:text-white border-white/5 hover:border-indigo-500/50'
                                           }`}
-                                          title={`Intensity: ${intensity}`}
+                                          title={`Intensity: ${intensity} | Tone: ${itemTone}`}
                                         >
                                           {word}
                                         </button>

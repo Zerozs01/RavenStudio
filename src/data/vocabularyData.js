@@ -1062,39 +1062,67 @@ export const VOCABULARY_DATABASE = {
   },
 
   // ─────────────────────────────────────────────────────────────────────────
-  // DIALOGUE - บทสนทนา
+  // DIALOGUE - บทสนทนา (Expanded from Crow Gem's Curriculum)
+  // Sub-Types: endearment (คำชม/เสน่หา), command (คำสั่ง), pleading (อ้อนวอน), dirty_talk (หยาบโลน)
   // ─────────────────────────────────────────────────────────────────────────
   dialogue: {
-    gold: [
-      { word: "รักคุณ", intensity: 1, tags: ["love", "endearment"] },
-      { word: "เป็นของฉัน", intensity: 2, tags: ["possessive", "romantic"] },
-      { word: "งดงาม", intensity: 1, tags: ["compliment"] },
-      { word: "ปรารถนา", intensity: 2, tags: ["desire", "romantic"] },
-      { word: "ยอดรัก", intensity: 1, tags: ["endearment"] },
-      { word: "ร่วมเป็นหนึ่งเดียว", intensity: 2, tags: ["unity", "romantic"] },
-      { word: "คนดีของผม", intensity: 1, tags: ["endearment", "possessive"] },
-      { word: "ขอบคุณนะ", intensity: 1, tags: ["gratitude"] },
-      { word: "รอคอยมานาน", intensity: 2, tags: ["anticipation"] },
-    ],
-    iron: [
-      { word: "อีร่าน", intensity: 5, tags: ["slut", "degradation", "vulgar"] },
-      { word: "อมซะ", intensity: 5, tags: ["command", "oral", "vulgar"] },
-      { word: "ชอบไหม", intensity: 3, tags: ["taunt", "question"] },
+    // === ENDEARMENT: คำชม คำเสน่หา ===
+    endearment: [
       {
-        word: "แตกใส่หน้า",
-        intensity: 5,
-        tags: ["facial", "explicit", "vulgar"],
+        word: "เด็กดี",
+        tone: "gold",
+        intensity: 1,
+        tags: ["praise", "soft_dom"],
       },
       {
-        word: "เป็นหมาของกู",
-        intensity: 5,
-        tags: ["degradation", "pet", "vulgar"],
+        word: "คนสวยของผม",
+        tone: "gold",
+        intensity: 1,
+        tags: ["praise", "romance"],
       },
-      { word: "เลียให้สะอาด", intensity: 5, tags: ["command", "degradation"] },
-      { word: "อยากโดนอีกเหรอ", intensity: 4, tags: ["taunt", "consent_play"] },
-      { word: "ร้องออกมาดังๆ", intensity: 4, tags: ["command", "moan"] },
+      {
+        word: "รักคุณ",
+        tone: "gold",
+        intensity: 1,
+        tags: ["love", "endearment"],
+      },
+      { word: "ยอดรัก", tone: "gold", intensity: 1, tags: ["endearment"] },
+      {
+        word: "คนดีของผม",
+        tone: "gold",
+        intensity: 1,
+        tags: ["endearment", "possessive"],
+      },
+      { word: "งดงาม", tone: "gold", intensity: 1, tags: ["compliment"] },
+      { word: "ขอบคุณนะ", tone: "gold", intensity: 1, tags: ["gratitude"] },
     ],
+
+    // === COMMAND: คำสั่ง ===
     command: [
+      {
+        word: "มองหน้าฉัน",
+        tone: "gold",
+        intensity: 2,
+        tags: ["eye_contact", "authority"],
+      },
+      {
+        word: "เป็นของฉันซะ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["ownership", "romance"],
+      },
+      {
+        word: "อ้าปากกว้างๆ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["oral", "explicit", "instruction"],
+      },
+      {
+        word: "กลืนเข้าไปให้หมด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["oral", "fluid", "explicit"],
+      },
       {
         word: "อ้าปาก",
         tone: "iron",
@@ -1114,12 +1142,6 @@ export const VOCABULARY_DATABASE = {
         tags: ["order", "restraint"],
       },
       {
-        word: "มองหน้าฉัน",
-        tone: "neutral",
-        intensity: 2,
-        tags: ["order", "eye_contact"],
-      },
-      {
         word: "อยู่นิ่งๆ",
         tone: "neutral",
         intensity: 2,
@@ -1132,18 +1154,32 @@ export const VOCABULARY_DATABASE = {
         tags: ["order", "obedience"],
       },
     ],
+
+    // === PLEADING: อ้อนวอน ครางขอ ===
     pleading: [
       {
-        word: "ได้โปรด",
-        tone: "neutral",
-        intensity: 3,
-        tags: ["beg", "vulnerable"],
+        word: "ได้โปรด...",
+        tone: "gold",
+        intensity: 2,
+        tags: ["submission", "begging"],
       },
       {
-        word: "ไม่ไหวแล้ว",
+        word: "ไม่ไหวแล้ว...",
         tone: "neutral",
+        intensity: 3,
+        tags: ["arousal", "climax"],
+      },
+      {
+        word: "ลึกอีก...",
+        tone: "iron",
         intensity: 4,
-        tags: ["overwhelm", "vulnerable"],
+        tags: ["penetration", "explicit"],
+      },
+      {
+        word: "อย่าหยุดนะ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["active", "rhythm"],
       },
       {
         word: "ยอมแล้ว",
@@ -1171,25 +1207,175 @@ export const VOCABULARY_DATABASE = {
         tags: ["gentle", "request"],
       },
     ],
+
+    // === DIRTY_TALK: หยาบโลน ลามก ===
+    dirty_talk: [
+      {
+        word: "ร่าน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["degradation", "explicit", "insult"],
+      },
+      {
+        word: "แม่วัวติดสัด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["degradation", "animalistic", "explicit"],
+      },
+      {
+        word: "เงี่ยนขนาดนั้นเลยเหรอ?",
+        tone: "iron",
+        intensity: 4,
+        tags: ["teasing", "explicit"],
+      },
+      {
+        word: "ที่ระบายความเงี่ยน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["degradation", "objectification"],
+      },
+      {
+        word: "ชอบใช่ไหมล่ะ?",
+        tone: "gold",
+        intensity: 2,
+        tags: ["teasing", "psychological"],
+      },
+      {
+        word: "อีร่าน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["slut", "degradation", "vulgar"],
+      },
+      {
+        word: "อมซะ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["command", "oral", "vulgar"],
+      },
+      {
+        word: "ชอบไหม",
+        tone: "iron",
+        intensity: 3,
+        tags: ["taunt", "question"],
+      },
+      {
+        word: "แตกใส่หน้า",
+        tone: "iron",
+        intensity: 5,
+        tags: ["facial", "explicit", "vulgar"],
+      },
+      {
+        word: "เป็นหมาของกู",
+        tone: "iron",
+        intensity: 5,
+        tags: ["degradation", "pet", "vulgar"],
+      },
+      {
+        word: "เลียให้สะอาด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["command", "degradation"],
+      },
+      {
+        word: "อยากโดนอีกเหรอ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["taunt", "consent_play"],
+      },
+      {
+        word: "ร้องออกมาดังๆ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["command", "moan"],
+      },
+    ],
+
+    // === LEGACY: Gold/Iron for backward compatibility ===
+    gold: [
+      { word: "รักคุณ", intensity: 1, tags: ["love", "endearment"] },
+      { word: "เป็นของฉัน", intensity: 2, tags: ["possessive", "romantic"] },
+      { word: "งดงาม", intensity: 1, tags: ["compliment"] },
+      { word: "ปรารถนา", intensity: 2, tags: ["desire", "romantic"] },
+      { word: "ยอดรัก", intensity: 1, tags: ["endearment"] },
+      { word: "ร่วมเป็นหนึ่งเดียว", intensity: 2, tags: ["unity", "romantic"] },
+      { word: "คนดีของผม", intensity: 1, tags: ["endearment", "possessive"] },
+      { word: "ขอบคุณนะ", intensity: 1, tags: ["gratitude"] },
+      { word: "รอคอยมานาน", intensity: 2, tags: ["anticipation"] },
+      { word: "เด็กดี", intensity: 1, tags: ["praise", "soft_dom"] },
+      { word: "คนสวยของผม", intensity: 1, tags: ["praise", "romance"] },
+      { word: "มองหน้าฉัน", intensity: 2, tags: ["eye_contact", "authority"] },
+      { word: "เป็นของฉันซะ", intensity: 3, tags: ["ownership", "romance"] },
+    ],
+    iron: [
+      { word: "อีร่าน", intensity: 5, tags: ["slut", "degradation", "vulgar"] },
+      { word: "อมซะ", intensity: 5, tags: ["command", "oral", "vulgar"] },
+      { word: "ชอบไหม", intensity: 3, tags: ["taunt", "question"] },
+      {
+        word: "แตกใส่หน้า",
+        intensity: 5,
+        tags: ["facial", "explicit", "vulgar"],
+      },
+      {
+        word: "เป็นหมาของกู",
+        intensity: 5,
+        tags: ["degradation", "pet", "vulgar"],
+      },
+      { word: "เลียให้สะอาด", intensity: 5, tags: ["command", "degradation"] },
+      { word: "อยากโดนอีกเหรอ", intensity: 4, tags: ["taunt", "consent_play"] },
+      { word: "ร้องออกมาดังๆ", intensity: 4, tags: ["command", "moan"] },
+      {
+        word: "ร่าน",
+        intensity: 5,
+        tags: ["degradation", "explicit", "insult"],
+      },
+      {
+        word: "แม่วัวติดสัด",
+        intensity: 5,
+        tags: ["degradation", "animalistic", "explicit"],
+      },
+      {
+        word: "เงี่ยนขนาดนั้นเลยเหรอ?",
+        intensity: 4,
+        tags: ["teasing", "explicit"],
+      },
+      {
+        word: "กลืนเข้าไปให้หมด",
+        intensity: 5,
+        tags: ["oral", "fluid", "explicit"],
+      },
+      {
+        word: "อ้าปากกว้างๆ",
+        intensity: 4,
+        tags: ["oral", "explicit", "instruction"],
+      },
+      { word: "ลึกอีก...", intensity: 4, tags: ["penetration", "explicit"] },
+      {
+        word: "ที่ระบายความเงี่ยน",
+        intensity: 5,
+        tags: ["degradation", "objectification"],
+      },
+    ],
   },
 
   // ─────────────────────────────────────────────────────────────────────────
-  // ATMOSPHERE - บรรยากาศ
+  // ATMOSPHERE - บรรยากาศ (Expanded from Crow Gem's Curriculum)
+  // Sub-Types: light (แสง), shadow (เงา), setting (สถานที่), mood (อารมณ์), weather (สภาพอากาศ)
   // ─────────────────────────────────────────────────────────────────────────
   atmosphere: {
+    // === LIGHT: แสง ===
     light: [
       { word: "แสงสลัว", tone: "neutral", intensity: 2, tags: ["dim", "mood"] },
       {
-        word: "เงาทาบทับ",
-        tone: "neutral",
-        intensity: 2,
-        tags: ["shadow", "mood"],
+        word: "แสงสลัวเย้ายวน",
+        tone: "gold",
+        intensity: 1,
+        tags: ["mood", "lighting"],
       },
       {
-        word: "แสงนีออนเย็นเยือก",
+        word: "แสงสีแดงฉาน",
         tone: "iron",
         intensity: 3,
-        tags: ["neon", "urban", "cold"],
+        tags: ["danger", "lust", "light"],
       },
       {
         word: "แสงเทียนวูบไหว",
@@ -1215,8 +1401,62 @@ export const VOCABULARY_DATABASE = {
         intensity: 1,
         tags: ["bedside", "intimate"],
       },
+      {
+        word: "แสงนีออนเย็นเยือก",
+        tone: "iron",
+        intensity: 3,
+        tags: ["neon", "urban", "cold"],
+      },
     ],
+
+    // === SHADOW: เงา ===
+    shadow: [
+      {
+        word: "เงาทาบทับ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["shadow", "mood"],
+      },
+      {
+        word: "เงาทะมึนที่ทาบทับ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["power", "tension"],
+      },
+    ],
+
+    // === SETTING: สถานที่ ===
     setting: [
+      {
+        word: "สมรภูมิแห่งตัณหา",
+        tone: "gold",
+        intensity: 3,
+        tags: ["metaphor", "combat"],
+      },
+      {
+        word: "สถานที่ศักดิ์สิทธิ์",
+        tone: "gold",
+        intensity: 1,
+        tags: ["sanctuary", "romance"],
+      },
+      {
+        word: "กรงขังล่องหน",
+        tone: "iron",
+        intensity: 3,
+        tags: ["confinement", "dominance"],
+      },
+      {
+        word: "เตียงที่ยับยู่ยี่",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["aftermath", "evidence"],
+      },
+      {
+        word: "ความเย็นเยือกของกระเบื้อง",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["contrast", "sensory"],
+      },
       {
         word: "ห้องน้ำอบอ้าว",
         tone: "neutral",
@@ -1260,7 +1500,45 @@ export const VOCABULARY_DATABASE = {
         tags: ["office", "forbidden"],
       },
     ],
+
+    // === MOOD: อารมณ์บรรยากาศ ===
     mood: [
+      {
+        word: "ความเงียบที่น่าอึดอัด",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["tension", "silence"],
+      },
+      {
+        word: "กลิ่นคาวราคะ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["scent", "erotic", "explicit"],
+      },
+      {
+        word: "อากาศที่หนักอึ้ง",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["oppressive", "tension"],
+      },
+      {
+        word: "กลิ่นมัสก์และเหงื่อ",
+        tone: "iron",
+        intensity: 3,
+        tags: ["scent", "visceral"],
+      },
+      {
+        word: "ควันบุหรี่จางๆ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["aftermath", "cool"],
+      },
+      {
+        word: "พื้นที่สีเทา",
+        tone: "gold",
+        intensity: 2,
+        tags: ["ambiguity", "psychological"],
+      },
       {
         word: "อากาศอบอ้าว",
         tone: "neutral",
@@ -1292,13 +1570,110 @@ export const VOCABULARY_DATABASE = {
         tags: ["desire", "atmosphere"],
       },
     ],
+
+    // === WEATHER: สภาพอากาศ ===
+    weather: [
+      {
+        word: "เสียงฝนกระทบหน้าต่าง",
+        tone: "gold",
+        intensity: 1,
+        tags: ["rhythm", "isolation"],
+      },
+    ],
+
+    // === LEGACY: Gold/Iron for backward compatibility ===
+    gold: [
+      { word: "แสงสลัวเย้ายวน", intensity: 1, tags: ["mood", "lighting"] },
+      { word: "แสงเทียนวูบไหว", intensity: 2, tags: ["candle", "romantic"] },
+      {
+        word: "แสงจันทร์ส่องผ่านม่าน",
+        intensity: 1,
+        tags: ["moon", "romantic"],
+      },
+      { word: "สมรภูมิแห่งตัณหา", intensity: 3, tags: ["metaphor", "combat"] },
+      {
+        word: "สถานที่ศักดิ์สิทธิ์",
+        intensity: 1,
+        tags: ["sanctuary", "romance"],
+      },
+      { word: "เตียงผ้าปูขาว", intensity: 1, tags: ["bed", "clean"] },
+      { word: "ระเบียงยามค่ำ", intensity: 2, tags: ["balcony", "night"] },
+      { word: "ควันบุหรี่จางๆ", intensity: 2, tags: ["aftermath", "cool"] },
+      {
+        word: "พื้นที่สีเทา",
+        intensity: 2,
+        tags: ["ambiguity", "psychological"],
+      },
+      {
+        word: "เสียงฝนกระทบหน้าต่าง",
+        intensity: 1,
+        tags: ["rhythm", "isolation"],
+      },
+      { word: "ความอบอุ่นแผ่ซ่าน", intensity: 2, tags: ["warm", "comfort"] },
+    ],
+    iron: [
+      { word: "แสงสีแดงฉาน", intensity: 3, tags: ["danger", "lust", "light"] },
+      { word: "ความมืดปกคลุม", intensity: 3, tags: ["dark", "mood"] },
+      {
+        word: "กรงขังล่องหน",
+        intensity: 3,
+        tags: ["confinement", "dominance"],
+      },
+      {
+        word: "กลิ่นคาวราคะ",
+        intensity: 4,
+        tags: ["scent", "erotic", "explicit"],
+      },
+      {
+        word: "กลิ่นมัสก์และเหงื่อ",
+        intensity: 3,
+        tags: ["scent", "visceral"],
+      },
+      {
+        word: "บรรยากาศตึงเครียด",
+        intensity: 3,
+        tags: ["tension", "anticipation"],
+      },
+      {
+        word: "แสงนีออนเย็นเยือก",
+        intensity: 3,
+        tags: ["neon", "urban", "cold"],
+      },
+      { word: "ห้องเก็บของมืดมิด", intensity: 3, tags: ["storage", "secret"] },
+    ],
   },
 
   // ─────────────────────────────────────────────────────────────────────────
-  // RESPONSE - ปฏิกิริยา
+  // RESPONSE - ปฏิกิริยา (Expanded from Crow Gem's Curriculum)
+  // Sub-Types: involuntary (ที่ร่างกายทรยศ), psychological (ทางจิตใจ), aftermath (ผลพวง)
   // ─────────────────────────────────────────────────────────────────────────
   response: {
+    // === INVOLUNTARY: ร่างกายทรยศ ===
     involuntary: [
+      {
+        word: "ร่างกายสั่นสะท้าน",
+        tone: "gold",
+        intensity: 2,
+        tags: ["arousal", "physical"],
+      },
+      {
+        word: "กระตุกเกร็ง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["climax", "uncontrolled"],
+      },
+      {
+        word: "สะโพกที่แอ่นรับอัตโนมัติ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["body_betrayal", "reflex"],
+      },
+      {
+        word: "เสียงกรีดร้องที่ไร้เสียง",
+        tone: "gold",
+        intensity: 4,
+        tags: ["climax", "internal"],
+      },
       {
         word: "กล้ามเนื้อกระตุก",
         tone: "neutral",
@@ -1354,7 +1729,39 @@ export const VOCABULARY_DATABASE = {
         tags: ["tremble", "leg", "overwhelm"],
       },
     ],
+
+    // === PSYCHOLOGICAL: ปฏิกิริยาทางจิตใจ ===
     psychological: [
+      {
+        word: "รูม่านตาเบิกกว้าง",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["shock", "arousal"],
+      },
+      {
+        word: "น้ำตาแห่งความสุขสม",
+        tone: "gold",
+        intensity: 3,
+        tags: ["emotional", "climax"],
+      },
+      {
+        word: "ความละอายใจที่พังทลาย",
+        tone: "iron",
+        intensity: 4,
+        tags: ["submission", "mind_break"],
+      },
+      {
+        word: "สติที่ดับวูบ",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["extreme", "climax"],
+      },
+      {
+        word: "การทรยศของสัญชาตญาณ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["conflict", "psychological"],
+      },
       {
         word: "ในส่วนลึกของสัญชาตญาณ",
         tone: "neutral",
@@ -1392,7 +1799,45 @@ export const VOCABULARY_DATABASE = {
         tags: ["empty", "subspace"],
       },
     ],
+
+    // === AFTERMATH: ผลพวงหลังพายุ ===
     aftermath: [
+      {
+        word: "คราบขาวขุ่น",
+        tone: "iron",
+        intensity: 5,
+        tags: ["fluid", "explicit", "aftermath"],
+      },
+      {
+        word: "รอยประทับสีกุหลาบ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["mark", "bite", "sensual"],
+      },
+      {
+        word: "แข้งขาอ่อนแรง",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["physical", "exhaustion"],
+      },
+      {
+        word: "ความว่างเปล่าที่หน่วงหนัก",
+        tone: "gold",
+        intensity: 2,
+        tags: ["the_drop", "emotional"],
+      },
+      {
+        word: "เดินไม่ไหว",
+        tone: "iron",
+        intensity: 4,
+        tags: ["physical", "impact"],
+      },
+      {
+        word: "รอยฟันที่หัวไหล่",
+        tone: "iron",
+        intensity: 3,
+        tags: ["mark", "ownership"],
+      },
       {
         word: "ร่างกายระบมจากการถูกกระแทกซ้ำๆ",
         tone: "iron",
@@ -1436,13 +1881,131 @@ export const VOCABULARY_DATABASE = {
         tags: ["exhausted", "post"],
       },
     ],
+
+    // === LEGACY: Gold/Iron for backward compatibility ===
+    gold: [
+      {
+        word: "ร่างกายสั่นสะท้าน",
+        intensity: 2,
+        tags: ["arousal", "physical"],
+      },
+      {
+        word: "น้ำตาแห่งความสุขสม",
+        intensity: 3,
+        tags: ["emotional", "climax"],
+      },
+      {
+        word: "การทรยศของสัญชาตญาณ",
+        intensity: 3,
+        tags: ["conflict", "psychological"],
+      },
+      {
+        word: "เสียงกรีดร้องที่ไร้เสียง",
+        intensity: 4,
+        tags: ["climax", "internal"],
+      },
+      {
+        word: "รอยประทับสีกุหลาบ",
+        intensity: 2,
+        tags: ["mark", "bite", "sensual"],
+      },
+      {
+        word: "ความว่างเปล่าที่หน่วงหนัก",
+        intensity: 2,
+        tags: ["the_drop", "emotional"],
+      },
+      {
+        word: "ความอิ่มเอมแผ่ซ่าน",
+        intensity: 2,
+        tags: ["satisfaction", "afterglow"],
+      },
+    ],
+    iron: [
+      { word: "กระตุกเกร็ง", intensity: 5, tags: ["climax", "uncontrolled"] },
+      {
+        word: "สะโพกที่แอ่นรับอัตโนมัติ",
+        intensity: 4,
+        tags: ["body_betrayal", "reflex"],
+      },
+      {
+        word: "ความละอายใจที่พังทลาย",
+        intensity: 4,
+        tags: ["submission", "mind_break"],
+      },
+      {
+        word: "คราบขาวขุ่น",
+        intensity: 5,
+        tags: ["fluid", "explicit", "aftermath"],
+      },
+      { word: "เดินไม่ไหว", intensity: 4, tags: ["physical", "impact"] },
+      { word: "รอยฟันที่หัวไหล่", intensity: 3, tags: ["mark", "ownership"] },
+      {
+        word: "ร่างกายระบมจากการถูกกระแทกซ้ำๆ",
+        intensity: 4,
+        tags: ["sore", "post"],
+      },
+      {
+        word: "รอยนิ้วมือสีแดงเข้มประทับชัด",
+        intensity: 4,
+        tags: ["marks", "bruise"],
+      },
+      {
+        word: "คราบน้ำรักขาวขุ่นเปรอะเปื้อน",
+        intensity: 5,
+        tags: ["messy", "cum"],
+      },
+    ],
   },
 
   // ─────────────────────────────────────────────────────────────────────────
-  // POWER DYNAMICS - พลวัตอำนาจ
+  // POWER DYNAMICS - พลวัตอำนาจ (Expanded from Crow Gem's Curriculum)
+  // Sub-Types: dominant (ผู้กดข่ม), submissive (ผู้ยอมจำนน), switch (ผู้สลับ)
   // ─────────────────────────────────────────────────────────────────────────
   power_dynamics: {
+    // === DOMINANT: ผู้ครอบงำ ===
     dominant: [
+      {
+        word: "เจ้าของ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["ownership", "authority"],
+      },
+      {
+        word: "ผู้คุมกฎ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["authority", "discipline"],
+      },
+      {
+        word: "การทำโทษ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["punishment", "pain"],
+      },
+      {
+        word: "รางวัล",
+        tone: "gold",
+        intensity: 2,
+        tags: ["praise", "reward"],
+      },
+      {
+        word: "ผู้ชนะ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["competition", "ego"],
+      },
+      {
+        word: "บทเรียน",
+        tone: "gold",
+        intensity: 3,
+        tags: ["instruction", "psychological"],
+      },
+      {
+        word: "ออกคำสั่ง",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["authority", "command"],
+      },
       {
         word: "จ้องมองอย่างครอบงำ",
         tone: "neutral",
@@ -1480,7 +2043,45 @@ export const VOCABULARY_DATABASE = {
         tags: ["breathplay", "extreme"],
       },
     ],
+
+    // === SUBMISSIVE: ผู้ยอมจำนน ===
     submissive: [
+      {
+        word: "สัตว์เลี้ยง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["degradation", "pet_play"],
+      },
+      {
+        word: "ทาส",
+        tone: "iron",
+        intensity: 4,
+        tags: ["bondage", "submission"],
+      },
+      {
+        word: "ความเมตตา",
+        tone: "gold",
+        intensity: 3,
+        tags: ["pleading", "mercy"],
+      },
+      {
+        word: "ของเล่น",
+        tone: "iron",
+        intensity: 5,
+        tags: ["objectification", "degradation"],
+      },
+      {
+        word: "สยบแทบเท้า",
+        tone: "gold",
+        intensity: 4,
+        tags: ["submission", "worship"],
+      },
+      {
+        word: "ความอัปยศ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["shame", "humiliation"],
+      },
       {
         word: "ก้มหน้ายอมจำนน",
         tone: "neutral",
@@ -1517,6 +2118,50 @@ export const VOCABULARY_DATABASE = {
         intensity: 3,
         tags: ["beg", "soft"],
       },
+    ],
+
+    // === SWITCH: สลับบทบาท ความขัดแย้ง ===
+    switch: [
+      {
+        word: "ฝ่าฝืน",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["rebellion", "conflict"],
+      },
+      {
+        word: "สัญชาตญาณสัตว์ป่า",
+        tone: "iron",
+        intensity: 4,
+        tags: ["raw", "uncontrolled"],
+      },
+    ],
+
+    // === LEGACY: Gold/Iron for backward compatibility ===
+    gold: [
+      { word: "เจ้าของ", intensity: 2, tags: ["ownership", "authority"] },
+      { word: "ผู้คุมกฎ", intensity: 3, tags: ["authority", "discipline"] },
+      { word: "รางวัล", intensity: 2, tags: ["praise", "reward"] },
+      { word: "ผู้ชนะ", intensity: 2, tags: ["competition", "ego"] },
+      { word: "บทเรียน", intensity: 3, tags: ["instruction", "psychological"] },
+      { word: "ความเมตตา", intensity: 3, tags: ["pleading", "mercy"] },
+      { word: "สยบแทบเท้า", intensity: 4, tags: ["submission", "worship"] },
+    ],
+    iron: [
+      { word: "สัตว์เลี้ยง", intensity: 5, tags: ["degradation", "pet_play"] },
+      { word: "ทาส", intensity: 4, tags: ["bondage", "submission"] },
+      { word: "การทำโทษ", intensity: 4, tags: ["punishment", "pain"] },
+      {
+        word: "ของเล่น",
+        intensity: 5,
+        tags: ["objectification", "degradation"],
+      },
+      { word: "ความอัปยศ", intensity: 4, tags: ["shame", "humiliation"] },
+      {
+        word: "สัญชาตญาณสัตว์ป่า",
+        intensity: 4,
+        tags: ["raw", "uncontrolled"],
+      },
+      { word: "ไม่ยอมให้หายใจ", intensity: 5, tags: ["breathplay", "extreme"] },
     ],
   },
 };
