@@ -601,6 +601,37 @@ export const VOCABULARY_DATABASE = {
         intensity: 3,
         tags: ["breath", "emotional"],
       },
+      // === NEW: From Crow Gem's Curriculum ===
+      {
+        word: "เสียงแจ๊ะ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["wet", "fluid", "explicit"],
+      },
+      {
+        word: "ตับ! ตับ! ตับ!",
+        tone: "iron",
+        intensity: 5,
+        tags: ["heavy_impact", "rhythm", "explicit"],
+      },
+      {
+        word: "เสียงหอบพร่า",
+        tone: "gold",
+        intensity: 2,
+        tags: ["breath", "arousal"],
+      },
+      {
+        word: "เสียงสะอื้นที่ขาดช่วง",
+        tone: "gold",
+        intensity: 3,
+        tags: ["response", "emotional"],
+      },
+      {
+        word: "เสียงลมหายใจที่ถูกกักขัง",
+        tone: "gold",
+        intensity: 2,
+        tags: ["tension", "breath"],
+      },
     ],
     scent: [
       {
@@ -657,6 +688,31 @@ export const VOCABULARY_DATABASE = {
         intensity: 3,
         tags: ["pheromone", "science"],
       },
+      // === NEW: From Crow Gem's Curriculum ===
+      {
+        word: "กลิ่นมัสก์จางๆ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["scent", "allure"],
+      },
+      {
+        word: "กลิ่นคาวน้ำรัก",
+        tone: "iron",
+        intensity: 4,
+        tags: ["fluid", "scent", "explicit"],
+      },
+      {
+        word: "กลิ่นเหงื่อกาฬ",
+        tone: "iron",
+        intensity: 3,
+        tags: ["scent", "heat", "raw"],
+      },
+      {
+        word: "กลิ่นเหล็กจางๆ (เลือด)",
+        tone: "iron",
+        intensity: 4,
+        tags: ["pain", "scent", "dark"],
+      },
     ],
     texture: [
       {
@@ -708,13 +764,252 @@ export const VOCABULARY_DATABASE = {
         intensity: 4,
         tags: ["hard", "arousal"],
       },
+      // === NEW: From Crow Gem's Curriculum ===
+      {
+        word: "ความหนืดข้น",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["fluid", "touch"],
+      },
+      {
+        word: "ร้อนผ่าวเหมือนไฟลวก",
+        tone: "gold",
+        intensity: 2,
+        tags: ["temperature", "sensual"],
+      },
+      {
+        word: "เย็นเฉียบจากแผ่นกระเบื้อง",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["temperature", "setting"],
+      },
+      {
+        word: "ความเหนียวเหนอะหนะ",
+        tone: "iron",
+        intensity: 3,
+        tags: ["fluid", "aftermath"],
+      },
+      {
+        word: "สัมผัสหนึบหนับ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["fluid", "wet"],
+      },
     ],
   },
 
   // ─────────────────────────────────────────────────────────────────────────
-  // ACTIONS - การกระทำ
+  // ACTIONS - การกระทำ (Expanded from Crow Gem's Curriculum)
+  // Sub-Types: gentle (อ่อนโยน), aggressive (รุนแรง), erotic (เร้าอารมณ์)
   // ─────────────────────────────────────────────────────────────────────────
   actions: {
+    // === GENTLE: นุ่มนวล โรแมนติก ===
+    gentle: [
+      {
+        word: "โลมเลีย",
+        tone: "gold",
+        intensity: 2,
+        tags: ["tongue", "foreplay"],
+      },
+      {
+        word: "ขบเม้ม",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["bite", "teasing"],
+      },
+      {
+        word: "สอดแทรก",
+        tone: "gold",
+        intensity: 2,
+        tags: ["penetration", "sensual"],
+      },
+      {
+        word: "นวดเฟ้น",
+        tone: "gold",
+        intensity: 2,
+        tags: ["touch", "breast"],
+      },
+      {
+        word: "เล้าโลม",
+        tone: "gold",
+        intensity: 1,
+        tags: ["foreplay", "sfw"],
+      },
+      {
+        word: "สอดใส่",
+        tone: "gold",
+        intensity: 3,
+        tags: ["penetration", "gentle"],
+      },
+      {
+        word: "โอบกอด",
+        tone: "gold",
+        intensity: 1,
+        tags: ["embrace", "gentle"],
+      },
+      {
+        word: "จุมพิต",
+        tone: "gold",
+        intensity: 2,
+        tags: ["kiss", "romantic"],
+      },
+      {
+        word: "คลอเคลีย",
+        tone: "gold",
+        intensity: 2,
+        tags: ["caress", "gentle"],
+      },
+      {
+        word: "ประทับจูบ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["kiss", "romantic"],
+      },
+      {
+        word: "สัมผัสแผ่ว",
+        tone: "gold",
+        intensity: 1,
+        tags: ["touch", "gentle"],
+      },
+      {
+        word: "ลูบไล้",
+        tone: "gold",
+        intensity: 2,
+        tags: ["stroke", "gentle"],
+      },
+    ],
+
+    // === AGGRESSIVE: รุนแรง ดิบเถื่อน ===
+    aggressive: [
+      {
+        word: "กระแทกกระทั้น",
+        tone: "iron",
+        intensity: 5,
+        tags: ["penetration", "power", "explicit"],
+      },
+      {
+        word: "จิกทึ้ง",
+        tone: "iron",
+        intensity: 4,
+        tags: ["pain", "arousal", "raw"],
+      },
+      {
+        word: "ตอกอัด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["penetration", "heavy", "explicit"],
+      },
+      { word: "บดขยี้", tone: "iron", intensity: 4, tags: ["impact", "heavy"] },
+      {
+        word: "กระชากผม",
+        tone: "iron",
+        intensity: 4,
+        tags: ["dominance", "pain"],
+      },
+      {
+        word: "ฟาดฝ่ามือ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["spanking", "pain", "bdsm"],
+      },
+      {
+        word: "กระทุ้งจุดตาย",
+        tone: "iron",
+        intensity: 5,
+        tags: ["penetration", "deep", "explicit"],
+      },
+      {
+        word: "กระทุ้ง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["thrust", "aggressive"],
+      },
+      { word: "จิกเกร็ง", tone: "iron", intensity: 4, tags: ["grip", "nails"] },
+      {
+        word: "รัดคอ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["choke", "bdsm", "dark"],
+      },
+      {
+        word: "กระแทกสวน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["thrust", "aggressive"],
+      },
+      {
+        word: "ฝังเขี้ยว",
+        tone: "iron",
+        intensity: 5,
+        tags: ["bite", "aggressive"],
+      },
+      {
+        word: "แหกขา",
+        tone: "iron",
+        intensity: 5,
+        tags: ["spread", "explicit"],
+      },
+    ],
+
+    // === EROTIC: เร้าอารมณ์ กึ่งดิบกึ่งสละสลวย ===
+    erotic: [
+      {
+        word: "ร่อนเอวสวน",
+        tone: "gold",
+        intensity: 3,
+        tags: ["movement", "active"],
+      },
+      {
+        word: "สาวรูด",
+        tone: "iron",
+        intensity: 4,
+        tags: ["handjob", "explicit"],
+      },
+      {
+        word: "รัวจังหวะ",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["speed", "climax"],
+      },
+      {
+        word: "รุกราน",
+        tone: "gold",
+        intensity: 3,
+        tags: ["advance", "metaphor"],
+      },
+      {
+        word: "แทรกซึม",
+        tone: "gold",
+        intensity: 3,
+        tags: ["penetration", "metaphor"],
+      },
+      {
+        word: "ร่ายมนตร์",
+        tone: "gold",
+        intensity: 2,
+        tags: ["seduce", "metaphor"],
+      },
+      {
+        word: "เคล้าคลอ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["entwine", "romantic"],
+      },
+      {
+        word: "ขยี้เม็ดเสียว",
+        tone: "iron",
+        intensity: 5,
+        tags: ["clit", "explicit"],
+      },
+      {
+        word: "บี้ติ่งเสียว",
+        tone: "iron",
+        intensity: 5,
+        tags: ["clit", "explicit", "rough"],
+      },
+    ],
+
+    // === LEGACY: Gold/Iron for backward compatibility ===
     gold: [
       { word: "สอดใส่", intensity: 3, tags: ["penetration", "gentle"] },
       { word: "รุกราน", intensity: 3, tags: ["advance", "metaphor"] },
@@ -728,6 +1023,10 @@ export const VOCABULARY_DATABASE = {
       { word: "กระซิบแผ่ว", intensity: 1, tags: ["whisper", "intimate"] },
       { word: "ลูบไล้", intensity: 2, tags: ["stroke", "gentle"] },
       { word: "เคล้าคลอ", intensity: 2, tags: ["entwine", "romantic"] },
+      { word: "โลมเลีย", intensity: 2, tags: ["tongue", "foreplay"] },
+      { word: "นวดเฟ้น", intensity: 2, tags: ["touch", "breast"] },
+      { word: "เล้าโลม", intensity: 1, tags: ["foreplay", "sfw"] },
+      { word: "ร่อนเอวสวน", intensity: 3, tags: ["movement", "active"] },
     ],
     iron: [
       { word: "ตอกอัด", intensity: 5, tags: ["thrust", "aggressive"] },
@@ -746,6 +1045,19 @@ export const VOCABULARY_DATABASE = {
       },
       { word: "แหกขา", intensity: 5, tags: ["spread", "explicit"] },
       { word: "ยึดแขน", intensity: 4, tags: ["restrain", "bdsm"] },
+      {
+        word: "กระแทกกระทั้น",
+        intensity: 5,
+        tags: ["penetration", "power", "explicit"],
+      },
+      { word: "จิกทึ้ง", intensity: 4, tags: ["pain", "arousal", "raw"] },
+      { word: "ฟาดฝ่ามือ", intensity: 4, tags: ["spanking", "pain", "bdsm"] },
+      {
+        word: "กระทุ้งจุดตาย",
+        intensity: 5,
+        tags: ["penetration", "deep", "explicit"],
+      },
+      { word: "สาวรูด", intensity: 4, tags: ["handjob", "explicit"] },
     ],
   },
 
