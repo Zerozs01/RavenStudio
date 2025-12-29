@@ -5,6 +5,8 @@ import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './compo
 import { useSettingsStore, useUIStore } from './stores';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags } from './data/vocabularyData';
+// === VOCABULARY MANAGER COMPONENT ===
+import VocabularyManager from './components/VocabularyManager';
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import { 
@@ -116,6 +118,7 @@ const App = () => {
   });
   const [isResizingNotes, setIsResizingNotes] = useState(false);
   const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
+  const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
 
   // Save notes panel height to localStorage
   useEffect(() => {
@@ -3178,6 +3181,14 @@ const App = () => {
                                 <div className="flex items-center justify-between mb-3">
                                   <h4 className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Vocabulary</h4>
                                   <div className="flex items-center gap-2">
+                                    {/* Expand to Full Manager */}
+                                    <button
+                                      onClick={() => setVocabManagerOpen(true)}
+                                      className="p-1 hover:bg-white/10 rounded transition-colors"
+                                      title="Open Vocabulary Manager"
+                                    >
+                                      <Maximize2 size={12} className="text-gray-500 hover:text-indigo-400" />
+                                    </button>
                                     {/* Gold/Iron Mode Toggle */}
                                     <div 
                                       onClick={() => setIsRawMode(!isRawMode)} 
@@ -4858,6 +4869,17 @@ const App = () => {
           onClick={() => hideContextMenu()}
         />
       )}
+
+      {/* Vocabulary Manager Modal */}
+      <VocabularyManager
+        isOpen={vocabManagerOpen}
+        onClose={() => setVocabManagerOpen(false)}
+        onInsertWord={(word) => {
+          insertText(word);
+          setVocabManagerOpen(false);
+        }}
+        initialTone={isRawMode ? 'iron' : 'gold'}
+      />
     </div>
   );
 };
