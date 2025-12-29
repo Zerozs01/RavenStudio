@@ -96,9 +96,375 @@ export const CATEGORY_DEFINITIONS = {
 
 export const VOCABULARY_DATABASE = {
   // ─────────────────────────────────────────────────────────────────────────
-  // ANATOMY - สรีระ
+  // ANATOMY - สรีระ (Expanded from Crow Gem's Curriculum)
+  // Sub-Types: general (ทั่วไป), explicit (ดิบตรง), symbolic (เปรียบเทียบ)
   // ─────────────────────────────────────────────────────────────────────────
   anatomy: {
+    // === GENERAL: คำทั่วไป สุภาพ ใช้ได้กว้าง ===
+    general: [
+      {
+        word: "ร่องรัก",
+        tone: "gold",
+        intensity: 2,
+        tags: ["female", "sensual"],
+      },
+      {
+        word: "แก่นกาย",
+        tone: "gold",
+        intensity: 2,
+        tags: ["male", "sensual"],
+      },
+      { word: "ยอดอก", tone: "gold", intensity: 1, tags: ["nipple", "sfw"] },
+      {
+        word: "ทางรัก",
+        tone: "gold",
+        intensity: 2,
+        tags: ["vagina", "internal"],
+      },
+      {
+        word: "หน้าอก",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["chest", "neutral"],
+      },
+      {
+        word: "ริมฝีปาก",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["lips", "neutral"],
+      },
+      {
+        word: "ผิวเนียน",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["skin", "texture"],
+      },
+      {
+        word: "กลีบปากบาง",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["face", "lips"],
+      },
+      {
+        word: "ไรผมเปียกชื้น",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["hair", "sweat"],
+      },
+      {
+        word: "ยอดอกแข็งชัน",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["nipple", "arousal"],
+      },
+      {
+        word: "หน้าท้องแบนราบ",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["stomach", "body"],
+      },
+      {
+        word: "บั้นท้ายกลมมน",
+        tone: "gold",
+        intensity: 2,
+        tags: ["butt", "description"],
+      },
+      {
+        word: "แก้มก้นนุ่ม",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["butt", "touch"],
+      },
+      {
+        word: "ร่องก้น",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["butt", "anatomy"],
+      },
+      {
+        word: "รูทวาร",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["anus", "anatomy"],
+      },
+      {
+        word: "เส้นเลือดที่ปูดนูน",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["penis", "vein", "arousal"],
+      },
+      {
+        word: "เพดานปาก",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["mouth", "oral"],
+      },
+      {
+        word: "มดลูก",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["internal", "deep"],
+      },
+      {
+        word: "โคนขาหนีบ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["thigh", "sensitive"],
+      },
+    ],
+
+    // === EXPLICIT: ดิบ ตรง Iron Tone ===
+    explicit: [
+      {
+        word: "หี",
+        tone: "iron",
+        intensity: 5,
+        tags: ["female", "explicit", "raw"],
+      },
+      {
+        word: "รูร่าน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["penetration", "degradation", "explicit"],
+      },
+      {
+        word: "ควย",
+        tone: "iron",
+        intensity: 5,
+        tags: ["male", "explicit", "raw"],
+      },
+      {
+        word: "ท่อนเอ็นใหญ่โต",
+        tone: "iron",
+        intensity: 4,
+        tags: ["male", "size", "explicit"],
+      },
+      {
+        word: "ติ่งเสียว",
+        tone: "iron",
+        intensity: 4,
+        tags: ["clitoris", "arousal"],
+      },
+      {
+        word: "รูจีบ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["anus", "penetration", "explicit"],
+      },
+      {
+        word: "หัวเห็ด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["male", "explicit"],
+      },
+      {
+        word: "ร่องแฉะ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["female", "wet", "explicit"],
+      },
+      {
+        word: "ปากมดลูก",
+        tone: "iron",
+        intensity: 5,
+        tags: ["internal", "deep", "extreme"],
+      },
+      {
+        word: "กลีบเนื้อบวมเป่ง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["female", "aroused", "explicit"],
+      },
+      {
+        word: "น้ำเงี่ยน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["fluid", "explicit"],
+      },
+      {
+        word: "หลืบเสียว",
+        tone: "iron",
+        intensity: 5,
+        tags: ["female", "explicit"],
+      },
+      {
+        word: "ผนังมดลูก",
+        tone: "iron",
+        intensity: 5,
+        tags: ["female", "deep", "explicit"],
+      },
+      {
+        word: "เต้าเงี่ยน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["chest", "explicit"],
+      },
+      {
+        word: "หัวนม",
+        tone: "iron",
+        intensity: 4,
+        tags: ["chest", "explicit"],
+      },
+      {
+        word: "เต้าทรงโต",
+        tone: "iron",
+        intensity: 3,
+        tags: ["breast", "size", "explicit"],
+      },
+      { word: "ตูด", tone: "iron", intensity: 4, tags: ["butt", "raw"] },
+      {
+        word: "ร่องที่เปียกแฉะ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["female", "fluid", "explicit"],
+      },
+      {
+        word: "รูรัด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["clench", "penetration", "explicit"],
+      },
+      {
+        word: "ลำควย",
+        tone: "iron",
+        intensity: 5,
+        tags: ["male", "penis", "raw"],
+      },
+      {
+        word: "พวงไข่",
+        tone: "iron",
+        intensity: 4,
+        tags: ["testicles", "explicit"],
+      },
+      {
+        word: "ติ่งเสียวสีสด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["clitoris", "arousal", "explicit"],
+      },
+    ],
+
+    // === SYMBOLIC: เปรียบเทียบ บทกวี Gold Tone ===
+    symbolic: [
+      {
+        word: "กลีบเนื้อนุ่ม",
+        tone: "gold",
+        intensity: 2,
+        tags: ["female", "description"],
+      },
+      {
+        word: "เม็ดทับทิม",
+        tone: "gold",
+        intensity: 2,
+        tags: ["nipple", "poetic"],
+      },
+      {
+        word: "พวงสวรรค์",
+        tone: "gold",
+        intensity: 3,
+        tags: ["testicles", "erotic"],
+      },
+      {
+        word: "นวลนาง",
+        tone: "gold",
+        intensity: 1,
+        tags: ["body", "female", "poetic"],
+      },
+      {
+        word: "จุดตาย",
+        tone: "gold",
+        intensity: 3,
+        tags: ["sensitive_spot", "arousal"],
+      },
+      {
+        word: "กลีบเนื้อ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["female", "metaphor"],
+      },
+      { word: "ลำรัก", tone: "gold", intensity: 3, tags: ["male", "metaphor"] },
+      {
+        word: "ช่องทางนุ่ม",
+        tone: "gold",
+        intensity: 3,
+        tags: ["female", "metaphor"],
+      },
+      {
+        word: "ความเป็นสาว",
+        tone: "gold",
+        intensity: 2,
+        tags: ["female", "virginity"],
+      },
+      {
+        word: "ถ้ำลึกลับ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["female", "metaphor"],
+      },
+      {
+        word: "น้ำหวาน",
+        tone: "gold",
+        intensity: 3,
+        tags: ["fluid", "metaphor"],
+      },
+      {
+        word: "เกสร",
+        tone: "gold",
+        intensity: 2,
+        tags: ["female", "metaphor", "flower"],
+      },
+      { word: "กายสาว", tone: "gold", intensity: 2, tags: ["body", "female"] },
+      {
+        word: "บัวงาม",
+        tone: "gold",
+        intensity: 2,
+        tags: ["female", "metaphor", "flower"],
+      },
+      {
+        word: "ริมฝีปากฉ่ำวาว",
+        tone: "gold",
+        intensity: 1,
+        tags: ["face", "lips", "allure"],
+      },
+      {
+        word: "ซอกคอหอมกรุ่น",
+        tone: "gold",
+        intensity: 1,
+        tags: ["neck", "scent", "sensual"],
+      },
+      {
+        word: "ยอดปทุมถัน",
+        tone: "gold",
+        intensity: 2,
+        tags: ["nipple", "female", "poetic"],
+      },
+      {
+        word: "เอวคอดกิ่ว",
+        tone: "gold",
+        intensity: 1,
+        tags: ["waist", "female"],
+      },
+      {
+        word: "ผนังเนื้อนุ่ม",
+        tone: "gold",
+        intensity: 3,
+        tags: ["internal", "penetration"],
+      },
+      {
+        word: "ท่อนเนื้อร้อน",
+        tone: "gold",
+        intensity: 3,
+        tags: ["male", "penis", "sensual"],
+      },
+      {
+        word: "เรียวลิ้น",
+        tone: "gold",
+        intensity: 2,
+        tags: ["tongue", "kiss"],
+      },
+    ],
+
+    // === LEGACY: Gold/Iron for backward compatibility ===
     gold: [
       { word: "กลีบเนื้อ", intensity: 3, tags: ["female", "metaphor"] },
       { word: "ลำรัก", intensity: 3, tags: ["male", "metaphor"] },
@@ -113,9 +479,20 @@ export const VOCABULARY_DATABASE = {
       { word: "หน้าอก", intensity: 1, tags: ["chest", "neutral"] },
       { word: "ริมฝีปาก", intensity: 1, tags: ["lips", "neutral"] },
       { word: "ผิวเนียน", intensity: 1, tags: ["skin", "texture"] },
+      { word: "ร่องรัก", intensity: 2, tags: ["female", "sensual"] },
+      { word: "แก่นกาย", intensity: 2, tags: ["male", "sensual"] },
+      { word: "ทางรัก", intensity: 2, tags: ["vagina", "internal"] },
+      { word: "เม็ดทับทิม", intensity: 2, tags: ["nipple", "poetic"] },
+      { word: "พวงสวรรค์", intensity: 3, tags: ["testicles", "erotic"] },
+      { word: "นวลนาง", intensity: 1, tags: ["body", "female", "poetic"] },
+      { word: "จุดตาย", intensity: 3, tags: ["sensitive_spot", "arousal"] },
     ],
     iron: [
-      { word: "รูร่าน", intensity: 5, tags: ["female", "explicit"] },
+      {
+        word: "รูร่าน",
+        intensity: 5,
+        tags: ["female", "explicit", "degradation"],
+      },
       { word: "หี", intensity: 5, tags: ["female", "explicit", "vulgar"] },
       { word: "ควย", intensity: 5, tags: ["male", "explicit", "vulgar"] },
       { word: "หัวเห็ด", intensity: 5, tags: ["male", "explicit"] },
@@ -131,6 +508,31 @@ export const VOCABULARY_DATABASE = {
       { word: "ผนังมดลูก", intensity: 5, tags: ["female", "deep", "explicit"] },
       { word: "เต้าเงี่ยน", intensity: 5, tags: ["chest", "explicit"] },
       { word: "หัวนม", intensity: 4, tags: ["chest", "explicit"] },
+      {
+        word: "ท่อนเอ็นใหญ่โต",
+        intensity: 4,
+        tags: ["male", "size", "explicit"],
+      },
+      { word: "ติ่งเสียว", intensity: 4, tags: ["clitoris", "arousal"] },
+      {
+        word: "รูจีบ",
+        intensity: 4,
+        tags: ["anus", "penetration", "explicit"],
+      },
+      { word: "เต้าทรงโต", intensity: 3, tags: ["breast", "size", "explicit"] },
+      { word: "ตูด", intensity: 4, tags: ["butt", "raw"] },
+      {
+        word: "รูรัด",
+        intensity: 5,
+        tags: ["clench", "penetration", "explicit"],
+      },
+      { word: "ลำควย", intensity: 5, tags: ["male", "penis", "raw"] },
+      { word: "พวงไข่", intensity: 4, tags: ["testicles", "explicit"] },
+      {
+        word: "ติ่งเสียวสีสด",
+        intensity: 5,
+        tags: ["clitoris", "arousal", "explicit"],
+      },
     ],
   },
 
