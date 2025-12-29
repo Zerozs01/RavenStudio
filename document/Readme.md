@@ -133,7 +133,7 @@ RavenStudio/
 | **Phase 4** | The Bridge - Export .md | ✅ Complete |
 | **Phase 5** | Polish - UX & Incognito | ✅ Complete |
 | **Phase 6** | Trash System Revamp | ✅ Complete (v9.1.0) |
-| **Phase 7** | Lexicon System (Poetic/Explicit) | 🔜 Planned |
+| **Phase 7** | Lexicon System (Poetic/Explicit) | ✅ Complete (v9.2.0) |
 | **Phase 8** | Character Relationship Graph | 🔜 Planned |
 
 ---

@@ -135,6 +135,57 @@ Each scene has:
 
 ---
 
+## 🦅 RavenVault Lexicon System (v9.2.0)
+
+> "The Ultimate Weapon for Psychological & Dark Romance Writing"
+
+RavenVault is a specialized vocabulary database with **20 emotional categories**, designed to help writers find the perfect word to create visceral impact.
+
+### 📚 Category Structure
+
+#### 🟢 Core Categories (1-7)
+Foundational elements for every scene.
+- **ANATOMY 🫀**: General, Explicit, and Symbolic body descriptions.
+- **SENSORY 👂**: Sound, Scent, Texture, Taste.
+- **ACTIONS ⚡**: Movement, Gentle, Aggressive.
+- **DIALOGUE 💬**: Pleading, Dirty Talk, Command, Bridges.
+- **ATMOSPHERE 🌙**: Lighting, Mood, Weather.
+- **RESPONSE 💫**: Involuntary, Psychological, Aftermath.
+- **POWER_DYNAMICS 👑**: Dominant, Submissive, Switch.
+
+#### 🟡 Advanced Categories (8-10)
+Specific themes for specialized scenes.
+- **KINKS 🔞**: Bondage, Voyeurism, CNC, Breeding.
+- **METAPHORS 🖋️**: Elevated imagery and symbolic comparisons.
+- **TOOLS 🛠️**: Ritual implements and sensory objects.
+
+#### 🟠 Extreme Categories (11-13)
+High-intensity concepts for breaking points.
+- **EXTREME_DEGRADATION ⛓️**: Objectification and animalization.
+- **VISCERAL_CARNALITY 🔥**: Raw sounds and deep penetration.
+- **MIND_BREAK 🧠**: Psychological shattering and body betrayal.
+
+#### 🔴 Forbidden Categories (14-16)
+Paradoxical concepts where pleasure meets pain.
+- **BODY_TREASON 💔**: Conflict between mind and instinct.
+- **SENSORY_OVERLOAD 🌊**: When senses happen all at once.
+- **SACRED_PROFANITY 🌑**: Mixing religious/holiness with corruption.
+
+#### 🟣 Ultimate Categories (17-20)
+The final touches for a masterpiece.
+- **UNVEILING 👗**: The art of undressing and texture.
+- **CHEMICAL_SIGNALS 🧪**: Pheromones and biological reactions.
+- **AFTERCARE ❤️**: Tenderness after the storm.
+- **TABOO_NUANCE 🥀**: The subtle shades of moral corruption.
+
+### 🎭 Tone System
+Every word in RavenVault is tagged with a tone to help you match the scene's mood:
+- **GOLD Tone 🌟**: Poetic, elevated, psychological, "The Art".
+- **IRON Tone ⛓️**: Raw, explicit, degradation, "The Carnal".
+
+---
+
+
 ## 💾 Auto-Save System
 
 ### When Does Auto-Save Trigger?

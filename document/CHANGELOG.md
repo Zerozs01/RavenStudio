@@ -4,7 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ---
 
-## [9.1.1] - 2024-12-27 (Hot Fix)
+## [9.2.0] - 2024-12-29 (Feature Update)
+
+### 🦅 Major Feature: RavenVault - The Ultimate Weapon
+Significant expansion of the vocabulary database to 20 categories, designed to be the ultimate weapon for psychological and dark romance writing.
+
+#### 📚 20 Categories Complete
+- **Core (1-7)**: Anatomy, Sensory, Actions, Dialogue, Atmosphere, Response, Power Dynamics 🫀👂⚡💬🌙💫👑
+- **Advanced (8-10)**: Kinks, Metaphors, Tools 🔞🖋️🛠️
+- **Extreme (11-13)**: Extreme Degradation, Visceral Carnality, Mind Break ⛓️🔥🧠
+- **Forbidden (14-16)**: Body Treason, Sensory Overload, Sacred Profanity 💔🌊🌑
+- **Ultimate (17-20)**: Unveiling, Chemical Signals, Aftercare, Taboo Nuance 👗🧪❤️🥀
+
+#### ✨ New Features
+- **Categorized Lexicon**: Browse vocabulary by specific emotional impact or scene purpose.
+- **Tone Filtering**: Filter by 'Gold' (Poetic/Elevated) or 'Iron' (Raw/Explicit) tones.
+- **Paradox & Contrast**: Specific vocabulary sets designed to create psychological tension (e.g., Sacred Profanity).
+
+---
+
+
 
 ### 🔴 Critical Bug Fixes - Data Loss Prevention
 
