@@ -169,6 +169,34 @@ export const CATEGORY_DEFINITIONS = {
     description: "ความแปดเปื้อนที่ศักดิ์สิทธิ์ (Paradox)",
     subTypes: ["corruption", "imagery", "symbolic", "metaphor"],
   },
+  UNVEILING: {
+    id: "unveiling",
+    label: "เปิดเปลือย",
+    icon: "👗",
+    description: "ศิลปะแห่งการถอดที่เย้ายวนกว่าความเปลือย",
+    subTypes: ["sound", "texture", "command", "action"],
+  },
+  CHEMICAL_SIGNALS: {
+    id: "chemical_signals",
+    label: "สัญญาณเคมี",
+    icon: "🧪",
+    description: "ปฏิกิริยาทางชีวภาพที่ควบคุมไม่ได้",
+    subTypes: ["scent", "involuntary", "physical"],
+  },
+  AFTERCARE: {
+    id: "aftercare",
+    label: "หลังพายุ",
+    icon: "❤️",
+    description: "พิธีกรรมแห่งการปลอบประโลมหลังความรุนแรง",
+    subTypes: ["aftermath", "endearment", "mood", "command"],
+  },
+  TABOO_NUANCE: {
+    id: "taboo_nuance",
+    label: "ความบาป",
+    icon: "🥀",
+    description: "เฉดสีแห่งศีลธรรมที่พังทลายอย่างมีชั้นเชิง",
+    subTypes: ["psychological", "metaphor", "taste", "teasing"],
+  },
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -3182,6 +3210,287 @@ export const VOCABULARY_DATABASE = {
         word: "สวดอ้อนวอนสิ... แต่ไม่ใช่ต่อพระเจ้า... แต่เป็นต่อ 'ควย' ของกู",
         intensity: 5,
         tags: ["dominance", "degradation", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // THE ART OF UNVEILING - ศิลปะแห่งการเปิดเปลือย (The Ultimate Weapon)
+  // Sub-Types: sound, texture, command, action
+  // เพราะ 'การถอด' มักจะเย้ายวนกว่า 'ความเปลือยเปล่า'
+  // ─────────────────────────────────────────────────────────────────────────
+  unveiling: {
+    sound: [
+      {
+        word: "เสียงรูดซิปที่บาดโสตประสาท",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["sound", "anticipation", "foreplay"],
+      },
+    ],
+    texture: [
+      {
+        word: "ผ้าไหมที่ลื่นไถลไปตามผิวเนื้อ",
+        tone: "gold",
+        intensity: 1,
+        tags: ["texture", "sensual", "foreplay"],
+      },
+      {
+        word: "ความหยาบกระด้างของยีนส์ที่เสียดสี",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["texture", "contrast", "sensation"],
+      },
+    ],
+    command: [
+      {
+        word: "ถอดมันออก... ด้วยปากของเธอ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["command", "oral", "dominance"],
+      },
+    ],
+    action: [
+      {
+        word: "อาภรณ์ที่ถูกกระชากจนขาดวิ่น",
+        tone: "iron",
+        intensity: 4,
+        tags: ["action", "aggressive", "dominance"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "ผ้าไหมที่ลื่นไถลไปตามผิวเนื้อ",
+        intensity: 1,
+        tags: ["texture", "sensual", "foreplay"],
+      },
+    ],
+    iron: [
+      {
+        word: "ถอดมันออก... ด้วยปากของเธอ",
+        intensity: 4,
+        tags: ["command", "oral", "dominance"],
+      },
+      {
+        word: "อาภรณ์ที่ถูกกระชากจนขาดวิ่น",
+        intensity: 4,
+        tags: ["action", "aggressive", "dominance"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // CHEMICAL & BIOLOGICAL SIGNALS - สัญญาณเคมีและสัญชาตญาณ (The Ultimate Weapon)
+  // Sub-Types: scent, involuntary, physical
+  // เน้นปฏิกิริยา 'ทางวิทยาศาสตร์' ของร่างกายที่ควบคุมไม่ได้
+  // ─────────────────────────────────────────────────────────────────────────
+  chemical_signals: {
+    scent: [
+      {
+        word: "กลิ่นฟีโรโมนที่เข้มข้นจนมึนเมา",
+        tone: "gold",
+        intensity: 3,
+        tags: ["scent", "pheromone", "arousal"],
+      },
+    ],
+    involuntary: [
+      {
+        word: "อะดรีนาลีนที่ฉีดพล่านจนมือสั่น",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["involuntary", "adrenaline", "tension"],
+      },
+      {
+        word: "ร่างกายมึงผลิตน้ำหล่อลื่นออกมาประจบกูไม่หยุดเลยนะ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["biology", "teasing", "explicit"],
+      },
+    ],
+    physical: [
+      {
+        word: "จังหวะชีพจรที่เต้นระรัวตรงซอกคอ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["physical", "pulse", "arousal"],
+      },
+      {
+        word: "ความร้อนระอุที่แผ่ออกมาจากมวลกล้ามเนื้อ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["physical", "heat", "body"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "กลิ่นฟีโรโมนที่เข้มข้นจนมึนเมา",
+        intensity: 3,
+        tags: ["scent", "pheromone", "arousal"],
+      },
+      {
+        word: "จังหวะชีพจรที่เต้นระรัวตรงซอกคอ",
+        intensity: 2,
+        tags: ["physical", "pulse", "arousal"],
+      },
+    ],
+    iron: [
+      {
+        word: "ร่างกายมึงผลิตน้ำหล่อลื่นออกมาประจบกูไม่หยุดเลยนะ",
+        intensity: 5,
+        tags: ["biology", "teasing", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // THE ART OF AFTERCARE - พิธีกรรมหลังพายุสงบ (The Ultimate Weapon)
+  // Sub-Types: aftermath, endearment, mood, command
+  // ความแตกต่างระหว่าง 'การทอดทิ้ง' และ 'การปลอบประโลม'
+  // ─────────────────────────────────────────────────────────────────────────
+  aftercare: {
+    aftermath: [
+      {
+        word: "การโอบกอดที่เปื้อนคราบน้ำรัก",
+        tone: "gold",
+        intensity: 3,
+        tags: ["aftermath", "embrace", "sensual"],
+      },
+      {
+        word: "การเช็ดล้างความคาวอย่างทะนุถนอม",
+        tone: "gold",
+        intensity: 2,
+        tags: ["aftermath", "gentle", "care"],
+      },
+    ],
+    endearment: [
+      {
+        word: "เจ็บมากไหม... เด็กดีของผม",
+        tone: "gold",
+        intensity: 2,
+        tags: ["endearment", "soft_dom", "care"],
+      },
+    ],
+    mood: [
+      {
+        word: "ความเงียบที่อบอวลด้วยความพึงพอใจ",
+        tone: "gold",
+        intensity: 1,
+        tags: ["mood", "satisfaction", "calm"],
+      },
+    ],
+    command: [
+      {
+        word: "นอนนิ่งๆ... ให้ฉันได้เชยชมผลงานของฉันหน่อย",
+        tone: "gold",
+        intensity: 3,
+        tags: ["command", "admiration", "possessive"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "การโอบกอดที่เปื้อนคราบน้ำรัก",
+        intensity: 3,
+        tags: ["aftermath", "embrace", "sensual"],
+      },
+      {
+        word: "การเช็ดล้างความคาวอย่างทะนุถนอม",
+        intensity: 2,
+        tags: ["aftermath", "gentle", "care"],
+      },
+      {
+        word: "เจ็บมากไหม... เด็กดีของผม",
+        intensity: 2,
+        tags: ["endearment", "soft_dom", "care"],
+      },
+      {
+        word: "ความเงียบที่อบอวลด้วยความพึงพอใจ",
+        intensity: 1,
+        tags: ["mood", "satisfaction", "calm"],
+      },
+      {
+        word: "นอนนิ่งๆ... ให้ฉันได้เชยชมผลงานของฉันหน่อย",
+        intensity: 3,
+        tags: ["command", "admiration", "possessive"],
+      },
+    ],
+    iron: [],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // TABOO & CORRUPTION NUANCE - เฉดสีแห่งความแปดเปื้อน (The Ultimate Weapon)
+  // Sub-Types: psychological, metaphor, taste, teasing
+  // คำที่ใช้บรรยายสภาวะ 'ศีลธรรมพังทลาย' อย่างมีชั้นเชิง
+  // ─────────────────────────────────────────────────────────────────────────
+  taboo_nuance: {
+    psychological: [
+      {
+        word: "ความอัปยศที่กลายเป็นเครื่องหล่อเลี้ยง",
+        tone: "gold",
+        intensity: 4,
+        tags: ["psychological", "shame", "paradox"],
+      },
+      {
+        word: "มึงจำไม่ได้แล้วล่ะว่า 'ความบริสุทธิ์' มันรู้สึกยังไง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["mind_break", "corruption"],
+      },
+    ],
+    metaphor: [
+      {
+        word: "การร่วงหล่นจากวิหารสู่ก้นบึ้งของนรก",
+        tone: "gold",
+        intensity: 4,
+        tags: ["metaphor", "fall", "corruption"],
+      },
+    ],
+    taste: [
+      {
+        word: "รสชาติของความบาปที่แสนหวาน",
+        tone: "gold",
+        intensity: 3,
+        tags: ["taste", "sin", "paradox"],
+      },
+    ],
+    teasing: [
+      {
+        word: "ยิ่งมึงพยายามทำตัวเป็นคนดี... มึงยิ่งดูน่ารังแก",
+        tone: "iron",
+        intensity: 4,
+        tags: ["teasing", "degradation"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "ความอัปยศที่กลายเป็นเครื่องหล่อเลี้ยง",
+        intensity: 4,
+        tags: ["psychological", "shame", "paradox"],
+      },
+      {
+        word: "การร่วงหล่นจากวิหารสู่ก้นบึ้งของนรก",
+        intensity: 4,
+        tags: ["metaphor", "fall", "corruption"],
+      },
+      {
+        word: "รสชาติของความบาปที่แสนหวาน",
+        intensity: 3,
+        tags: ["taste", "sin", "paradox"],
+      },
+    ],
+    iron: [
+      {
+        word: "มึงจำไม่ได้แล้วล่ะว่า 'ความบริสุทธิ์' มันรู้สึกยังไง",
+        intensity: 5,
+        tags: ["mind_break", "corruption"],
+      },
+      {
+        word: "ยิ่งมึงพยายามทำตัวเป็นคนดี... มึงยิ่งดูน่ารังแก",
+        intensity: 4,
+        tags: ["teasing", "degradation"],
       },
     ],
   },
