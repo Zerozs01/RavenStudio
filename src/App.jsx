@@ -118,6 +118,7 @@ const App = () => {
   const SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes between snapshots
   // NOTE: isBinderOpen is now managed by useUIStore
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
+  const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
 
   // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
   const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
@@ -160,6 +161,13 @@ const App = () => {
       document.removeEventListener('mouseup', handleMouseUp);
     };
   }, [isResizingNotes]);
+
+  // Reset icon submenu when context menu closes
+  useEffect(() => {
+    if (!contextMenu.visible) {
+      setIconSubmenuOpen(false);
+    }
+  }, [contextMenu.visible]);
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
@@ -1665,44 +1673,76 @@ const App = () => {
                               e.stopPropagation();
                               showContextMenu(e.clientX, e.clientY, doc);
                           }}
-                          className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px]
+                          className={`bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[140px] overflow-hidden
                             ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]' : 'border-[#1a1a1a] hover:border-indigo-500/50'}
                             ${isCut ? 'opacity-40 grayscale border-dashed border-gray-600' : ''}
                           `}
                         >
+                          {/* Label Color Indicator (Top Bar) */}
+                           <div className={`h-1.5 w-full ${
+                             doc.label === 'red' ? 'bg-red-500' : 
+                             doc.label === 'yellow' ? 'bg-yellow-500' : 
+                             doc.label === 'green' ? 'bg-green-500' : 
+                             doc.label === 'blue' ? 'bg-blue-500' : 
+                             doc.label === 'purple' ? 'bg-purple-500' : 
+                             'bg-transparent'
+                           }`}></div>
+
                           {/* Content Area */}
-                          <div className="flex-1 flex flex-col items-center justify-center">
-                            <span className="text-3xl mb-2 drop-shadow-lg" style={doc.folderColor ? {filter: `drop-shadow(0 0 8px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
-                            <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none">{doc.title}</h4>
-                            {doc.type === 'folder' && (
-                              <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
-                            )}
+                          <div className="flex-1 flex flex-col items-center justify-center p-4">
+                            <span className="text-3xl mb-3 drop-shadow-lg transition-transform group-hover:scale-110 duration-300" style={doc.folderColor ? {filter: `drop-shadow(0 0 12px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
+                            <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none mb-2">{doc.title}</h4>
+                            
+                            {/* Meta Info */}
+                            <div className="flex flex-col items-center gap-1.5 w-full">
+                                {doc.type === 'folder' ? (
+                                  <span className="text-[9px] font-mono text-gray-500 uppercase pointer-events-none tracking-widest">{dbDocuments.filter(d => d.parentId === doc.id).length} ITEMS</span>
+                                ) : (
+                                  <>
+                                    {/* Status Pill */}
+                                    <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full border border-white/5 uppercase tracking-wider ${
+                                      doc.status === 'done' ? 'bg-green-900/20 text-green-400' :
+                                      doc.status === 'final_draft' ? 'bg-emerald-900/20 text-emerald-400' :
+                                      doc.status === 'revised_draft' ? 'bg-blue-900/20 text-blue-400' :
+                                      doc.status === 'first_draft' ? 'bg-yellow-900/20 text-yellow-400' :
+                                      doc.status === 'in_progress' ? 'bg-purple-900/20 text-purple-400' :
+                                      'bg-gray-800/50 text-gray-500'
+                                    }`}>
+                                      {doc.status?.replace('_', ' ') || 'TODO'}
+                                    </span>
+                                    
+                                     {/* Word Count */}
+                                    <span className="text-[8px] text-gray-600 font-mono">
+                                       {(doc.content?.split(/\s+/).filter(Boolean).length || 0)} words
+                                    </span>
+                                  </>
+                                )}
+                            </div>
                           </div>
                           
-                          {/* Tags Footer */}
+                          {/* Tags Footer (Minimal) */}
                           {(() => {
                             const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
                             if (validTags.length === 0) return null;
                             return (
-                              <div className="mt-2 pt-2 border-t border-white/5 flex flex-wrap gap-1 pointer-events-none">
-                                {validTags.slice(0, 2).map(tagId => {
+                              <div className="px-3 pb-3 pt-0 flex flex-wrap justify-center gap-1 pointer-events-none">
+                                {validTags.slice(0, 3).map(tagId => {
                                   const tag = dbTags.find(t => t.id === tagId);
                                   return (
                                     <span 
                                       key={tagId}
-                                      className="px-1.5 py-0.5 rounded text-[7px] font-bold truncate max-w-[70px] border"
+                                      className="px-1.5 py-0.5 rounded-[4px] text-[7px] font-bold truncate max-w-[60px]"
                                       style={{ 
-                                        backgroundColor: (tag?.color || '#666') + '15', 
+                                        backgroundColor: (tag?.color || '#666') + '20', 
                                         color: tag?.color || '#888',
-                                        borderColor: (tag?.color || '#666') + '30'
                                       }}
                                     >
-                                      {tag?.title || '?'}
+                                      {tag?.title}
                                     </span>
                                   );
                                 })}
-                                {validTags.length > 2 && (
-                                  <span className="text-[7px] text-gray-600 self-center">+{validTags.length - 2}</span>
+                                {validTags.length > 3 && (
+                                  <span className="text-[7px] text-gray-600 self-center">+{validTags.length - 3}</span>
                                 )}
                               </div>
                             );
@@ -1788,6 +1828,32 @@ const App = () => {
                                   return doc.content?.replace(/<[^>]*>/g, '').substring(0, 150) || 'No content yet...';
                                 })()}
                               </p>
+
+                              {/* Tags (Corkboard) */}
+                              {(() => {
+                                const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
+                                if (validTags.length === 0) return null;
+                                return (
+                                  <div className="flex flex-wrap gap-1 mb-3 pointer-events-none">
+                                    {validTags.slice(0, 4).map(tagId => {
+                                      const tag = dbTags.find(t => t.id === tagId);
+                                      return (
+                                        <span 
+                                          key={tagId}
+                                          className="px-1.5 py-0.5 rounded-[3px] text-[7px] font-bold truncate max-w-[80px]"
+                                          style={{ 
+                                            backgroundColor: (tag?.color || '#666') + '20', 
+                                            color: tag?.color || '#888',
+                                          }}
+                                        >
+                                          {tag?.title}
+                                        </span>
+                                      );
+                                    })}
+                                    {validTags.length > 4 && <span className="text-[7px] text-gray-600 self-center">...</span>}
+                                  </div>
+                                );
+                              })()}
                               
                               {/* Footer Meta */}
                               <div className="flex items-center justify-between pt-2 border-t border-white/5">
@@ -4412,11 +4478,14 @@ const App = () => {
       {contextMenu.visible && (
         <div 
           className="fixed z-[200] animate-in zoom-in-95 duration-150"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
+          style={{ 
+            left: Math.min(contextMenu.x, window.innerWidth - 280),
+            top: Math.min(contextMenu.y, window.innerHeight - 520)
+          }}
           onClick={() => hideContextMenu()}
         >
           <div 
-            className="bg-[#111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden min-w-[200px]"
+            className="bg-[#111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden min-w-[240px] max-h-[500px] overflow-y-auto custom-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Empty Area Menu - Create New Items */}
@@ -4448,32 +4517,82 @@ const App = () => {
               <span className="text-xs font-black text-white truncate">{contextMenu.target?.title}</span>
             </div>
             
-                        {/* Change Icon - NOT for tags */}
+                        {/* Change Icon - Hover Submenu (NOT for tags) */}
+            {/* Appearance - Click-to-expand Section (NOT for tags) */}
             {!contextMenu.target?._type && (
-            <div className="p-2">
-              <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Change Icon</label>
-              <div className="grid grid-cols-6 gap-1 p-2">
-                {['📁', '📂', '🗂️', '📄', '📝', '✏️', '📕', '📚', '📖', '🎯', '💡', '⭐', '🔥', '💎', '🎨', '🎭', '🎬', '📷'].map(emoji => (
-                  <button 
-                    key={emoji}
-                    onClick={async () => {
-                      const newDocs = [...dbDocuments];
-                      const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                      if (idx !== -1) {
-                        newDocs[idx] = { ...newDocs[idx], icon: emoji, updatedAt: new Date().toISOString() };
-                        await saveToVault('documents', newDocs[idx]);
-                        setDbDocuments(newDocs);
-                        loadVault();
-                      }
-                      hideContextMenu();
-                    }}
-                    className="text-lg p-1 hover:bg-white/10 rounded transition-colors"
-                  >
-                    {emoji}
-                  </button>
-                ))}
+              <div className="border-b border-white/5">
+                <div 
+                  className="px-4 py-2.5 flex items-center justify-between text-xs text-gray-400 hover:text-white hover:bg-white/5 cursor-pointer transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIconSubmenuOpen(!iconSubmenuOpen);
+                  }}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm">{contextMenu.target?.icon || '📁'}</span>
+                    Appearance
+                  </span>
+                  <ChevronDown size={12} className={`transition-transform duration-200 ${iconSubmenuOpen ? 'rotate-180' : ''}`}/>
+                </div>
+                
+                {/* Inline Collapsible Content */}
+                {iconSubmenuOpen && (
+                  <div className="px-3 pb-3 animate-in slide-in-from-top-2 duration-150">
+                    {/* Icons Grid */}
+                    <label className="text-[8px] text-gray-500 uppercase font-bold mb-2 block tracking-wider px-1">Select Icon</label>
+                    <div className="grid grid-cols-6 gap-1 mb-3 bg-black/30 p-2 rounded-lg">
+                      {['📁', '📂', '🗂️', '📄', '📝', '✏️', '📕', '📚', '📖', '🎯', '💡', '⭐', '🔥', '💎', '🎨', '🎭', '🎬', '📷', '🎵', '🎮', '💼', '📊', '🧪', '🔬'].map(emoji => (
+                        <button 
+                          key={emoji}
+                          onClick={async () => {
+                            const newDocs = [...dbDocuments];
+                            const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                            if (idx !== -1) {
+                              newDocs[idx] = { ...newDocs[idx], icon: emoji, updatedAt: new Date().toISOString() };
+                              await saveToVault('documents', newDocs[idx]);
+                              setDbDocuments(newDocs);
+                              loadVault();
+                            }
+                            hideContextMenu();
+                          }}
+                          className="text-xl p-1.5 hover:bg-white/10 rounded-lg transition-all hover:scale-110"
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                    
+                    {/* Glow Color (For all items) */}
+                    <div className="pt-2 border-t border-white/10">
+                      <label className="text-[8px] text-gray-500 uppercase font-bold mb-2 block tracking-wider px-1">Glow Color</label>
+                        <div className="flex gap-1.5 flex-wrap bg-black/30 p-2 rounded-lg">
+                          {['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', null].map((color, i) => (
+                            <button 
+                              key={i}
+                              onClick={async () => {
+                                const newDocs = [...dbDocuments];
+                                const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                                if (idx !== -1) {
+                                  newDocs[idx] = { ...newDocs[idx], folderColor: color, updatedAt: new Date().toISOString() };
+                                  await saveToVault('documents', newDocs[idx]);
+                                  setDbDocuments(newDocs);
+                                  loadVault();
+                                }
+                                hideContextMenu();
+                              }}
+                              className={`w-6 h-6 rounded-full border-2 hover:scale-110 transition-transform ${
+                                !color ? 'bg-gradient-to-br from-gray-600 to-gray-800 border-gray-600' : 
+                                contextMenu.target?.folderColor === color ? 'border-white ring-1 ring-white/50' : 'border-white/20'
+                              }`}
+                              style={color ? { backgroundColor: color } : {}}
+                              title={color || 'None'}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                  </div>
+                )}
               </div>
-            </div>
             )}
 
             {/* Tag Color - ONLY for tags */}
@@ -4503,33 +4622,7 @@ const App = () => {
               </div>
             )}
 
-            {/* Change Color (Folder Only) */}
-            {contextMenu.target?.type === 'folder' && (
-              <div className="p-2 border-t border-white/5">
-                <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Folder Glow Color</label>
-                <div className="flex gap-1 p-2">
-                  {['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', null].map((color, i) => (
-                    <button 
-                      key={i}
-                      onClick={async () => {
-                        const newDocs = [...dbDocuments];
-                        const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                        if (idx !== -1) {
-                          newDocs[idx] = { ...newDocs[idx], folderColor: color, updatedAt: new Date().toISOString() };
-                          await saveToVault('documents', newDocs[idx]);
-                          setDbDocuments(newDocs);
-                          loadVault();
-                        }
-                        hideContextMenu();
-                      }}
-                      className={`w-5 h-5 rounded-full border border-white/20 hover:scale-125 transition-transform ${!color ? 'bg-gradient-to-br from-gray-600 to-gray-800' : ''}`}
-                      style={color ? { backgroundColor: color } : {}}
-                      title={color || 'None'}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* Folder Glow Color - MOVED TO APPEARANCE SUBMENU */}
 
             {/* Set Label (For Projects/Docs) */}
             {!contextMenu.target?._type && (
