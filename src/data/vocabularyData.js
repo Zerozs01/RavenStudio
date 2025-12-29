@@ -211,6 +211,25 @@ export const VOCABULARY_DATABASE = {
         intensity: 2,
         tags: ["thigh", "sensitive"],
       },
+      // === EXPANSION: Micro-Details (Close-up Impact) ===
+      {
+        word: "รูม่านตาที่หดเกร็ง",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["eye", "reaction", "shock"],
+      },
+      {
+        word: "ไรขนที่ลุกชัน",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["skin", "goosebumps"],
+      },
+      {
+        word: "กล้ามเนื้อหูรูด",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["anus", "internal", "penetration"],
+      },
     ],
 
     // === EXPLICIT: ดิบ ตรง Iron Tone ===
@@ -342,6 +361,19 @@ export const VOCABULARY_DATABASE = {
         intensity: 5,
         tags: ["clitoris", "arousal", "explicit"],
       },
+      // === EXPANSION: Micro-Details (Explicit Close-up) ===
+      {
+        word: "ติ่งเนื้อที่บวมเป่ง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["clitoris", "arousal", "explicit"],
+      },
+      {
+        word: "รอยแยกที่แฉะชื้น",
+        tone: "iron",
+        intensity: 4,
+        tags: ["female", "wet", "explicit"],
+      },
     ],
 
     // === SYMBOLIC: เปรียบเทียบ บทกวี Gold Tone ===
@@ -461,6 +493,25 @@ export const VOCABULARY_DATABASE = {
         tone: "gold",
         intensity: 2,
         tags: ["tongue", "kiss"],
+      },
+      // === EXPANSION: Micro-Details (Symbolic) ===
+      {
+        word: "เส้นเลือดที่เต้นตุบ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["vein", "arousal", "neck"],
+      },
+      {
+        word: "ปมประสาทที่ถูกขยี้",
+        tone: "iron",
+        intensity: 4,
+        tags: ["nerve", "sensation", "overload"],
+      },
+      {
+        word: "หยาดน้ำใสที่ปลายยอด",
+        tone: "gold",
+        intensity: 3,
+        tags: ["pre_cum", "male", "sensual"],
       },
     ],
 
@@ -713,6 +764,41 @@ export const VOCABULARY_DATABASE = {
         intensity: 4,
         tags: ["pain", "scent", "dark"],
       },
+      // === EXPANSION: Visceral Scent ===
+      {
+        word: "กลิ่นคาวคลุ้งเหมือนสัตว์ป่า",
+        tone: "iron",
+        intensity: 5,
+        tags: ["scent", "raw", "animalistic"],
+      },
+      {
+        word: "กลิ่นแป้งเด็กที่ถูกทำลาย",
+        tone: "gold",
+        intensity: 4,
+        tags: ["scent", "contrast", "corruption"],
+      },
+    ],
+
+    // === TASTE: รสชาติ (Expansion Pack) ===
+    taste: [
+      {
+        word: "รสฝาดของคราบเหงื่อ",
+        tone: "iron",
+        intensity: 3,
+        tags: ["taste", "visceral", "skin"],
+      },
+      {
+        word: "ความหวานที่ปนความคาว",
+        tone: "gold",
+        intensity: 3,
+        tags: ["taste", "fluid", "erotic"],
+      },
+      {
+        word: "รสโลหะจางๆ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["taste", "blood", "pain"],
+      },
     ],
     texture: [
       {
@@ -794,6 +880,25 @@ export const VOCABULARY_DATABASE = {
         tone: "iron",
         intensity: 4,
         tags: ["fluid", "wet"],
+      },
+      // === EXPANSION: Temperature Extremes ===
+      {
+        word: "ร้อนระอุเหมือนลาวา",
+        tone: "gold",
+        intensity: 3,
+        tags: ["temperature", "internal"],
+      },
+      {
+        word: "เย็นเยือกจนสั่นสะท้าน",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["temperature", "contrast"],
+      },
+      {
+        word: "ความเหนียวหนึบที่น่ารำคาญ",
+        tone: "iron",
+        intensity: 3,
+        tags: ["fluid", "aftermath"],
       },
     ],
   },
@@ -1290,6 +1395,40 @@ export const VOCABULARY_DATABASE = {
       },
     ],
 
+    // === BRIDGES: Internal Monologue (Crow's Special) ===
+    bridges: [
+      {
+        word: "ในวินาทีนั้น... ศีลธรรมก็ไม่มีความหมาย",
+        tone: "gold",
+        intensity: 3,
+        tags: ["internal", "moral_break", "bridge"],
+      },
+      {
+        word: "ร่างกายแม่งเลือกเอง... โดยไม่ถามสมองสักคำ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["internal", "body_betrayal", "bridge"],
+      },
+      {
+        word: "ยอมแล้ว... จะทำอะไรก็เชิญ",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["internal", "surrender", "bridge"],
+      },
+      {
+        word: "มันผิด... แต่ร่างกายไม่ได้คิดอย่างนั้น",
+        tone: "gold",
+        intensity: 3,
+        tags: ["internal", "conflict", "bridge"],
+      },
+      {
+        word: "ความละอายหายไป... เหลือแต่ความต้องการ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["internal", "shame", "bridge"],
+      },
+    ],
+
     // === LEGACY: Gold/Iron for backward compatibility ===
     gold: [
       { word: "รักคุณ", intensity: 1, tags: ["love", "endearment"] },
@@ -1728,6 +1867,13 @@ export const VOCABULARY_DATABASE = {
         intensity: 4,
         tags: ["tremble", "leg", "overwhelm"],
       },
+      // === EXPANSION: Voice & Choked Responses ===
+      {
+        word: "เสียงหวีดร้องในลำคอ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["voice", "choked", "arousal"],
+      },
     ],
 
     // === PSYCHOLOGICAL: ปฏิกิริยาทางจิตใจ ===
@@ -1797,6 +1943,49 @@ export const VOCABULARY_DATABASE = {
         tone: "neutral",
         intensity: 4,
         tags: ["empty", "subspace"],
+      },
+      // === EXPANSION: Mental Shattering (Mind Break) ===
+      {
+        word: "สติที่หลุดลอย",
+        tone: "gold",
+        intensity: 4,
+        tags: ["mind_break", "climax"],
+      },
+      {
+        word: "ภาวะว่างเปล่าสมบูรณ์",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["aftermath", "the_drop"],
+      },
+      {
+        word: "การยอมจำนนทางสัญชาตญาณ",
+        tone: "gold",
+        intensity: 4,
+        tags: ["submission", "psychological"],
+      },
+      {
+        word: "ร่างกายที่ทรยศคำสั่ง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["body_betrayal", "uncontrolled"],
+      },
+      {
+        word: "ความเจ็บที่กลายเป็นความเสียว",
+        tone: "gold",
+        intensity: 4,
+        tags: ["masochism", "paradox"],
+      },
+      {
+        word: "สมองที่ขาวโพลน",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["climax", "sensory_overload"],
+      },
+      {
+        word: "ความอัปยศที่แสนหวาน",
+        tone: "gold",
+        intensity: 5,
+        tags: ["degradation", "paradox", "erotic"],
       },
     ],
 
