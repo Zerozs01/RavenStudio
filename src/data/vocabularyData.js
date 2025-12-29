@@ -1,154 +1,998 @@
 /**
- * Vocabulary Data Module
+ * ╔═══════════════════════════════════════════════════════════════════════════╗
+ * ║           RAVEN VOCABULARY DATA - THE ALCHEMIST'S LEXICON                 ║
+ * ║                   Based on Crow Gem's Curriculum                          ║
+ * ╚═══════════════════════════════════════════════════════════════════════════╝
  *
- * เก็บข้อมูลคำศัพท์สำหรับ Thesaurus/Vocabulary feature
- * แยกออกจาก App.jsx เพื่อให้สามารถ:
- * 1. Lazy Load ได้ (โหลดเฉพาะตอนใช้งาน)
- * 2. แยกหมวดหมู่ได้ชัดเจน (เช่น general vs mature content)
- * 3. ขยายข้อมูลได้ง่ายในอนาคต
+ * โครงสร้างนี้ออกแบบมาเพื่อรองรับ:
+ * 1. Lazy Loading - โหลดเฉพาะหมวดที่ต้องการ
+ * 2. Tone System - แยกระหว่าง Gold (สละสลวย) และ Iron (ดิบเถื่อน)
+ * 3. Intensity Levels - ระดับความรุนแรง 1-5
+ * 4. Auto-Tagging - แท็กอัตโนมัติสำหรับ AI/Search
  *
  * Usage:
- *   import { getWordCategories, getAftermathTags, CATEGORY_TYPES } from './data/vocabularyData';
- *   const vocab = await getWordCategories('gold'); // Lazy load specific category
+ *   import { getCategory, searchVocab, getByIntensity } from './data/vocabularyData';
  *
  * @format
  */
 
-// === CATEGORY TYPES ===
-export const CATEGORY_TYPES = {
-  IRON: "iron", // Intense/Raw content
-  GOLD: "gold", // Romantic/Elegant content
+// ═══════════════════════════════════════════════════════════════════════════
+// CONSTANTS & ENUMS
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const TONE_TYPES = {
+  GOLD: "gold", // สละสลวย, โรแมนติก, สุภาพ
+  IRON: "iron", // ดิบเถื่อน, รุนแรง, explicit
+  NEUTRAL: "neutral", // ใช้ได้ทั้งสองแบบ
 };
 
-// === WORD CATEGORIES (Erotic Vocabulary) ===
-const WORD_CATEGORIES = {
+export const INTENSITY_LEVELS = {
+  SUBTLE: 1, // แนบเนียน, ซ่อนเร้น
+  MILD: 2, // อ่อนโยน
+  MODERATE: 3, // ปานกลาง
+  INTENSE: 4, // เข้มข้น
+  EXTREME: 5, // รุนแรงสุด
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CATEGORY DEFINITIONS (The Alchemist's Framework)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const CATEGORY_DEFINITIONS = {
+  ANATOMY: {
+    id: "anatomy",
+    label: "สรีระ",
+    icon: "🫀",
+    description: "อวัยวะและส่วนต่างๆ ของร่างกาย",
+    subTypes: ["general", "explicit", "symbolic"],
+  },
+  SENSORY: {
+    id: "sensory",
+    label: "ผัสสะ",
+    icon: "👂",
+    description: "เสียง กลิ่น สัมผัส รสชาติ",
+    subTypes: ["sound", "scent", "texture", "taste"],
+  },
+  ACTIONS: {
+    id: "actions",
+    label: "การกระทำ",
+    icon: "⚡",
+    description: "การเคลื่อนไหว การกระทำทางกาย",
+    subTypes: ["movement", "gentle", "aggressive", "erotic"],
+  },
+  DIALOGUE: {
+    id: "dialogue",
+    label: "บทสนทนา",
+    icon: "💬",
+    description: "คำพูด คำสั่ง เสียงคราง",
+    subTypes: ["command", "pleading", "endearment", "dirty_talk"],
+  },
+  ATMOSPHERE: {
+    id: "atmosphere",
+    label: "บรรยากาศ",
+    icon: "🌙",
+    description: "แสง เงา อากาศ สถานที่",
+    subTypes: ["light", "shadow", "weather", "mood", "setting"],
+  },
+  RESPONSE: {
+    id: "response",
+    label: "ปฏิกิริยา",
+    icon: "💫",
+    description: "อาการตอบสนองทางกายและใจ",
+    subTypes: ["involuntary", "psychological", "aftermath"],
+  },
+  POWER_DYNAMICS: {
+    id: "power_dynamics",
+    label: "พลวัตอำนาจ",
+    icon: "👑",
+    description: "ความสัมพันธ์เชิงอำนาจระหว่างตัวละคร",
+    subTypes: ["dominant", "submissive", "switch", "negotiation"],
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// VOCABULARY DATABASE (The Alchemist's Lexicon)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const VOCABULARY_DATABASE = {
+  // ─────────────────────────────────────────────────────────────────────────
+  // ANATOMY - สรีระ
+  // ─────────────────────────────────────────────────────────────────────────
+  anatomy: {
+    gold: [
+      { word: "กลีบเนื้อ", intensity: 3, tags: ["female", "metaphor"] },
+      { word: "ลำรัก", intensity: 3, tags: ["male", "metaphor"] },
+      { word: "ช่องทางนุ่ม", intensity: 3, tags: ["female", "metaphor"] },
+      { word: "ยอดอก", intensity: 2, tags: ["chest", "female"] },
+      { word: "ความเป็นสาว", intensity: 2, tags: ["female", "virginity"] },
+      { word: "ถ้ำลึกลับ", intensity: 3, tags: ["female", "metaphor"] },
+      { word: "น้ำหวาน", intensity: 3, tags: ["fluid", "metaphor"] },
+      { word: "เกสร", intensity: 2, tags: ["female", "metaphor", "flower"] },
+      { word: "กายสาว", intensity: 2, tags: ["body", "female"] },
+      { word: "บัวงาม", intensity: 2, tags: ["female", "metaphor", "flower"] },
+      { word: "หน้าอก", intensity: 1, tags: ["chest", "neutral"] },
+      { word: "ริมฝีปาก", intensity: 1, tags: ["lips", "neutral"] },
+      { word: "ผิวเนียน", intensity: 1, tags: ["skin", "texture"] },
+    ],
+    iron: [
+      { word: "รูร่าน", intensity: 5, tags: ["female", "explicit"] },
+      { word: "หี", intensity: 5, tags: ["female", "explicit", "vulgar"] },
+      { word: "ควย", intensity: 5, tags: ["male", "explicit", "vulgar"] },
+      { word: "หัวเห็ด", intensity: 5, tags: ["male", "explicit"] },
+      { word: "ร่องแฉะ", intensity: 5, tags: ["female", "wet", "explicit"] },
+      { word: "ปากมดลูก", intensity: 5, tags: ["female", "deep", "explicit"] },
+      {
+        word: "กลีบเนื้อบวมเป่ง",
+        intensity: 5,
+        tags: ["female", "aroused", "explicit"],
+      },
+      { word: "น้ำเงี่ยน", intensity: 5, tags: ["fluid", "explicit"] },
+      { word: "หลืบเสียว", intensity: 5, tags: ["female", "explicit"] },
+      { word: "ผนังมดลูก", intensity: 5, tags: ["female", "deep", "explicit"] },
+      { word: "เต้าเงี่ยน", intensity: 5, tags: ["chest", "explicit"] },
+      { word: "หัวนม", intensity: 4, tags: ["chest", "explicit"] },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // SENSORY - ผัสสะ (เสียง กลิ่น สัมผัส)
+  // ─────────────────────────────────────────────────────────────────────────
+  sensory: {
+    sound: [
+      {
+        word: "เสียงเฉอะแฉะ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["wet", "explicit"],
+      },
+      {
+        word: "เสียงเนื้อกระทบกัน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["slapping", "explicit"],
+      },
+      {
+        word: "ลมหายใจหอบ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["breath", "arousal"],
+      },
+      {
+        word: "เสียงครางแผ่ว",
+        tone: "gold",
+        intensity: 2,
+        tags: ["moan", "subtle"],
+      },
+      {
+        word: "เสียงหอบหายใจ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["breath"],
+      },
+      {
+        word: "เสียงกระซิบข้างหู",
+        tone: "gold",
+        intensity: 2,
+        tags: ["whisper", "intimate"],
+      },
+      {
+        word: "เสียงสะท้อนจากผนังกระเบื้อง",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["echo", "bathroom"],
+      },
+      {
+        word: "เสียงโหยหวน",
+        tone: "iron",
+        intensity: 4,
+        tags: ["scream", "intense"],
+      },
+      {
+        word: "เสียงร้องครวญคราง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["moan", "explicit"],
+      },
+      {
+        word: "เสียงลมหายใจสั่นเครือ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["breath", "emotional"],
+      },
+    ],
+    scent: [
+      {
+        word: "กลิ่นมัสก์",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["musk", "arousal"],
+      },
+      {
+        word: "กลิ่นคาวเลือด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["blood", "dark"],
+      },
+      {
+        word: "กลิ่นน้ำหอมราคาถูก",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["perfume", "setting"],
+      },
+      {
+        word: "กลิ่นบุหรี่จางๆ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["smoke", "setting"],
+      },
+      {
+        word: "กลิ่นเหงื่อผสมน้ำหอม",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["sweat", "mix"],
+      },
+      {
+        word: "กลิ่นคาวคลุ้งของความต้องการ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["arousal", "explicit"],
+      },
+      {
+        word: "กลิ่นหอมอ่อนจากผม",
+        tone: "gold",
+        intensity: 1,
+        tags: ["hair", "gentle"],
+      },
+      {
+        word: "กลิ่นดอกไม้ป่า",
+        tone: "gold",
+        intensity: 1,
+        tags: ["flower", "setting"],
+      },
+      {
+        word: "กลิ่นฟีโรโมน",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["pheromone", "science"],
+      },
+    ],
+    texture: [
+      {
+        word: "ผิวเรียบลื่น",
+        tone: "gold",
+        intensity: 1,
+        tags: ["smooth", "skin"],
+      },
+      {
+        word: "เนื้อนุ่มหยุ่น",
+        tone: "gold",
+        intensity: 2,
+        tags: ["soft", "flesh"],
+      },
+      {
+        word: "ผิวหยาบกร้าน",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["rough", "skin"],
+      },
+      { word: "เปียกชุ่ม", tone: "neutral", intensity: 3, tags: ["wet"] },
+      {
+        word: "หนืดข้น",
+        tone: "iron",
+        intensity: 4,
+        tags: ["viscous", "fluid"],
+      },
+      {
+        word: "ใสแจ๋ว",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["clear", "fluid"],
+      },
+      {
+        word: "อุ่นจัด",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["warm", "temperature"],
+      },
+      {
+        word: "เย็นเฉียบ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["cold", "temperature"],
+      },
+      {
+        word: "แข็งขืน",
+        tone: "iron",
+        intensity: 4,
+        tags: ["hard", "arousal"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // ACTIONS - การกระทำ
+  // ─────────────────────────────────────────────────────────────────────────
+  actions: {
+    gold: [
+      { word: "สอดใส่", intensity: 3, tags: ["penetration", "gentle"] },
+      { word: "รุกราน", intensity: 3, tags: ["advance", "metaphor"] },
+      { word: "โอบกอด", intensity: 1, tags: ["embrace", "gentle"] },
+      { word: "จุมพิต", intensity: 2, tags: ["kiss", "romantic"] },
+      { word: "คลอเคลีย", intensity: 2, tags: ["caress", "gentle"] },
+      { word: "แทรกซึม", intensity: 3, tags: ["penetration", "metaphor"] },
+      { word: "ร่ายมนตร์", intensity: 2, tags: ["seduce", "metaphor"] },
+      { word: "ประทับจูบ", intensity: 2, tags: ["kiss", "romantic"] },
+      { word: "สัมผัสแผ่ว", intensity: 1, tags: ["touch", "gentle"] },
+      { word: "กระซิบแผ่ว", intensity: 1, tags: ["whisper", "intimate"] },
+      { word: "ลูบไล้", intensity: 2, tags: ["stroke", "gentle"] },
+      { word: "เคล้าคลอ", intensity: 2, tags: ["entwine", "romantic"] },
+    ],
+    iron: [
+      { word: "ตอกอัด", intensity: 5, tags: ["thrust", "aggressive"] },
+      { word: "กระทุ้ง", intensity: 5, tags: ["thrust", "aggressive"] },
+      { word: "บดขยี้", intensity: 5, tags: ["grind", "aggressive"] },
+      { word: "จิกเกร็ง", intensity: 4, tags: ["grip", "nails"] },
+      { word: "รัดคอ", intensity: 5, tags: ["choke", "bdsm", "dark"] },
+      { word: "กระแทกสวน", intensity: 5, tags: ["thrust", "aggressive"] },
+      { word: "ขยี้เม็ดเสียว", intensity: 5, tags: ["clit", "explicit"] },
+      { word: "กระชากผม", intensity: 4, tags: ["hair", "rough"] },
+      { word: "ฝังเขี้ยว", intensity: 5, tags: ["bite", "aggressive"] },
+      {
+        word: "บี้ติ่งเสียว",
+        intensity: 5,
+        tags: ["clit", "explicit", "rough"],
+      },
+      { word: "แหกขา", intensity: 5, tags: ["spread", "explicit"] },
+      { word: "ยึดแขน", intensity: 4, tags: ["restrain", "bdsm"] },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // DIALOGUE - บทสนทนา
+  // ─────────────────────────────────────────────────────────────────────────
+  dialogue: {
+    gold: [
+      { word: "รักคุณ", intensity: 1, tags: ["love", "endearment"] },
+      { word: "เป็นของฉัน", intensity: 2, tags: ["possessive", "romantic"] },
+      { word: "งดงาม", intensity: 1, tags: ["compliment"] },
+      { word: "ปรารถนา", intensity: 2, tags: ["desire", "romantic"] },
+      { word: "ยอดรัก", intensity: 1, tags: ["endearment"] },
+      { word: "ร่วมเป็นหนึ่งเดียว", intensity: 2, tags: ["unity", "romantic"] },
+      { word: "คนดีของผม", intensity: 1, tags: ["endearment", "possessive"] },
+      { word: "ขอบคุณนะ", intensity: 1, tags: ["gratitude"] },
+      { word: "รอคอยมานาน", intensity: 2, tags: ["anticipation"] },
+    ],
+    iron: [
+      { word: "อีร่าน", intensity: 5, tags: ["slut", "degradation", "vulgar"] },
+      { word: "อมซะ", intensity: 5, tags: ["command", "oral", "vulgar"] },
+      { word: "ชอบไหม", intensity: 3, tags: ["taunt", "question"] },
+      {
+        word: "แตกใส่หน้า",
+        intensity: 5,
+        tags: ["facial", "explicit", "vulgar"],
+      },
+      {
+        word: "เป็นหมาของกู",
+        intensity: 5,
+        tags: ["degradation", "pet", "vulgar"],
+      },
+      { word: "เลียให้สะอาด", intensity: 5, tags: ["command", "degradation"] },
+      { word: "อยากโดนอีกเหรอ", intensity: 4, tags: ["taunt", "consent_play"] },
+      { word: "ร้องออกมาดังๆ", intensity: 4, tags: ["command", "moan"] },
+    ],
+    command: [
+      {
+        word: "อ้าปาก",
+        tone: "iron",
+        intensity: 4,
+        tags: ["order", "dominant"],
+      },
+      {
+        word: "หมอบลง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["order", "dominant", "bdsm"],
+      },
+      {
+        word: "นิ่งๆ",
+        tone: "iron",
+        intensity: 3,
+        tags: ["order", "restraint"],
+      },
+      {
+        word: "มองหน้าฉัน",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["order", "eye_contact"],
+      },
+      {
+        word: "อยู่นิ่งๆ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["order", "restraint"],
+      },
+      {
+        word: "เชื่อฟัง",
+        tone: "iron",
+        intensity: 4,
+        tags: ["order", "obedience"],
+      },
+    ],
+    pleading: [
+      {
+        word: "ได้โปรด",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["beg", "vulnerable"],
+      },
+      {
+        word: "ไม่ไหวแล้ว",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["overwhelm", "vulnerable"],
+      },
+      {
+        word: "ยอมแล้ว",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["surrender", "vulnerable"],
+      },
+      {
+        word: "อีกสักหน่อย",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["beg", "more"],
+      },
+      { word: "หยุดนะ", tone: "neutral", intensity: 3, tags: ["stop", "safe"] },
+      {
+        word: "ต่อไป",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["continue", "eager"],
+      },
+      {
+        word: "เบาๆ หน่อย",
+        tone: "gold",
+        intensity: 2,
+        tags: ["gentle", "request"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // ATMOSPHERE - บรรยากาศ
+  // ─────────────────────────────────────────────────────────────────────────
+  atmosphere: {
+    light: [
+      { word: "แสงสลัว", tone: "neutral", intensity: 2, tags: ["dim", "mood"] },
+      {
+        word: "เงาทาบทับ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["shadow", "mood"],
+      },
+      {
+        word: "แสงนีออนเย็นเยือก",
+        tone: "iron",
+        intensity: 3,
+        tags: ["neon", "urban", "cold"],
+      },
+      {
+        word: "แสงเทียนวูบไหว",
+        tone: "gold",
+        intensity: 2,
+        tags: ["candle", "romantic"],
+      },
+      {
+        word: "แสงจันทร์ส่องผ่านม่าน",
+        tone: "gold",
+        intensity: 1,
+        tags: ["moon", "romantic"],
+      },
+      {
+        word: "ความมืดปกคลุม",
+        tone: "iron",
+        intensity: 3,
+        tags: ["dark", "mood"],
+      },
+      {
+        word: "แสงไฟนอนหัว",
+        tone: "neutral",
+        intensity: 1,
+        tags: ["bedside", "intimate"],
+      },
+    ],
+    setting: [
+      {
+        word: "ห้องน้ำอบอ้าว",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["bathroom", "steam"],
+      },
+      {
+        word: "เตียงผ้าปูขาว",
+        tone: "gold",
+        intensity: 1,
+        tags: ["bed", "clean"],
+      },
+      {
+        word: "ลิฟต์แคบๆ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["elevator", "confined"],
+      },
+      {
+        word: "ห้องเก็บของมืดมิด",
+        tone: "iron",
+        intensity: 3,
+        tags: ["storage", "secret"],
+      },
+      {
+        word: "รถยนต์เบาะหลัง",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["car", "confined"],
+      },
+      {
+        word: "ระเบียงยามค่ำ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["balcony", "night"],
+      },
+      {
+        word: "ออฟฟิศหลังเลิกงาน",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["office", "forbidden"],
+      },
+    ],
+    mood: [
+      {
+        word: "อากาศอบอ้าว",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["hot", "tension"],
+      },
+      {
+        word: "ความเงียบสงัด",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["silence", "tension"],
+      },
+      {
+        word: "บรรยากาศตึงเครียด",
+        tone: "iron",
+        intensity: 3,
+        tags: ["tension", "anticipation"],
+      },
+      {
+        word: "ความอบอุ่นแผ่ซ่าน",
+        tone: "gold",
+        intensity: 2,
+        tags: ["warm", "comfort"],
+      },
+      {
+        word: "ความต้องการลอยคลุ้ง",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["desire", "atmosphere"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // RESPONSE - ปฏิกิริยา
+  // ─────────────────────────────────────────────────────────────────────────
+  response: {
+    involuntary: [
+      {
+        word: "กล้ามเนื้อกระตุก",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["twitch", "reflex"],
+      },
+      {
+        word: "รูม่านตาขยาย",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["pupil", "arousal"],
+      },
+      {
+        word: "ขนลุกชัน",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["goosebumps", "sensation"],
+      },
+      {
+        word: "ตัวสั่นระริก",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["tremble", "overwhelm"],
+      },
+      {
+        word: "หายใจถี่",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["breath", "arousal"],
+      },
+      {
+        word: "เหงื่อซึมไหล",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["sweat", "exertion"],
+      },
+      {
+        word: "นิ้วเท้าจิกพื้น",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["toe_curl", "climax"],
+      },
+      {
+        word: "หลังโก่ง",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["arch", "climax"],
+      },
+      {
+        word: "ขาสั่น",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["tremble", "leg", "overwhelm"],
+      },
+    ],
+    psychological: [
+      {
+        word: "ในส่วนลึกของสัญชาตญาณ",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["internal", "bridge"],
+      },
+      {
+        word: "ความละอายใจพ่ายแพ้ต่อ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["shame", "surrender", "bridge"],
+      },
+      {
+        word: "สติเลือนลาง",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["consciousness", "overwhelm"],
+      },
+      {
+        word: "ความยับยั้งชั่งใจสลาย",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["inhibition", "surrender"],
+      },
+      {
+        word: "ความต้องการกลืนกินเหตุผล",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["desire", "surrender"],
+      },
+      {
+        word: "จิตใจว่างเปล่า",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["empty", "subspace"],
+      },
+    ],
+    aftermath: [
+      {
+        word: "ร่างกายระบมจากการถูกกระแทกซ้ำๆ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["sore", "post"],
+      },
+      {
+        word: "รอยนิ้วมือสีแดงเข้มประทับชัด",
+        tone: "iron",
+        intensity: 4,
+        tags: ["marks", "bruise"],
+      },
+      {
+        word: "คราบน้ำรักขาวขุ่นเปรอะเปื้อน",
+        tone: "iron",
+        intensity: 5,
+        tags: ["messy", "cum"],
+      },
+      {
+        word: "ภาวะดิ่งลึกหลังพายุสงบ",
+        tone: "neutral",
+        intensity: 4,
+        tags: ["subdrop", "aftercare"],
+      },
+      {
+        word: "ความอิ่มเอมแผ่ซ่าน",
+        tone: "gold",
+        intensity: 2,
+        tags: ["satisfaction", "afterglow"],
+      },
+      {
+        word: "หัวใจเต้นช้าลง",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["heart", "calm"],
+      },
+      {
+        word: "ร่างกายอ่อนปวกเปียก",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["exhausted", "post"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // POWER DYNAMICS - พลวัตอำนาจ
+  // ─────────────────────────────────────────────────────────────────────────
+  power_dynamics: {
+    dominant: [
+      {
+        word: "จ้องมองอย่างครอบงำ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["gaze", "control"],
+      },
+      {
+        word: "เสียงสั่งการเฉียบขาด",
+        tone: "iron",
+        intensity: 4,
+        tags: ["voice", "command"],
+      },
+      {
+        word: "มือกดทับ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["restrain", "control"],
+      },
+      {
+        word: "ยิ้มเยาะ",
+        tone: "iron",
+        intensity: 3,
+        tags: ["smirk", "superiority"],
+      },
+      {
+        word: "ควบคุมจังหวะ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["pace", "control"],
+      },
+      {
+        word: "ไม่ยอมให้หายใจ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["breathplay", "extreme"],
+      },
+    ],
+    submissive: [
+      {
+        word: "ก้มหน้ายอมจำนน",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["surrender", "humble"],
+      },
+      {
+        word: "รอคำสั่งอย่างว่าง่าย",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["obey", "waiting"],
+      },
+      {
+        word: "สายตาอ้อนวอน",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["eyes", "pleading"],
+      },
+      {
+        word: "ยกมือขึ้นเหนือหัว",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["position", "vulnerable"],
+      },
+      {
+        word: "ปล่อยให้จัดการ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["trust", "surrender"],
+      },
+      {
+        word: "พึมพำคำอ้อนวอน",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["beg", "soft"],
+      },
+    ],
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LEGACY SUPPORT - สำหรับ compatibility กับ code เดิม
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const WORD_CATEGORIES = {
   iron: {
-    Actions: [
-      "ตอกอัด",
-      "กระทุ้ง",
-      "บดขยี้",
-      "จิกเกร็ง",
-      "รัดคอ",
-      "กระแทกสวน",
-      "ขยี้เม็ดเสียว",
-      "กระชากผม",
-      "ฝังเขี้ยว",
-      "บี้ติ่งเสียว",
-    ],
-    Anatomy: [
-      "รูร่าน",
-      "หี",
-      "ควย",
-      "หัวเห็ด",
-      "ร่องแฉะ",
-      "ปากมดลูก",
-      "กลีบเนื้อบวมเป่ง",
-      "น้ำเงี่ยน",
-      "หลืบเสียว",
-      "ผนังมดลูก",
-    ],
-    Dialogue: [
-      "อีร่าน",
-      "อมซะ",
-      "ชอบไหม",
-      "แตกใส่หน้า",
-      "เป็นหมาของกู",
-      "เลียให้สะอาด",
-      "อยากโดนอีกเหรอ",
-      "ร้องออกมาดังๆ",
-    ],
+    Actions: VOCABULARY_DATABASE.actions.iron.map((w) => w.word),
+    Anatomy: VOCABULARY_DATABASE.anatomy.iron.map((w) => w.word),
+    Dialogue: VOCABULARY_DATABASE.dialogue.iron.map((w) => w.word),
   },
   gold: {
-    Actions: [
-      "สอดใส่",
-      "รุกราน",
-      "โอบกอด",
-      "จุมพิต",
-      "คลอเคลีย",
-      "แทรกซึม",
-      "ร่ายมนตร์",
-      "ประทับจูบ",
-      "สัมผัสแผ่ว",
-      "กระซิบแผ่ว",
-    ],
-    Anatomy: [
-      "กลีบเนื้อ",
-      "ลำรัก",
-      "ช่องทางนุ่ม",
-      "ยอดอก",
-      "ความเป็นสาว",
-      "ถ้ำลึกลับ",
-      "น้ำหวาน",
-      "เกสร",
-      "กายสาว",
-      "บัวงาม",
-    ],
-    Dialogue: [
-      "รักคุณ",
-      "เป็นของฉัน",
-      "งดงาม",
-      "ปรารถนา",
-      "ยอดรัก",
-      "ร่วมเป็นหนึ่งเดียว",
-      "คนดีของผม",
-      "ขอบคุณนะ",
-    ],
+    Actions: VOCABULARY_DATABASE.actions.gold.map((w) => w.word),
+    Anatomy: VOCABULARY_DATABASE.anatomy.gold.map((w) => w.word),
+    Dialogue: VOCABULARY_DATABASE.dialogue.gold.map((w) => w.word),
   },
 };
 
-// === AFTERMATH TAGS ===
-const AFTERMATH_TAGS = [
-  { label: "Sore", value: "ร่างกายระบมจากการถูกกระแทกซ้ำๆ" },
-  { label: "Marks", value: "รอยนิ้วมือสีแดงเข้มและรอยฟันยังคงประทับเด่นชัด" },
-  { label: "Messy", value: "คราบน้ำรักขาวขุ่นเปรอะเปื้อนตามหน้าขา" },
-  { label: "The Drop", value: "ภาวะความดิ่งลึกเข้าจู่โจมหลังพายุสงบ" },
-];
+export const AFTERMATH_TAGS = VOCABULARY_DATABASE.response.aftermath.map(
+  (w) => ({
+    label:
+      w.tags[0]?.charAt(0).toUpperCase() + w.tags[0]?.slice(1) || "Unknown",
+    value: w.word,
+  })
+);
 
-// === GETTER FUNCTIONS ===
+// ═══════════════════════════════════════════════════════════════════════════
+// HELPER FUNCTIONS (The Alchemist's Tools)
+// ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Get all word categories (สำหรับ synchronous use)
- * @returns {Object} All word categories
+ * Get all word categories (Legacy support)
  */
 export const getAllWordCategories = () => WORD_CATEGORIES;
 
 /**
- * Get word category by type
- * @param {string} categoryType - 'iron' or 'gold'
- * @returns {Object|null} Category data or null if not found
- */
-export const getWordCategory = (categoryType) => {
-  return WORD_CATEGORIES[categoryType] || null;
-};
-
-/**
- * Get all aftermath tags
- * @returns {Array} Array of aftermath tag objects
+ * Get aftermath tags (Legacy support)
  */
 export const getAftermathTags = () => AFTERMATH_TAGS;
 
 /**
- * Async loader for future expansion (e.g., loading from JSON files or API)
- * Currently just wraps sync function in Promise for consistency
- * @param {string} categoryType - Category to load
- * @returns {Promise<Object>} Word category data
+ * Get category definition by ID
  */
-export const loadWordCategoryAsync = async (categoryType) => {
-  // Simulate async loading (useful for future JSON file imports)
+export const getCategoryDefinition = (categoryId) => {
+  return (
+    Object.values(CATEGORY_DEFINITIONS).find((c) => c.id === categoryId) || null
+  );
+};
+
+/**
+ * Get vocabulary by category and optional tone filter
+ * @param {string} category - Category ID (e.g., 'anatomy', 'sensory')
+ * @param {string} [tone] - Optional tone filter ('gold', 'iron', or subType)
+ * @returns {Array} Array of vocabulary items
+ */
+export const getVocabularyByCategory = (category, tone = null) => {
+  const categoryData = VOCABULARY_DATABASE[category];
+  if (!categoryData) return [];
+
+  if (tone && categoryData[tone]) {
+    return categoryData[tone];
+  }
+
+  // Return all items from all sub-categories
+  return Object.values(categoryData).flat();
+};
+
+/**
+ * Search vocabulary across all categories
+ * @param {string} query - Search term
+ * @param {Object} [filters] - Optional filters { tone, intensity, tags }
+ * @returns {Array} Matching vocabulary items with category info
+ */
+export const searchVocabulary = (query, filters = {}) => {
+  const results = [];
+  const queryLower = query.toLowerCase();
+
+  for (const [category, subCategories] of Object.entries(VOCABULARY_DATABASE)) {
+    for (const [subType, items] of Object.entries(subCategories)) {
+      for (const item of items) {
+        // Check if word matches query
+        if (!item.word.toLowerCase().includes(queryLower)) continue;
+
+        // Apply filters
+        if (
+          filters.tone &&
+          item.tone !== filters.tone &&
+          subType !== filters.tone
+        )
+          continue;
+        if (filters.intensity && item.intensity > filters.intensity) continue;
+        if (
+          filters.tags?.length &&
+          !filters.tags.some((t) => item.tags?.includes(t))
+        )
+          continue;
+
+        results.push({
+          ...item,
+          category,
+          subType,
+          tone: item.tone || subType,
+        });
+      }
+    }
+  }
+
+  return results;
+};
+
+/**
+ * Get vocabulary filtered by intensity level
+ * @param {number} maxIntensity - Maximum intensity (1-5)
+ * @param {string} [category] - Optional category filter
+ * @returns {Array} Vocabulary items at or below the intensity level
+ */
+export const getByIntensity = (maxIntensity, category = null) => {
+  const results = [];
+  const categories = category
+    ? { [category]: VOCABULARY_DATABASE[category] }
+    : VOCABULARY_DATABASE;
+
+  for (const [cat, subCategories] of Object.entries(categories)) {
+    if (!subCategories) continue;
+    for (const [subType, items] of Object.entries(subCategories)) {
+      for (const item of items) {
+        if (item.intensity <= maxIntensity) {
+          results.push({ ...item, category: cat, subType });
+        }
+      }
+    }
+  }
+
+  return results;
+};
+
+/**
+ * Get suggested tags for a word based on its category
+ * @param {string} word - The vocabulary word
+ * @returns {Array} Suggested tags
+ */
+export const getAutoTags = (word) => {
+  for (const [category, subCategories] of Object.entries(VOCABULARY_DATABASE)) {
+    for (const [subType, items] of Object.entries(subCategories)) {
+      const found = items.find((item) => item.word === word);
+      if (found) {
+        return [
+          `#${CATEGORY_DEFINITIONS[category.toUpperCase()]?.label || category}`,
+          ...(found.tags || []).map((t) => `#${t}`),
+          found.intensity >= 4 ? "#Explicit" : "#SFW",
+        ];
+      }
+    }
+  }
+  return [];
+};
+
+/**
+ * Async loader for future expansion (lazy loading by category)
+ * @param {string} category - Category to load
+ * @returns {Promise<Object>} Category data
+ */
+export const loadCategoryAsync = async (category) => {
   return new Promise((resolve) => {
     setTimeout(() => {
-      resolve(getWordCategory(categoryType));
-    }, 0); // Immediate resolve, but async pattern ready
+      resolve(VOCABULARY_DATABASE[category] || null);
+    }, 0);
   });
 };
 
-// === DEFAULT EXPORTS ===
+// ═══════════════════════════════════════════════════════════════════════════
+// DEFAULT EXPORT
+// ═══════════════════════════════════════════════════════════════════════════
+
 export default {
+  TONE_TYPES,
+  INTENSITY_LEVELS,
+  CATEGORY_DEFINITIONS,
+  VOCABULARY_DATABASE,
   WORD_CATEGORIES,
   AFTERMATH_TAGS,
-  CATEGORY_TYPES,
   getAllWordCategories,
-  getWordCategory,
   getAftermathTags,
-  loadWordCategoryAsync,
+  getCategoryDefinition,
+  getVocabularyByCategory,
+  searchVocabulary,
+  getByIntensity,
+  getAutoTags,
+  loadCategoryAsync,
 };
