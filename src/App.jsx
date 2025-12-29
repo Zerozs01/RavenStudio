@@ -3,6 +3,8 @@ import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore } from './stores';
+// === VOCABULARY DATA (Separated for lazy loading) ===
+import { getAllWordCategories, getAftermathTags } from './data/vocabularyData';
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import { 
@@ -21,26 +23,9 @@ import {
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
 const { ipcRenderer } = window.require('electron');
 
-// --- DATA ARCHITECTURE (Global Mockup Data) ---
-const WORD_CATEGORIES = {
-  iron: {
-    Actions: ["ตอกอัด", "กระทุ้ง", "บดขยี้", "จิกเกร็ง", "รัดคอ", "กระแทกสวน", "ขยี้เม็ดเสียว", "กระชากผม", "ฝังเขี้ยว", "บี้ติ่งเสียว"],
-    Anatomy: ["รูร่าน", "หี", "ควย", "หัวเห็ด", "ร่องแฉะ", "ปากมดลูก", "กลีบเนื้อบวมเป่ง", "น้ำเงี่ยน", "หลืบเสียว", "ผนังมดลูก"],
-    Dialogue: ["อีร่าน", "อมซะ", "ชอบไหม", "แตกใส่หน้า", "เป็นหมาของกู", "เลียให้สะอาด", "อยากโดนอีกเหรอ", "ร้องออกมาดังๆ"]
-  },
-  gold: {
-    Actions: ["สอดใส่", "รุกราน", "โอบกอด", "จุมพิต", "คลอเคลีย", "แทรกซึม", "ร่ายมนตร์", "ประทับจูบ", "สัมผัสแผ่ว", "กระซิบแผ่ว"],
-    Anatomy: ["กลีบเนื้อ", "ลำรัก", "ช่องทางนุ่ม", "ยอดอก", "ความเป็นสาว", "ถ้ำลึกลับ", "น้ำหวาน", "เกสร", "กายสาว", "บัวงาม"],
-    Dialogue: ["รักคุณ", "เป็นของฉัน", "งดงาม", "ปรารถนา", "ยอดรัก", "ร่วมเป็นหนึ่งเดียว", "คนดีของผม", "ขอบคุณนะ"]
-  }
-};
-
-const AFTERMATH_TAGS = [
-  { label: "Sore", value: "ร่างกายระบมจากการถูกกระแทกซ้ำๆ" },
-  { label: "Marks", value: "รอยนิ้วมือสีแดงเข้มและรอยฟันยังคงประทับเด่นชัด" },
-  { label: "Messy", value: "คราบน้ำรักขาวขุ่นเปรอะเปื้อนตามหน้าขา" },
-  { label: "The Drop", value: "ภาวะความดิ่งลึกเข้าจู่โจมหลังพายุสงบ" }
-];
+// === VOCABULARY DATA (Loaded from separate module) ===
+const WORD_CATEGORIES = getAllWordCategories();
+const AFTERMATH_TAGS = getAftermathTags();
 
 const App = () => {
   const [content, setContent] = useState("");
