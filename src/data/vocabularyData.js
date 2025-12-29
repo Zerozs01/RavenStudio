@@ -127,6 +127,27 @@ export const CATEGORY_DEFINITIONS = {
       "setting_object",
     ],
   },
+  EXTREME_DEGRADATION: {
+    id: "extreme_degradation",
+    label: "การลดทอน",
+    icon: "⛓️",
+    description: "การลดทอนคุณค่าขั้นสูงสุด (The Breaking Point)",
+    subTypes: ["objectification", "animalization", "verbal_abuse"],
+  },
+  VISCERAL_CARNALITY: {
+    id: "visceral_carnality",
+    label: "ดิบเถื่อน",
+    icon: "🔥",
+    description: "ความดิบเถื่อนทางสรีระที่ทำลายความศักดิ์สิทธิ์",
+    subTypes: ["sound", "penetration", "aftermath", "aggression"],
+  },
+  MIND_BREAK: {
+    id: "mind_break",
+    label: "จุดแตกหัก",
+    icon: "🧠",
+    description: "จุดแตกหักทางจิตวิญญาณ",
+    subTypes: ["power_play", "body_betrayal", "corruption", "submission"],
+  },
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2688,6 +2709,232 @@ export const VOCABULARY_DATABASE = {
         word: "แส้หนังปลายมน",
         intensity: 4,
         tags: ["pain", "discipline", "bdsm"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // EXTREME DEGRADATION - การลดทอนคุณค่าขั้นสูงสุด (The Unfiltered Blood & Iron)
+  // Sub-Types: objectification, animalization, verbal_abuse
+  // WARNING: Extreme content for mature creative writing only
+  // ─────────────────────────────────────────────────────────────────────────
+  extreme_degradation: {
+    objectification: [
+      {
+        word: "มึงมันก็แค่โถส้วมรองรับน้ำเงี่ยนของกู... จำใส่หัวไว้",
+        tone: "iron",
+        intensity: 5,
+        tags: ["objectification", "explicit", "raw"],
+      },
+      {
+        word: "สภาพมึงตอนโดนควยกระแทกจนตาเหลือก... แม่งดูไร้ราคาชิบหาย",
+        tone: "iron",
+        intensity: 5,
+        tags: ["degradation", "explicit", "visceral"],
+      },
+    ],
+    animalization: [
+      {
+        word: "คุกเข่าลงแล้วคลานมาเลียรองเท้ากู... เหมือนหมาที่กำลังหิวโซ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["animalistic", "pet_play", "submission"],
+      },
+    ],
+    verbal_abuse: [
+      {
+        word: "ความร่านในตัวมึงมันปิดไม่มิดหรอก... แค่กูสะกิดนิดเดียว น้ำก็เยิ้มออกมาประจานตัวเองแล้ว",
+        tone: "iron",
+        intensity: 4,
+        tags: ["body_betrayal", "teasing", "explicit"],
+      },
+      {
+        word: "อย่ามาเรียกร้องความรัก... สิ่งที่มึงควรได้รับ มีแค่ความเจ็บปวดกับรอยคาวพวกนี้เท่านั้น",
+        tone: "gold",
+        intensity: 4,
+        tags: ["dark_romance", "pain", "emotional"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "อย่ามาเรียกร้องความรัก... สิ่งที่มึงควรได้รับ มีแค่ความเจ็บปวดกับรอยคาวพวกนี้เท่านั้น",
+        intensity: 4,
+        tags: ["dark_romance", "pain", "emotional"],
+      },
+    ],
+    iron: [
+      {
+        word: "มึงมันก็แค่โถส้วมรองรับน้ำเงี่ยนของกู... จำใส่หัวไว้",
+        intensity: 5,
+        tags: ["objectification", "explicit", "raw"],
+      },
+      {
+        word: "คุกเข่าลงแล้วคลานมาเลียรองเท้ากู... เหมือนหมาที่กำลังหิวโซ",
+        intensity: 5,
+        tags: ["animalistic", "pet_play", "submission"],
+      },
+      {
+        word: "สภาพมึงตอนโดนควยกระแทกจนตาเหลือก... แม่งดูไร้ราคาชิบหาย",
+        intensity: 5,
+        tags: ["degradation", "explicit", "visceral"],
+      },
+      {
+        word: "ความร่านในตัวมึงมันปิดไม่มิดหรอก... แค่กูสะกิดนิดเดียว น้ำก็เยิ้มออกมาประจานตัวเองแล้ว",
+        intensity: 4,
+        tags: ["body_betrayal", "teasing", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // VISCERAL CARNALITY - ความดิบเถื่อนทางสรีระ (The Unfiltered Blood & Iron)
+  // Sub-Types: sound, penetration, aftermath, aggression
+  // WARNING: Extreme content for mature creative writing only
+  // ─────────────────────────────────────────────────────────────────────────
+  visceral_carnality: {
+    sound: [
+      {
+        word: "เสียงแจ๊ะของน้ำรักที่มันกระฉอกออกมาตามลำควย... แม่งคือดนตรีที่กูชอบที่สุด",
+        tone: "iron",
+        intensity: 5,
+        tags: ["wet_sound", "explicit", "sensory"],
+      },
+    ],
+    penetration: [
+      {
+        word: "กูจะตอกอัดมึงให้ปากมดลูกเปิด... ให้มึงจดจำความแน่นจุกนี้ไปจนวันตาย",
+        tone: "iron",
+        intensity: 5,
+        tags: ["deep_penetration", "extreme", "explicit"],
+      },
+    ],
+    aftermath: [
+      {
+        word: "กลิ่นคาวเหงื่อกับน้ำกามที่คลุ้งไปทั้งห้อง... มันคือกลิ่นของความพ่ายแพ้ของมึง",
+        tone: "iron",
+        intensity: 4,
+        tags: ["scent", "aftermath", "raw"],
+      },
+      {
+        word: "ดูคราบขาวที่เลอะหน้าท้องมึงสิ... มันดูสกปรกและงดงามในเวลาเดียวกัน",
+        tone: "gold",
+        intensity: 4,
+        tags: ["aftermath", "fluid", "explicit"],
+      },
+    ],
+    aggression: [
+      {
+        word: "กูจะกระแทกให้หีมึงบวมแดง... ให้มึงเดินไปไหนไม่ได้นอกจากหมอบอยู่ใต้เท้ากู",
+        tone: "iron",
+        intensity: 5,
+        tags: ["aggressive", "pain", "explicit"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "ดูคราบขาวที่เลอะหน้าท้องมึงสิ... มันดูสกปรกและงดงามในเวลาเดียวกัน",
+        intensity: 4,
+        tags: ["aftermath", "fluid", "explicit"],
+      },
+    ],
+    iron: [
+      {
+        word: "เสียงแจ๊ะของน้ำรักที่มันกระฉอกออกมาตามลำควย... แม่งคือดนตรีที่กูชอบที่สุด",
+        intensity: 5,
+        tags: ["wet_sound", "explicit", "sensory"],
+      },
+      {
+        word: "กูจะตอกอัดมึงให้ปากมดลูกเปิด... ให้มึงจดจำความแน่นจุกนี้ไปจนวันตาย",
+        intensity: 5,
+        tags: ["deep_penetration", "extreme", "explicit"],
+      },
+      {
+        word: "กลิ่นคาวเหงื่อกับน้ำกามที่คลุ้งไปทั้งห้อง... มันคือกลิ่นของความพ่ายแพ้ของมึง",
+        intensity: 4,
+        tags: ["scent", "aftermath", "raw"],
+      },
+      {
+        word: "กูจะกระแทกให้หีมึงบวมแดง... ให้มึงเดินไปไหนไม่ได้นอกจากหมอบอยู่ใต้เท้ากู",
+        intensity: 5,
+        tags: ["aggressive", "pain", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // THE MIND BREAK - จุดแตกหักทางจิตวิญญาณ (The Unfiltered Blood & Iron)
+  // Sub-Types: power_play, body_betrayal, corruption, submission
+  // WARNING: Extreme content for mature creative writing only
+  // ─────────────────────────────────────────────────────────────────────────
+  mind_break: {
+    power_play: [
+      {
+        word: "ร้องขอชีวิตด้วยปากที่อมควยกูอยู่นี่แหละ... ทำได้ไหมล่ะ?",
+        tone: "iron",
+        intensity: 5,
+        tags: ["power_play", "oral", "explicit"],
+      },
+    ],
+    body_betrayal: [
+      {
+        word: "ยิ่งมึงร้องไห้ รูมึงยิ่งตอดกูแน่น... ร่างกายมึงมันซื่อสัตย์กว่าปากมึงเยอะ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["body_betrayal", "reflex", "explicit"],
+      },
+      {
+        word: "ยอมรับมาซะว่ามึงชอบความเจ็บปวดที่กูมอบให้... อย่าดัดจริตเป็นคนดีอีกเลย",
+        tone: "gold",
+        intensity: 4,
+        tags: ["psychological", "teasing", "masochism"],
+      },
+    ],
+    corruption: [
+      {
+        word: "กูจะแปดเปื้อนวิหารที่มึงภูมิใจ... จนไม่มีใครจำความบริสุทธิ์ของมึงได้อีก",
+        tone: "gold",
+        intensity: 5,
+        tags: ["corruption", "dark_metaphor", "dark_romance"],
+      },
+    ],
+    submission: [
+      {
+        word: "สติมึงดับวูบไปพร้อมกับแรงกระแทกสุดท้าย... นั่นแหละคือสวรรค์ที่กูจัดเตรียมไว้ให้ทาสอย่างมึง",
+        tone: "gold",
+        intensity: 4,
+        tags: ["climax", "mind_break", "submission"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "ยอมรับมาซะว่ามึงชอบความเจ็บปวดที่กูมอบให้... อย่าดัดจริตเป็นคนดีอีกเลย",
+        intensity: 4,
+        tags: ["psychological", "teasing", "masochism"],
+      },
+      {
+        word: "กูจะแปดเปื้อนวิหารที่มึงภูมิใจ... จนไม่มีใครจำความบริสุทธิ์ของมึงได้อีก",
+        intensity: 5,
+        tags: ["corruption", "dark_metaphor", "dark_romance"],
+      },
+      {
+        word: "สติมึงดับวูบไปพร้อมกับแรงกระแทกสุดท้าย... นั่นแหละคือสวรรค์ที่กูจัดเตรียมไว้ให้ทาสอย่างมึง",
+        intensity: 4,
+        tags: ["climax", "mind_break", "submission"],
+      },
+    ],
+    iron: [
+      {
+        word: "ร้องขอชีวิตด้วยปากที่อมควยกูอยู่นี่แหละ... ทำได้ไหมล่ะ?",
+        intensity: 5,
+        tags: ["power_play", "oral", "explicit"],
+      },
+      {
+        word: "ยิ่งมึงร้องไห้ รูมึงยิ่งตอดกูแน่น... ร่างกายมึงมันซื่อสัตย์กว่าปากมึงเยอะ",
+        intensity: 4,
+        tags: ["body_betrayal", "reflex", "explicit"],
       },
     ],
   },
