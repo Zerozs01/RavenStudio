@@ -120,6 +120,21 @@ const App = () => {
   const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
   const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
 
+  // === RESIZABLE RIGHT SIDEBAR (Toolkit) ===
+  const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
+     try {
+       const saved = localStorage.getItem('raven-right-sidebar-width');
+       return saved ? parseInt(saved, 10) : 450;
+     } catch { return 450; }
+  });
+  const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
+  const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
+
+  // Save right sidebar width
+  useEffect(() => {
+    localStorage.setItem('raven-right-sidebar-width', String(rightSidebarWidth));
+  }, [rightSidebarWidth]);
+
   // Save notes panel height to localStorage
   useEffect(() => {
     localStorage.setItem('raven-notes-panel-height', String(notesPanelHeight));
@@ -149,6 +164,32 @@ const App = () => {
       document.removeEventListener('mouseup', handleMouseUp);
     };
   }, [isResizingNotes]);
+
+  // Mouse move/up handlers for Right Sidebar resize
+  useEffect(() => {
+    if (!isResizingRightSidebar) return;
+
+    const handleMouseMove = (e) => {
+      // Sidebar is on the right, so dragging left (decreasing X) increases width
+      const delta = rightSidebarResizeRef.current.startX - e.clientX; 
+      const newWidth = Math.max(240, Math.min(800, rightSidebarResizeRef.current.startWidth + delta));
+      setRightSidebarWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingRightSidebar(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizingRightSidebar]);
 
   // Reset icon submenu when context menu closes
   useEffect(() => {
@@ -1374,7 +1415,7 @@ const App = () => {
 
           {/* Right: Actions */}
           <div className="flex items-center gap-2">
-             <button onClick={() => setIsIncognito(!isIncognito)} className={`p-1.5 rounded transition-all ${isIncognito ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-white'}`} title="Incognito Mode"><EyeOff size={14}/></button>
+             <button onClick={() => toggleIncognito()} className={`p-1.5 rounded transition-all ${isIncognito ? 'bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]' : 'text-gray-600 hover:text-white'}`} title="Incognito Mode"><EyeOff size={14}/></button>
              <button onClick={() => setModals({active: 'export', data: null})} className="p-1.5 text-gray-600 hover:text-white transition-all" title="Export"><Download size={14}/></button>
              <button 
                onClick={saveCurrentDoc} 
@@ -3039,7 +3080,21 @@ const App = () => {
                    
                    {/* Right: Inspector Sidebar (Scrivener-style) */}
                    {isRightSidebarOpen && (
-                      <div className="w-72 bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300">
+                      <div 
+                        className="bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300 relative"
+                        style={{ width: rightSidebarWidth }}
+                      >
+                         {/* Resize Handle (Left Edge) */}
+                         <div 
+                           className={`absolute left-0 top-0 bottom-0 w-1 cursor-col-resize z-50 transition-colors ${isResizingRightSidebar ? 'bg-indigo-500' : 'hover:bg-indigo-500/50'}`}
+                           onMouseDown={(e) => {
+                             e.preventDefault();
+                             rightSidebarResizeRef.current = { startX: e.clientX, startWidth: rightSidebarWidth };
+                             setIsResizingRightSidebar(true);
+                             document.body.style.cursor = 'col-resize';
+                             document.body.style.userSelect = 'none';
+                           }}
+                         ></div>
                          {/* Tab Icons Row */}
                          <div className="h-9 flex items-center justify-center gap-1 px-2 border-b border-[#1a1a1a] bg-[#080808]">
                             <button 
@@ -3199,7 +3254,7 @@ const App = () => {
                                     <select 
                                        value={wordCat} 
                                        onChange={(e) => setWordCat(e.target.value)}
-                                       className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
+                                       className="bg-[#111] text-xs font-bold text-gray-400 border border-white/10 rounded-md px-2 py-1 outline-none hover:border-indigo-500/50 transition-colors cursor-pointer"
                                     >
                                        {Object.entries(CATEGORY_DEFINITIONS).map(([key, cat]) => (
                                          <option key={cat.id} value={cat.id}>{cat.icon} {cat.label.toUpperCase()}</option>
@@ -3254,7 +3309,7 @@ const App = () => {
                                         <button 
                                           key={word + idx}
                                           onClick={() => insertText(word)}
-                                          className={`px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 rounded text-[9px] border transition-all ${
+                                          className={`px-3 py-1.5 bg-[#151515] hover:bg-indigo-900/20 rounded-md text-xs border transition-all font-medium ${
                                             intensity >= 4 
                                               ? 'text-red-400 border-red-900/30 hover:border-red-500/50' 
                                               : itemTone === 'iron' 
