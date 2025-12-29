@@ -148,6 +148,27 @@ export const CATEGORY_DEFINITIONS = {
     description: "จุดแตกหักทางจิตวิญญาณ",
     subTypes: ["power_play", "body_betrayal", "corruption", "submission"],
   },
+  BODY_TREASON: {
+    id: "body_treason",
+    label: "กายทรยศ",
+    icon: "💔",
+    description: "ความขัดแย้งระหว่างสำนึกและสัญชาตญาณ",
+    subTypes: ["conflict", "betrayal", "paradox"],
+  },
+  SENSORY_OVERLOAD: {
+    id: "sensory_overload",
+    label: "ผัสสะล้น",
+    icon: "🌊",
+    description: "ประสาทสัมผัสถูกกระตุ้นจนรับไม่ไหว",
+    subTypes: ["sound", "imagery", "texture", "taste"],
+  },
+  SACRED_PROFANITY: {
+    id: "sacred_profanity",
+    label: "แปดเปื้อน",
+    icon: "🌑",
+    description: "ความแปดเปื้อนที่ศักดิ์สิทธิ์ (Paradox)",
+    subTypes: ["corruption", "imagery", "symbolic", "metaphor"],
+  },
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2935,6 +2956,232 @@ export const VOCABULARY_DATABASE = {
         word: "ยิ่งมึงร้องไห้ รูมึงยิ่งตอดกูแน่น... ร่างกายมึงมันซื่อสัตย์กว่าปากมึงเยอะ",
         intensity: 4,
         tags: ["body_betrayal", "reflex", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // THE BODY'S TREASON - การทรยศของร่างกาย (The Forbidden Resonance)
+  // Sub-Types: conflict, betrayal, paradox
+  // เน้นความขัดแย้งระหว่าง 'สำนึก' และ 'สัญชาตญาณ'
+  // ─────────────────────────────────────────────────────────────────────────
+  body_treason: {
+    conflict: [
+      {
+        word: "ปากบอกว่าเกลียด... แต่รูของมึงกลับตอดรัดกูไม่ยอมปล่อย",
+        tone: "iron",
+        intensity: 5,
+        tags: ["body_betrayal", "conflict", "explicit"],
+      },
+      {
+        word: "สมองสั่งให้หนี... แต่สะโพกกลับบดเบียดเข้าหาความเจ็บปวด",
+        tone: "gold",
+        intensity: 4,
+        tags: ["paradox", "instinct", "psychological"],
+      },
+    ],
+    betrayal: [
+      {
+        word: "น้ำหล่อลื่นที่ไหลประจานความต้องการ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["fluid", "betrayal", "explicit"],
+      },
+      {
+        word: "มึงขยะแขยงกู... หรือขยะแขยงตัวเองที่ 'เงี่ยน' เพราะคนอย่างกู กันแน่?",
+        tone: "iron",
+        intensity: 4,
+        tags: ["teasing", "psychological", "explicit"],
+      },
+    ],
+    paradox: [
+      {
+        word: "ความเสียวซ่านที่แทรกซึมผ่านความขยะแขยง",
+        tone: "gold",
+        intensity: 4,
+        tags: ["paradox", "sensation", "psychological"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "สมองสั่งให้หนี... แต่สะโพกกลับบดเบียดเข้าหาความเจ็บปวด",
+        intensity: 4,
+        tags: ["paradox", "instinct", "psychological"],
+      },
+      {
+        word: "ความเสียวซ่านที่แทรกซึมผ่านความขยะแขยง",
+        intensity: 4,
+        tags: ["paradox", "sensation", "psychological"],
+      },
+    ],
+    iron: [
+      {
+        word: "ปากบอกว่าเกลียด... แต่รูของมึงกลับตอดรัดกูไม่ยอมปล่อย",
+        intensity: 5,
+        tags: ["body_betrayal", "conflict", "explicit"],
+      },
+      {
+        word: "น้ำหล่อลื่นที่ไหลประจานความต้องการ",
+        intensity: 4,
+        tags: ["fluid", "betrayal", "explicit"],
+      },
+      {
+        word: "มึงขยะแขยงกู... หรือขยะแขยงตัวเองที่ 'เงี่ยน' เพราะคนอย่างกู กันแน่?",
+        intensity: 4,
+        tags: ["teasing", "psychological", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // SENSORY OVERLOAD - ผัสสะที่ล้นทะลัก (The Forbidden Resonance)
+  // Sub-Types: sound, imagery, texture, taste
+  // เน้นจังหวะที่ประสาทสัมผัสถูกกระตุ้นจนรับไม่ไหว
+  // ─────────────────────────────────────────────────────────────────────────
+  sensory_overload: {
+    sound: [
+      {
+        word: "เสียงเนื้อกระทบกันจนหูอื้ออึง",
+        tone: "iron",
+        intensity: 4,
+        tags: ["sound", "explicit", "visceral"],
+      },
+      {
+        word: "กูจะกระแทกให้มึงลืมแม้กระทั่งชื่อตัวเอง",
+        tone: "iron",
+        intensity: 5,
+        tags: ["mind_break", "aggressive", "explicit"],
+      },
+    ],
+    imagery: [
+      {
+        word: "ภาพที่พร่าเบลอเพราะหยาดน้ำตาและความสุขสม",
+        tone: "gold",
+        intensity: 3,
+        tags: ["imagery", "emotional", "climax"],
+      },
+    ],
+    texture: [
+      {
+        word: "สัมผัสที่ร้อนระอุจนแยกไม่ออกระหว่าง 'เจ็บ' หรือ 'เสียว'",
+        tone: "gold",
+        intensity: 4,
+        tags: ["texture", "paradox", "sensation"],
+      },
+    ],
+    taste: [
+      {
+        word: "กลิ่นคาวและรสชาติของตัณหาที่อัดแน่นอยู่ในลำคอ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["taste", "explicit", "visceral"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "ภาพที่พร่าเบลอเพราะหยาดน้ำตาและความสุขสม",
+        intensity: 3,
+        tags: ["imagery", "emotional", "climax"],
+      },
+      {
+        word: "สัมผัสที่ร้อนระอุจนแยกไม่ออกระหว่าง 'เจ็บ' หรือ 'เสียว'",
+        intensity: 4,
+        tags: ["texture", "paradox", "sensation"],
+      },
+    ],
+    iron: [
+      {
+        word: "เสียงเนื้อกระทบกันจนหูอื้ออึง",
+        intensity: 4,
+        tags: ["sound", "explicit", "visceral"],
+      },
+      {
+        word: "กูจะกระแทกให้มึงลืมแม้กระทั่งชื่อตัวเอง",
+        intensity: 5,
+        tags: ["mind_break", "aggressive", "explicit"],
+      },
+      {
+        word: "กลิ่นคาวและรสชาติของตัณหาที่อัดแน่นอยู่ในลำคอ",
+        intensity: 5,
+        tags: ["taste", "explicit", "visceral"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // SACRED PROFANITY - ความแปดเปื้อนที่ศักดิ์สิทธิ์ (The Forbidden Resonance)
+  // Sub-Types: corruption, imagery, symbolic, metaphor
+  // การใช้ Paradox: สิ่งสูงส่ง + ความดิบเถื่อน = Sinful Pleasure
+  // ─────────────────────────────────────────────────────────────────────────
+  sacred_profanity: {
+    corruption: [
+      {
+        word: "กูจะเปลี่ยนความบริสุทธิ์ของมึง... ให้กลายเป็นเครื่องเซ่นสังเวยคราบน้ำเงี่ยนของกู",
+        tone: "gold",
+        intensity: 5,
+        tags: ["corruption", "dark_metaphor", "explicit"],
+      },
+      {
+        word: "สวดอ้อนวอนสิ... แต่ไม่ใช่ต่อพระเจ้า... แต่เป็นต่อ 'ควย' ของกู",
+        tone: "iron",
+        intensity: 5,
+        tags: ["dominance", "degradation", "explicit"],
+      },
+    ],
+    imagery: [
+      {
+        word: "วิหารที่พังทลายลงภายใต้แรงตอกอัด",
+        tone: "gold",
+        intensity: 4,
+        tags: ["paradox", "imagery", "destruction"],
+      },
+    ],
+    symbolic: [
+      {
+        word: "รอยมลทินที่งดงามราวกับอัญมณีบนผิวกาย",
+        tone: "gold",
+        intensity: 2,
+        tags: ["symbolic", "paradox", "sensual"],
+      },
+    ],
+    metaphor: [
+      {
+        word: "การตกนรกที่แสนหวานที่สุด",
+        tone: "gold",
+        intensity: 3,
+        tags: ["metaphor", "paradox", "pleasure"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "กูจะเปลี่ยนความบริสุทธิ์ของมึง... ให้กลายเป็นเครื่องเซ่นสังเวยคราบน้ำเงี่ยนของกู",
+        intensity: 5,
+        tags: ["corruption", "dark_metaphor", "explicit"],
+      },
+      {
+        word: "วิหารที่พังทลายลงภายใต้แรงตอกอัด",
+        intensity: 4,
+        tags: ["paradox", "imagery", "destruction"],
+      },
+      {
+        word: "รอยมลทินที่งดงามราวกับอัญมณีบนผิวกาย",
+        intensity: 2,
+        tags: ["symbolic", "paradox", "sensual"],
+      },
+      {
+        word: "การตกนรกที่แสนหวานที่สุด",
+        intensity: 3,
+        tags: ["metaphor", "paradox", "pleasure"],
+      },
+    ],
+    iron: [
+      {
+        word: "สวดอ้อนวอนสิ... แต่ไม่ใช่ต่อพระเจ้า... แต่เป็นต่อ 'ควย' ของกู",
+        intensity: 5,
+        tags: ["dominance", "degradation", "explicit"],
       },
     ],
   },
