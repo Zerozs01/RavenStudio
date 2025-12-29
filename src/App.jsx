@@ -4,7 +4,7 @@ import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './compo
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore } from './stores';
 // === VOCABULARY DATA (Separated for lazy loading) ===
-import { getAllWordCategories, getAftermathTags } from './data/vocabularyData';
+import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
 import VocabularyManager from './components/VocabularyManager';
 // === PAGE COMPONENTS (Phase 4) ===
@@ -3201,22 +3201,52 @@ const App = () => {
                                        onChange={(e) => setWordCat(e.target.value)}
                                        className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
                                     >
-                                       <option value="Actions">ACTIONS</option>
-                                       <option value="Anatomy">ANATOMY</option>
-                                       <option value="Dialogue">DIALOGUE</option>
+                                       {Object.entries(CATEGORY_DEFINITIONS).map(([key, cat]) => (
+                                         <option key={cat.id} value={cat.id}>{cat.icon} {cat.label.toUpperCase()}</option>
+                                       ))}
                                     </select>
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap gap-1.5">
-                                  {(WORD_CATEGORIES[isRawMode ? 'iron' : 'gold'][wordCat] || []).map(word => (
-                                     <button 
-                                        key={word}
-                                        onClick={() => insertText(word)}
-                                        className="px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 text-gray-400 hover:text-white rounded text-[9px] border border-white/5 hover:border-indigo-500/50 transition-all"
-                                     >
-                                        {word}
-                                     </button>
-                                  ))}
+                                  {(() => {
+                                    // Get words from VOCABULARY_DATABASE based on category and tone
+                                    const catData = VOCABULARY_DATABASE[wordCat];
+                                    if (!catData) return <span className="text-[8px] text-gray-600">No data for this category</span>;
+                                    
+                                    // Determine which sub-category to use based on tone mode
+                                    const toneKey = isRawMode ? 'iron' : 'gold';
+                                    let words = [];
+                                    
+                                    // Try to get words from tone-specific sub-category first
+                                    if (catData[toneKey]) {
+                                      words = catData[toneKey];
+                                    } else {
+                                      // Otherwise, get from first available sub-category
+                                      const firstKey = Object.keys(catData)[0];
+                                      if (firstKey) {
+                                        words = catData[firstKey].filter(w => 
+                                          !w.tone || w.tone === toneKey || w.tone === 'neutral'
+                                        );
+                                      }
+                                    }
+                                    
+                                    return words.slice(0, 20).map((item, idx) => {
+                                      const word = typeof item === 'string' ? item : item.word;
+                                      const intensity = typeof item === 'object' ? item.intensity : 1;
+                                      return (
+                                        <button 
+                                          key={word + idx}
+                                          onClick={() => insertText(word)}
+                                          className={`px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 rounded text-[9px] border border-white/5 hover:border-indigo-500/50 transition-all ${
+                                            intensity >= 4 ? 'text-red-400' : 'text-gray-400 hover:text-white'
+                                          }`}
+                                          title={`Intensity: ${intensity}`}
+                                        >
+                                          {word}
+                                        </button>
+                                      );
+                                    });
+                                  })()}
                                 </div>
                               </div>
                             )}
