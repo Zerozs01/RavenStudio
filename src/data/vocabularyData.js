@@ -88,6 +88,45 @@ export const CATEGORY_DEFINITIONS = {
     description: "ความสัมพันธ์เชิงอำนาจระหว่างตัวละคร",
     subTypes: ["dominant", "submissive", "switch", "negotiation"],
   },
+  KINKS: {
+    id: "kinks",
+    label: "รสนิยม",
+    icon: "🔞",
+    description: "ธีมเฉพาะทางและความปรารถนา",
+    subTypes: [
+      "bondage",
+      "voyeurism",
+      "cnc",
+      "breeding",
+      "exhibitionism",
+      "masochism",
+      "degradation",
+      "corruption",
+    ],
+  },
+  METAPHORS: {
+    id: "metaphors",
+    label: "อุปมา",
+    icon: "🖋️",
+    description: "การเปรียบเทียบที่ยกระดับอารมณ์",
+    subTypes: ["metaphor", "imagery"],
+  },
+  TOOLS: {
+    id: "tools",
+    label: "เครื่องมือ",
+    icon: "🛠️",
+    description: "อุปกรณ์และวัตถุแห่งปรารถนา",
+    subTypes: [
+      "soft_bondage",
+      "hard_bondage",
+      "aid",
+      "toy",
+      "impact",
+      "sensory_deprivation",
+      "ownership",
+      "setting_object",
+    ],
+  },
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2351,6 +2390,305 @@ export const VOCABULARY_DATABASE = {
         tags: ["raw", "uncontrolled"],
       },
       { word: "ไม่ยอมให้หายใจ", intensity: 5, tags: ["breathplay", "extreme"] },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // KINKS & THEMES - รสนิยมและธีมเฉพาะทาง (Crow Gem's Forbidden Chapter)
+  // Sub-Types: bondage, voyeurism, cnc, breeding, exhibitionism, masochism, degradation, corruption
+  // ─────────────────────────────────────────────────────────────────────────
+  kinks: {
+    bondage: [
+      {
+        word: "การพันธนาการ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["restraint", "rope", "tension"],
+      },
+    ],
+    voyeurism: [
+      {
+        word: "การถูกจ้องมอง",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["audience", "shame", "arousal"],
+      },
+    ],
+    cnc: [
+      {
+        word: "การสมยอมที่ถูกบังคับ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["non_con_play", "dark", "extreme"],
+      },
+    ],
+    breeding: [
+      {
+        word: "การเติมเต็มคราบคาว",
+        tone: "iron",
+        intensity: 5,
+        tags: ["internal", "fluid", "instinct"],
+      },
+    ],
+    exhibitionism: [
+      {
+        word: "การโชว์สรีระ",
+        tone: "gold",
+        intensity: 3,
+        tags: ["public", "shame", "allure"],
+      },
+    ],
+    masochism: [
+      {
+        word: "การสยบต่อความเจ็บปวด",
+        tone: "gold",
+        intensity: 4,
+        tags: ["pain", "pleasure", "psychological"],
+      },
+    ],
+    degradation: [
+      {
+        word: "การทำลายเกียรติ",
+        tone: "iron",
+        intensity: 5,
+        tags: ["insult", "power", "explicit"],
+      },
+    ],
+    corruption: [
+      {
+        word: "ความใคร่ในรอยมลทิน",
+        tone: "gold",
+        intensity: 4,
+        tags: ["innocence_lost", "dark_romance"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "การพันธนาการ",
+        intensity: 2,
+        tags: ["restraint", "rope", "tension"],
+      },
+      {
+        word: "การโชว์สรีระ",
+        intensity: 3,
+        tags: ["public", "shame", "allure"],
+      },
+      {
+        word: "การสยบต่อความเจ็บปวด",
+        intensity: 4,
+        tags: ["pain", "pleasure", "psychological"],
+      },
+      {
+        word: "ความใคร่ในรอยมลทิน",
+        intensity: 4,
+        tags: ["innocence_lost", "dark_romance"],
+      },
+    ],
+    iron: [
+      {
+        word: "การสมยอมที่ถูกบังคับ",
+        intensity: 5,
+        tags: ["non_con_play", "dark", "extreme"],
+      },
+      {
+        word: "การเติมเต็มคราบคาว",
+        intensity: 5,
+        tags: ["internal", "fluid", "instinct"],
+      },
+      {
+        word: "การทำลายเกียรติ",
+        intensity: 5,
+        tags: ["insult", "power", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // DARK METAPHORS - อุปมาอุปไมยและความเปรียบ (The Alchemist's Poetry)
+  // Sub-Types: metaphor, imagery
+  // ─────────────────────────────────────────────────────────────────────────
+  metaphors: {
+    metaphor: [
+      {
+        word: "เบ้าหลอมแห่งราคะ",
+        tone: "gold",
+        intensity: 2,
+        tags: ["alchemist", "creation"],
+      },
+      {
+        word: "การบูชายัญบนเตียง",
+        tone: "gold",
+        intensity: 3,
+        tags: ["ritual", "devotion"],
+      },
+      {
+        word: "น้ำทิพย์แห่งปีศาจ",
+        tone: "iron",
+        intensity: 4,
+        tags: ["fluid", "sin", "explicit"],
+      },
+      {
+        word: "โซ่ตรวนที่ไร้รูปร่าง",
+        tone: "gold",
+        intensity: 3,
+        tags: ["addiction", "psychological"],
+      },
+    ],
+    imagery: [
+      {
+        word: "คลื่นที่ซัดสาดจนล่มสลาย",
+        tone: "gold",
+        intensity: 3,
+        tags: ["overwhelming", "climax"],
+      },
+      {
+        word: "กุหลาบที่ถูกขยี้จนช้ำ",
+        tone: "gold",
+        intensity: 4,
+        tags: ["innocence", "damage"],
+      },
+      {
+        word: "พายุที่พัดพาสติให้กระเจิง",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["uncontrolled", "intensity"],
+      },
+      {
+        word: "วิหารที่ถูกแปดเปื้อน",
+        tone: "gold",
+        intensity: 5,
+        tags: ["body", "desecration", "explicit"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      {
+        word: "เบ้าหลอมแห่งราคะ",
+        intensity: 2,
+        tags: ["alchemist", "creation"],
+      },
+      { word: "การบูชายัญบนเตียง", intensity: 3, tags: ["ritual", "devotion"] },
+      {
+        word: "คลื่นที่ซัดสาดจนล่มสลาย",
+        intensity: 3,
+        tags: ["overwhelming", "climax"],
+      },
+      {
+        word: "กุหลาบที่ถูกขยี้จนช้ำ",
+        intensity: 4,
+        tags: ["innocence", "damage"],
+      },
+      {
+        word: "โซ่ตรวนที่ไร้รูปร่าง",
+        intensity: 3,
+        tags: ["addiction", "psychological"],
+      },
+      {
+        word: "วิหารที่ถูกแปดเปื้อน",
+        intensity: 5,
+        tags: ["body", "desecration", "explicit"],
+      },
+    ],
+    iron: [
+      {
+        word: "น้ำทิพย์แห่งปีศาจ",
+        intensity: 4,
+        tags: ["fluid", "sin", "explicit"],
+      },
+    ],
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // TOOLS & OBJECTS - เครื่องมือและวัตถุแห่งปรารถนา (Ritual Implements)
+  // Sub-Types: soft_bondage, hard_bondage, aid, toy, impact, sensory_deprivation, ownership, setting_object
+  // ─────────────────────────────────────────────────────────────────────────
+  tools: {
+    soft_bondage: [
+      {
+        word: "ริบบิ้นผ้าไหม",
+        tone: "gold",
+        intensity: 1,
+        tags: ["restraint", "sensual"],
+      },
+    ],
+    hard_bondage: [
+      {
+        word: "กุญแจมือเย็นเฉียบ",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["metal", "restraint"],
+      },
+    ],
+    aid: [
+      {
+        word: "เจลหล่อลื่นฉ่ำเยิ้ม",
+        tone: "iron",
+        intensity: 4,
+        tags: ["fluid", "wet", "explicit"],
+      },
+    ],
+    toy: [
+      {
+        word: "ไข่สั่น",
+        tone: "neutral",
+        intensity: 3,
+        tags: ["vibration", "teasing"],
+      },
+    ],
+    impact: [
+      {
+        word: "แส้หนังปลายมน",
+        tone: "iron",
+        intensity: 4,
+        tags: ["pain", "discipline", "bdsm"],
+      },
+    ],
+    sensory_deprivation: [
+      {
+        word: "ผ้าปิดตา",
+        tone: "gold",
+        intensity: 2,
+        tags: ["darkness", "surprise"],
+      },
+    ],
+    ownership: [
+      {
+        word: "ปลอกคอประทับตรา",
+        tone: "gold",
+        intensity: 4,
+        tags: ["pet_play", "ownership"],
+      },
+    ],
+    setting_object: [
+      {
+        word: "โต๊ะทำงานที่เย็นชืด",
+        tone: "neutral",
+        intensity: 2,
+        tags: ["contrast", "spontaneous"],
+      },
+    ],
+    // === LEGACY ===
+    gold: [
+      { word: "ริบบิ้นผ้าไหม", intensity: 1, tags: ["restraint", "sensual"] },
+      { word: "ผ้าปิดตา", intensity: 2, tags: ["darkness", "surprise"] },
+      {
+        word: "ปลอกคอประทับตรา",
+        intensity: 4,
+        tags: ["pet_play", "ownership"],
+      },
+    ],
+    iron: [
+      {
+        word: "เจลหล่อลื่นฉ่ำเยิ้ม",
+        intensity: 4,
+        tags: ["fluid", "wet", "explicit"],
+      },
+      {
+        word: "แส้หนังปลายมน",
+        intensity: 4,
+        tags: ["pain", "discipline", "bdsm"],
+      },
     ],
   },
 };
