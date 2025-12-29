@@ -3,6 +3,10 @@ import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore } from './stores';
+// === VOCABULARY DATA (Separated for lazy loading) ===
+import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
+// === VOCABULARY MANAGER COMPONENT ===
+import VocabularyManager from './components/VocabularyManager';
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import { 
@@ -21,26 +25,9 @@ import {
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
 const { ipcRenderer } = window.require('electron');
 
-// --- DATA ARCHITECTURE (Global Mockup Data) ---
-const WORD_CATEGORIES = {
-  iron: {
-    Actions: ["ตอกอัด", "กระทุ้ง", "บดขยี้", "จิกเกร็ง", "รัดคอ", "กระแทกสวน", "ขยี้เม็ดเสียว", "กระชากผม", "ฝังเขี้ยว", "บี้ติ่งเสียว"],
-    Anatomy: ["รูร่าน", "หี", "ควย", "หัวเห็ด", "ร่องแฉะ", "ปากมดลูก", "กลีบเนื้อบวมเป่ง", "น้ำเงี่ยน", "หลืบเสียว", "ผนังมดลูก"],
-    Dialogue: ["อีร่าน", "อมซะ", "ชอบไหม", "แตกใส่หน้า", "เป็นหมาของกู", "เลียให้สะอาด", "อยากโดนอีกเหรอ", "ร้องออกมาดังๆ"]
-  },
-  gold: {
-    Actions: ["สอดใส่", "รุกราน", "โอบกอด", "จุมพิต", "คลอเคลีย", "แทรกซึม", "ร่ายมนตร์", "ประทับจูบ", "สัมผัสแผ่ว", "กระซิบแผ่ว"],
-    Anatomy: ["กลีบเนื้อ", "ลำรัก", "ช่องทางนุ่ม", "ยอดอก", "ความเป็นสาว", "ถ้ำลึกลับ", "น้ำหวาน", "เกสร", "กายสาว", "บัวงาม"],
-    Dialogue: ["รักคุณ", "เป็นของฉัน", "งดงาม", "ปรารถนา", "ยอดรัก", "ร่วมเป็นหนึ่งเดียว", "คนดีของผม", "ขอบคุณนะ"]
-  }
-};
-
-const AFTERMATH_TAGS = [
-  { label: "Sore", value: "ร่างกายระบมจากการถูกกระแทกซ้ำๆ" },
-  { label: "Marks", value: "รอยนิ้วมือสีแดงเข้มและรอยฟันยังคงประทับเด่นชัด" },
-  { label: "Messy", value: "คราบน้ำรักขาวขุ่นเปรอะเปื้อนตามหน้าขา" },
-  { label: "The Drop", value: "ภาวะความดิ่งลึกเข้าจู่โจมหลังพายุสงบ" }
-];
+// === VOCABULARY DATA (Loaded from separate module) ===
+const WORD_CATEGORIES = getAllWordCategories();
+const AFTERMATH_TAGS = getAftermathTags();
 
 const App = () => {
   const [content, setContent] = useState("");
@@ -109,7 +96,8 @@ const App = () => {
   // NOTE: binderContextMenu is now managed by useUIStore
   const [isRenamingBinder, setIsRenamingBinder] = useState(null); // { type: 'chapter'|'scene', chapterIdx, sceneIdx }
   const [renameValue, setRenameValue] = useState('');
-  const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean }
+  const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean } - for Binder
+  const [viewExpandedChapters, setViewExpandedChapters] = useState({}); // { [chapterIdx]: boolean } - for Corkboard/Outliner (default: expanded)
   const isDeletingRef = useRef(false);
   const autoSaveTimerRef = useRef(null); // For debounced auto-save
   const lastSavedContentRef = useRef(""); // Track last saved content to avoid duplicate saves
@@ -117,6 +105,57 @@ const App = () => {
   const SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes between snapshots
   // NOTE: isBinderOpen is now managed by useUIStore
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
+  const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
+
+  // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
+  const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
+    try {
+      const saved = localStorage.getItem('raven-notes-panel-height');
+      return saved ? parseInt(saved, 10) : 150;
+    } catch {
+      return 150;
+    }
+  });
+  const [isResizingNotes, setIsResizingNotes] = useState(false);
+  const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
+  const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
+
+  // Save notes panel height to localStorage
+  useEffect(() => {
+    localStorage.setItem('raven-notes-panel-height', String(notesPanelHeight));
+  }, [notesPanelHeight]);
+
+  // Mouse move/up handlers for Notes panel resize
+  useEffect(() => {
+    if (!isResizingNotes) return;
+
+    const handleMouseMove = (e) => {
+      const delta = notesResizeRef.current.startY - e.clientY;
+      const newHeight = Math.max(60, Math.min(400, notesResizeRef.current.startHeight + delta));
+      setNotesPanelHeight(newHeight);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingNotes(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizingNotes]);
+
+  // Reset icon submenu when context menu closes
+  useEffect(() => {
+    if (!contextMenu.visible) {
+      setIconSubmenuOpen(false);
+    }
+  }, [contextMenu.visible]);
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
@@ -1483,28 +1522,30 @@ const App = () => {
                        <div className="w-px h-5 bg-white/10"></div>
                        
                        {/* View Toggles */}
-                       <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-xl border border-white/5">
-                      <button 
-                        onClick={() => setHomeViewMode('grid')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'grid' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Grid View"
-                      >
-                        <LayoutGrid size={14}/>
-                      </button>
-                      <button 
-                        onClick={() => setHomeViewMode('corkboard')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'corkboard' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Corkboard View"
-                      >
-                        <Layers size={14}/>
-                      </button>
-                      <button 
-                        onClick={() => setHomeViewMode('list')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'list' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Outliner View"
-                      >
-                      </button>
-                    </div>
+                       {/* View Toggles - Segmented Control */}
+                       <div className="flex bg-[#0d0d0d] p-0.5 rounded-lg border border-white/10">
+                         <button 
+                           onClick={() => setHomeViewMode('grid')} 
+                           className={`p-1.5 rounded-md transition-all ${homeViewMode === 'grid' ? 'bg-[#222] text-white shadow-sm' : 'text-gray-600 hover:text-gray-400'}`}
+                           title="Grid View"
+                         >
+                           <LayoutGrid size={14}/>
+                         </button>
+                         <button 
+                           onClick={() => setHomeViewMode('corkboard')} 
+                           className={`p-1.5 rounded-md transition-all ${homeViewMode === 'corkboard' ? 'bg-[#222] text-white shadow-sm' : 'text-gray-600 hover:text-gray-400'}`}
+                           title="Corkboard View"
+                         >
+                           <Layers size={14}/>
+                         </button>
+                         <button 
+                           onClick={() => setHomeViewMode('list')} 
+                           className={`p-1.5 rounded-md transition-all ${homeViewMode === 'list' ? 'bg-[#222] text-white shadow-sm' : 'text-gray-600 hover:text-gray-400'}`}
+                           title="Outliner View"
+                         >
+                            <List size={14}/>
+                         </button>
+                       </div>
                   </div>
                 </div>
 
@@ -1620,44 +1661,76 @@ const App = () => {
                               e.stopPropagation();
                               showContextMenu(e.clientX, e.clientY, doc);
                           }}
-                          className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px]
+                          className={`bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[140px] overflow-hidden
                             ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]' : 'border-[#1a1a1a] hover:border-indigo-500/50'}
                             ${isCut ? 'opacity-40 grayscale border-dashed border-gray-600' : ''}
                           `}
                         >
+                          {/* Label Color Indicator (Top Bar) */}
+                           <div className={`h-1.5 w-full ${
+                             doc.label === 'red' ? 'bg-red-500' : 
+                             doc.label === 'yellow' ? 'bg-yellow-500' : 
+                             doc.label === 'green' ? 'bg-green-500' : 
+                             doc.label === 'blue' ? 'bg-blue-500' : 
+                             doc.label === 'purple' ? 'bg-purple-500' : 
+                             'bg-transparent'
+                           }`}></div>
+
                           {/* Content Area */}
-                          <div className="flex-1 flex flex-col items-center justify-center">
-                            <span className="text-3xl mb-2 drop-shadow-lg" style={doc.folderColor ? {filter: `drop-shadow(0 0 8px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
-                            <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none">{doc.title}</h4>
-                            {doc.type === 'folder' && (
-                              <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
-                            )}
+                          <div className="flex-1 flex flex-col items-center justify-center p-4">
+                            <span className="text-3xl mb-3 drop-shadow-lg transition-transform group-hover:scale-110 duration-300" style={doc.folderColor ? {filter: `drop-shadow(0 0 12px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
+                            <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none mb-2">{doc.title}</h4>
+                            
+                            {/* Meta Info */}
+                            <div className="flex flex-col items-center gap-1.5 w-full">
+                                {doc.type === 'folder' ? (
+                                  <span className="text-[9px] font-mono text-gray-500 uppercase pointer-events-none tracking-widest">{dbDocuments.filter(d => d.parentId === doc.id).length} ITEMS</span>
+                                ) : (
+                                  <>
+                                    {/* Status Pill */}
+                                    <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full border border-white/5 uppercase tracking-wider ${
+                                      doc.status === 'done' ? 'bg-green-900/20 text-green-400' :
+                                      doc.status === 'final_draft' ? 'bg-emerald-900/20 text-emerald-400' :
+                                      doc.status === 'revised_draft' ? 'bg-blue-900/20 text-blue-400' :
+                                      doc.status === 'first_draft' ? 'bg-yellow-900/20 text-yellow-400' :
+                                      doc.status === 'in_progress' ? 'bg-purple-900/20 text-purple-400' :
+                                      'bg-gray-800/50 text-gray-500'
+                                    }`}>
+                                      {doc.status?.replace('_', ' ') || 'TODO'}
+                                    </span>
+                                    
+                                     {/* Word Count */}
+                                    <span className="text-[8px] text-gray-600 font-mono">
+                                       {(doc.content?.split(/\s+/).filter(Boolean).length || 0)} words
+                                    </span>
+                                  </>
+                                )}
+                            </div>
                           </div>
                           
-                          {/* Tags Footer */}
+                          {/* Tags Footer (Minimal) */}
                           {(() => {
                             const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
                             if (validTags.length === 0) return null;
                             return (
-                              <div className="mt-2 pt-2 border-t border-white/5 flex flex-wrap gap-1 pointer-events-none">
-                                {validTags.slice(0, 2).map(tagId => {
+                              <div className="px-3 pb-3 pt-0 flex flex-wrap justify-center gap-1 pointer-events-none">
+                                {validTags.slice(0, 3).map(tagId => {
                                   const tag = dbTags.find(t => t.id === tagId);
                                   return (
                                     <span 
                                       key={tagId}
-                                      className="px-1.5 py-0.5 rounded text-[7px] font-bold truncate max-w-[70px] border"
+                                      className="px-1.5 py-0.5 rounded-[4px] text-[7px] font-bold truncate max-w-[60px]"
                                       style={{ 
-                                        backgroundColor: (tag?.color || '#666') + '15', 
+                                        backgroundColor: (tag?.color || '#666') + '20', 
                                         color: tag?.color || '#888',
-                                        borderColor: (tag?.color || '#666') + '30'
                                       }}
                                     >
-                                      {tag?.title || '?'}
+                                      {tag?.title}
                                     </span>
                                   );
                                 })}
-                                {validTags.length > 2 && (
-                                  <span className="text-[7px] text-gray-600 self-center">+{validTags.length - 2}</span>
+                                {validTags.length > 3 && (
+                                  <span className="text-[7px] text-gray-600 self-center">+{validTags.length - 3}</span>
                                 )}
                               </div>
                             );
@@ -1730,8 +1803,45 @@ const App = () => {
                               
                               {/* Synopsis Preview */}
                               <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-4 mb-3 min-h-[3.5em]">
-                                {doc.synopsis || doc.content?.replace(/<[^>]*>/g, '').substring(0, 150) || 'No content yet...'}
+                                {doc.synopsis || (() => {
+                                  if (doc.content?.trim().startsWith('[')) {
+                                    try {
+                                      const p = JSON.parse(doc.content);
+                                      const sCount = p.reduce((acc, ch) => acc + (ch.scenes?.length || 0), 0);
+                                      return `${p.length} Chapters • ${sCount} Scenes`;
+                                    } catch {
+                                      return 'Project Data'; 
+                                    }
+                                  }
+                                  return doc.content?.replace(/<[^>]*>/g, '').substring(0, 150) || 'No content yet...';
+                                })()}
                               </p>
+
+                              {/* Tags (Corkboard) */}
+                              {(() => {
+                                const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
+                                if (validTags.length === 0) return null;
+                                return (
+                                  <div className="flex flex-wrap gap-1 mb-3 pointer-events-none">
+                                    {validTags.slice(0, 4).map(tagId => {
+                                      const tag = dbTags.find(t => t.id === tagId);
+                                      return (
+                                        <span 
+                                          key={tagId}
+                                          className="px-1.5 py-0.5 rounded-[3px] text-[7px] font-bold truncate max-w-[80px]"
+                                          style={{ 
+                                            backgroundColor: (tag?.color || '#666') + '20', 
+                                            color: tag?.color || '#888',
+                                          }}
+                                        >
+                                          {tag?.title}
+                                        </span>
+                                      );
+                                    })}
+                                    {validTags.length > 4 && <span className="text-[7px] text-gray-600 self-center">...</span>}
+                                  </div>
+                                );
+                              })()}
                               
                               {/* Footer Meta */}
                               <div className="flex items-center justify-between pt-2 border-t border-white/5">
@@ -2669,25 +2779,31 @@ const App = () => {
                          
                          {/* Group by Chapter */}
                          <div className="space-y-8">
-                           {getManuscript().map((chapter, chapterIdx) => (
+                           {getManuscript().map((chapter, chapterIdx) => {
+                             const isViewExpanded = viewExpandedChapters[chapterIdx] !== false;
+                             return (
                              <div key={chapter.id || chapterIdx} className="group/chapter-section">
-                               {/* Chapter Header */}
-                               <div className="flex items-center gap-3 mb-4 pb-2 border-b border-amber-900/30">
+                               {/* Chapter Header - Clickable to toggle */}
+                               <div 
+                                 className="flex items-center gap-3 mb-4 pb-2 border-b border-amber-900/30 cursor-pointer select-none hover:bg-amber-950/10 rounded-t transition-colors"
+                                 onClick={() => setViewExpandedChapters(prev => ({...prev, [chapterIdx]: !isViewExpanded}))}
+                               >
                                  <div className="flex items-center gap-2">
+                                   <span className="text-amber-500">{isViewExpanded ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</span>
                                    <span className="text-amber-500">📁</span>
                                    <h4 className="text-sm font-bold text-amber-400">{chapter.title}</h4>
                                    <span className="text-[9px] text-gray-600">({(chapter.scenes || []).length} scenes)</span>
                                  </div>
                                  <button 
-                                   onClick={() => addScene(chapterIdx)}
+                                   onClick={(e) => { e.stopPropagation(); addScene(chapterIdx); }}
                                    className="ml-auto px-2 py-1 text-[9px] text-gray-500 hover:text-green-400 hover:bg-green-900/20 rounded transition-colors flex items-center gap-1 opacity-0 group-hover/chapter-section:opacity-100"
                                  >
                                    <Plus size={10}/> Add Scene
                                  </button>
                                </div>
                                
-                               {/* Scenes Grid */}
-                               {(chapter.scenes || []).length === 0 ? (
+                               {/* Scenes Grid - Collapsible */}
+                               {isViewExpanded && ((chapter.scenes || []).length === 0 ? (
                                  <div className="text-center py-8 text-gray-600 text-[10px] italic border border-dashed border-[#222] rounded-xl">
                                    No scenes yet. Click "Add Scene" to create one.
                                  </div>
@@ -2741,9 +2857,9 @@ const App = () => {
                                      </div>
                                    ))}
                                  </div>
-                               )}
+                               ))}
                              </div>
-                           ))}
+                           );})}
                            
                            {/* Add Chapter Button */}
                            {getManuscript().length === 0 && (
@@ -2776,9 +2892,12 @@ const App = () => {
                          
                          {/* Table Body - Show chapters and scenes from manuscript */}
                          <div className="divide-y divide-[#1a1a1a]">
-                           {getManuscript().flatMap((chapter, chapterIdx) => [
+                           {getManuscript().flatMap((chapter, chapterIdx) => {
+                             const isViewExpanded = viewExpandedChapters[chapterIdx] !== false;
+                             return [
                              // Chapter row
                              {
+                               isExpanded: isViewExpanded,
                                type: 'chapter',
                                id: chapter.id,
                                title: chapter.title,
@@ -2788,7 +2907,7 @@ const App = () => {
                                targetWords: chapter.targetWords || 5000
                              },
                              // Scene rows
-                             ...(chapter.scenes || []).map((scene, sceneIdx) => ({
+                             ...(isViewExpanded ? (chapter.scenes || []).map((scene, sceneIdx) => ({
                                type: 'scene',
                                id: scene.id,
                                title: scene.title,
@@ -2801,8 +2920,8 @@ const App = () => {
                                content: scene.content,
                                wordCount: scene.content?.split(/\s+/).filter(Boolean).length || 0,
                                targetWords: scene.targetWords || 1000
-                             }))
-                           ]).map((item) => {
+                             })) : [])
+                           ];}).map((item) => {
                              const progress = Math.min(100, Math.round((item.wordCount / item.targetWords) * 100));
                              const isSelected = item.type === 'chapter' 
                                ? selectedChapter === item.chapterIdx 
@@ -2826,7 +2945,18 @@ const App = () => {
                                  {/* Title & Synopsis */}
                                  <div className="col-span-4 flex items-start gap-2">
                                    {item.type === 'chapter' ? (
-                                     <FolderOpen size={14} className="text-amber-500 mt-0.5 flex-shrink-0"/>
+                                     <div className="flex items-center gap-1 flex-shrink-0">
+                                       <button
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setViewExpandedChapters(prev => ({...prev, [item.chapterIdx]: !item.isExpanded}));
+                                          }}
+                                          className="text-amber-500 hover:text-amber-400 p-0.5 rounded hover:bg-amber-900/40 transition-colors"
+                                        >
+                                          {item.isExpanded ? <ChevronDown size={12}/> : <ChevronRight size={12}/>}
+                                        </button>
+                                        <FolderOpen size={14} className="text-amber-500"/>
+                                     </div>
                                    ) : (
                                      <FileText size={14} className="text-gray-600 mt-0.5 flex-shrink-0 ml-4"/>
                                    )}
@@ -3051,9 +3181,17 @@ const App = () => {
                                 <div className="flex items-center justify-between mb-3">
                                   <h4 className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Vocabulary</h4>
                                   <div className="flex items-center gap-2">
+                                    {/* Expand to Full Manager */}
+                                    <button
+                                      onClick={() => setVocabManagerOpen(true)}
+                                      className="p-1 hover:bg-white/10 rounded transition-colors"
+                                      title="Open Vocabulary Manager"
+                                    >
+                                      <Maximize2 size={12} className="text-gray-500 hover:text-indigo-400" />
+                                    </button>
                                     {/* Gold/Iron Mode Toggle */}
                                     <div 
-                                      onClick={() => setIsRawMode(!isRawMode)} 
+                                      onClick={() => toggleRawMode()} 
                                       className={`flex items-center gap-1 px-2 py-0.5 rounded-full cursor-pointer border text-[7px] font-black tracking-widest transition-all ${isRawMode ? 'bg-red-950/30 border-red-600 text-red-500' : 'bg-purple-950/30 border-purple-600 text-purple-400'}`}
                                     >
                                        <Flame size={8} /> {isRawMode ? 'IRON' : 'GOLD'}
@@ -3063,22 +3201,73 @@ const App = () => {
                                        onChange={(e) => setWordCat(e.target.value)}
                                        className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
                                     >
-                                       <option value="Actions">ACTIONS</option>
-                                       <option value="Anatomy">ANATOMY</option>
-                                       <option value="Dialogue">DIALOGUE</option>
+                                       {Object.entries(CATEGORY_DEFINITIONS).map(([key, cat]) => (
+                                         <option key={cat.id} value={cat.id}>{cat.icon} {cat.label.toUpperCase()}</option>
+                                       ))}
                                     </select>
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap gap-1.5">
-                                  {(WORD_CATEGORIES[isRawMode ? 'iron' : 'gold'][wordCat] || []).map(word => (
-                                     <button 
-                                        key={word}
-                                        onClick={() => insertText(word)}
-                                        className="px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 text-gray-400 hover:text-white rounded text-[9px] border border-white/5 hover:border-indigo-500/50 transition-all"
-                                     >
-                                        {word}
-                                     </button>
-                                  ))}
+                                  {(() => {
+                                    // Get words from VOCABULARY_DATABASE based on category and tone
+                                    const catData = VOCABULARY_DATABASE[wordCat];
+                                    if (!catData) return <span className="text-[8px] text-gray-600">No data for this category</span>;
+                                    
+                                    // Collect all words from all sub-categories
+                                    const toneKey = isRawMode ? 'iron' : 'gold';
+                                    let allWords = [];
+                                    
+                                    for (const [subType, items] of Object.entries(catData)) {
+                                      if (!Array.isArray(items)) continue;
+                                      
+                                      // Filter items based on tone
+                                      const filtered = items.filter(item => {
+                                        // If item has explicit tone, check it matches
+                                        if (item.tone) {
+                                          return item.tone === toneKey || item.tone === 'neutral';
+                                        }
+                                        // Legacy format: sub-type name IS the tone
+                                        if (subType === 'gold' || subType === 'iron') {
+                                          return subType === toneKey;
+                                        }
+                                        // For other sub-types (sound, scent, etc.), include all
+                                        return true;
+                                      });
+                                      
+                                      allWords.push(...filtered);
+                                    }
+                                    
+                                    // Remove duplicates by word
+                                    const uniqueWords = allWords.filter((item, idx, arr) => 
+                                      arr.findIndex(i => i.word === item.word) === idx
+                                    );
+                                    
+                                    if (uniqueWords.length === 0) {
+                                      return <span className="text-[8px] text-gray-600">No words for {toneKey.toUpperCase()} mode</span>;
+                                    }
+                                    
+                                    return uniqueWords.slice(0, 24).map((item, idx) => {
+                                      const word = typeof item === 'string' ? item : item.word;
+                                      const intensity = typeof item === 'object' ? item.intensity : 1;
+                                      const itemTone = item.tone || 'neutral';
+                                      return (
+                                        <button 
+                                          key={word + idx}
+                                          onClick={() => insertText(word)}
+                                          className={`px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 rounded text-[9px] border transition-all ${
+                                            intensity >= 4 
+                                              ? 'text-red-400 border-red-900/30 hover:border-red-500/50' 
+                                              : itemTone === 'iron' 
+                                                ? 'text-orange-400 border-white/5 hover:border-orange-500/50'
+                                                : 'text-gray-400 hover:text-white border-white/5 hover:border-indigo-500/50'
+                                          }`}
+                                          title={`Intensity: ${intensity} | Tone: ${itemTone}`}
+                                        >
+                                          {word}
+                                        </button>
+                                      );
+                                    });
+                                  })()}
                                 </div>
                               </div>
                             )}
@@ -3135,13 +3324,30 @@ const App = () => {
                             )}
                          </div>
                          
-                         {/* Lower Section: Notes (collapsible) */}
-                         <div className="border-t border-[#1a1a1a]">
-                            <div className="px-3 py-2 flex items-center justify-between bg-[#080808]">
-                              <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Notes</span>
+                         {/* Lower Section: Notes (resizable - Clip Studio Paint style) */}
+                         <div className="border-t border-[#1a1a1a] flex flex-col" style={{ flexShrink: 0 }}>
+                            {/* Resize Handle / Header */}
+                            <div 
+                              className={`px-3 py-2 flex items-center justify-between bg-[#080808] cursor-ns-resize select-none transition-colors ${isResizingNotes ? 'bg-indigo-950/30' : 'hover:bg-[#0c0c0c]'}`}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                notesResizeRef.current = { startY: e.clientY, startHeight: notesPanelHeight };
+                                setIsResizingNotes(true);
+                                document.body.style.cursor = 'ns-resize';
+                                document.body.style.userSelect = 'none';
+                              }}
+                            >
+                              {/* Drag indicator */}
+                              <div className="flex items-center gap-2">
+                                <div className="flex flex-col gap-0.5 opacity-40">
+                                  <div className="w-4 h-0.5 bg-gray-500 rounded-full"></div>
+                                  <div className="w-4 h-0.5 bg-gray-500 rounded-full"></div>
+                                </div>
+                                <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Notes</span>
+                              </div>
                               <StickyNote size={12} className="text-gray-600"/>
                             </div>
-                            <div className="h-32 bg-amber-950/10">
+                            <div className="bg-amber-950/10 overflow-hidden" style={{ height: notesPanelHeight }}>
                               <textarea
                                 value={docNotes}
                                 onChange={(e) => setDocNotes(e.target.value)}
@@ -4319,11 +4525,14 @@ const App = () => {
       {contextMenu.visible && (
         <div 
           className="fixed z-[200] animate-in zoom-in-95 duration-150"
-          style={{ left: contextMenu.x, top: contextMenu.y }}
+          style={{ 
+            left: Math.min(contextMenu.x, window.innerWidth - 280),
+            top: Math.min(contextMenu.y, window.innerHeight - 520)
+          }}
           onClick={() => hideContextMenu()}
         >
           <div 
-            className="bg-[#111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden min-w-[200px]"
+            className="bg-[#111] border border-white/10 rounded-2xl shadow-2xl overflow-hidden min-w-[240px] max-h-[500px] overflow-y-auto custom-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Empty Area Menu - Create New Items */}
@@ -4355,32 +4564,82 @@ const App = () => {
               <span className="text-xs font-black text-white truncate">{contextMenu.target?.title}</span>
             </div>
             
-                        {/* Change Icon - NOT for tags */}
+                        {/* Change Icon - Hover Submenu (NOT for tags) */}
+            {/* Appearance - Click-to-expand Section (NOT for tags) */}
             {!contextMenu.target?._type && (
-            <div className="p-2">
-              <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Change Icon</label>
-              <div className="grid grid-cols-6 gap-1 p-2">
-                {['📁', '📂', '🗂️', '📄', '📝', '✏️', '📕', '📚', '📖', '🎯', '💡', '⭐', '🔥', '💎', '🎨', '🎭', '🎬', '📷'].map(emoji => (
-                  <button 
-                    key={emoji}
-                    onClick={async () => {
-                      const newDocs = [...dbDocuments];
-                      const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                      if (idx !== -1) {
-                        newDocs[idx] = { ...newDocs[idx], icon: emoji, updatedAt: new Date().toISOString() };
-                        await saveToVault('documents', newDocs[idx]);
-                        setDbDocuments(newDocs);
-                        loadVault();
-                      }
-                      hideContextMenu();
-                    }}
-                    className="text-lg p-1 hover:bg-white/10 rounded transition-colors"
-                  >
-                    {emoji}
-                  </button>
-                ))}
+              <div className="border-b border-white/5">
+                <div 
+                  className="px-4 py-2.5 flex items-center justify-between text-xs text-gray-400 hover:text-white hover:bg-white/5 cursor-pointer transition-colors"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIconSubmenuOpen(!iconSubmenuOpen);
+                  }}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm">{contextMenu.target?.icon || '📁'}</span>
+                    Appearance
+                  </span>
+                  <ChevronDown size={12} className={`transition-transform duration-200 ${iconSubmenuOpen ? 'rotate-180' : ''}`}/>
+                </div>
+                
+                {/* Inline Collapsible Content */}
+                {iconSubmenuOpen && (
+                  <div className="px-3 pb-3 animate-in slide-in-from-top-2 duration-150">
+                    {/* Icons Grid */}
+                    <label className="text-[8px] text-gray-500 uppercase font-bold mb-2 block tracking-wider px-1">Select Icon</label>
+                    <div className="grid grid-cols-6 gap-1 mb-3 bg-black/30 p-2 rounded-lg">
+                      {['📁', '📂', '🗂️', '📄', '📝', '✏️', '📕', '📚', '📖', '🎯', '💡', '⭐', '🔥', '💎', '🎨', '🎭', '🎬', '📷', '🎵', '🎮', '💼', '📊', '🧪', '🔬'].map(emoji => (
+                        <button 
+                          key={emoji}
+                          onClick={async () => {
+                            const newDocs = [...dbDocuments];
+                            const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                            if (idx !== -1) {
+                              newDocs[idx] = { ...newDocs[idx], icon: emoji, updatedAt: new Date().toISOString() };
+                              await saveToVault('documents', newDocs[idx]);
+                              setDbDocuments(newDocs);
+                              loadVault();
+                            }
+                            hideContextMenu();
+                          }}
+                          className="text-xl p-1.5 hover:bg-white/10 rounded-lg transition-all hover:scale-110"
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                    
+                    {/* Glow Color (For all items) */}
+                    <div className="pt-2 border-t border-white/10">
+                      <label className="text-[8px] text-gray-500 uppercase font-bold mb-2 block tracking-wider px-1">Glow Color</label>
+                        <div className="flex gap-1.5 flex-wrap bg-black/30 p-2 rounded-lg">
+                          {['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', null].map((color, i) => (
+                            <button 
+                              key={i}
+                              onClick={async () => {
+                                const newDocs = [...dbDocuments];
+                                const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                                if (idx !== -1) {
+                                  newDocs[idx] = { ...newDocs[idx], folderColor: color, updatedAt: new Date().toISOString() };
+                                  await saveToVault('documents', newDocs[idx]);
+                                  setDbDocuments(newDocs);
+                                  loadVault();
+                                }
+                                hideContextMenu();
+                              }}
+                              className={`w-6 h-6 rounded-full border-2 hover:scale-110 transition-transform ${
+                                !color ? 'bg-gradient-to-br from-gray-600 to-gray-800 border-gray-600' : 
+                                contextMenu.target?.folderColor === color ? 'border-white ring-1 ring-white/50' : 'border-white/20'
+                              }`}
+                              style={color ? { backgroundColor: color } : {}}
+                              title={color || 'None'}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                  </div>
+                )}
               </div>
-            </div>
             )}
 
             {/* Tag Color - ONLY for tags */}
@@ -4410,32 +4669,85 @@ const App = () => {
               </div>
             )}
 
-            {/* Change Color (Folder Only) */}
-            {contextMenu.target?.type === 'folder' && (
-              <div className="p-2 border-t border-white/5">
-                <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Folder Glow Color</label>
-                <div className="flex gap-1 p-2">
-                  {['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', null].map((color, i) => (
-                    <button 
-                      key={i}
-                      onClick={async () => {
-                        const newDocs = [...dbDocuments];
-                        const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                        if (idx !== -1) {
-                          newDocs[idx] = { ...newDocs[idx], folderColor: color, updatedAt: new Date().toISOString() };
-                          await saveToVault('documents', newDocs[idx]);
-                          setDbDocuments(newDocs);
-                          loadVault();
-                        }
-                        hideContextMenu();
-                      }}
-                      className={`w-5 h-5 rounded-full border border-white/20 hover:scale-125 transition-transform ${!color ? 'bg-gradient-to-br from-gray-600 to-gray-800' : ''}`}
-                      style={color ? { backgroundColor: color } : {}}
-                      title={color || 'None'}
-                    />
-                  ))}
-                </div>
-              </div>
+            {/* Folder Glow Color - MOVED TO APPEARANCE SUBMENU */}
+
+            {/* Set Label (For Projects/Docs) */}
+            {!contextMenu.target?._type && (
+               <div className="p-2 border-t border-white/5">
+                 <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Project Label</label>
+                 <div className="flex gap-1 p-2">
+                   {['red', 'yellow', 'green', 'blue', 'purple', null].map((label, i) => (
+                     <button 
+                       key={i}
+                       onClick={async () => {
+                         const newDocs = [...dbDocuments];
+                         const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                         if (idx !== -1) {
+                           newDocs[idx] = { ...newDocs[idx], label: label || 'gray', updatedAt: new Date().toISOString() };
+                           setDbDocuments(newDocs);
+                           
+                           const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: contextMenu.target.id });
+                           if (fullDoc) {
+                             const updatedDoc = { ...fullDoc, label: label || 'gray', updatedAt: new Date().toISOString() };
+                             await saveToVault('documents', updatedDoc);
+                             loadVault();
+                           }
+                         }
+                         hideContextMenu();
+                       }}
+                       className={`w-5 h-5 rounded-full border border-white/20 hover:scale-125 transition-transform ${
+                         !label ? 'bg-gray-700' : 
+                         label === 'red' ? 'bg-red-500' :
+                         label === 'yellow' ? 'bg-yellow-500' :
+                         label === 'green' ? 'bg-green-500' :
+                         label === 'blue' ? 'bg-blue-500' :
+                         'bg-purple-500'
+                       }`}
+                       title={label || 'None'}
+                     />
+                   ))}
+                 </div>
+               </div>
+            )}
+
+            {/* Set Status (For Projects/Docs) */}
+            {!contextMenu.target?._type && (
+               <div className="p-2 border-t border-white/5">
+                 <label className="text-[8px] text-gray-600 uppercase font-bold px-2 mb-1 block">Project Status</label>
+                 <div className="grid grid-cols-2 gap-1 px-1">
+                   {[
+                     { id: 'todo', label: 'TODO', color: 'text-gray-500 bg-gray-900/50' },
+                     { id: 'in_progress', label: 'IN PROGRESS', color: 'text-purple-400 bg-purple-900/30' },
+                     { id: 'first_draft', label: '1ST DRAFT', color: 'text-yellow-400 bg-yellow-900/30' },
+                     { id: 'revised_draft', label: 'REVISED', color: 'text-blue-400 bg-blue-900/30' },
+                     { id: 'final_draft', label: 'FINAL', color: 'text-emerald-400 bg-emerald-900/30' },
+                     { id: 'done', label: 'DONE', color: 'text-green-400 bg-green-900/30' }
+                   ].map(status => (
+                     <button
+                       key={status.id}
+                       onClick={async () => {
+                         const newDocs = [...dbDocuments];
+                         const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
+                         if (idx !== -1) {
+                           newDocs[idx] = { ...newDocs[idx], status: status.id, updatedAt: new Date().toISOString() };
+                           setDbDocuments(newDocs);
+                           
+                           const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: contextMenu.target.id });
+                           if (fullDoc) {
+                             const updatedDoc = { ...fullDoc, status: status.id, updatedAt: new Date().toISOString() };
+                             await saveToVault('documents', updatedDoc);
+                             loadVault();
+                           }
+                         }
+                         hideContextMenu();
+                       }}
+                       className={`text-[9px] font-bold px-2 py-1.5 rounded text-center transition-all hover:brightness-125 border border-white/5 ${status.color} ${contextMenu.target?.status === status.id ? 'ring-1 ring-white/50' : ''}`}
+                     >
+                       {status.label}
+                     </button>
+                   ))}
+                 </div>
+               </div>
             )}
 
             {/* Tags (for both folders and docs) */}
@@ -4608,6 +4920,17 @@ const App = () => {
           onClick={() => hideContextMenu()}
         />
       )}
+
+      {/* Vocabulary Manager Modal */}
+      <VocabularyManager
+        isOpen={vocabManagerOpen}
+        onClose={() => setVocabManagerOpen(false)}
+        onInsertWord={(word) => {
+          insertText(word);
+          setVocabManagerOpen(false);
+        }}
+        initialTone={isRawMode ? 'iron' : 'gold'}
+      />
     </div>
   );
 };
