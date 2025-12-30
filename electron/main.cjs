@@ -123,6 +123,27 @@ function createWindow() {
     `🛡️ Initial content protection: ${!isDev ? "ON" : "OFF (dev mode)"}`
   );
 
+  // === UI CLEANUP ===
+  // Remove default menu bar (File, Edit, View, etc.)
+  win.setMenuBarVisibility(false);
+
+  // === CUSTOM SHORTCUTS ===
+  // Handle DevTools toggle since menu is removed
+  win.webContents.on("before-input-event", (event, input) => {
+    // Toggle DevTools: Ctrl+Shift+I or F12
+    if (
+      (input.control && input.shift && input.key.toLowerCase() === "i") ||
+      input.key === "F12"
+    ) {
+      if (win.webContents.isDevToolsOpened()) {
+        win.webContents.closeDevTools();
+      } else {
+        win.webContents.openDevTools();
+      }
+      event.preventDefault();
+    }
+  });
+
   if (isDev) {
     win.loadURL("http://localhost:5173");
     // win.webContents.openDevTools()

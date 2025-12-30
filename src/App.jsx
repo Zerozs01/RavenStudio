@@ -7,12 +7,18 @@ import { useSettingsStore, useUIStore } from './stores';
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
 import VocabularyManager from './components/VocabularyManager';
+import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
+import ExportOptionsModal from './components/ExportOptionsModal'; // New Import
+
+// === UTILS ===
+import { convertHtmlToMarkdown } from './utils/markdownConverter';
+
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
-  Unlock, Move, Users, Calendar, GitGraph, Activity, Droplets, Heart,
+  Unlock, Move, Users, User, Calendar, GitGraph, Activity, Droplets, Heart,
   Clipboard, CheckCircle2, AlertCircle, Info, ChevronDown, ShieldCheck, Map,
   Bold, Italic, Underline, Type, Palette, AlignLeft, Quote, Minus, Edit3, UserPlus,
   Code, List, Type as TypeIcon, Strikethrough, Highlighter, Hash, GripVertical, 
@@ -120,6 +126,21 @@ const App = () => {
   const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
   const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
 
+  // === RESIZABLE RIGHT SIDEBAR (Toolkit) ===
+  const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
+     try {
+       const saved = localStorage.getItem('raven-right-sidebar-width');
+       return saved ? parseInt(saved, 10) : 450;
+     } catch { return 450; }
+  });
+  const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
+  const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
+
+  // Save right sidebar width
+  useEffect(() => {
+    localStorage.setItem('raven-right-sidebar-width', String(rightSidebarWidth));
+  }, [rightSidebarWidth]);
+
   // Save notes panel height to localStorage
   useEffect(() => {
     localStorage.setItem('raven-notes-panel-height', String(notesPanelHeight));
@@ -149,6 +170,32 @@ const App = () => {
       document.removeEventListener('mouseup', handleMouseUp);
     };
   }, [isResizingNotes]);
+
+  // Mouse move/up handlers for Right Sidebar resize
+  useEffect(() => {
+    if (!isResizingRightSidebar) return;
+
+    const handleMouseMove = (e) => {
+      // Sidebar is on the right, so dragging left (decreasing X) increases width
+      const delta = rightSidebarResizeRef.current.startX - e.clientX; 
+      const newWidth = Math.max(240, Math.min(800, rightSidebarResizeRef.current.startWidth + delta));
+      setRightSidebarWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizingRightSidebar(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizingRightSidebar]);
 
   // Reset icon submenu when context menu closes
   useEffect(() => {
@@ -960,7 +1007,189 @@ const App = () => {
     await updateSceneMetadata(chapterIdx, sceneIdx, { status });
   };
 
-  // Handle tab switching: Auto-save and auto-close document if leaving writer
+  // ========== PROJECT CHARACTER MANAGEMENT ==========
+  
+  // Add new character to current project
+  const addProjectCharacter = async (charData) => {
+    if (!currentDoc) return;
+    const newId = 'proj_char_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    console.log('addProjectCharacter: Creating new char with ID:', newId);
+    const newChar = {
+      id: newId,
+      ...charData,
+      createdAt: new Date().toISOString(),
+      isLocal: true // Mark as project-local
+    };
+    const updatedDoc = {
+      ...currentDoc,
+      characters: [...(currentDoc.characters || []), newChar],
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Edit existing project character
+  const editProjectCharacter = async (charId, charData) => {
+    if (!currentDoc) return;
+    const updatedChars = (currentDoc.characters || []).map(c => 
+      c.id === charId ? { ...c, ...charData, updatedAt: new Date().toISOString() } : c
+    );
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Delete project character (for locally created chars only - requires confirmation)
+  const deleteProjectCharacter = async (charId) => {
+    if (!currentDoc) return;
+    if (!charId) {
+      console.error('deleteProjectCharacter: charId is missing!');
+      return;
+    }
+    
+    console.log('deleteProjectCharacter: Deleting char with ID:', charId);
+    console.log('deleteProjectCharacter: Before delete, chars:', currentDoc.characters?.map(c => ({ id: c.id, name: c.name })));
+    
+    const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
+    
+    console.log('deleteProjectCharacter: After filter, chars count:', updatedChars.length);
+    
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Remove imported character from project (no confirmation - just removes from project, doesn't delete from Global)
+  const removeFromProject = async (charId) => {
+    if (!currentDoc) return;
+    const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+    // Restore focus to app window
+    setTimeout(() => window.focus(), 100);
+  };
+
+  const importGlobalCharacter = async (globalChar) => {
+    if (!currentDoc) return;
+    // Clone the global character with new ID
+    const importedChar = {
+      ...globalChar,
+      id: 'proj_char_' + Date.now(),
+      sourceGlobalId: globalChar.id, // Track origin
+      isLocal: true,
+      importedAt: new Date().toISOString()
+    };
+    const updatedDoc = {
+      ...currentDoc,
+      characters: [...(currentDoc.characters || []), importedChar],
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Export project character to Global database
+  const exportToGlobalCharacter = async (projChar) => {
+    if (!currentDoc) return null;
+    if (!projChar?.id) {
+      console.error('exportToGlobalCharacter: projChar.id is missing!', projChar);
+      return null;
+    }
+    
+    console.log('exportToGlobalCharacter: Starting export for', projChar.id, projChar.name);
+    
+    // Create a clean copy for global storage
+    const globalChar = {
+      ...projChar,
+      id: 'char_' + Date.now(), // New global ID
+      sourceProjectId: currentDoc?.id,
+      sourceProjectTitle: currentDoc?.title,
+      isLocal: false,
+      exportedAt: new Date().toISOString()
+    };
+    // Remove project-specific markers
+    delete globalChar.sourceGlobalId;
+    delete globalChar.wasExported;
+    delete globalChar.exportedGlobalId;
+    delete globalChar.isNew;
+    
+    // Save to Global database directly (not using saveToVault to avoid closeModals)
+    await ipcRenderer.invoke('vault:save', { category: 'characters', id: globalChar.id, data: globalChar });
+    
+    // Update dbCharacters state immediately
+    setDbCharacters(prev => [...prev, globalChar]);
+    
+    // Mark ONLY the specific project character as exported (by ID match)
+    const updatedChars = (currentDoc.characters || []).map(c => {
+      if (c.id === projChar.id) {
+        console.log('exportToGlobalCharacter: Marking as exported:', c.id, c.name);
+        return { ...c, wasExported: true, exportedGlobalId: globalChar.id, exportedAt: new Date().toISOString() };
+      }
+      return c;
+    });
+    
+    console.log('exportToGlobalCharacter: Updated chars count:', updatedChars.length);
+    
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+    
+    return globalChar;
+  };
+
+  // State for import modal
+  const [showImportCharModal, setShowImportCharModal] = useState(false);
+  // State for project character editing
+  const [editingProjectChar, setEditingProjectChar] = useState(null);
+  // State for delete confirmation (requires typing name) - Project chars
+  const [deleteCharConfirm, setDeleteCharConfirm] = useState(null); // { char, inputValue }
+  // State for delete confirmation - Global chars
+  const [deleteGlobalCharConfirm, setDeleteGlobalCharConfirm] = useState(null); // { char, inputValue }
+
+  // Delete global character from Character Page
+  const deleteGlobalCharacter = async (charId) => {
+    try {
+      await ipcRenderer.invoke('vault:delete', { category: 'characters', id: charId });
+      await loadVault();
+    } catch (err) {
+      console.error('Failed to delete global character:', err);
+    }
+  };
+
+  // Helper: Check if project character still has a backup in Global database
+  // Returns true if Global backup exists, false if it was deleted or never exported
+  // IMPORTANT: Check exportedGlobalId FIRST because it's the most recent export
+  const hasGlobalBackup = (char) => {
+    // Case 1: Has been exported - check by exportedGlobalId (most recent)
+    if (char.exportedGlobalId) {
+      return dbCharacters.some(g => g.id === char.exportedGlobalId);
+    }
+    // Case 2: Originally imported from Global - check by sourceGlobalId
+    if (char.sourceGlobalId) {
+      return dbCharacters.some(g => g.id === char.sourceGlobalId);
+    }
+    // Case 3: Never exported and not imported - no backup
+    return false;
+  };
+
   const handleTabSwitch = async (newTab) => {
     if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
       
@@ -1006,45 +1235,185 @@ const App = () => {
     if (newTab === 'home') {
         setCurrentDoc(null);
         await loadVault();
+        setTimeout(() => window.focus(), 100);
     }
     
     // Auto-refresh when going to Trash page to sync latest deleted items
     if (newTab === 'trash') {
         await loadVault();
+        setTimeout(() => window.focus(), 100);
+    }
+    
+    // Restore focus after any tab switch
+    setTimeout(() => window.focus(), 50);
+  };
+
+  // === EXPORT DOSSIER LOGIC (Raven Dossier Protocol) ===
+  
+  // Helper: Cleanly format character data (No ghost fields)
+  const generateCharacterDossier = (projectDoc) => {
+    if (!projectDoc?.characters || projectDoc.characters.length === 0) return '';
+
+    let dossier = `# 👥 CAST DOSSIER\n`;
+    
+    projectDoc.characters.forEach(char => {
+      dossier += `## ${char.name} ${char.aliases ? `(${char.aliases})` : ''}\n`;
+      
+      // Fields mapping (Label -> Key)
+      const fields = [
+        { label: 'Role', key: 'role' },
+        { label: 'Age', key: 'age' },
+        { label: 'Gender', key: 'gender' },
+        { label: 'Appearance', key: 'appearance' },
+        { label: 'Voice', key: 'voice' },
+        { label: 'Scent', key: 'scent' },
+        { label: 'Desire', key: 'desire' },
+        { label: 'Wound', key: 'wound' },
+        { label: 'Libido', key: 'libido' },
+        { label: 'Orientation', key: 'orientation' },
+        { label: 'Kinks', key: 'kinks', isArray: true },
+        { label: 'Limits', key: 'limits', isArray: true },
+        { label: 'Arousal Signs', key: 'arousal' },
+        { label: 'Defense', key: 'defense' }
+      ];
+
+      fields.forEach(f => {
+        let val = char[f.key];
+        
+        // Handle Array/List normalization
+        if (f.isArray && Array.isArray(val)) val = val.join(', ');
+        
+        // Ghost Field Check: Only print if value exists and is not whitespace
+        if (val && typeof val === 'string' && val.trim() !== '' && val !== 'undefined') {
+          dossier += `- **${f.label}:** ${val.trim()}\n`;
+        }
+      });
+      
+      // Relationships special handling
+      if (char.relationships && char.relationships.length > 0) {
+         let relText = '';
+         if (typeof char.relationships === 'string') {
+             relText = char.relationships;
+         } else {
+             relText = JSON.stringify(char.relationships);
+         }
+         if(relText.trim() !== '' && relText !== '[]') {
+           dossier += `- **Relationships:** ${relText}\n`;
+         }
+      }
+
+      dossier += '\n'; // Spacer between chars
+    });
+
+    return dossier;
+  };
+
+  // Helper: Extract Start-Line Metadata (e.g. [Time: 08:00])
+  const extractMetadata = (mdContent) => {
+    if (!mdContent) return '';
+    const firstLine = mdContent.split('\n')[0].trim();
+    
+    // Allow for markdown formatting (remove bold/italic markers for check)
+    const checkLine = firstLine.replace(/^[\*\-\_`># ]+/, '');
+    
+    if (checkLine.startsWith('[') && checkLine.includes(']')) {
+       return `> **Metadata:** ${checkLine}\n\n`;
+    }
+    return '';
+  };
+
+  // Main Execution Function
+  const executeExport = async (mode) => {
+    const timestamp = new Date().toISOString().split('T')[0];
+    let filename = '';
+    let bundle = '';
+    
+    // 1. HEADER & CHARACTER DATA
+    if (mode === 'focus') {
+       // --- MODE 1: FOCUS BEAM ---
+       const sceneTitle = selectedScene 
+          ? currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]?.title 
+          : 'Untitled Scene';
+          
+       filename = `FocusBeam_${(currentDoc?.title || 'Project').replace(/\s+/g, '_')}_${timestamp}.md`;
+       
+       bundle += `---\n`;
+       bundle += `Project: ${currentDoc?.title || 'Unknown'}\n`;
+       bundle += `Scene: ${sceneTitle}\n`;
+       bundle += `Export Type: Focus Beam (Current Scene Only)\n`;
+       bundle += `Date: ${timestamp}\n`;
+       bundle += `---\n\n`;
+       
+       // Cast Dossier (Specific to this project)
+       bundle += generateCharacterDossier(currentDoc);
+       
+       bundle += `---\n\n`;
+       
+       bundle += `# 📄 SCENE CONTENT\n\n`;
+       
+       // Convert Content
+       const mdContent = convertHtmlToMarkdown(content);
+       
+       // Metadata Check
+       bundle += extractMetadata(mdContent);
+       
+       // The Content
+       bundle += mdContent;
+
+    } else {
+       // --- MODE 2: GRAND NARRATIVE ---
+       filename = `GrandNarrative_${(currentDoc?.title || 'Project').replace(/\s+/g, '_')}_${timestamp}.md`;
+       
+       bundle += `# 📚 PROJECT ARCHIVE: ${currentDoc?.title || 'Untitled'}\n`;
+       bundle += `Generated by Raven Studio on ${timestamp}\n\n`;
+       bundle += `---\n\n`;
+       
+       // Master Cast List
+       bundle += generateCharacterDossier(currentDoc);
+       
+       bundle += `---\n\n`;
+       bundle += `# 📖 STORY CONTENT\n\n`;
+       
+       // Loop Manuscript
+       const manuscript = getManuscript();
+       manuscript.forEach((chapter, cIdx) => {
+          bundle += `## 📁 CHAPTER ${cIdx + 1}: ${chapter.title || 'Untitled'}\n\n`;
+          
+          if (chapter.scenes && chapter.scenes.length > 0) {
+            chapter.scenes.forEach((scene, sIdx) => {
+               bundle += `### 📝 SCENE ${cIdx + 1}.${sIdx + 1}: ${scene.title || 'Untitled'}\n`;
+               
+               // Markdown Conversion
+               const sceneMd = convertHtmlToMarkdown(scene.content || '');
+               
+               // Metadata extraction from scene content
+               const meta = extractMetadata(sceneMd);
+               if (meta) bundle += meta;
+               else if (scene.synopsis) bundle += `> **Synopsis:** ${scene.synopsis}\n\n`;
+               
+               bundle += `\n${sceneMd || '(No Content)'}\n\n`;
+               bundle += `---\n\n`;
+            });
+          } else {
+            bundle += `_(Empty Chapter)_\n\n`;
+          }
+       });
+    }
+
+    // Execute Save
+    try {
+        await ipcRenderer.invoke('vault:export', { filename, content: bundle });
+        alert(`Export Dossier Complete: ${filename}`);
+        closeModals();
+    } catch (err) {
+        console.error("Export Failed", err);
+        alert("Export Failed: " + err.message);
     }
   };
 
-  // Export System (Phase 4)
-  const handleExport = async () => {
-    const timestamp = new Date().toISOString().split('T')[0];
-    const filename = `Context_Bundle_${timestamp}.md`;
-    
-    let bundle = `# RAVENSTUDIO CONTEXT BUNDLE [${timestamp}]\n\n`;
-    
-    bundle += `## 1. CURRENT MANUSCRIPT\n\n${content}\n\n---\n\n`;
-    
-    bundle += `## 2. CHARACTER DATABASE (${dbCharacters.length})\n\n`;
-    dbCharacters.forEach(c => {
-        bundle += `### ${c.name} [${c.role}]\n`;
-        bundle += `> ${c.desc}\n`;
-        bundle += `- **Stamina**: ${c.stamina}%\n`;
-        bundle += `- **Kinks**: ${c.kinks.join(', ')}\n`;
-        bundle += `- **Dynamic**: ${c.relationship}\n\n`;
-    });
-    
-    bundle += `## 3. ATLAS DATABASE (${Object.keys(dbAtlas).join(', ')})\n\n`;
-    Object.values(dbAtlas).flat().forEach(a => {
-        bundle += `- **${a.name}** (${a.category}): ${a.desc} [Target: ${a.target}]\n`;
-    });
-    
-    bundle += `\n## 4. KNOWLEDGE ARCHIVE\n\n`;
-    dbLibrary.forEach(l => {
-        bundle += `- **${l.title}**: ${l.desc}\n`;
-    });
-    
-    await ipcRenderer.invoke('vault:export', { filename, content: bundle });
-    alert(`Export Complete: Documents/RavenVault/exports/${filename}`);
-    closeModals();
+  // Open Export Modal
+  const handleExport = () => {
+    setModals({ active: 'exportOptions', data: null });
   };
 
   const insertText = (text) => {
@@ -1374,7 +1743,7 @@ const App = () => {
 
           {/* Right: Actions */}
           <div className="flex items-center gap-2">
-             <button onClick={() => setIsIncognito(!isIncognito)} className={`p-1.5 rounded transition-all ${isIncognito ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-white'}`} title="Incognito Mode"><EyeOff size={14}/></button>
+             <button onClick={() => toggleIncognito()} className={`p-1.5 rounded transition-all ${isIncognito ? 'bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]' : 'text-gray-600 hover:text-white'}`} title="Incognito Mode"><EyeOff size={14}/></button>
              <button onClick={() => setModals({active: 'export', data: null})} className="p-1.5 text-gray-600 hover:text-white transition-all" title="Export"><Download size={14}/></button>
              <button 
                onClick={saveCurrentDoc} 
@@ -2490,21 +2859,105 @@ const App = () => {
                           })}
                         </div>
                       </div>
+                      {/* CHARACTERS Section (Enhanced) */}
                       <div className="px-2 mb-3">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
                           <Users size={14}/>
-                          <span>Characters</span>
+                          <span className="flex-1">ตัวละคร</span>
+                          {/* Action Buttons */}
+                          <div className="hidden group-hover:flex items-center gap-1">
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); setEditingProjectChar({ isNew: true }); }}
+                              className="p-0.5 hover:bg-blue-600 rounded text-blue-400 hover:text-white transition-colors"
+                              title="เพิ่มตัวละครใหม่"
+                            >
+                              <Plus size={10}/>
+                            </button>
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); setShowImportCharModal(true); }}
+                              className="p-0.5 hover:bg-indigo-600 rounded text-indigo-400 hover:text-white transition-colors"
+                              title="นำเข้าจาก Global"
+                            >
+                              <Download size={10}/>
+                            </button>
+                          </div>
                         </div>
                         <div className="ml-4 border-l border-[#1a1a1a]/50">
                           {(currentDoc.characters || []).length === 0 ? (
-                            <div className="text-[9px] text-gray-700 px-2 py-1 italic">No characters yet</div>
+                            <div className="text-[9px] text-gray-700 px-2 py-1 italic flex items-center gap-2">
+                              <span>ยังไม่มีตัวละคร</span>
+                              <button 
+                                onClick={() => setEditingProjectChar({ isNew: true })}
+                                className="text-blue-500 hover:underline"
+                              >เพิ่ม</button>
+                            </div>
                           ) : (
-                            (currentDoc.characters || []).map((char, idx) => (
-                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
-                                <span className="text-xs">👤</span>
-                                <span className="text-[10px] truncate">{char.name}</span>
-                              </div>
-                            ))
+                            (currentDoc.characters || []).map((char, idx) => {
+                              // Safety: Ensure char has an ID (fallback for legacy data)
+                              if (!char.id) {
+                                console.warn('Character missing ID:', char);
+                                char.id = `legacy_char_${idx}_${Date.now()}`;
+                              }
+                              return (
+                                <div 
+                                  key={char.id} 
+                                  onClick={() => setEditingProjectChar(char)}
+                                  onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    // Simple context menu via confirm for now
+                                    const action = window.confirm(`${char.name}\n\n[OK] = แก้ไข\n[Cancel] = ลบ/Export (ใช้ปุ่มใน Modal)`);
+                                    if (action) setEditingProjectChar(char);
+                                  }}
+                                  className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/char"
+                                >
+                                  {/* Mini Avatar */}
+                                  {char.avatar ? (
+                                    <img src={char.avatar} className="w-4 h-4 rounded-full object-cover border border-white/10"/>
+                                  ) : (
+                                    <span className="w-4 h-4 rounded-full bg-blue-900/30 flex items-center justify-center text-[8px] text-blue-400">👤</span>
+                                  )}
+                                  <span className="text-[10px] truncate flex-1">{char.name}</span>
+                                  {/* Indicator: Show actual backup status */}
+                                  {(() => {
+                                    const hasBackup = hasGlobalBackup(char);
+                                    // Priority 1: Has exportedGlobalId = was exported
+                                    if (char.exportedGlobalId && hasBackup) {
+                                      return <span className="text-[7px] text-green-500" title="ส่งออกแล้ว">✓</span>;
+                                    }
+                                    // Priority 2: Has sourceGlobalId only = imported, never re-exported
+                                    if (char.sourceGlobalId && !char.exportedGlobalId && hasBackup) {
+                                      return <span className="text-[7px] text-indigo-500" title="นำเข้าจาก Global">●</span>;
+                                    }
+                                    // Priority 3: Had backup but now it's gone
+                                    if ((char.sourceGlobalId || char.exportedGlobalId) && !hasBackup) {
+                                      return <span className="text-[7px] text-red-500" title="ต้นทางถูกลบแล้ว">⚠</span>;
+                                    }
+                                    // No indicator for new chars that never had any backup
+                                    return null;
+                                  })()}
+                                  {/* Action Button: Uses hasGlobalBackup() for accurate state */}
+                                  {hasGlobalBackup(char) ? (
+                                    // Has backup in Global: Remove from project (no confirmation)
+                                    <button 
+                                      onClick={(e) => { e.stopPropagation(); removeFromProject(char.id); }}
+                                      className="p-0.5 text-gray-700 hover:text-indigo-400 opacity-0 group-hover/char:opacity-100 transition-opacity"
+                                      title="นำออกจากโปรเจค (ยังมีสำเนาใน Global)"
+                                    >
+                                      <ArrowLeft size={10}/>
+                                    </button>
+                                  ) : (
+                                    // No backup: Delete (requires confirmation)
+                                    <button 
+                                      onClick={(e) => { e.stopPropagation(); setDeleteCharConfirm({ char, inputValue: '' }); }}
+                                      className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/char:opacity-100 transition-opacity"
+                                      title="ลบตัวละคร (ไม่มีสำเนาใน Global)"
+                                    >
+                                      <Trash2 size={10}/>
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })
                           )}
                         </div>
                       </div>
@@ -2929,7 +3382,7 @@ const App = () => {
                              
                              return (
                                <div 
-                                 key={item.id}
+                                 key={`${item.type}_${item.id}`}
                                  onClick={() => {
                                    if (item.type === 'chapter') {
                                      selectChapter(item.chapterIdx);
@@ -3039,7 +3492,21 @@ const App = () => {
                    
                    {/* Right: Inspector Sidebar (Scrivener-style) */}
                    {isRightSidebarOpen && (
-                      <div className="w-72 bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300">
+                      <div 
+                        className="bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300 relative"
+                        style={{ width: rightSidebarWidth }}
+                      >
+                         {/* Resize Handle (Left Edge) */}
+                         <div 
+                           className={`absolute left-0 top-0 bottom-0 w-1 cursor-col-resize z-50 transition-colors ${isResizingRightSidebar ? 'bg-indigo-500' : 'hover:bg-indigo-500/50'}`}
+                           onMouseDown={(e) => {
+                             e.preventDefault();
+                             rightSidebarResizeRef.current = { startX: e.clientX, startWidth: rightSidebarWidth };
+                             setIsResizingRightSidebar(true);
+                             document.body.style.cursor = 'col-resize';
+                             document.body.style.userSelect = 'none';
+                           }}
+                         ></div>
                          {/* Tab Icons Row */}
                          <div className="h-9 flex items-center justify-center gap-1 px-2 border-b border-[#1a1a1a] bg-[#080808]">
                             <button 
@@ -3199,7 +3666,7 @@ const App = () => {
                                     <select 
                                        value={wordCat} 
                                        onChange={(e) => setWordCat(e.target.value)}
-                                       className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none"
+                                       className="bg-[#111] text-xs font-bold text-gray-400 border border-white/10 rounded-md px-2 py-1 outline-none hover:border-indigo-500/50 transition-colors cursor-pointer"
                                     >
                                        {Object.entries(CATEGORY_DEFINITIONS).map(([key, cat]) => (
                                          <option key={cat.id} value={cat.id}>{cat.icon} {cat.label.toUpperCase()}</option>
@@ -3254,7 +3721,7 @@ const App = () => {
                                         <button 
                                           key={word + idx}
                                           onClick={() => insertText(word)}
-                                          className={`px-2 py-1 bg-[#151515] hover:bg-indigo-900/20 rounded text-[9px] border transition-all ${
+                                          className={`px-3 py-1.5 bg-[#151515] hover:bg-indigo-900/20 rounded-md text-xs border transition-all font-medium ${
                                             intensity >= 4 
                                               ? 'text-red-400 border-red-900/30 hover:border-red-500/50' 
                                               : itemTone === 'iron' 
@@ -3429,25 +3896,115 @@ const App = () => {
             {activeTab === 'characters' && (
                <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
                   <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6">
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Character Profiles</h3>
-                    <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40"><UserPlus size={14} className="inline mr-2"/> NEW TARGET</button>
+                    <div>
+                      <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">ตัวละคร</h3>
+                      <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Character Profiles / โปรไฟล์ตัวละคร</p>
+                    </div>
+                    <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40 flex items-center gap-2 hover:bg-indigo-500 transition-colors"><UserPlus size={14}/> เพิ่มตัวละคร</button>
                   </div>
-                  <div className="grid grid-cols-2 gap-10">
+                  
+                  {dbCharacters.length === 0 ? (
+                    <div className="text-center py-20 border-2 border-dashed border-[#1a1a1a] rounded-3xl">
+                      <Users size={64} className="mx-auto text-gray-800 mb-6"/>
+                      <p className="text-lg font-black text-gray-600 uppercase tracking-widest">ยังไม่มีตัวละคร</p>
+                      <p className="text-xs text-gray-700 mt-2">กดปุ่ม "เพิ่มตัวละคร" เพื่อสร้างตัวละครใหม่</p>
+                    </div>
+                  ) : (
+                  <div className="grid grid-cols-2 gap-8">
                      {dbCharacters.map(char => (
-                        <div key={char.id} className="p-12 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3.5rem] relative group shadow-2xl hover:border-indigo-500/50 transition-all">
-                           <button onClick={() => setModals({active: 'editChar', data: char})} className="absolute top-10 right-10 p-2.5 rounded-full bg-[#111] text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all shadow-xl hover:bg-indigo-600"><Edit3 size={18}/></button>
-                           <h3 className="text-5xl font-black italic text-white mb-2 tracking-tighter">{char.name}</h3>
-                           <p className="text-xs text-indigo-500 font-black mb-12 uppercase tracking-[0.2em]">{char.role}</p>
-                           <div className="space-y-10">
-                              <div>
-                                 <div className="flex justify-between text-[10px] font-black mb-3 text-gray-500 uppercase tracking-widest"><span>Stamina Capacity</span><span>{char.stamina}%</span></div>
-                                 <div className="h-2 w-full bg-[#161616] rounded-full border border-white/5 overflow-hidden shadow-inner"><div className="h-full bg-indigo-600 shadow-[0_0_20px_indigo]" style={{width: `${char.stamina}%`}}></div></div>
-                              </div>
-                              <p className="text-sm text-gray-500 italic leading-relaxed border-l-2 border-indigo-900/50 pl-6">"{char.desc}"</p>
+                        <div key={char.id} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-indigo-500/50 transition-all overflow-hidden">
+                           {/* Action Buttons */}
+                           <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all z-10">
+                             <button 
+                               onClick={() => setModals({active: 'editChar', data: char})} 
+                               className="p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-white hover:bg-indigo-600"
+                             >
+                               <Edit3 size={16}/>
+                             </button>
+                             <button 
+                               onClick={() => setDeleteGlobalCharConfirm({ char, inputValue: '' })} 
+                               className="p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-red-500 hover:bg-red-950"
+                               title="ลบตัวละคร"
+                             >
+                               <Trash2 size={16}/>
+                             </button>
+                           </div>
+                           
+                           <div className="flex">
+                             {/* Avatar Section */}
+                             <div className="w-1/3 aspect-[3/4] bg-[#080808] flex-shrink-0 relative overflow-hidden">
+                               {char.avatar ? (
+                                 <img src={char.avatar} alt={char.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
+                               ) : (
+                                 <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-900/20 to-black">
+                                   <User size={48} className="text-gray-800"/>
+                                 </div>
+                               )}
+                               {/* Role Badge */}
+                               {char.role && (
+                                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-3">
+                                   <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400">{char.role}</span>
+                                 </div>
+                               )}
+                             </div>
+                             
+                             {/* Info Section */}
+                             <div className="flex-1 p-6 flex flex-col">
+                               <h3 className="text-2xl font-black italic text-white mb-1 tracking-tight">{char.name}</h3>
+                               {char.aliases && <p className="text-[10px] text-gray-500 mb-3 italic">"{char.aliases}"</p>}
+                               
+                               {/* Quick Info Tags */}
+                               <div className="flex flex-wrap gap-2 mb-4">
+                                 {char.age && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-[#1a1a1a] text-gray-400 border border-white/5">{char.age}</span>
+                                 )}
+                                 {char.gender && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-[#1a1a1a] text-gray-400 border border-white/5">{char.gender}</span>
+                                 )}
+                                 {char.libido && char.libido !== 'ปกติ' && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-red-950/30 text-red-400 border border-red-900/30">{char.libido}</span>
+                                 )}
+                                 {char.orientation && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-pink-950/30 text-pink-400 border border-pink-900/30">{char.orientation}</span>
+                                 )}
+                               </div>
+                               
+                               {/* Appearance Preview */}
+                               {char.appearance && (
+                                 <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-2 mb-3 border-l-2 border-indigo-900/50 pl-3 italic">{char.appearance}</p>
+                               )}
+                               
+                               {/* Sensory Info */}
+                               <div className="mt-auto space-y-1.5">
+                                 {char.scent && (
+                                   <div className="flex items-center gap-2 text-[9px] text-gray-600">
+                                     <span className="text-[10px]">💨</span>
+                                     <span className="truncate">{char.scent}</span>
+                                   </div>
+                                 )}
+                                 {char.voice && (
+                                   <div className="flex items-center gap-2 text-[9px] text-gray-600">
+                                     <span className="text-[10px]">🔊</span>
+                                     <span className="truncate">{char.voice}</span>
+                                   </div>
+                                 )}
+                                 {char.kinks && char.kinks.length > 0 && (
+                                   <div className="flex flex-wrap gap-1 pt-2 border-t border-white/5">
+                                     {(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).slice(0, 3).map((kink, i) => (
+                                       <span key={i} className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-pink-950/20 text-pink-400/70">{kink}</span>
+                                     ))}
+                                     {(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).length > 3 && (
+                                       <span className="text-[8px] text-gray-600">+{(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).length - 3}</span>
+                                     )}
+                                   </div>
+                                 )}
+                               </div>
+                             </div>
                            </div>
                         </div>
                      ))}
                   </div>
+                  )}
                </div>
             )}
 
@@ -4138,33 +4695,33 @@ const App = () => {
             </h2>
             
             <div className="max-h-[60vh] overflow-y-auto custom-scrollbar pr-6">
-              {/* editChar / addChar */}
+
+              {/* editChar / addChar (Refactored to CharacterProfileModal) */}
               {(modals.active === 'editChar' || modals.active === 'addChar') && (
-                <form onSubmit={(e) => {
-                    e.preventDefault();
-                    const fd = new FormData(e.target);
-                    const data = {
-                        id: modals.data?.id,
-                        name: fd.get('name'),
-                        role: fd.get('role'),
-                        stamina: parseInt(fd.get('stamina')) || 50,
-                        kinks: fd.get('kinks').split(',').map(s => s.trim()).filter(Boolean),
-                        desc: fd.get('desc')
-                    };
-                    saveToVault('characters', data);
-                }} className="space-y-10 animate-in slide-in-from-bottom-4 duration-500">
-                   <div className="grid grid-cols-2 gap-10">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Target Name</label><input name="name" type="text" defaultValue={modals.data?.name || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" required /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Role Status</label><input name="role" type="text" defaultValue={modals.data?.role || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                   </div>
-                   <div className="grid grid-cols-2 gap-10">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Endurance (%)</label><input name="stamina" type="number" defaultValue={modals.data?.stamina || 50} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Kinks (comma sep)</label><input name="kinks" type="text" defaultValue={modals.data?.kinks?.join(', ') || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                   </div>
-                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Mental Bio / Profile</label><textarea name="desc" defaultValue={modals.data?.desc || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-40 resize-none shadow-inner text-lg italic" /></div>
-                   <button type="submit" className="w-full bg-indigo-600 text-white font-black py-7 rounded-[2.5rem] mt-6 shadow-2xl shadow-indigo-900/40 uppercase tracking-widest hover:bg-indigo-500 transition-all text-xl">Index Target Artifact</button>
-                </form>
+                <CharacterProfileModal 
+                    initialData={modals.data}
+                    onClose={closeModals}
+                    onSave={async (data) => {
+                        const saveData = {
+                          // Ensure ID exists
+                          id: data.id || modals.data?.id, 
+                          ...data
+                        };
+                        await saveToVault('characters', saveData);
+                        loadVault();
+                        closeModals();
+                    }}
+                />
               )}
+
+              {/* exportOptions (Raven Dossier Protocol) */}
+              {modals.active === 'exportOptions' && (
+                <ExportOptionsModal 
+                  onClose={closeModals}
+                  onExport={executeExport}
+                />
+              )}
+
 
                {/* addIdea / editIdea */}
                {(modals.active === 'addIdea' || modals.active === 'editIdea') && (
@@ -4931,6 +5488,294 @@ const App = () => {
         }}
         initialTone={isRawMode ? 'iron' : 'gold'}
       />
+
+      {/* Project Character Edit Modal */}
+      {editingProjectChar && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
+            onClick={() => { setEditingProjectChar(null); setTimeout(() => window.focus(), 100); }}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-2xl w-full rounded-3xl p-8 shadow-2xl max-h-[85vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-white uppercase tracking-wider">
+                {editingProjectChar.isNew ? '➕ สร้างตัวละครใหม่' : `✏️ แก้ไข: ${editingProjectChar.name}`}
+              </h2>
+              <div className="flex items-center gap-2">
+                {!editingProjectChar.isNew && (
+                  <button 
+                    onClick={async () => {
+                      const exported = await exportToGlobalCharacter(editingProjectChar);
+                      if (exported) {
+                        console.log('Export success:', exported.name);
+                        // Close modal and restore focus - NO ALERT (causes focus loss)
+                        setEditingProjectChar(null);
+                      }
+                    }}
+                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold rounded-lg flex items-center gap-1"
+                    title="Export ไปยัง Global Database"
+                  >
+                    <Share2 size={12}/> Export
+                  </button>
+                )}
+                <button onClick={() => { setEditingProjectChar(null); setTimeout(() => window.focus(), 100); }} className="text-gray-600 hover:text-white">
+                  <EyeOff size={20}/>
+                </button>
+              </div>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto">
+              <CharacterProfileModal 
+                initialData={editingProjectChar.isNew ? {} : editingProjectChar}
+                onClose={() => { setEditingProjectChar(null); setTimeout(() => window.focus(), 100); }}
+                onSave={async (data) => {
+                  if (editingProjectChar.isNew) {
+                    await addProjectCharacter(data);
+                  } else {
+                    await editProjectCharacter(editingProjectChar.id, data);
+                  }
+                  setEditingProjectChar(null);
+                  setTimeout(() => window.focus(), 100);
+                }}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Import Character from Global Modal */}
+      {showImportCharModal && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
+            onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-xl w-full rounded-3xl p-8 shadow-2xl max-h-[70vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
+                <Download size={20}/> นำเข้าตัวละครจาก Global
+              </h2>
+              <button onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }} className="text-gray-600 hover:text-white">
+                <EyeOff size={20}/>
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto space-y-2">
+              {dbCharacters.length === 0 ? (
+                <div className="text-center py-10 text-gray-600">
+                  <Users size={48} className="mx-auto mb-4 opacity-50"/>
+                  <p className="text-sm">ยังไม่มีตัวละครใน Global Database</p>
+                  <p className="text-xs text-gray-700 mt-1">ไปที่หน้า "ตัวละคร" เพื่อสร้างตัวละคร Global ก่อน</p>
+                </div>
+              ) : (
+                dbCharacters.map(char => {
+                  const alreadyImported = (currentDoc?.characters || []).some(c => c.sourceGlobalId === char.id);
+                  return (
+                    <div 
+                      key={char.id}
+                      className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${
+                        alreadyImported 
+                          ? 'bg-green-950/20 border-green-900/30 opacity-60' 
+                          : 'bg-[#111] border-white/5 hover:border-indigo-500 cursor-pointer'
+                      }`}
+                      onClick={() => {
+                        if (alreadyImported) return;
+                        importGlobalCharacter(char);
+                        setShowImportCharModal(false);
+                        setTimeout(() => window.focus(), 100);
+                      }}
+                    >
+                      {/* Avatar */}
+                      {char.avatar ? (
+                        <img src={char.avatar} className="w-12 h-12 rounded-lg object-cover border border-white/10"/>
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg bg-indigo-900/20 flex items-center justify-center">
+                          <User size={24} className="text-indigo-400"/>
+                        </div>
+                      )}
+                      
+                      {/* Info */}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-bold text-white truncate">{char.name}</h4>
+                        <p className="text-xs text-gray-500 truncate">{char.role || 'ไม่ระบุบทบาท'}</p>
+                      </div>
+                      
+                      {/* Status */}
+                      {alreadyImported ? (
+                        <span className="text-[9px] font-bold text-green-400 uppercase">นำเข้าแล้ว</span>
+                      ) : (
+                        <span className="text-xs text-indigo-400 font-bold">+ เลือก</span>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            
+            <div className="mt-4 pt-4 border-t border-white/5 text-center">
+              <button 
+                onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }}
+                className="px-6 py-2 text-gray-500 hover:text-white text-sm font-bold"
+              >
+                ปิด
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Delete Character Confirmation Modal (Type Name to Confirm) */}
+      {deleteCharConfirm && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
+            onClick={() => { setDeleteCharConfirm(null); setTimeout(() => window.focus(), 100); }}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
+                <AlertCircle size={32} className="text-red-500"/>
+              </div>
+              <h2 className="text-xl font-black text-white mb-2">ยืนยันการลบตัวละคร</h2>
+              <p className="text-sm text-gray-500">การกระทำนี้ไม่สามารถย้อนกลับได้</p>
+            </div>
+            
+            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
+              <div className="flex items-center gap-3 mb-3">
+                {deleteCharConfirm.char.avatar ? (
+                  <img src={deleteCharConfirm.char.avatar} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
+                    <User size={20} className="text-red-400"/>
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-bold text-white">{deleteCharConfirm.char.name}</h4>
+                  <p className="text-xs text-gray-500">{deleteCharConfirm.char.role || 'ไม่ระบุบทบาท'}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mb-6">
+              <label className="text-xs text-gray-500 block mb-2">
+                พิมพ์ <span className="font-bold text-red-400">"{deleteCharConfirm.char.name}"</span> เพื่อยืนยัน
+              </label>
+              <input 
+                type="text"
+                value={deleteCharConfirm.inputValue || ''}
+                onChange={(e) => setDeleteCharConfirm(prev => ({ ...prev, inputValue: e.target.value }))}
+                className="w-full bg-black border border-white/10 rounded-xl p-3 text-white outline-none focus:border-red-600 text-center font-bold"
+                placeholder="พิมพ์ชื่อตัวละครที่นี่..."
+                autoFocus
+              />
+            </div>
+            
+            <div className="flex gap-3">
+              <button 
+                onClick={() => { setDeleteCharConfirm(null); setTimeout(() => window.focus(), 100); }}
+                className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
+              >
+                ยกเลิก
+              </button>
+              <button 
+                onClick={async () => {
+                  if (deleteCharConfirm.inputValue === deleteCharConfirm.char.name) {
+                    await deleteProjectCharacter(deleteCharConfirm.char.id);
+                    setDeleteCharConfirm(null);
+                    // Restore focus to app window after modal closes
+                    setTimeout(() => window.focus(), 100);
+                  }
+                }}
+                disabled={deleteCharConfirm.inputValue !== deleteCharConfirm.char.name}
+                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+                  deleteCharConfirm.inputValue === deleteCharConfirm.char.name
+                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
+                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                }`}
+              >
+                <Trash2 size={16}/> ลบถาวร
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Delete GLOBAL Character Confirmation Modal (Type Name to Confirm) */}
+      {deleteGlobalCharConfirm && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
+            onClick={() => { setDeleteGlobalCharConfirm(null); setTimeout(() => window.focus(), 100); }}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
+                <AlertCircle size={32} className="text-red-500"/>
+              </div>
+              <h2 className="text-xl font-black text-white mb-2">ลบตัวละครจาก Global</h2>
+              <p className="text-sm text-red-400 font-bold">⚠️ การกระทำนี้จะลบถาวรจากทุกโปรเจค!</p>
+              <p className="text-xs text-gray-500 mt-1">ตัวละครจะถูกลบออกจากฐานข้อมูลหลัก</p>
+            </div>
+            
+            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
+              <div className="flex items-center gap-3">
+                {deleteGlobalCharConfirm.char.avatar ? (
+                  <img src={deleteGlobalCharConfirm.char.avatar} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
+                    <User size={20} className="text-red-400"/>
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-bold text-white">{deleteGlobalCharConfirm.char.name}</h4>
+                  <p className="text-xs text-gray-500">{deleteGlobalCharConfirm.char.role || 'ไม่ระบุบทบาท'}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mb-6">
+              <label className="text-xs text-gray-500 block mb-2">
+                พิมพ์ <span className="font-bold text-red-400">"{deleteGlobalCharConfirm.char.name}"</span> เพื่อยืนยัน
+              </label>
+              <input 
+                type="text"
+                value={deleteGlobalCharConfirm.inputValue || ''}
+                onChange={(e) => setDeleteGlobalCharConfirm(prev => ({ ...prev, inputValue: e.target.value }))}
+                className="w-full bg-black border border-white/10 rounded-xl p-3 text-white outline-none focus:border-red-600 text-center font-bold"
+                placeholder="พิมพ์ชื่อตัวละครที่นี่..."
+                autoFocus
+              />
+            </div>
+            
+            <div className="flex gap-3">
+              <button 
+                onClick={() => { setDeleteGlobalCharConfirm(null); setTimeout(() => window.focus(), 100); }}
+                className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
+              >
+                ยกเลิก
+              </button>
+              <button 
+                onClick={async () => {
+                  if (deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name) {
+                    await deleteGlobalCharacter(deleteGlobalCharConfirm.char.id);
+                    setDeleteGlobalCharConfirm(null);
+                    // Restore focus to app window after modal closes
+                    setTimeout(() => window.focus(), 100);
+                  }
+                }}
+                disabled={deleteGlobalCharConfirm.inputValue !== deleteGlobalCharConfirm.char.name}
+                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+                  deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name
+                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
+                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                }`}
+              >
+                <Trash2 size={16}/> ลบถาวร
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

@@ -135,7 +135,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
     editorProps: {
       attributes: {
         class: `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 font-serif leading-relaxed ${isIncognito ? 'blur-3xl opacity-5 select-none grayscale' : 'opacity-100'} ${isRawMode ? 'prose-red' : 'prose-indigo'}`,
-        style: 'font-size: 1.15rem;',
+        // style: 'font-size: 1.15rem;', // Removed to allow dynamic sizing from wrapper
       },
     },
     onUpdate: ({ editor }) => {
@@ -156,6 +156,19 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
            editor.commands.setContent(content || '');
       }
   }, [content, editor]);
+
+  // Update editor classes when modes change (Incognito / Raw Mode)
+  useEffect(() => {
+    if (!editor) return;
+    
+    editor.setOptions({
+      editorProps: {
+        attributes: {
+          class: `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 font-serif leading-relaxed ${isIncognito ? 'blur-3xl opacity-5 select-none grayscale' : 'opacity-100'} ${isRawMode ? 'prose-red' : 'prose-indigo'}`,
+        },
+      },
+    });
+  }, [editor, isIncognito, isRawMode]);
 
   // Handle right-click on drag handle
   useEffect(() => {
@@ -189,6 +202,17 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div className="max-w-4xl mx-auto px-8 py-6" style={{ fontSize: `${fontSize}px` }}>
         <style>{`
+        /* Dynamic Font Size Override for Tailwind Prose */
+        .ProseMirror {
+           font-size: 1em; /* Inherit from wrapper */
+        }
+        .ProseMirror p, .ProseMirror ul, .ProseMirror ol, .ProseMirror span {
+           font-size: 1em !important;
+        }
+        .ProseMirror h1 { font-size: 2.25em !important; }
+        .ProseMirror h2 { font-size: 1.75em !important; }
+        .ProseMirror h3 { font-size: 1.5em !important; }
+
         /* Quote Block - Notion Style */
         .ProseMirror .quote-block,
         .ProseMirror blockquote {

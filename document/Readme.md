@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-9.1.0-blue.svg)
+![Version](https://img.shields.io/badge/version-9.3.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)
 ![License](https://img.shields.io/badge/license-Private-red.svg)
 ![Electron](https://img.shields.io/badge/Electron-28-47848F.svg)
@@ -54,12 +54,13 @@ RavenStudio is a **local-first, privacy-focused** creative writing application d
 | **Tags System** | Hierarchical tags with colors |
 | **Path Preservation** | Trash remembers original location |
 
-### 📤 Export & Integration
+### 📤 Export & Integration (v9.3.0)
 | Feature | Description |
 |---------|-------------|
-| **Markdown Export** | Bundle project for AI context |
-| **Structured Data** | Characters, Places, Notes included |
-| **AI-Ready Format** | Perfect for feeding to LLMs |
+| **Raven Dossier Protocol** | Standardized, prompt-engineered markdown output |
+| **Focus Beam** | Export single scenes with character context for Gacha/AI |
+| **Grand Narrative** | Full project export for archival or long-context AI |
+| **Clean Markdown** | Auto-conversion of HTML to clean Markdown |
 
 ---
 
@@ -156,7 +157,18 @@ RavenStudio/
 
 ## 📜 Version History
 
-### v9.1.0 (Latest)
+### v9.3.0 (Raven Dossier Protocol)
+- ✨ **Focus Beam Export**: Export single scenes with context
+- ✨ **Grand Narrative Export**: Full project export
+- ✨ **Clean Markdown**: HTML-to-Markdown conversion
+- ✨ **Raven Dossier Protocol**: Standardized prompt engineering output
+
+### v9.2.0 (RavenVault)
+- ✨ **20 Category Lexicon**: Extensive vocabulary database
+- ✨ **Tone Filtering**: Gold vs Iron tones
+- ✨ **Paradox Sets**: Contrast vocabulary
+
+### v9.1.0
 - ✨ Project-specific trash system
 - ✨ Smart restore functionality
 - ✨ Bulk trash actions (Restore All / Delete All)
@@ -189,6 +201,6 @@ Private - All rights reserved.
 
 **Built with ❤️ for Creative Writers**
 
-*RavenStudio v9.1.0 • Local-First • Privacy-Focused • Censorship-Free*
+*RavenStudio v9.3.0 • Local-First • Privacy-Focused • Censorship-Free*
 
 </div>
