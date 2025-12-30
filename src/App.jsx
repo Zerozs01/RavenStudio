@@ -7,6 +7,7 @@ import { useSettingsStore, useUIStore } from './stores';
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
 import VocabularyManager from './components/VocabularyManager';
+import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import { 
@@ -4193,33 +4194,25 @@ const App = () => {
             </h2>
             
             <div className="max-h-[60vh] overflow-y-auto custom-scrollbar pr-6">
-              {/* editChar / addChar */}
+
+              {/* editChar / addChar (Refactored to CharacterProfileModal) */}
               {(modals.active === 'editChar' || modals.active === 'addChar') && (
-                <form onSubmit={(e) => {
-                    e.preventDefault();
-                    const fd = new FormData(e.target);
-                    const data = {
-                        id: modals.data?.id,
-                        name: fd.get('name'),
-                        role: fd.get('role'),
-                        stamina: parseInt(fd.get('stamina')) || 50,
-                        kinks: fd.get('kinks').split(',').map(s => s.trim()).filter(Boolean),
-                        desc: fd.get('desc')
-                    };
-                    saveToVault('characters', data);
-                }} className="space-y-10 animate-in slide-in-from-bottom-4 duration-500">
-                   <div className="grid grid-cols-2 gap-10">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Target Name</label><input name="name" type="text" defaultValue={modals.data?.name || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" required /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Role Status</label><input name="role" type="text" defaultValue={modals.data?.role || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                   </div>
-                   <div className="grid grid-cols-2 gap-10">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Endurance (%)</label><input name="stamina" type="number" defaultValue={modals.data?.stamina || 50} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Kinks (comma sep)</label><input name="kinks" type="text" defaultValue={modals.data?.kinks?.join(', ') || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" /></div>
-                   </div>
-                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Mental Bio / Profile</label><textarea name="desc" defaultValue={modals.data?.desc || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-40 resize-none shadow-inner text-lg italic" /></div>
-                   <button type="submit" className="w-full bg-indigo-600 text-white font-black py-7 rounded-[2.5rem] mt-6 shadow-2xl shadow-indigo-900/40 uppercase tracking-widest hover:bg-indigo-500 transition-all text-xl">Index Target Artifact</button>
-                </form>
+                <CharacterProfileModal 
+                    initialData={modals.data}
+                    onClose={closeModals}
+                    onSave={async (data) => {
+                        const saveData = {
+                          // Ensure ID exists
+                          id: data.id || modals.data?.id, 
+                          ...data
+                        };
+                        await saveToVault('characters', saveData);
+                        loadVault();
+                        closeModals();
+                    }}
+                />
               )}
+
 
                {/* addIdea / editIdea */}
                {(modals.active === 'addIdea' || modals.active === 'editIdea') && (
