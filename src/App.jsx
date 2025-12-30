@@ -8,6 +8,7 @@ import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_D
 // === VOCABULARY MANAGER COMPONENT ===
 import VocabularyManager from './components/VocabularyManager';
 import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
+import ExportOptionsModal from './components/ExportOptionsModal'; // New Import
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import { 
@@ -1243,37 +1244,162 @@ const App = () => {
     setTimeout(() => window.focus(), 50);
   };
 
-  // Export System (Phase 4)
-  const handleExport = async () => {
+  // === EXPORT DOSSIER LOGIC (Raven Dossier Protocol) ===
+  
+  // Helper: Cleanly format character data (No ghost fields)
+  const generateCharacterDossier = (projectDoc) => {
+    if (!projectDoc?.characters || projectDoc.characters.length === 0) return '';
+
+    let dossier = `# 👥 CAST DOSSIER\n`;
+    
+    projectDoc.characters.forEach(char => {
+      dossier += `## ${char.name} ${char.aliases ? `(${char.aliases})` : ''}\n`;
+      
+      // Fields mapping (Label -> Key)
+      const fields = [
+        { label: 'Role', key: 'role' },
+        { label: 'Age', key: 'age' },
+        { label: 'Gender', key: 'gender' },
+        { label: 'Appearance', key: 'appearance' },
+        { label: 'Voice', key: 'voice' },
+        { label: 'Scent', key: 'scent' },
+        { label: 'Desire', key: 'desire' },
+        { label: 'Wound', key: 'wound' },
+        { label: 'Libido', key: 'libido' },
+        { label: 'Orientation', key: 'orientation' },
+        { label: 'Kinks', key: 'kinks', isArray: true },
+        { label: 'Limits', key: 'limits', isArray: true },
+        { label: 'Arousal Signs', key: 'arousal' },
+        { label: 'Defense', key: 'defense' }
+      ];
+
+      fields.forEach(f => {
+        let val = char[f.key];
+        
+        // Handle Array/List normalization
+        if (f.isArray && Array.isArray(val)) val = val.join(', ');
+        
+        // Ghost Field Check: Only print if value exists and is not whitespace
+        if (val && typeof val === 'string' && val.trim() !== '' && val !== 'undefined') {
+          dossier += `- **${f.label}:** ${val.trim()}\n`;
+        }
+      });
+      
+      // Relationships special handling
+      if (char.relationships && char.relationships.length > 0) {
+         let relText = '';
+         if (typeof char.relationships === 'string') {
+             relText = char.relationships;
+         } else {
+             relText = JSON.stringify(char.relationships);
+         }
+         if(relText.trim() !== '' && relText !== '[]') {
+           dossier += `- **Relationships:** ${relText}\n`;
+         }
+      }
+
+      dossier += '\n'; // Spacer between chars
+    });
+
+    return dossier;
+  };
+
+  // Helper: Extract Start-Line Metadata (e.g. [Time: 08:00])
+  const extractMetadata = (content) => {
+    if (!content) return '';
+    const firstLine = content.split('\n')[0];
+    if (firstLine.trim().startsWith('[') && firstLine.includes(']')) {
+       return `> **Metadata:** ${firstLine}\n\n`;
+    }
+    return '';
+  };
+
+  // Main Execution Function
+  const executeExport = async (mode) => {
     const timestamp = new Date().toISOString().split('T')[0];
-    const filename = `Context_Bundle_${timestamp}.md`;
+    let filename = '';
+    let bundle = '';
     
-    let bundle = `# RAVENSTUDIO CONTEXT BUNDLE [${timestamp}]\n\n`;
-    
-    bundle += `## 1. CURRENT MANUSCRIPT\n\n${content}\n\n---\n\n`;
-    
-    bundle += `## 2. CHARACTER DATABASE (${dbCharacters.length})\n\n`;
-    dbCharacters.forEach(c => {
-        bundle += `### ${c.name} [${c.role}]\n`;
-        bundle += `> ${c.desc}\n`;
-        bundle += `- **Stamina**: ${c.stamina}%\n`;
-        bundle += `- **Kinks**: ${c.kinks.join(', ')}\n`;
-        bundle += `- **Dynamic**: ${c.relationship}\n\n`;
-    });
-    
-    bundle += `## 3. ATLAS DATABASE (${Object.keys(dbAtlas).join(', ')})\n\n`;
-    Object.values(dbAtlas).flat().forEach(a => {
-        bundle += `- **${a.name}** (${a.category}): ${a.desc} [Target: ${a.target}]\n`;
-    });
-    
-    bundle += `\n## 4. KNOWLEDGE ARCHIVE\n\n`;
-    dbLibrary.forEach(l => {
-        bundle += `- **${l.title}**: ${l.desc}\n`;
-    });
-    
-    await ipcRenderer.invoke('vault:export', { filename, content: bundle });
-    alert(`Export Complete: Documents/RavenVault/exports/${filename}`);
-    closeModals();
+    // 1. HEADER & CHARACTER DATA
+    if (mode === 'focus') {
+       // --- MODE 1: FOCUS BEAM ---
+       const sceneTitle = selectedScene 
+          ? currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]?.title 
+          : 'Untitled Scene';
+          
+       filename = `FocusBeam_${(currentDoc?.title || 'Project').replace(/\s+/g, '_')}_${timestamp}.md`;
+       
+       bundle += `---\n`;
+       bundle += `Project: ${currentDoc?.title || 'Unknown'}\n`;
+       bundle += `Scene: ${sceneTitle}\n`;
+       bundle += `Export Type: Focus Beam (Current Scene Only)\n`;
+       bundle += `Date: ${timestamp}\n`;
+       bundle += `---\n\n`;
+       
+       // Cast Dossier (Specific to this project)
+       bundle += generateCharacterDossier(currentDoc);
+       
+       bundle += `---\n\n`;
+       
+       bundle += `# 📄 SCENE CONTENT\n\n`;
+       
+       // Metadata Check
+       bundle += extractMetadata(content);
+       
+       // The Content
+       bundle += content;
+
+    } else {
+       // --- MODE 2: GRAND NARRATIVE ---
+       filename = `GrandNarrative_${(currentDoc?.title || 'Project').replace(/\s+/g, '_')}_${timestamp}.md`;
+       
+       bundle += `# 📚 PROJECT ARCHIVE: ${currentDoc?.title || 'Untitled'}\n`;
+       bundle += `Generated by Raven Studio on ${timestamp}\n\n`;
+       bundle += `---\n\n`;
+       
+       // Master Cast List
+       bundle += generateCharacterDossier(currentDoc);
+       
+       bundle += `---\n\n`;
+       bundle += `# 📖 STORY CONTENT\n\n`;
+       
+       // Loop Manuscript
+       const manuscript = getManuscript();
+       manuscript.forEach((chapter, cIdx) => {
+          bundle += `## 📁 CHAPTER ${cIdx + 1}: ${chapter.title || 'Untitled'}\n\n`;
+          
+          if (chapter.scenes && chapter.scenes.length > 0) {
+            chapter.scenes.forEach((scene, sIdx) => {
+               bundle += `### 📝 SCENE ${cIdx + 1}.${sIdx + 1}: ${scene.title || 'Untitled'}\n`;
+               
+               // Metadata extraction from scene content
+               const meta = extractMetadata(scene.content);
+               if (meta) bundle += meta;
+               else if (scene.synopsis) bundle += `> **Synopsis:** ${scene.synopsis}\n\n`;
+               
+               bundle += `\n${scene.content || '(No Content)'}\n\n`;
+               bundle += `---\n\n`;
+            });
+          } else {
+            bundle += `_(Empty Chapter)_\n\n`;
+          }
+       });
+    }
+
+    // Execute Save
+    try {
+        await ipcRenderer.invoke('vault:export', { filename, content: bundle });
+        alert(`Export Dossier Complete: ${filename}`);
+        closeModals();
+    } catch (err) {
+        console.error("Export Failed", err);
+        alert("Export Failed: " + err.message);
+    }
+  };
+
+  // Open Export Modal
+  const handleExport = () => {
+    setModals({ active: 'exportOptions', data: null });
   };
 
   const insertText = (text) => {
@@ -4571,6 +4697,14 @@ const App = () => {
                         loadVault();
                         closeModals();
                     }}
+                />
+              )}
+
+              {/* exportOptions (Raven Dossier Protocol) */}
+              {modals.active === 'exportOptions' && (
+                <ExportOptionsModal 
+                  onClose={closeModals}
+                  onExport={executeExport}
                 />
               )}
 
