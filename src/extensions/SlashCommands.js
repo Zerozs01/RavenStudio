@@ -349,4 +349,46 @@ export const slashCommandItems = [
       editor.chain().focus().deleteRange(range).toggleCodeBlock().run();
     },
   },
+  // --- SCENARIO GACHA COMMANDS ---
+  {
+    title: "Scenario Gacha",
+    description: "🎲 สุ่มพล็อตเรื่องฝึกฝน (Role/Mood/Condition/Setting)",
+    icon: "🎰",
+    aliases: ["gacha", "random", "plot", "scenario", "สุ่ม"],
+    category: "gacha",
+    command: ({ editor, range }) => {
+      // Dynamic import to avoid circular dependency
+      import("../utils/ScenarioGenerator.js").then(
+        ({ generateScenarioBlock }) => {
+          const content = generateScenarioBlock();
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .insertContent(content)
+            .run();
+        }
+      );
+    },
+  },
+  {
+    title: "Quick Gacha",
+    description: "⚡ สุ่มด่วน (เฉพาะ Role + Mood)",
+    icon: "⚡",
+    aliases: ["quick", "fast", "simple", "ด่วน"],
+    category: "gacha",
+    command: ({ editor, range }) => {
+      import("../utils/ScenarioGenerator.js").then(
+        ({ generateQuickScenario }) => {
+          const content = generateQuickScenario();
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .insertContent(content)
+            .run();
+        }
+      );
+    },
+  },
 ];
