@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [9.3.0] - 2024-12-30 (The Raven Dossier Protocol)
+
+### 🦅 Raven Dossier Protocol - Clean Export System
+Introduced a robust export system designed for sharing content with AI Agents and human readers, featuring specific "Prompt Engineering" logic baked into the output.
+
+#### ✨ Features
+- **Focus Beam Export**: Export only the *currently selected scene* with context-aware metadata (Project, Export Type, Date) and Character Dossier. Perfect for "Scenario Gacha" sharing.
+- **Grand Narrative Export**: Full project export structured by chapters and scenes, including a Master Cast List.
+- **Clean Markdown Conversion**: New custom parser (`markdownConverter.js`) that strips raw HTML from the editor and converts it to pristine Markdown.
+- **Metadata Extraction**: Intelligent extraction of `[Time: XX:XX]` or `[Location: ...]` tags from the start of scenes into proper Markdown metadata blocks.
+- **Character Dossier Generation**: Automatically compiles a "Project Cast" list from the characters database, filtering out 'Atlas' and 'Library' to keep the context focused.
+
+#### 🔧 Technical Updates
+- **`ExportOptionsModal`**: Specialized UI for selecting export scope.
+- **Regex Parser**: Implemented a dependency-free HTML-to-Markdown converter to handle Tiptap's output without heavy libraries.
+- **App Integration**: Seamlessly integrated export trigger into the main App logic.
+
+---
+
 ## [9.2.0] - 2024-12-29 (Feature Update)
 
 ### 🦅 Major Feature: RavenVault - The Ultimate Weapon
