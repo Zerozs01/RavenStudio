@@ -1002,7 +1002,98 @@ const App = () => {
     await updateSceneMetadata(chapterIdx, sceneIdx, { status });
   };
 
-  // Handle tab switching: Auto-save and auto-close document if leaving writer
+  // ========== PROJECT CHARACTER MANAGEMENT ==========
+  
+  // Add new character to current project
+  const addProjectCharacter = async (charData) => {
+    if (!currentDoc) return;
+    const newChar = {
+      id: 'proj_char_' + Date.now(),
+      ...charData,
+      createdAt: new Date().toISOString(),
+      isLocal: true // Mark as project-local
+    };
+    const updatedDoc = {
+      ...currentDoc,
+      characters: [...(currentDoc.characters || []), newChar],
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Edit existing project character
+  const editProjectCharacter = async (charId, charData) => {
+    if (!currentDoc) return;
+    const updatedChars = (currentDoc.characters || []).map(c => 
+      c.id === charId ? { ...c, ...charData, updatedAt: new Date().toISOString() } : c
+    );
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Delete project character
+  const deleteProjectCharacter = async (charId) => {
+    if (!currentDoc) return;
+    const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Import character from Global database to project
+  const importGlobalCharacter = async (globalChar) => {
+    if (!currentDoc) return;
+    // Clone the global character with new ID
+    const importedChar = {
+      ...globalChar,
+      id: 'proj_char_' + Date.now(),
+      sourceGlobalId: globalChar.id, // Track origin
+      isLocal: true,
+      importedAt: new Date().toISOString()
+    };
+    const updatedDoc = {
+      ...currentDoc,
+      characters: [...(currentDoc.characters || []), importedChar],
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
+  // Export project character to Global database
+  const exportToGlobalCharacter = async (projChar) => {
+    // Create a clean copy for global storage
+    const globalChar = {
+      ...projChar,
+      id: 'char_' + Date.now(), // New global ID
+      sourceProjectId: currentDoc?.id,
+      sourceProjectTitle: currentDoc?.title,
+      isLocal: false,
+      exportedAt: new Date().toISOString()
+    };
+    // Remove project-specific markers
+    delete globalChar.sourceGlobalId;
+    
+    await saveToVault('characters', globalChar);
+    await loadVault();
+    return globalChar;
+  };
+
+  // State for import modal
+  const [showImportCharModal, setShowImportCharModal] = useState(false);
+  // State for project character editing
+  const [editingProjectChar, setEditingProjectChar] = useState(null);
+
   const handleTabSwitch = async (newTab) => {
     if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
       
@@ -2532,19 +2623,67 @@ const App = () => {
                           })}
                         </div>
                       </div>
+                      {/* CHARACTERS Section (Enhanced) */}
                       <div className="px-2 mb-3">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
                           <Users size={14}/>
-                          <span>Characters</span>
+                          <span className="flex-1">ตัวละคร</span>
+                          {/* Action Buttons */}
+                          <div className="hidden group-hover:flex items-center gap-1">
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); setEditingProjectChar({ isNew: true }); }}
+                              className="p-0.5 hover:bg-blue-600 rounded text-blue-400 hover:text-white transition-colors"
+                              title="เพิ่มตัวละครใหม่"
+                            >
+                              <Plus size={10}/>
+                            </button>
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); setShowImportCharModal(true); }}
+                              className="p-0.5 hover:bg-indigo-600 rounded text-indigo-400 hover:text-white transition-colors"
+                              title="นำเข้าจาก Global"
+                            >
+                              <Download size={10}/>
+                            </button>
+                          </div>
                         </div>
                         <div className="ml-4 border-l border-[#1a1a1a]/50">
                           {(currentDoc.characters || []).length === 0 ? (
-                            <div className="text-[9px] text-gray-700 px-2 py-1 italic">No characters yet</div>
+                            <div className="text-[9px] text-gray-700 px-2 py-1 italic flex items-center gap-2">
+                              <span>ยังไม่มีตัวละคร</span>
+                              <button 
+                                onClick={() => setEditingProjectChar({ isNew: true })}
+                                className="text-blue-500 hover:underline"
+                              >เพิ่ม</button>
+                            </div>
                           ) : (
-                            (currentDoc.characters || []).map((char, idx) => (
-                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
-                                <span className="text-xs">👤</span>
-                                <span className="text-[10px] truncate">{char.name}</span>
+                            (currentDoc.characters || []).map((char) => (
+                              <div 
+                                key={char.id} 
+                                onClick={() => setEditingProjectChar(char)}
+                                onContextMenu={(e) => {
+                                  e.preventDefault();
+                                  // Simple context menu via confirm for now
+                                  const action = window.confirm(`${char.name}\n\n[OK] = แก้ไข\n[Cancel] = ลบ/Export (ใช้ปุ่มใน Modal)`);
+                                  if (action) setEditingProjectChar(char);
+                                }}
+                                className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/char"
+                              >
+                                {/* Mini Avatar */}
+                                {char.avatar ? (
+                                  <img src={char.avatar} className="w-4 h-4 rounded-full object-cover border border-white/10"/>
+                                ) : (
+                                  <span className="w-4 h-4 rounded-full bg-blue-900/30 flex items-center justify-center text-[8px] text-blue-400">👤</span>
+                                )}
+                                <span className="text-[10px] truncate flex-1">{char.name}</span>
+                                {char.sourceGlobalId && <span className="text-[7px] text-indigo-500" title="Imported">●</span>}
+                                {/* Quick Delete */}
+                                <button 
+                                  onClick={(e) => { e.stopPropagation(); deleteProjectCharacter(char.id); }}
+                                  className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/char:opacity-100 transition-opacity"
+                                  title="ลบ"
+                                >
+                                  <Trash2 size={10}/>
+                                </button>
                               </div>
                             ))
                           )}
@@ -5055,6 +5194,135 @@ const App = () => {
         }}
         initialTone={isRawMode ? 'iron' : 'gold'}
       />
+
+      {/* Project Character Edit Modal */}
+      {editingProjectChar && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
+            onClick={() => setEditingProjectChar(null)}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-2xl w-full rounded-3xl p-8 shadow-2xl max-h-[85vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-white uppercase tracking-wider">
+                {editingProjectChar.isNew ? '➕ สร้างตัวละครใหม่' : `✏️ แก้ไข: ${editingProjectChar.name}`}
+              </h2>
+              <div className="flex items-center gap-2">
+                {!editingProjectChar.isNew && (
+                  <button 
+                    onClick={async () => {
+                      const exported = await exportToGlobalCharacter(editingProjectChar);
+                      alert(`ส่งออกไปยัง Global สำเร็จ!\nชื่อ: ${exported.name}`);
+                    }}
+                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold rounded-lg flex items-center gap-1"
+                    title="Export ไปยัง Global Database"
+                  >
+                    <Share2 size={12}/> Export
+                  </button>
+                )}
+                <button onClick={() => setEditingProjectChar(null)} className="text-gray-600 hover:text-white">
+                  <EyeOff size={20}/>
+                </button>
+              </div>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto">
+              <CharacterProfileModal 
+                initialData={editingProjectChar.isNew ? {} : editingProjectChar}
+                onClose={() => setEditingProjectChar(null)}
+                onSave={async (data) => {
+                  if (editingProjectChar.isNew) {
+                    await addProjectCharacter(data);
+                  } else {
+                    await editProjectCharacter(editingProjectChar.id, data);
+                  }
+                  setEditingProjectChar(null);
+                }}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Import Character from Global Modal */}
+      {showImportCharModal && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
+            onClick={() => setShowImportCharModal(false)}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-xl w-full rounded-3xl p-8 shadow-2xl max-h-[70vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
+                <Download size={20}/> นำเข้าตัวละครจาก Global
+              </h2>
+              <button onClick={() => setShowImportCharModal(false)} className="text-gray-600 hover:text-white">
+                <EyeOff size={20}/>
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto space-y-2">
+              {dbCharacters.length === 0 ? (
+                <div className="text-center py-10 text-gray-600">
+                  <Users size={48} className="mx-auto mb-4 opacity-50"/>
+                  <p className="text-sm">ยังไม่มีตัวละครใน Global Database</p>
+                  <p className="text-xs text-gray-700 mt-1">ไปที่หน้า "ตัวละคร" เพื่อสร้างตัวละคร Global ก่อน</p>
+                </div>
+              ) : (
+                dbCharacters.map(char => {
+                  const alreadyImported = (currentDoc?.characters || []).some(c => c.sourceGlobalId === char.id);
+                  return (
+                    <div 
+                      key={char.id}
+                      className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${
+                        alreadyImported 
+                          ? 'bg-green-950/20 border-green-900/30 opacity-60' 
+                          : 'bg-[#111] border-white/5 hover:border-indigo-500 cursor-pointer'
+                      }`}
+                      onClick={() => {
+                        if (alreadyImported) return;
+                        importGlobalCharacter(char);
+                        setShowImportCharModal(false);
+                      }}
+                    >
+                      {/* Avatar */}
+                      {char.avatar ? (
+                        <img src={char.avatar} className="w-12 h-12 rounded-lg object-cover border border-white/10"/>
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg bg-indigo-900/20 flex items-center justify-center">
+                          <User size={24} className="text-indigo-400"/>
+                        </div>
+                      )}
+                      
+                      {/* Info */}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-bold text-white truncate">{char.name}</h4>
+                        <p className="text-xs text-gray-500 truncate">{char.role || 'ไม่ระบุบทบาท'}</p>
+                      </div>
+                      
+                      {/* Status */}
+                      {alreadyImported ? (
+                        <span className="text-[9px] font-bold text-green-400 uppercase">นำเข้าแล้ว</span>
+                      ) : (
+                        <span className="text-xs text-indigo-400 font-bold">+ เลือก</span>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            
+            <div className="mt-4 pt-4 border-t border-white/5 text-center">
+              <button 
+                onClick={() => setShowImportCharModal(false)}
+                className="px-6 py-2 text-gray-500 hover:text-white text-sm font-bold"
+              >
+                ปิด
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };
