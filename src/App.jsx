@@ -1037,7 +1037,7 @@ const App = () => {
     await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
   };
 
-  // Delete project character
+  // Delete project character (for locally created chars only - requires confirmation)
   const deleteProjectCharacter = async (charId) => {
     if (!currentDoc) return;
     const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
@@ -1050,7 +1050,19 @@ const App = () => {
     await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
   };
 
-  // Import character from Global database to project
+  // Remove imported character from project (no confirmation - just removes from project, doesn't delete from Global)
+  const removeFromProject = async (charId) => {
+    if (!currentDoc) return;
+    const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+
   const importGlobalCharacter = async (globalChar) => {
     if (!currentDoc) return;
     // Clone the global character with new ID
@@ -1072,6 +1084,8 @@ const App = () => {
 
   // Export project character to Global database
   const exportToGlobalCharacter = async (projChar) => {
+    if (!currentDoc) return;
+    
     // Create a clean copy for global storage
     const globalChar = {
       ...projChar,
@@ -1083,8 +1097,25 @@ const App = () => {
     };
     // Remove project-specific markers
     delete globalChar.sourceGlobalId;
+    delete globalChar.wasExported;
+    delete globalChar.isLocal;
     
     await saveToVault('characters', globalChar);
+    
+    // Mark the project character as exported
+    const updatedChars = (currentDoc.characters || []).map(c => 
+      c.id === projChar.id 
+        ? { ...c, wasExported: true, exportedGlobalId: globalChar.id, exportedAt: new Date().toISOString() } 
+        : c
+    );
+    const updatedDoc = {
+      ...currentDoc,
+      characters: updatedChars,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+    
     await loadVault();
     return globalChar;
   };
@@ -1093,6 +1124,20 @@ const App = () => {
   const [showImportCharModal, setShowImportCharModal] = useState(false);
   // State for project character editing
   const [editingProjectChar, setEditingProjectChar] = useState(null);
+  // State for delete confirmation (requires typing name) - Project chars
+  const [deleteCharConfirm, setDeleteCharConfirm] = useState(null); // { char, inputValue }
+  // State for delete confirmation - Global chars
+  const [deleteGlobalCharConfirm, setDeleteGlobalCharConfirm] = useState(null); // { char, inputValue }
+
+  // Delete global character from Character Page
+  const deleteGlobalCharacter = async (charId) => {
+    try {
+      await ipcRenderer.invoke('vault:delete', { category: 'characters', id: charId });
+      await loadVault();
+    } catch (err) {
+      console.error('Failed to delete global character:', err);
+    }
+  };
 
   const handleTabSwitch = async (newTab) => {
     if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
@@ -2675,15 +2720,29 @@ const App = () => {
                                   <span className="w-4 h-4 rounded-full bg-blue-900/30 flex items-center justify-center text-[8px] text-blue-400">👤</span>
                                 )}
                                 <span className="text-[10px] truncate flex-1">{char.name}</span>
-                                {char.sourceGlobalId && <span className="text-[7px] text-indigo-500" title="Imported">●</span>}
-                                {/* Quick Delete */}
-                                <button 
-                                  onClick={(e) => { e.stopPropagation(); deleteProjectCharacter(char.id); }}
-                                  className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/char:opacity-100 transition-opacity"
-                                  title="ลบ"
-                                >
-                                  <Trash2 size={10}/>
-                                </button>
+                                {/* Indicator: Imported (blue) or Exported (green) */}
+                                {char.sourceGlobalId && <span className="text-[7px] text-indigo-500" title="นำเข้าจาก Global">●</span>}
+                                {char.wasExported && !char.sourceGlobalId && <span className="text-[7px] text-green-500" title="ส่งออกแล้ว">✓</span>}
+                                {/* Action Button: Remove (for imported/exported) or Delete (for local only) */}
+                                {(char.sourceGlobalId || char.wasExported) ? (
+                                  // Imported or Exported character: Remove from project (no confirmation)
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); removeFromProject(char.id); }}
+                                    className="p-0.5 text-gray-700 hover:text-indigo-400 opacity-0 group-hover/char:opacity-100 transition-opacity"
+                                    title="นำออกจากโปรเจค"
+                                  >
+                                    <ArrowLeft size={10}/>
+                                  </button>
+                                ) : (
+                                  // Local character (never exported): Delete (requires confirmation)
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); setDeleteCharConfirm({ char, inputValue: '' }); }}
+                                    className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/char:opacity-100 transition-opacity"
+                                    title="ลบตัวละคร"
+                                  >
+                                    <Trash2 size={10}/>
+                                  </button>
+                                )}
                               </div>
                             ))
                           )}
@@ -3641,8 +3700,22 @@ const App = () => {
                   <div className="grid grid-cols-2 gap-8">
                      {dbCharacters.map(char => (
                         <div key={char.id} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-indigo-500/50 transition-all overflow-hidden">
-                           {/* Edit Button */}
-                           <button onClick={() => setModals({active: 'editChar', data: char})} className="absolute top-4 right-4 p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-indigo-600 z-10"><Edit3 size={16}/></button>
+                           {/* Action Buttons */}
+                           <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all z-10">
+                             <button 
+                               onClick={() => setModals({active: 'editChar', data: char})} 
+                               className="p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-white hover:bg-indigo-600"
+                             >
+                               <Edit3 size={16}/>
+                             </button>
+                             <button 
+                               onClick={() => setDeleteGlobalCharConfirm({ char, inputValue: '' })} 
+                               className="p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-red-500 hover:bg-red-950"
+                               title="ลบตัวละคร"
+                             >
+                               <Trash2 size={16}/>
+                             </button>
+                           </div>
                            
                            <div className="flex">
                              {/* Avatar Section */}
@@ -5318,6 +5391,155 @@ const App = () => {
                 className="px-6 py-2 text-gray-500 hover:text-white text-sm font-bold"
               >
                 ปิด
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Delete Character Confirmation Modal (Type Name to Confirm) */}
+      {deleteCharConfirm && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
+            onClick={() => setDeleteCharConfirm(null)}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
+                <AlertCircle size={32} className="text-red-500"/>
+              </div>
+              <h2 className="text-xl font-black text-white mb-2">ยืนยันการลบตัวละคร</h2>
+              <p className="text-sm text-gray-500">การกระทำนี้ไม่สามารถย้อนกลับได้</p>
+            </div>
+            
+            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
+              <div className="flex items-center gap-3 mb-3">
+                {deleteCharConfirm.char.avatar ? (
+                  <img src={deleteCharConfirm.char.avatar} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
+                    <User size={20} className="text-red-400"/>
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-bold text-white">{deleteCharConfirm.char.name}</h4>
+                  <p className="text-xs text-gray-500">{deleteCharConfirm.char.role || 'ไม่ระบุบทบาท'}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mb-6">
+              <label className="text-xs text-gray-500 block mb-2">
+                พิมพ์ <span className="font-bold text-red-400">"{deleteCharConfirm.char.name}"</span> เพื่อยืนยัน
+              </label>
+              <input 
+                type="text"
+                value={deleteCharConfirm.inputValue || ''}
+                onChange={(e) => setDeleteCharConfirm(prev => ({ ...prev, inputValue: e.target.value }))}
+                className="w-full bg-black border border-white/10 rounded-xl p-3 text-white outline-none focus:border-red-600 text-center font-bold"
+                placeholder="พิมพ์ชื่อตัวละครที่นี่..."
+                autoFocus
+              />
+            </div>
+            
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setDeleteCharConfirm(null)}
+                className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
+              >
+                ยกเลิก
+              </button>
+              <button 
+                onClick={async () => {
+                  if (deleteCharConfirm.inputValue === deleteCharConfirm.char.name) {
+                    await deleteProjectCharacter(deleteCharConfirm.char.id);
+                    setDeleteCharConfirm(null);
+                  }
+                }}
+                disabled={deleteCharConfirm.inputValue !== deleteCharConfirm.char.name}
+                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+                  deleteCharConfirm.inputValue === deleteCharConfirm.char.name
+                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
+                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                }`}
+              >
+                <Trash2 size={16}/> ลบถาวร
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Delete GLOBAL Character Confirmation Modal (Type Name to Confirm) */}
+      {deleteGlobalCharConfirm && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
+            onClick={() => setDeleteGlobalCharConfirm(null)}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
+                <AlertCircle size={32} className="text-red-500"/>
+              </div>
+              <h2 className="text-xl font-black text-white mb-2">ลบตัวละครจาก Global</h2>
+              <p className="text-sm text-red-400 font-bold">⚠️ การกระทำนี้จะลบถาวรจากทุกโปรเจค!</p>
+              <p className="text-xs text-gray-500 mt-1">ตัวละครจะถูกลบออกจากฐานข้อมูลหลัก</p>
+            </div>
+            
+            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
+              <div className="flex items-center gap-3">
+                {deleteGlobalCharConfirm.char.avatar ? (
+                  <img src={deleteGlobalCharConfirm.char.avatar} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
+                    <User size={20} className="text-red-400"/>
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-bold text-white">{deleteGlobalCharConfirm.char.name}</h4>
+                  <p className="text-xs text-gray-500">{deleteGlobalCharConfirm.char.role || 'ไม่ระบุบทบาท'}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mb-6">
+              <label className="text-xs text-gray-500 block mb-2">
+                พิมพ์ <span className="font-bold text-red-400">"{deleteGlobalCharConfirm.char.name}"</span> เพื่อยืนยัน
+              </label>
+              <input 
+                type="text"
+                value={deleteGlobalCharConfirm.inputValue || ''}
+                onChange={(e) => setDeleteGlobalCharConfirm(prev => ({ ...prev, inputValue: e.target.value }))}
+                className="w-full bg-black border border-white/10 rounded-xl p-3 text-white outline-none focus:border-red-600 text-center font-bold"
+                placeholder="พิมพ์ชื่อตัวละครที่นี่..."
+                autoFocus
+              />
+            </div>
+            
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setDeleteGlobalCharConfirm(null)}
+                className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
+              >
+                ยกเลิก
+              </button>
+              <button 
+                onClick={async () => {
+                  if (deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name) {
+                    await deleteGlobalCharacter(deleteGlobalCharConfirm.char.id);
+                    setDeleteGlobalCharConfirm(null);
+                  }
+                }}
+                disabled={deleteGlobalCharConfirm.inputValue !== deleteGlobalCharConfirm.char.name}
+                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+                  deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name
+                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
+                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                }`}
+              >
+                <Trash2 size={16}/> ลบถาวร
               </button>
             </div>
           </div>
