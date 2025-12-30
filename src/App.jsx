@@ -1007,8 +1007,10 @@ const App = () => {
   // Add new character to current project
   const addProjectCharacter = async (charData) => {
     if (!currentDoc) return;
+    const newId = 'proj_char_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    console.log('addProjectCharacter: Creating new char with ID:', newId);
     const newChar = {
-      id: 'proj_char_' + Date.now(),
+      id: newId,
       ...charData,
       createdAt: new Date().toISOString(),
       isLocal: true // Mark as project-local
@@ -1040,7 +1042,18 @@ const App = () => {
   // Delete project character (for locally created chars only - requires confirmation)
   const deleteProjectCharacter = async (charId) => {
     if (!currentDoc) return;
+    if (!charId) {
+      console.error('deleteProjectCharacter: charId is missing!');
+      return;
+    }
+    
+    console.log('deleteProjectCharacter: Deleting char with ID:', charId);
+    console.log('deleteProjectCharacter: Before delete, chars:', currentDoc.characters?.map(c => ({ id: c.id, name: c.name })));
+    
     const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
+    
+    console.log('deleteProjectCharacter: After filter, chars count:', updatedChars.length);
+    
     const updatedDoc = {
       ...currentDoc,
       characters: updatedChars,
@@ -1061,6 +1074,8 @@ const App = () => {
     };
     setCurrentDoc(updatedDoc);
     await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+    // Restore focus to app window
+    setTimeout(() => window.focus(), 100);
   };
 
   const importGlobalCharacter = async (globalChar) => {
@@ -1084,7 +1099,13 @@ const App = () => {
 
   // Export project character to Global database
   const exportToGlobalCharacter = async (projChar) => {
-    if (!currentDoc) return;
+    if (!currentDoc) return null;
+    if (!projChar?.id) {
+      console.error('exportToGlobalCharacter: projChar.id is missing!', projChar);
+      return null;
+    }
+    
+    console.log('exportToGlobalCharacter: Starting export for', projChar.id, projChar.name);
     
     // Create a clean copy for global storage
     const globalChar = {
@@ -1098,16 +1119,26 @@ const App = () => {
     // Remove project-specific markers
     delete globalChar.sourceGlobalId;
     delete globalChar.wasExported;
-    delete globalChar.isLocal;
+    delete globalChar.exportedGlobalId;
+    delete globalChar.isNew;
     
-    await saveToVault('characters', globalChar);
+    // Save to Global database directly (not using saveToVault to avoid closeModals)
+    await ipcRenderer.invoke('vault:save', { category: 'characters', id: globalChar.id, data: globalChar });
     
-    // Mark the project character as exported
-    const updatedChars = (currentDoc.characters || []).map(c => 
-      c.id === projChar.id 
-        ? { ...c, wasExported: true, exportedGlobalId: globalChar.id, exportedAt: new Date().toISOString() } 
-        : c
-    );
+    // Update dbCharacters state immediately
+    setDbCharacters(prev => [...prev, globalChar]);
+    
+    // Mark ONLY the specific project character as exported (by ID match)
+    const updatedChars = (currentDoc.characters || []).map(c => {
+      if (c.id === projChar.id) {
+        console.log('exportToGlobalCharacter: Marking as exported:', c.id, c.name);
+        return { ...c, wasExported: true, exportedGlobalId: globalChar.id, exportedAt: new Date().toISOString() };
+      }
+      return c;
+    });
+    
+    console.log('exportToGlobalCharacter: Updated chars count:', updatedChars.length);
+    
     const updatedDoc = {
       ...currentDoc,
       characters: updatedChars,
@@ -1116,7 +1147,6 @@ const App = () => {
     setCurrentDoc(updatedDoc);
     await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
     
-    await loadVault();
     return globalChar;
   };
 
@@ -1137,6 +1167,22 @@ const App = () => {
     } catch (err) {
       console.error('Failed to delete global character:', err);
     }
+  };
+
+  // Helper: Check if project character still has a backup in Global database
+  // Returns true if Global backup exists, false if it was deleted or never exported
+  // IMPORTANT: Check exportedGlobalId FIRST because it's the most recent export
+  const hasGlobalBackup = (char) => {
+    // Case 1: Has been exported - check by exportedGlobalId (most recent)
+    if (char.exportedGlobalId) {
+      return dbCharacters.some(g => g.id === char.exportedGlobalId);
+    }
+    // Case 2: Originally imported from Global - check by sourceGlobalId
+    if (char.sourceGlobalId) {
+      return dbCharacters.some(g => g.id === char.sourceGlobalId);
+    }
+    // Case 3: Never exported and not imported - no backup
+    return false;
   };
 
   const handleTabSwitch = async (newTab) => {
@@ -1184,12 +1230,17 @@ const App = () => {
     if (newTab === 'home') {
         setCurrentDoc(null);
         await loadVault();
+        setTimeout(() => window.focus(), 100);
     }
     
     // Auto-refresh when going to Trash page to sync latest deleted items
     if (newTab === 'trash') {
         await loadVault();
+        setTimeout(() => window.focus(), 100);
     }
+    
+    // Restore focus after any tab switch
+    setTimeout(() => window.focus(), 50);
   };
 
   // Export System (Phase 4)
@@ -2701,50 +2752,72 @@ const App = () => {
                               >เพิ่ม</button>
                             </div>
                           ) : (
-                            (currentDoc.characters || []).map((char) => (
-                              <div 
-                                key={char.id} 
-                                onClick={() => setEditingProjectChar(char)}
-                                onContextMenu={(e) => {
-                                  e.preventDefault();
-                                  // Simple context menu via confirm for now
-                                  const action = window.confirm(`${char.name}\n\n[OK] = แก้ไข\n[Cancel] = ลบ/Export (ใช้ปุ่มใน Modal)`);
-                                  if (action) setEditingProjectChar(char);
-                                }}
-                                className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/char"
-                              >
-                                {/* Mini Avatar */}
-                                {char.avatar ? (
-                                  <img src={char.avatar} className="w-4 h-4 rounded-full object-cover border border-white/10"/>
-                                ) : (
-                                  <span className="w-4 h-4 rounded-full bg-blue-900/30 flex items-center justify-center text-[8px] text-blue-400">👤</span>
-                                )}
-                                <span className="text-[10px] truncate flex-1">{char.name}</span>
-                                {/* Indicator: Imported (blue) or Exported (green) */}
-                                {char.sourceGlobalId && <span className="text-[7px] text-indigo-500" title="นำเข้าจาก Global">●</span>}
-                                {char.wasExported && !char.sourceGlobalId && <span className="text-[7px] text-green-500" title="ส่งออกแล้ว">✓</span>}
-                                {/* Action Button: Remove (for imported/exported) or Delete (for local only) */}
-                                {(char.sourceGlobalId || char.wasExported) ? (
-                                  // Imported or Exported character: Remove from project (no confirmation)
-                                  <button 
-                                    onClick={(e) => { e.stopPropagation(); removeFromProject(char.id); }}
-                                    className="p-0.5 text-gray-700 hover:text-indigo-400 opacity-0 group-hover/char:opacity-100 transition-opacity"
-                                    title="นำออกจากโปรเจค"
-                                  >
-                                    <ArrowLeft size={10}/>
-                                  </button>
-                                ) : (
-                                  // Local character (never exported): Delete (requires confirmation)
-                                  <button 
-                                    onClick={(e) => { e.stopPropagation(); setDeleteCharConfirm({ char, inputValue: '' }); }}
-                                    className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/char:opacity-100 transition-opacity"
-                                    title="ลบตัวละคร"
-                                  >
-                                    <Trash2 size={10}/>
-                                  </button>
-                                )}
-                              </div>
-                            ))
+                            (currentDoc.characters || []).map((char, idx) => {
+                              // Safety: Ensure char has an ID (fallback for legacy data)
+                              if (!char.id) {
+                                console.warn('Character missing ID:', char);
+                                char.id = `legacy_char_${idx}_${Date.now()}`;
+                              }
+                              return (
+                                <div 
+                                  key={char.id} 
+                                  onClick={() => setEditingProjectChar(char)}
+                                  onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    // Simple context menu via confirm for now
+                                    const action = window.confirm(`${char.name}\n\n[OK] = แก้ไข\n[Cancel] = ลบ/Export (ใช้ปุ่มใน Modal)`);
+                                    if (action) setEditingProjectChar(char);
+                                  }}
+                                  className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/char"
+                                >
+                                  {/* Mini Avatar */}
+                                  {char.avatar ? (
+                                    <img src={char.avatar} className="w-4 h-4 rounded-full object-cover border border-white/10"/>
+                                  ) : (
+                                    <span className="w-4 h-4 rounded-full bg-blue-900/30 flex items-center justify-center text-[8px] text-blue-400">👤</span>
+                                  )}
+                                  <span className="text-[10px] truncate flex-1">{char.name}</span>
+                                  {/* Indicator: Show actual backup status */}
+                                  {(() => {
+                                    const hasBackup = hasGlobalBackup(char);
+                                    // Priority 1: Has exportedGlobalId = was exported
+                                    if (char.exportedGlobalId && hasBackup) {
+                                      return <span className="text-[7px] text-green-500" title="ส่งออกแล้ว">✓</span>;
+                                    }
+                                    // Priority 2: Has sourceGlobalId only = imported, never re-exported
+                                    if (char.sourceGlobalId && !char.exportedGlobalId && hasBackup) {
+                                      return <span className="text-[7px] text-indigo-500" title="นำเข้าจาก Global">●</span>;
+                                    }
+                                    // Priority 3: Had backup but now it's gone
+                                    if ((char.sourceGlobalId || char.exportedGlobalId) && !hasBackup) {
+                                      return <span className="text-[7px] text-red-500" title="ต้นทางถูกลบแล้ว">⚠</span>;
+                                    }
+                                    // No indicator for new chars that never had any backup
+                                    return null;
+                                  })()}
+                                  {/* Action Button: Uses hasGlobalBackup() for accurate state */}
+                                  {hasGlobalBackup(char) ? (
+                                    // Has backup in Global: Remove from project (no confirmation)
+                                    <button 
+                                      onClick={(e) => { e.stopPropagation(); removeFromProject(char.id); }}
+                                      className="p-0.5 text-gray-700 hover:text-indigo-400 opacity-0 group-hover/char:opacity-100 transition-opacity"
+                                      title="นำออกจากโปรเจค (ยังมีสำเนาใน Global)"
+                                    >
+                                      <ArrowLeft size={10}/>
+                                    </button>
+                                  ) : (
+                                    // No backup: Delete (requires confirmation)
+                                    <button 
+                                      onClick={(e) => { e.stopPropagation(); setDeleteCharConfirm({ char, inputValue: '' }); }}
+                                      className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/char:opacity-100 transition-opacity"
+                                      title="ลบตัวละคร (ไม่มีสำเนาใน Global)"
+                                    >
+                                      <Trash2 size={10}/>
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })
                           )}
                         </div>
                       </div>
@@ -3169,7 +3242,7 @@ const App = () => {
                              
                              return (
                                <div 
-                                 key={item.id}
+                                 key={`${item.type}_${item.id}`}
                                  onClick={() => {
                                    if (item.type === 'chapter') {
                                      selectChapter(item.chapterIdx);
@@ -5273,7 +5346,7 @@ const App = () => {
         <>
           <div 
             className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
-            onClick={() => setEditingProjectChar(null)}
+            onClick={() => { setEditingProjectChar(null); setTimeout(() => window.focus(), 100); }}
           />
           <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-2xl w-full rounded-3xl p-8 shadow-2xl max-h-[85vh] overflow-hidden flex flex-col">
             <div className="flex items-center justify-between mb-4">
@@ -5285,7 +5358,11 @@ const App = () => {
                   <button 
                     onClick={async () => {
                       const exported = await exportToGlobalCharacter(editingProjectChar);
-                      alert(`ส่งออกไปยัง Global สำเร็จ!\nชื่อ: ${exported.name}`);
+                      if (exported) {
+                        console.log('Export success:', exported.name);
+                        // Close modal and restore focus - NO ALERT (causes focus loss)
+                        setEditingProjectChar(null);
+                      }
                     }}
                     className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold rounded-lg flex items-center gap-1"
                     title="Export ไปยัง Global Database"
@@ -5293,7 +5370,7 @@ const App = () => {
                     <Share2 size={12}/> Export
                   </button>
                 )}
-                <button onClick={() => setEditingProjectChar(null)} className="text-gray-600 hover:text-white">
+                <button onClick={() => { setEditingProjectChar(null); setTimeout(() => window.focus(), 100); }} className="text-gray-600 hover:text-white">
                   <EyeOff size={20}/>
                 </button>
               </div>
@@ -5302,7 +5379,7 @@ const App = () => {
             <div className="flex-1 overflow-y-auto">
               <CharacterProfileModal 
                 initialData={editingProjectChar.isNew ? {} : editingProjectChar}
-                onClose={() => setEditingProjectChar(null)}
+                onClose={() => { setEditingProjectChar(null); setTimeout(() => window.focus(), 100); }}
                 onSave={async (data) => {
                   if (editingProjectChar.isNew) {
                     await addProjectCharacter(data);
@@ -5310,6 +5387,7 @@ const App = () => {
                     await editProjectCharacter(editingProjectChar.id, data);
                   }
                   setEditingProjectChar(null);
+                  setTimeout(() => window.focus(), 100);
                 }}
               />
             </div>
@@ -5322,14 +5400,14 @@ const App = () => {
         <>
           <div 
             className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
-            onClick={() => setShowImportCharModal(false)}
+            onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }}
           />
           <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-xl w-full rounded-3xl p-8 shadow-2xl max-h-[70vh] overflow-hidden flex flex-col">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
                 <Download size={20}/> นำเข้าตัวละครจาก Global
               </h2>
-              <button onClick={() => setShowImportCharModal(false)} className="text-gray-600 hover:text-white">
+              <button onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }} className="text-gray-600 hover:text-white">
                 <EyeOff size={20}/>
               </button>
             </div>
@@ -5356,6 +5434,7 @@ const App = () => {
                         if (alreadyImported) return;
                         importGlobalCharacter(char);
                         setShowImportCharModal(false);
+                        setTimeout(() => window.focus(), 100);
                       }}
                     >
                       {/* Avatar */}
@@ -5387,7 +5466,7 @@ const App = () => {
             
             <div className="mt-4 pt-4 border-t border-white/5 text-center">
               <button 
-                onClick={() => setShowImportCharModal(false)}
+                onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }}
                 className="px-6 py-2 text-gray-500 hover:text-white text-sm font-bold"
               >
                 ปิด
@@ -5402,7 +5481,7 @@ const App = () => {
         <>
           <div 
             className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
-            onClick={() => setDeleteCharConfirm(null)}
+            onClick={() => { setDeleteCharConfirm(null); setTimeout(() => window.focus(), 100); }}
           />
           <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
             <div className="text-center mb-6">
@@ -5445,7 +5524,7 @@ const App = () => {
             
             <div className="flex gap-3">
               <button 
-                onClick={() => setDeleteCharConfirm(null)}
+                onClick={() => { setDeleteCharConfirm(null); setTimeout(() => window.focus(), 100); }}
                 className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
               >
                 ยกเลิก
@@ -5455,6 +5534,8 @@ const App = () => {
                   if (deleteCharConfirm.inputValue === deleteCharConfirm.char.name) {
                     await deleteProjectCharacter(deleteCharConfirm.char.id);
                     setDeleteCharConfirm(null);
+                    // Restore focus to app window after modal closes
+                    setTimeout(() => window.focus(), 100);
                   }
                 }}
                 disabled={deleteCharConfirm.inputValue !== deleteCharConfirm.char.name}
@@ -5476,7 +5557,7 @@ const App = () => {
         <>
           <div 
             className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
-            onClick={() => setDeleteGlobalCharConfirm(null)}
+            onClick={() => { setDeleteGlobalCharConfirm(null); setTimeout(() => window.focus(), 100); }}
           />
           <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
             <div className="text-center mb-6">
@@ -5520,7 +5601,7 @@ const App = () => {
             
             <div className="flex gap-3">
               <button 
-                onClick={() => setDeleteGlobalCharConfirm(null)}
+                onClick={() => { setDeleteGlobalCharConfirm(null); setTimeout(() => window.focus(), 100); }}
                 className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
               >
                 ยกเลิก
@@ -5530,6 +5611,8 @@ const App = () => {
                   if (deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name) {
                     await deleteGlobalCharacter(deleteGlobalCharConfirm.char.id);
                     setDeleteGlobalCharConfirm(null);
+                    // Restore focus to app window after modal closes
+                    setTimeout(() => window.focus(), 100);
                   }
                 }}
                 disabled={deleteGlobalCharConfirm.inputValue !== deleteGlobalCharConfirm.char.name}
