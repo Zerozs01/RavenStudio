@@ -13,7 +13,7 @@ import { SettingsPage } from './components/pages';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
-  Unlock, Move, Users, Calendar, GitGraph, Activity, Droplets, Heart,
+  Unlock, Move, Users, User, Calendar, GitGraph, Activity, Droplets, Heart,
   Clipboard, CheckCircle2, AlertCircle, Info, ChevronDown, ShieldCheck, Map,
   Bold, Italic, Underline, Type, Palette, AlignLeft, Quote, Minus, Edit3, UserPlus,
   Code, List, Type as TypeIcon, Strikethrough, Highlighter, Hash, GripVertical, 
@@ -3485,25 +3485,101 @@ const App = () => {
             {activeTab === 'characters' && (
                <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
                   <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6">
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Character Profiles</h3>
-                    <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40"><UserPlus size={14} className="inline mr-2"/> NEW TARGET</button>
+                    <div>
+                      <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">ตัวละคร</h3>
+                      <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Character Profiles / โปรไฟล์ตัวละคร</p>
+                    </div>
+                    <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40 flex items-center gap-2 hover:bg-indigo-500 transition-colors"><UserPlus size={14}/> เพิ่มตัวละคร</button>
                   </div>
-                  <div className="grid grid-cols-2 gap-10">
+                  
+                  {dbCharacters.length === 0 ? (
+                    <div className="text-center py-20 border-2 border-dashed border-[#1a1a1a] rounded-3xl">
+                      <Users size={64} className="mx-auto text-gray-800 mb-6"/>
+                      <p className="text-lg font-black text-gray-600 uppercase tracking-widest">ยังไม่มีตัวละคร</p>
+                      <p className="text-xs text-gray-700 mt-2">กดปุ่ม "เพิ่มตัวละคร" เพื่อสร้างตัวละครใหม่</p>
+                    </div>
+                  ) : (
+                  <div className="grid grid-cols-2 gap-8">
                      {dbCharacters.map(char => (
-                        <div key={char.id} className="p-12 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3.5rem] relative group shadow-2xl hover:border-indigo-500/50 transition-all">
-                           <button onClick={() => setModals({active: 'editChar', data: char})} className="absolute top-10 right-10 p-2.5 rounded-full bg-[#111] text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all shadow-xl hover:bg-indigo-600"><Edit3 size={18}/></button>
-                           <h3 className="text-5xl font-black italic text-white mb-2 tracking-tighter">{char.name}</h3>
-                           <p className="text-xs text-indigo-500 font-black mb-12 uppercase tracking-[0.2em]">{char.role}</p>
-                           <div className="space-y-10">
-                              <div>
-                                 <div className="flex justify-between text-[10px] font-black mb-3 text-gray-500 uppercase tracking-widest"><span>Stamina Capacity</span><span>{char.stamina}%</span></div>
-                                 <div className="h-2 w-full bg-[#161616] rounded-full border border-white/5 overflow-hidden shadow-inner"><div className="h-full bg-indigo-600 shadow-[0_0_20px_indigo]" style={{width: `${char.stamina}%`}}></div></div>
-                              </div>
-                              <p className="text-sm text-gray-500 italic leading-relaxed border-l-2 border-indigo-900/50 pl-6">"{char.desc}"</p>
+                        <div key={char.id} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-indigo-500/50 transition-all overflow-hidden">
+                           {/* Edit Button */}
+                           <button onClick={() => setModals({active: 'editChar', data: char})} className="absolute top-4 right-4 p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-indigo-600 z-10"><Edit3 size={16}/></button>
+                           
+                           <div className="flex">
+                             {/* Avatar Section */}
+                             <div className="w-1/3 aspect-[3/4] bg-[#080808] flex-shrink-0 relative overflow-hidden">
+                               {char.avatar ? (
+                                 <img src={char.avatar} alt={char.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
+                               ) : (
+                                 <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-900/20 to-black">
+                                   <User size={48} className="text-gray-800"/>
+                                 </div>
+                               )}
+                               {/* Role Badge */}
+                               {char.role && (
+                                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-3">
+                                   <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400">{char.role}</span>
+                                 </div>
+                               )}
+                             </div>
+                             
+                             {/* Info Section */}
+                             <div className="flex-1 p-6 flex flex-col">
+                               <h3 className="text-2xl font-black italic text-white mb-1 tracking-tight">{char.name}</h3>
+                               {char.aliases && <p className="text-[10px] text-gray-500 mb-3 italic">"{char.aliases}"</p>}
+                               
+                               {/* Quick Info Tags */}
+                               <div className="flex flex-wrap gap-2 mb-4">
+                                 {char.age && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-[#1a1a1a] text-gray-400 border border-white/5">{char.age}</span>
+                                 )}
+                                 {char.gender && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-[#1a1a1a] text-gray-400 border border-white/5">{char.gender}</span>
+                                 )}
+                                 {char.libido && char.libido !== 'ปกติ' && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-red-950/30 text-red-400 border border-red-900/30">{char.libido}</span>
+                                 )}
+                                 {char.orientation && (
+                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-pink-950/30 text-pink-400 border border-pink-900/30">{char.orientation}</span>
+                                 )}
+                               </div>
+                               
+                               {/* Appearance Preview */}
+                               {char.appearance && (
+                                 <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-2 mb-3 border-l-2 border-indigo-900/50 pl-3 italic">{char.appearance}</p>
+                               )}
+                               
+                               {/* Sensory Info */}
+                               <div className="mt-auto space-y-1.5">
+                                 {char.scent && (
+                                   <div className="flex items-center gap-2 text-[9px] text-gray-600">
+                                     <span className="text-[10px]">💨</span>
+                                     <span className="truncate">{char.scent}</span>
+                                   </div>
+                                 )}
+                                 {char.voice && (
+                                   <div className="flex items-center gap-2 text-[9px] text-gray-600">
+                                     <span className="text-[10px]">🔊</span>
+                                     <span className="truncate">{char.voice}</span>
+                                   </div>
+                                 )}
+                                 {char.kinks && char.kinks.length > 0 && (
+                                   <div className="flex flex-wrap gap-1 pt-2 border-t border-white/5">
+                                     {(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).slice(0, 3).map((kink, i) => (
+                                       <span key={i} className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-pink-950/20 text-pink-400/70">{kink}</span>
+                                     ))}
+                                     {(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).length > 3 && (
+                                       <span className="text-[8px] text-gray-600">+{(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).length - 3}</span>
+                                     )}
+                                   </div>
+                                 )}
+                               </div>
+                             </div>
                            </div>
                         </div>
                      ))}
                   </div>
+                  )}
                </div>
             )}
 
