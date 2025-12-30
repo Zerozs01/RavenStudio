@@ -9,6 +9,10 @@ import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_D
 import VocabularyManager from './components/VocabularyManager';
 import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
 import ExportOptionsModal from './components/ExportOptionsModal'; // New Import
+
+// === UTILS ===
+import { convertHtmlToMarkdown } from './utils/markdownConverter';
+
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import { 
@@ -1305,11 +1309,15 @@ const App = () => {
   };
 
   // Helper: Extract Start-Line Metadata (e.g. [Time: 08:00])
-  const extractMetadata = (content) => {
-    if (!content) return '';
-    const firstLine = content.split('\n')[0];
-    if (firstLine.trim().startsWith('[') && firstLine.includes(']')) {
-       return `> **Metadata:** ${firstLine}\n\n`;
+  const extractMetadata = (mdContent) => {
+    if (!mdContent) return '';
+    const firstLine = mdContent.split('\n')[0].trim();
+    
+    // Allow for markdown formatting (remove bold/italic markers for check)
+    const checkLine = firstLine.replace(/^[\*\-\_`># ]+/, '');
+    
+    if (checkLine.startsWith('[') && checkLine.includes(']')) {
+       return `> **Metadata:** ${checkLine}\n\n`;
     }
     return '';
   };
@@ -1343,11 +1351,14 @@ const App = () => {
        
        bundle += `# 📄 SCENE CONTENT\n\n`;
        
+       // Convert Content
+       const mdContent = convertHtmlToMarkdown(content);
+       
        // Metadata Check
-       bundle += extractMetadata(content);
+       bundle += extractMetadata(mdContent);
        
        // The Content
-       bundle += content;
+       bundle += mdContent;
 
     } else {
        // --- MODE 2: GRAND NARRATIVE ---
@@ -1372,12 +1383,15 @@ const App = () => {
             chapter.scenes.forEach((scene, sIdx) => {
                bundle += `### 📝 SCENE ${cIdx + 1}.${sIdx + 1}: ${scene.title || 'Untitled'}\n`;
                
+               // Markdown Conversion
+               const sceneMd = convertHtmlToMarkdown(scene.content || '');
+               
                // Metadata extraction from scene content
-               const meta = extractMetadata(scene.content);
+               const meta = extractMetadata(sceneMd);
                if (meta) bundle += meta;
                else if (scene.synopsis) bundle += `> **Synopsis:** ${scene.synopsis}\n\n`;
                
-               bundle += `\n${scene.content || '(No Content)'}\n\n`;
+               bundle += `\n${sceneMd || '(No Content)'}\n\n`;
                bundle += `---\n\n`;
             });
           } else {
