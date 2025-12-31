@@ -48,9 +48,8 @@ class VaultService {
   }
 
   seedMockups() {
-    // Only seed if character folder is empty
-    const charPath = path.join(this.vaultPath, "characters");
-    if (fs.readdirSync(charPath).length > 0) return;
+    // Check individually for each category to allow partial seeding
+    console.log("RavenVault: Checking seed data...");
 
     console.log("RavenVault: Seeding initial artifacts...");
 
@@ -114,12 +113,93 @@ class VaultService {
 
     const PLACES = [
       {
-        id: "mock_place_1",
-        name: "The Executive Suite",
-        type: "Office",
-        desc: "Modern minimalist design, floor-to-ceiling windows overlooking the city rain. Leather furniture, cold temperature, scent of expensive cologne and coffee.",
-        cover:
-          "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200q=80",
+        id: "place_001",
+        name: "ห้องเก็บเอกสารชั้น 4 (The Dusty Archive)",
+        type: "Secluded",
+        accessibility: "Keycard Level 2 Only (ประตูล็อกอัตโนมัติ)",
+        layoutNote:
+          "ทางเดินแคบยาวระหว่างชั้นวางเอกสารเหล็กสูงท่วมหัว มีจุดบอดสายตาเยอะ แต่เสียงก้อง",
+        atmosphere: {
+          lighting: "Flickering Fluorescent (ไฟนีออนกระพริบ)",
+          scent: "กลิ่นกระดาษเก่า, กลิ่นฝุ่น, กลิ่นกาแฟจางๆ",
+          soundscape: "เสียงแอร์ฮัมเบาๆ ผสมเสียงรองเท้ากระทบพื้นยาง",
+          temperature: "Cold (แอร์เย็นจัด)",
+        },
+        hiddenFeatures: {
+          privacyScore: 2,
+          riskFactor: "Thrilling",
+          props: ["บันไดเหล็ก", "โต๊ะคัดแยกเอกสารที่แข็งแรง", "ชั้นวางของ"],
+          history:
+            "จุดที่หัวหน้าแผนกเคยเรียกไป 'ตักเตือน' เป็นครั้งแรกจนขาอ่อนเดินไม่ไหว",
+        },
+      },
+      {
+        id: "place_002",
+        name: "ห้องน้ำส่วนตัวโซน VIP (The Marble Chamber)",
+        type: "Private",
+        accessibility: "ล็อกกลอนจากด้านใน (ประตูกระจกขุ่น)",
+        layoutNote:
+          "พื้นที่กว้าง มีเคาน์เตอร์หินอ่อนยาวและกระจกบานใหญ่เต็มผนัง สะท้อนภาพได้ทุกมุม",
+        atmosphere: {
+          lighting: "Warm Downlight (ไฟส้มสลัว)",
+          scent: "กลิ่นสบู่อ่อนๆ, กลิ่นคลอรีน, กลิ่นคาวที่ถูกกลบไม่มิด",
+          soundscape: "เสียงน้ำไหลจากก๊อก, เสียงเนื้อกระทบกันดังก้องสะท้อนผนัง",
+          temperature: "Humid (อบอ้าวด้วยไอน้ำ)",
+        },
+        hiddenFeatures: {
+          privacyScore: 4,
+          riskFactor: "Low",
+          props: ["กระจกบานใหญ่", "เคาน์เตอร์หินอ่อนเย็นเฉียบ", "สายฉีดชำระ"],
+          history:
+            "สถานที่ที่คำว่า 'ไม่' กลายเป็นเสียงคราง... และเป็นที่ที่ทิ้งรอยนิ้วมือไว้บนกระจกฝ้า",
+        },
+      },
+      {
+        id: "place_003",
+        name: "ห้องใต้ดินบุผนังแดง (The Velvet Cell)",
+        type: "Forbidden",
+        accessibility: "Hidden Door หลังตู้หนังสือ",
+        layoutNote:
+          "ห้องเก็บเสียงสมบูรณ์แบบ ผนังบุด้วยกำมะหยี่สีแดงเลือดนก ไม่มีหน้าต่าง",
+        atmosphere: {
+          lighting: "Dim Red Neon (แสงสีแดงฉาน)",
+          scent:
+            "กลิ่นหนัง (Leather), กลิ่นสนิมเหล็ก (Blood/Iron), กลิ่นเทียนหอม",
+          soundscape: "Silence (ความเงียบสงัดที่ได้ยินเสียงลมหายใจ)",
+          temperature: "Stifling Heat (ร้อนระอุ)",
+        },
+        hiddenFeatures: {
+          privacyScore: 5,
+          riskFactor: "None",
+          props: [
+            "โซ่ตรวนที่ผนัง",
+            "เตียงเหล็ก",
+            "แส้หนัง",
+            "เก้าอี้พันธนาการ",
+          ],
+          history:
+            "พื้นที่ที่กฎหมายและความถูกต้องไม่มีความหมาย... มีแต่คำสั่งของผู้คุมกฎเท่านั้น",
+        },
+      },
+      {
+        id: "place_004",
+        name: "ระเบียงคอนโดชั้น 30 (Rainy Balcony)",
+        type: "Private",
+        accessibility: "ประตูกระจกบานเลื่อน",
+        layoutNote: "พื้นที่แคบยาว มองเห็นไฟเมืองยามค่ำคืน ลมพัดแรง",
+        atmosphere: {
+          lighting: "City Lights & Moonlight (แสงไฟเมืองและดวงจันทร์)",
+          scent: "กลิ่นฝนตกใหม่ (Petrichor), กลิ่นควันบุหรี่ Menthol",
+          soundscape: "เสียงลมหวีดหวิว, เสียงการจราจรไกลๆ",
+          temperature: "Freezing (หนาวสั่น)",
+        },
+        hiddenFeatures: {
+          privacyScore: 3,
+          riskFactor: "Medium",
+          props: ["ราวระเบียงเย็นจัด", "เก้าอี้สนาม", "ที่เขี่ยบุหรี่"],
+          history:
+            "จุดที่มายืนสูบบุหรี่ทุกครั้งหลัง 'แตกสลาย' ยืนมองดูเมืองเพื่อพยายามประกอบตัวเองกลับมาใหม่",
+        },
       },
     ];
 
@@ -132,12 +212,45 @@ class VaultService {
       },
     ];
 
-    CHARACTERS.forEach((d) => this.saveData("characters", d.id, d));
-    ATLAS.forEach((d) => this.saveData("atlas", d.id, d));
-    LIB.forEach((d) => this.saveData("archive", d.id, d));
-    IDEAS.forEach((d) => this.saveData("ideas", d.id, d));
-    PLACES.forEach((d) => this.saveData("places", d.id, d));
-    RESEARCH.forEach((d) => this.saveData("research", d.id, d));
+    // Seed Characters
+    const charPath = path.join(this.vaultPath, "characters");
+    if (fs.existsSync(charPath) && fs.readdirSync(charPath).length === 0) {
+      CHARACTERS.forEach((d) => this.saveData("characters", d.id, d));
+    }
+
+    // Seed Atlas
+    const atlasPath = path.join(this.vaultPath, "atlas");
+    if (fs.existsSync(atlasPath) && fs.readdirSync(atlasPath).length === 0) {
+      ATLAS.forEach((d) => this.saveData("atlas", d.id, d));
+    }
+
+    // Seed Archive
+    const libPath = path.join(this.vaultPath, "archive");
+    if (fs.existsSync(libPath) && fs.readdirSync(libPath).length === 0) {
+      LIB.forEach((d) => this.saveData("archive", d.id, d));
+    }
+
+    // Seed Ideas
+    const ideasPath = path.join(this.vaultPath, "ideas");
+    if (fs.existsSync(ideasPath) && fs.readdirSync(ideasPath).length === 0) {
+      IDEAS.forEach((d) => this.saveData("ideas", d.id, d));
+    }
+
+    // Seed Research
+    const resPath = path.join(this.vaultPath, "research");
+    if (fs.existsSync(resPath) && fs.readdirSync(resPath).length === 0) {
+      RESEARCH.forEach((d) => this.saveData("research", d.id, d));
+    }
+
+    // Seed Places (Force if 'place_001' is missing)
+    const placesPath = path.join(this.vaultPath, "places");
+    if (
+      !fs.existsSync(placesPath) ||
+      !fs.existsSync(path.join(placesPath, "place_001"))
+    ) {
+      console.log("RavenVault: Injecting Mockup Places...");
+      PLACES.forEach((d) => this.saveData("places", d.id, d));
+    }
   }
 
   // Generic Save
