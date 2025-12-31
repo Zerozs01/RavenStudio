@@ -9,6 +9,7 @@ import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_D
 import VocabularyManager from './components/VocabularyManager';
 import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
 import ExportOptionsModal from './components/ExportOptionsModal'; // New Import
+import PlaceProfileModal from './components/PlaceProfileModal'; // New Import
 
 // === UTILS ===
 import { convertHtmlToMarkdown } from './utils/markdownConverter';
@@ -135,6 +136,7 @@ const App = () => {
   });
   const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
   const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
+  const [quickViewPlace, setQuickViewPlace] = useState(null); // Quick View for Places Sideba
 
   // Save right sidebar width
   useEffect(() => {
@@ -2964,18 +2966,94 @@ const App = () => {
                       
                       {/* PLACES Section */}
                       <div className="px-2 mb-3">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
                           <MapPin size={14}/>
-                          <span>Places</span>
+                          <span className="flex-1">Places</span>
+                          {/* Add Place Button */}
+                          <button 
+                             onClick={(e) => { e.stopPropagation(); setModals({ active: 'addPlace', data: { projectId: currentDoc.id } }); }}
+                             className="hidden group-hover:block p-0.5 hover:bg-emerald-600 rounded text-emerald-400 hover:text-white transition-colors"
+                             title="Add Place"
+                          >
+                             <Plus size={10}/>
+                          </button>
                         </div>
                         <div className="ml-4 border-l border-[#1a1a1a]/50">
                           {(currentDoc.places || []).length === 0 ? (
                             <div className="text-[9px] text-gray-700 px-2 py-1 italic">No places yet</div>
                           ) : (
                             (currentDoc.places || []).map((place, idx) => (
-                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
-                                <span className="text-xs">📍</span>
-                                <span className="text-[10px] truncate">{place.name}</span>
+                              <div 
+                                key={place.id || idx} 
+                                className="relative group/place"
+                              >
+                                  <div 
+                                    className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-colors ${quickViewPlace?.id === place.id ? 'bg-emerald-900/40 text-white' : 'text-gray-500 hover:bg-white/5 hover:text-white'}`}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setQuickViewPlace(quickViewPlace?.id === place.id ? null : place);
+                                    }}
+                                  >
+                                    <span className="text-xs">📍</span>
+                                    <span className="text-[10px] truncate">{place.name}</span>
+                                  </div>
+                                  
+                                  {/* QUICK VIEW POPUP (Click Toggled) - Absolute positioned to the right of the sidebar item */}
+                                  {quickViewPlace?.id === place.id && (
+                                      <div className="fixed left-64 ml-4 w-72 bg-[#0a0a0a] border border-emerald-500/30 rounded-xl p-0 shadow-[0_0_50px_rgba(0,0,0,0.8)] z-[200] animate-in fade-in slide-in-from-left-2 duration-200 overflow-hidden" 
+                                           style={{ top: Math.max(10, Math.min(window.innerHeight - 300, 200)) }} // Rough positioning or just fixed
+                                           onClick={(e) => e.stopPropagation()}>
+                                          
+                                          {/* Cover Image Header */}
+                                          <div className="h-32 w-full bg-cover bg-center relative" style={{ backgroundImage: place.cover ? `url(${place.cover})` : 'none' }}>
+                                              {!place.cover && <div className="absolute inset-0 bg-emerald-900/20"></div>}
+                                              <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                                              <div className="absolute bottom-4 left-5 right-5">
+                                                  <h4 className="text-xl font-black text-white italic tracking-tighter leading-none mb-2 shadow-black drop-shadow-md">{place.name}</h4>
+                                                  <span className="text-[9px] bg-black/60 backdrop-blur px-2 py-1 rounded text-emerald-400 font-bold border border-emerald-900/50 uppercase tracking-widest">{place.type || 'Unknown Type'}</span>
+                                              </div>
+                                              {/* Close Button */}
+                                              <button onClick={() => setQuickViewPlace(null)} className="absolute top-3 right-3 p-1.5 bg-black/40 backdrop-blur-md rounded-full text-white/70 hover:text-white hover:bg-black/80 border border-white/5"><Minus size={14}/></button>
+                                          </div>
+                                          
+                                          <div className="p-5 space-y-5">
+                                              {/* Atmosphere Grid */}
+                                              <div className="grid grid-cols-2 gap-4">
+                                                 <div className="space-y-1">
+                                                    <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider block">Lighting</span>
+                                                    <div className="flex items-center gap-1.5 text-xs text-amber-200 font-bold">
+                                                        <Sun size={12} className="text-amber-500"/> {place.lighting || 'N/A'}
+                                                    </div>
+                                                 </div>
+                                                 <div className="space-y-1">
+                                                    <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider block">Scent</span>
+                                                    <div className="flex items-center gap-1.5 text-xs text-cyan-200 font-bold">
+                                                        <Wind size={12} className="text-cyan-500"/> {place.scent || 'N/A'}
+                                                    </div>
+                                                 </div>
+                                              </div>
+                                              
+                                              {place.soundscape && (
+                                                <div className="p-3 bg-white/5 rounded-lg border border-white/5">
+                                                    <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider block mb-1">Soundscape</span>
+                                                    <p className="text-[10px] text-gray-300 italic">"{place.soundscape}"</p>
+                                                </div>
+                                              )}
+                                              
+                                              <div className="pt-2 flex gap-2">
+                                                  <button 
+                                                      onClick={() => {
+                                                          setModals({ active: 'editPlace', data: { ...place, projectId: currentDoc.id } });
+                                                          setQuickViewPlace(null);
+                                                      }}
+                                                      className="flex-1 py-2.5 bg-emerald-900/10 hover:bg-emerald-600 text-emerald-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest border border-emerald-900/30 transition-all flex items-center justify-center gap-2"
+                                                  >
+                                                      <Edit3 size={12}/> Access Full Profile
+                                                  </button>
+                                              </div>
+                                          </div>
+                                      </div>
+                                  )}
                               </div>
                             ))
                           )}
@@ -4749,30 +4827,41 @@ const App = () => {
                )}
 
                {/* addPlace / editPlace */}
+               {/* addPlace / editPlace */}
                {(modals.active === 'addPlace' || modals.active === 'editPlace') && (
-                 <form onSubmit={async (e) => {
-                     e.preventDefault();
-                     const fd = new FormData(e.target);
-                     const data = {
-                         id: modals.data?.id || 'place_' + Date.now(),
-                         name: fd.get('name'),
-                         type: fd.get('type'),
-                         cover: fd.get('cover'),
-                         desc: fd.get('desc'),
-                         createdAt: new Date().toISOString()
-                     };
-                     await saveToVault('places', data);
-                     loadVault();
-                     closeModals();
-                 }} className="space-y-8 animate-in slide-in-from-bottom-4">
-                   <div className="grid grid-cols-2 gap-6">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Location Name</label><input name="name" defaultValue={modals.data?.name} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-lg font-black" required /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Location Type</label><input name="type" placeholder="e.g. City, Room, Park" defaultValue={modals.data?.type} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-lg font-black" /></div>
-                   </div>
-                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Cover Image URL</label><input name="cover" defaultValue={modals.data?.cover} placeholder="https://..." className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-sm font-mono" /></div>
-                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Description / Lore</label><textarea name="desc" defaultValue={modals.data?.desc} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 h-40 resize-none shadow-inner text-sm" /></div>
-                   <button type="submit" className="w-full bg-emerald-600 text-white font-black py-5 rounded-[2.5rem] shadow-2xl uppercase tracking-widest text-lg">Save Location</button>
-                 </form>
+                 <PlaceProfileModal 
+                    initialData={modals.data}
+                    onClose={closeModals}
+                    onSave={async (data) => {
+                        const saveData = {
+                          // ID logic: Use existing ID or generate new one
+                          id: data.id || modals.data?.id || 'place_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                          ...data,
+                          projectId: modals.data?.projectId || null,
+                          updatedAt: new Date().toISOString()
+                        };
+                        // Note: saveToVault helper handles ID generation if missing, but we ensure it here
+                        await saveToVault('places', saveData);
+                        
+                        // Sync with Project Document if applicable
+                        if (saveData.projectId && currentDoc && currentDoc.id === saveData.projectId) {
+                             const places = currentDoc.places || [];
+                             const idx = places.findIndex(p => p.id === saveData.id);
+                             let newPlaces;
+                             if (idx === -1) newPlaces = [...places, saveData];
+                             else newPlaces = places.map(p => p.id === saveData.id ? saveData : p);
+                             
+                             const updatedDoc = { ...currentDoc, places: newPlaces };
+                             setCurrentDoc(updatedDoc);
+                             // Save doc updates too
+                             await saveToVault('documents', updatedDoc);
+                        }
+
+                        // Force a reload of the vault to see changes immediately
+                        loadVault();
+                        closeModals();
+                    }}
+                 />
                )}
 
                {/* addResearch / editResearch */}

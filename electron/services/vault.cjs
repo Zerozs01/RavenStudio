@@ -143,6 +143,57 @@ class VaultService {
   // Generic Save
   saveData(category, id, data) {
     try {
+      // === PLACES HANDLING (Folder Structure) ===
+      if (category === "places") {
+        // Determine path: Project-Specific or Global
+        let placeDir;
+        if (data.projectId) {
+          placeDir = path.join(this.vaultPath, data.projectId, "places", id);
+        } else {
+          placeDir = path.join(this.vaultPath, "places", id);
+        }
+
+        if (!fs.existsSync(placeDir)) {
+          fs.mkdirSync(placeDir, { recursive: true });
+        }
+
+        // Handle Image
+        if (data.cover && data.cover.startsWith("data:image")) {
+          try {
+            const base64Data = data.cover.replace(
+              /^data:image\/\w+;base64,/,
+              ""
+            );
+            const imagePath = path.join(placeDir, "image.png");
+            fs.writeFileSync(imagePath, base64Data, "base64");
+
+            // Construct URL - needs to handle Project vs Global path
+            // Custom Protocol Handling: vault://path/to/file
+            // If project-specific: vault://{projectId}/places/{id}/image.png
+            // If global: vault://places/{id}/image.png
+            if (data.projectId) {
+              data.cover = `vault://${data.projectId}/places/${id}/image.png`;
+            } else {
+              data.cover = `vault://places/${id}/image.png`;
+            }
+          } catch (e) {
+            console.error("Failed to save place image:", e);
+          }
+        }
+
+        // Save Data as plain JSON (per directive)
+        const jsonPath = path.join(placeDir, "data.json");
+        fs.writeFileSync(jsonPath, JSON.stringify(data, null, 2));
+
+        // Update Cache (Global only? Or both?)
+        // For simplicity, we cache it if it's in the global list, but project-specific items might not need global caching
+        if (!this.metadataCache[category]) this.metadataCache[category] = {};
+        this.metadataCache[category][id] = { ...data };
+
+        return { success: true, path: jsonPath };
+      }
+
+      // === STANDARD HANDLING (.raven files) ===
       const encrypted = security.encrypt(data);
       const filePath = path.join(this.vaultPath, category, `${id}.raven`);
       fs.writeFileSync(filePath, JSON.stringify(encrypted));
@@ -211,6 +262,20 @@ class VaultService {
   // Generic Load
   loadData(category, id) {
     try {
+      // === PLACES HANDLING ===
+      if (category === "places") {
+        const jsonPath = path.join(this.vaultPath, "places", id, "data.json");
+        if (!fs.existsSync(jsonPath)) return null;
+        const data = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
+        // Fix image path if needed (though usually listItems handles this)
+        const imagePath = path.join(this.vaultPath, "places", id, "image.png");
+        if (fs.existsSync(imagePath)) {
+          data.cover = `vault://places/${id}/image.png`;
+        }
+        return data;
+      }
+
+      // === STANDARD HANDLING ===
       const filePath = path.join(this.vaultPath, category, `${id}.raven`);
       if (!fs.existsSync(filePath)) return null;
 
@@ -231,12 +296,54 @@ class VaultService {
       const dirPath = path.join(this.vaultPath, category);
       if (!fs.existsSync(dirPath)) return [];
 
-      const files = fs.readdirSync(dirPath).filter((f) => f.endsWith(".raven"));
-
       // Initialize category cache if not exists
       if (!this.metadataCache[category]) {
         this.metadataCache[category] = {};
       }
+
+      // === PLACES HANDLING (Folder Structure) ===
+      if (category === "places") {
+        const dirs = fs
+          .readdirSync(dirPath, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => d.name);
+
+        return dirs
+          .map((id) => {
+            // Check Cache
+            if (this.metadataCache[category][id]) {
+              return { id, ...this.metadataCache[category][id] };
+            }
+            // Load from disk
+            try {
+              const jsonPath = path.join(dirPath, id, "data.json");
+              if (fs.existsSync(jsonPath)) {
+                const data = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
+
+                // Fix Image Path for Frontend
+                const imagePath = path.join(dirPath, id, "image.png");
+                if (fs.existsSync(imagePath)) {
+                  // We can't serve local files easily without a custom protocol in Electron,
+                  // but assuming we have one or using base64.
+                  // For now, let's try to read it as base64 if it's small, OR rely on a protocol.
+                  // The best way for Electron local images is usually `file://` protocol allowed in main.
+                  // But let's check if the frontend can handle `vault://`
+                  data.cover = `vault://places/${id}/image.png`;
+                }
+
+                this.metadataCache[category][id] = data;
+                return { id, ...data };
+              }
+            } catch (e) {
+              console.error(`Failed to load place ${id}:`, e);
+            }
+            return null;
+          })
+          .filter(Boolean);
+      }
+
+      // === STANDARD HANDLING (.raven files) ===
+      const files = fs.readdirSync(dirPath).filter((f) => f.endsWith(".raven"));
 
       return files.map((file) => {
         const id = file.replace(".raven", "");
@@ -298,6 +405,23 @@ class VaultService {
   // Delete
   deleteItem(category, id) {
     try {
+      // === PLACES HANDLING ===
+      if (category === "places") {
+        const placeDir = path.join(this.vaultPath, "places", id);
+        if (fs.existsSync(placeDir)) {
+          fs.rmSync(placeDir, { recursive: true, force: true });
+          if (
+            this.metadataCache[category] &&
+            this.metadataCache[category][id]
+          ) {
+            delete this.metadataCache[category][id];
+          }
+          return true;
+        }
+        return false;
+      }
+
+      // === STANDARD HANDLING ===
       const filePath = path.join(this.vaultPath, category, `${id}.raven`);
       if (fs.existsSync(filePath)) {
         fs.unlinkSync(filePath);
