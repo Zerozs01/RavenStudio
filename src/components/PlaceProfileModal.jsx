@@ -11,7 +11,8 @@ const PlaceProfileModal = ({ initialData, onClose, onSave }) => {
   const fileInputRef = useRef(null);
   
   const [formData, setFormData] = useState({
-    id: initialData?.id,
+    // Generate unique ID immediately if creating new place
+    id: initialData?.id || 'place_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
     
     // Tab 1: Structure (โครงสร้างกายภาพ)
     name: initialData?.name || '',

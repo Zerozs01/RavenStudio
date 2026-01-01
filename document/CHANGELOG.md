@@ -4,6 +4,59 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [9.4.0] - 2026-01-01 (The Places Management System)
+
+### 🏛️ Places System Overhaul
+Major enhancement to the Places database with full CRUD operations, import/export functionality, and synchronized state management.
+
+#### ✨ New Features
+
+**Places Data Management**
+- **Project-Specific Places**: Places created in Writer mode are stored in `currentDoc.places` (not Global)
+- **Global Places Page**: Standalone page for managing universal location database
+- **Import from Global**: Import Global Places into any project with one click
+- **Export to Global**: Export project Places to Global database for reuse
+
+**Export/Import Status Sync**
+- **`isExportedPlaceStillExists()`**: New helper checks if exported Place still exists in Global
+- **`canExportPlace()`**: Smart logic to determine if a Place can be exported or re-exported
+- **Visual Indicators**:
+  - ✓ Green = Exported and Global copy exists
+  - ⚠ Orange = Exported but Global copy was deleted
+  - 🔵 Blue = Imported from Global
+- **Re-export Capability**: If Global copy is deleted, export button reappears
+
+**Delete Confirmation Modals (Type Name to Confirm)**
+- **Global Places Page**: Delete button shows confirmation modal requiring exact name match
+- **Project Places (Sidebar)**: Delete button (when no Global backup) shows confirmation modal
+- **Safety First**: Prevents accidental deletion of important data
+
+**Unique ID Generation**
+- **PlaceProfileModal**: Now generates unique ID immediately (`place_timestamp_random`)
+- **No More Overwrites**: Fixed bug where new Places replaced existing ones
+
+#### 🐛 Bug Fixes
+- **Fixed Place Overwrite Bug**: New Places no longer replace previous ones (ID matching only, not name)
+- **Fixed Global/Project Save Mix**: Project Places no longer accidentally saved to Global DB
+- **Fixed Export State Sync**: Deleting Global copy now properly shows warning and re-export option
+
+#### 🔧 Technical Changes
+
+**New State Variables**
+- `deleteGlobalPlaceConfirm` - Confirmation modal for Global Place deletion
+- `deleteProjectPlaceConfirm` - Confirmation modal for Project Place deletion
+
+**New Helper Functions**
+- `isExportedPlaceStillExists(place)` - Check if Global copy still exists
+- `canExportPlace(place)` - Determine if export/re-export is available
+- `deleteGlobalPlace(placeId)` - Delete from Global Places database
+
+**Files Modified**
+- `src/App.jsx` - Added all Place management logic, modals, and UI
+- `src/components/PlaceProfileModal.jsx` - Fixed ID generation for new Places
+
+---
+
 ## [9.3.0] - 2024-12-30 (The Raven Dossier Protocol)
 
 ### 🦅 Raven Dossier Protocol - Clean Export System
