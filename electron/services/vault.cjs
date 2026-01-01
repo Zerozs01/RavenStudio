@@ -31,6 +31,7 @@ class VaultService {
       "ideas",
       "places",
       "research",
+      "canvases", // Phase Canvas: Infinite Graph System
       "versions", // Phase 3: Local Version History
     ];
 

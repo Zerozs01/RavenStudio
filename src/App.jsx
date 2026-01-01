@@ -16,6 +16,7 @@ import { convertHtmlToMarkdown } from './utils/markdownConverter';
 
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
+import CanvasPage from './components/pages/CanvasPage';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -26,7 +27,7 @@ import {
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
   Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
-  FilePlus, FolderPlus, Sun
+  FilePlus, FolderPlus, Sun, Network
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -1791,6 +1792,7 @@ const App = () => {
                <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => handleTabSwitch('research')} isOpen={isSidebarOpen} />
                <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => handleTabSwitch('places')} isOpen={isSidebarOpen} />
                <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => handleTabSwitch('characters')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Network size={18}/>} label="Canvas" active={activeTab === 'canvas'} onClick={() => handleTabSwitch('canvas')} isOpen={isSidebarOpen} />
                <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => handleTabSwitch('atlas_page')} isOpen={isSidebarOpen} />
                <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => handleTabSwitch('library')} isOpen={isSidebarOpen} />
                <div className="mt-4 border-t border-[#1a1a1a] pt-4">
@@ -4496,6 +4498,16 @@ const App = () => {
             )}
 
             {/* NOTE: Settings page is now rendered earlier via SettingsPage component */}
+
+            {/* CANVAS PAGE - The Plotting Canvas */}
+            {activeTab === 'canvas' && (
+              <CanvasPage 
+                dbCharacters={dbCharacters}
+                dbPlaces={dbPlaces}
+                currentDoc={currentDoc}
+                loadVault={loadVault}
+              />
+            )}
 
             {/* TRASH PAGE */}
             {activeTab === 'trash' && (
