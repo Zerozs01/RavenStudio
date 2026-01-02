@@ -1,6 +1,13 @@
 /** @format */
 
-const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  shell,
+  dialog,
+  protocol,
+} = require("electron");
 const path = require("path");
 const vault = require("./services/vault.cjs");
 
@@ -153,6 +160,18 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // === REGISTER VAULT PROTOCOL ===
+  protocol.registerFileProtocol("vault", (request, callback) => {
+    try {
+      const url = request.url.replace("vault://", "");
+      const decodedUrl = decodeURI(url);
+      const filePath = path.join(vault.vaultPath, decodedUrl);
+      callback({ path: filePath });
+    } catch (error) {
+      console.error("Vault Protocol error:", error);
+    }
+  });
+
   createWindow();
 
   app.on("activate", () => {

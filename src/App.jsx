@@ -9,12 +9,14 @@ import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_D
 import VocabularyManager from './components/VocabularyManager';
 import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
 import ExportOptionsModal from './components/ExportOptionsModal'; // New Import
+import PlaceProfileModal from './components/PlaceProfileModal'; // New Import
 
 // === UTILS ===
 import { convertHtmlToMarkdown } from './utils/markdownConverter';
 
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
+import CanvasPage from './components/pages/CanvasPage';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -25,7 +27,7 @@ import {
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
   Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
-  FilePlus, FolderPlus
+  FilePlus, FolderPlus, Sun, Network
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -135,6 +137,22 @@ const App = () => {
   });
   const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
   const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
+  const [quickViewPlace, setQuickViewPlace] = useState(null); // Quick View for Places Sidebar
+  
+  // Reset quickViewPlace when currentDoc changes (switching projects)
+  useEffect(() => {
+    setQuickViewPlace(null);
+  }, [currentDoc?.id]);
+  
+  // Reset quickViewPlace if the viewed place no longer exists in currentDoc.places
+  useEffect(() => {
+    if (quickViewPlace && currentDoc?.places) {
+      const stillExists = currentDoc.places.some(p => p.id === quickViewPlace.id);
+      if (!stillExists) {
+        setQuickViewPlace(null);
+      }
+    }
+  }, [currentDoc?.places, quickViewPlace]);
 
   // Save right sidebar width
   useEffect(() => {
@@ -1161,7 +1179,122 @@ const App = () => {
   const [editingProjectChar, setEditingProjectChar] = useState(null);
   // State for delete confirmation (requires typing name) - Project chars
   const [deleteCharConfirm, setDeleteCharConfirm] = useState(null); // { char, inputValue }
-  // State for delete confirmation - Global chars
+  
+  // State for import Place modal
+  const [showImportPlaceModal, setShowImportPlaceModal] = useState(false);
+  
+  // Import Global Place to Project
+  const importGlobalPlace = async (globalPlace) => {
+    if (!currentDoc) return;
+    // Clone the global place with new ID
+    const importedPlace = {
+      ...globalPlace,
+      id: 'proj_place_' + Date.now(),
+      sourceGlobalId: globalPlace.id, // Track origin
+      isLocal: true,
+      importedAt: new Date().toISOString()
+    };
+    const updatedDoc = {
+      ...currentDoc,
+      places: [...(currentDoc.places || []), importedPlace],
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+  
+  // Remove Place from Project (keeps Global copy if exists)
+  const removePlaceFromProject = async (placeId) => {
+    if (!currentDoc) return;
+    const updatedDoc = {
+      ...currentDoc,
+      places: (currentDoc.places || []).filter(p => p.id !== placeId),
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+  };
+  
+  // Helper: Check if place has Global backup (imported or exported)
+  const hasGlobalPlaceBackup = (place) => {
+    if (place.sourceGlobalId) {
+      return dbPlaces.some(g => g.id === place.sourceGlobalId);
+    }
+    if (place.exportedGlobalId) {
+      return dbPlaces.some(g => g.id === place.exportedGlobalId);
+    }
+    return false;
+  };
+  
+  // Helper: Check if exported Place still exists in Global DB
+  // Returns: true if Global copy still exists, false if it was deleted
+  const isExportedPlaceStillExists = (place) => {
+    if (!place.wasExported || !place.exportedGlobalId) return false;
+    return dbPlaces.some(g => g.id === place.exportedGlobalId);
+  };
+  
+  // Helper: Check if place can be exported (not imported and either never exported or Global copy was deleted)
+  const canExportPlace = (place) => {
+    // If it's imported from Global, can't export
+    if (place.sourceGlobalId) return false;
+    // If never exported, can export
+    if (!place.wasExported) return true;
+    // If was exported but Global copy was deleted, can re-export
+    if (place.wasExported && !isExportedPlaceStillExists(place)) return true;
+    return false;
+  };
+  
+  // Export project Place to Global database
+  const exportPlaceToGlobal = async (projPlace) => {
+    if (!currentDoc) return null;
+    if (!projPlace?.id && !projPlace?.name) {
+      console.error('exportPlaceToGlobal: projPlace is missing id/name!', projPlace);
+      return null;
+    }
+    
+    console.log('exportPlaceToGlobal: Starting export for', projPlace.id || projPlace.name);
+    
+    // Create a clean copy for global storage
+    const globalPlace = {
+      ...projPlace,
+      id: 'place_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9), // New global ID
+      sourceProjectId: currentDoc?.id,
+      sourceProjectTitle: currentDoc?.title,
+      isLocal: false,
+      exportedAt: new Date().toISOString()
+    };
+    // Remove project-specific markers
+    delete globalPlace.sourceGlobalId;
+    delete globalPlace.wasExported;
+    delete globalPlace.exportedGlobalId;
+    delete globalPlace.projectId;
+    
+    // Save to Global database
+    await ipcRenderer.invoke('vault:save', { category: 'places', id: globalPlace.id, data: globalPlace });
+    
+    // Update dbPlaces state immediately
+    setDbPlaces(prev => [...prev, globalPlace]);
+    
+    // Mark the project place as exported
+    const updatedPlaces = (currentDoc.places || []).map(p => {
+      // Match by ID or by name (for places without proper ID)
+      if (p.id === projPlace.id || (p.name === projPlace.name && !p.id)) {
+        return { ...p, wasExported: true, exportedGlobalId: globalPlace.id, exportedAt: new Date().toISOString() };
+      }
+      return p;
+    });
+    
+    const updatedDoc = {
+      ...currentDoc,
+      places: updatedPlaces,
+      updatedAt: new Date().toISOString()
+    };
+    setCurrentDoc(updatedDoc);
+    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
+    
+    return globalPlace;
+  };
+  
   const [deleteGlobalCharConfirm, setDeleteGlobalCharConfirm] = useState(null); // { char, inputValue }
 
   // Delete global character from Character Page
@@ -1171,6 +1304,23 @@ const App = () => {
       await loadVault();
     } catch (err) {
       console.error('Failed to delete global character:', err);
+    }
+  };
+  
+  // State for delete Global Place confirmation  
+  const [deleteGlobalPlaceConfirm, setDeleteGlobalPlaceConfirm] = useState(null); // { place, inputValue }
+  
+  // State for delete Project Place confirmation (in Writer mode sidebar)
+  const [deleteProjectPlaceConfirm, setDeleteProjectPlaceConfirm] = useState(null); // { place, inputValue }
+  
+  // Delete global place from Places Page
+  const deleteGlobalPlace = async (placeId) => {
+    try {
+      await ipcRenderer.invoke('vault:delete', { category: 'places', id: placeId });
+      setDbPlaces(prev => prev.filter(p => p.id !== placeId));
+      await loadVault();
+    } catch (err) {
+      console.error('Failed to delete global place:', err);
     }
   };
 
@@ -1642,6 +1792,7 @@ const App = () => {
                <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => handleTabSwitch('research')} isOpen={isSidebarOpen} />
                <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => handleTabSwitch('places')} isOpen={isSidebarOpen} />
                <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => handleTabSwitch('characters')} isOpen={isSidebarOpen} />
+               <NavItem icon={<Network size={18}/>} label="Canvas" active={activeTab === 'canvas'} onClick={() => handleTabSwitch('canvas')} isOpen={isSidebarOpen} />
                <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => handleTabSwitch('atlas_page')} isOpen={isSidebarOpen} />
                <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => handleTabSwitch('library')} isOpen={isSidebarOpen} />
                <div className="mt-4 border-t border-[#1a1a1a] pt-4">
@@ -2964,22 +3115,207 @@ const App = () => {
                       
                       {/* PLACES Section */}
                       <div className="px-2 mb-3">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
                           <MapPin size={14}/>
-                          <span>Places</span>
+                          <span className="flex-1">Places</span>
+                          {/* Action Buttons */}
+                          <div className="hidden group-hover:flex items-center gap-1">
+                            <button 
+                               onClick={(e) => { e.stopPropagation(); setModals({ active: 'addPlace', data: { projectId: currentDoc.id } }); }}
+                               className="p-0.5 hover:bg-emerald-600 rounded text-emerald-400 hover:text-white transition-colors"
+                               title="เพิ่มสถานที่ใหม่"
+                            >
+                               <Plus size={10}/>
+                            </button>
+                            <button 
+                               onClick={(e) => { e.stopPropagation(); setShowImportPlaceModal(true); }}
+                               className="p-0.5 hover:bg-indigo-600 rounded text-indigo-400 hover:text-white transition-colors"
+                               title="นำเข้าจาก Global"
+                            >
+                               <Download size={10}/>
+                            </button>
+                          </div>
                         </div>
                         <div className="ml-4 border-l border-[#1a1a1a]/50">
                           {(currentDoc.places || []).length === 0 ? (
                             <div className="text-[9px] text-gray-700 px-2 py-1 italic">No places yet</div>
                           ) : (
                             (currentDoc.places || []).map((place, idx) => (
-                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
-                                <span className="text-xs">📍</span>
-                                <span className="text-[10px] truncate">{place.name}</span>
+                              <div 
+                                key={place.id || `place_${idx}`} 
+                                className="relative group/place"
+                              >
+                                  <div 
+                                    className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-colors ${quickViewPlace && (quickViewPlace.id === place.id || quickViewPlace.name === place.name) ? 'bg-emerald-900/40 text-white' : 'text-gray-500 hover:bg-white/5 hover:text-white'}`}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        // Toggle: if same place, close. Otherwise open new one
+                                        const isSame = quickViewPlace && (quickViewPlace.id === place.id || quickViewPlace.name === place.name);
+                                        setQuickViewPlace(isSame ? null : { ...place });
+                                    }}
+                                  >
+                                    <span className="text-xs">📍</span>
+                                    <span className="text-[10px] truncate flex-1">{place.name}</span>
+                                    
+                                    {/* Indicator: Show if imported from Global */}
+                                    {place.sourceGlobalId && hasGlobalPlaceBackup(place) && (
+                                      <span className="text-[7px] text-indigo-500" title="นำเข้าจาก Global">●</span>
+                                    )}
+                                    
+                                    {/* Indicator: Show if exported to Global and still exists */}
+                                    {place.wasExported && isExportedPlaceStillExists(place) && (
+                                      <span className="text-[7px] text-green-500" title="ส่งออกไป Global แล้ว">✓</span>
+                                    )}
+                                    
+                                    {/* Warning: Exported but Global copy was deleted */}
+                                    {place.wasExported && !isExportedPlaceStillExists(place) && (
+                                      <span className="text-[7px] text-orange-500" title="สำเนา Global ถูกลบแล้ว">⚠</span>
+                                    )}
+                                    
+                                    {/* Action Button: Export/Re-export to Global */}
+                                    {canExportPlace(place) && (
+                                      <button 
+                                        onClick={async (e) => { 
+                                          e.stopPropagation(); 
+                                          await exportPlaceToGlobal(place);
+                                          setTimeout(() => window.focus(), 100);
+                                        }}
+                                        className="p-0.5 text-gray-700 hover:text-green-400 opacity-0 group-hover/place:opacity-100 transition-opacity"
+                                        title={place.wasExported ? "ส่งออกไป Global อีกครั้ง" : "ส่งออกไป Global"}
+                                      >
+                                        <Share2 size={10}/>
+                                      </button>
+                                    )}
+                                    
+                                    {/* Action Button: Remove from project */}
+                                    {hasGlobalPlaceBackup(place) ? (
+                                      <button 
+                                        onClick={(e) => { 
+                                          e.stopPropagation(); 
+                                          removePlaceFromProject(place.id);
+                                          setTimeout(() => window.focus(), 100); // Restore focus
+                                        }}
+                                        className="p-0.5 text-gray-700 hover:text-indigo-400 opacity-0 group-hover/place:opacity-100 transition-opacity"
+                                        title="นำออกจากโปรเจค (ยังมีสำเนาใน Global)"
+                                      >
+                                        <ArrowLeft size={10}/>
+                                      </button>
+                                    ) : (
+                                      <button 
+                                        onClick={(e) => { 
+                                          e.stopPropagation(); 
+                                          // Open confirmation modal (type name to confirm)
+                                          setDeleteProjectPlaceConfirm({ place, inputValue: '' });
+                                        }}
+                                        className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/place:opacity-100 transition-opacity"
+                                        title="ลบสถานที่ (ไม่มีสำเนาใน Global)"
+                                      >
+                                        <Trash2 size={10}/>
+                                      </button>
+                                    )}
+                                  </div>
                               </div>
                             ))
                           )}
                         </div>
+                        
+                        {/* QUICK VIEW POPUP - Rendered OUTSIDE the loop for reliable close behavior */}
+                        {quickViewPlace && (
+                          <>
+                            {/* Backdrop - Click to close */}
+                            <div 
+                              className="fixed inset-0 bg-transparent z-[199]"
+                              onClick={() => setQuickViewPlace(null)}
+                            />
+                            <div 
+                              className="fixed left-64 ml-4 w-72 bg-[#0a0a0a] border border-emerald-500/30 rounded-xl p-0 shadow-[0_0_50px_rgba(0,0,0,0.8)] z-[200] animate-in fade-in slide-in-from-left-2 duration-200 overflow-hidden" 
+                              style={{ top: Math.max(100, Math.min(window.innerHeight - 350, 200)) }}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {/* Cover Image Header */}
+                              <div className="h-32 w-full bg-cover bg-center relative" style={{ backgroundImage: quickViewPlace.cover ? `url(${quickViewPlace.cover})` : 'none' }}>
+                                  {!quickViewPlace.cover && <div className="absolute inset-0 bg-emerald-900/20"></div>}
+                                  <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent"></div>
+                                  <div className="absolute bottom-4 left-5 right-5">
+                                      <h4 className="text-xl font-black text-white italic tracking-tighter leading-none mb-2 shadow-black drop-shadow-md">{quickViewPlace.name}</h4>
+                                      <span className="text-[9px] bg-black/60 backdrop-blur px-2 py-1 rounded text-emerald-400 font-bold border border-emerald-900/50 uppercase tracking-widest">{quickViewPlace.type || 'Unknown Type'}</span>
+                                  </div>
+                                  {/* Close Button */}
+                                  <button 
+                                    onClick={(e) => { e.stopPropagation(); setQuickViewPlace(null); }} 
+                                    className="absolute top-3 right-3 p-1.5 bg-black/40 backdrop-blur-md rounded-full text-white/70 hover:text-white hover:bg-black/80 border border-white/5"
+                                  >
+                                    <Minus size={14}/>
+                                  </button>
+                              </div>
+                              
+                              <div className="p-5 space-y-5">
+                                  {/* Atmosphere Grid */}
+                                  <div className="grid grid-cols-2 gap-4">
+                                     <div className="space-y-1">
+                                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider block">Lighting</span>
+                                        <div className="flex items-center gap-1.5 text-xs text-amber-200 font-bold">
+                                            <Sun size={12} className="text-amber-500"/> {quickViewPlace.lighting || quickViewPlace.atmosphere?.lighting || 'N/A'}
+                                        </div>
+                                     </div>
+                                     <div className="space-y-1">
+                                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider block">Scent</span>
+                                        <div className="flex items-center gap-1.5 text-xs text-cyan-200 font-bold">
+                                            <Wind size={12} className="text-cyan-500"/> {quickViewPlace.scent || quickViewPlace.atmosphere?.scent || 'N/A'}
+                                        </div>
+                                     </div>
+                                  </div>
+                                  
+                                  {(quickViewPlace.soundscape || quickViewPlace.atmosphere?.soundscape) && (
+                                    <div className="p-3 bg-white/5 rounded-lg border border-white/5">
+                                        <span className="text-[9px] font-bold text-gray-500 uppercase tracking-wider block mb-1">Soundscape</span>
+                                        <p className="text-[10px] text-gray-300 italic">"{quickViewPlace.soundscape || quickViewPlace.atmosphere?.soundscape}"</p>
+                                    </div>
+                                  )}
+                                  
+                                  <div className="pt-2 flex flex-col gap-2">
+                                      <button 
+                                          onClick={() => {
+                                              setModals({ active: 'editPlace', data: { ...quickViewPlace, projectId: currentDoc?.id } });
+                                              setQuickViewPlace(null);
+                                          }}
+                                          className="w-full py-2.5 bg-emerald-900/10 hover:bg-emerald-600 text-emerald-500 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest border border-emerald-900/30 transition-all flex items-center justify-center gap-2"
+                                      >
+                                          <Edit3 size={12}/> Access Full Profile
+                                      </button>
+                                      
+                                      {/* Export to Global Button - Show for places that can be exported or re-exported */}
+                                      {canExportPlace(quickViewPlace) && (
+                                        <button 
+                                            onClick={async () => {
+                                                await exportPlaceToGlobal(quickViewPlace);
+                                                setQuickViewPlace(null);
+                                                setTimeout(() => window.focus(), 100);
+                                            }}
+                                            className="w-full py-2 bg-green-900/10 hover:bg-green-600 text-green-500 hover:text-white rounded-xl text-[9px] font-bold uppercase tracking-widest border border-green-900/30 transition-all flex items-center justify-center gap-2"
+                                        >
+                                            <Share2 size={12}/> {quickViewPlace.wasExported ? 'Re-export to Global' : 'Export to Global'}
+                                        </button>
+                                      )}
+                                      
+                                      {/* Already Exported and Global copy still exists */}
+                                      {quickViewPlace.wasExported && isExportedPlaceStillExists(quickViewPlace) && (
+                                        <div className="text-center text-[9px] text-green-400/70 italic py-1">
+                                          ✓ ส่งออกไป Global แล้ว
+                                        </div>
+                                      )}
+                                      
+                                      {/* Warning: Exported but Global copy was deleted */}
+                                      {quickViewPlace.wasExported && !isExportedPlaceStillExists(quickViewPlace) && (
+                                        <div className="text-center text-[9px] text-orange-400/80 italic py-1">
+                                          ⚠ สำเนา Global ถูกลบแล้ว - กดปุ่มด้านบนเพื่อส่งออกอีกครั้ง
+                                        </div>
+                                      )}
+                                  </div>
+                              </div>
+                            </div>
+                          </>
+                        )}
                       </div>
                       
                       {/* FRONT MATTER Section */}
@@ -4089,7 +4425,10 @@ const App = () => {
                            <div className="absolute inset-0 p-8 flex flex-col justify-end">
                               <div className="mb-auto flex justify-between items-start">
                                  <span className="bg-black/50 backdrop-blur px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest text-emerald-500 border border-emerald-900/30">{place.type || 'Unknown Type'}</span>
-                                 <button onClick={() => setModals({active: 'editPlace', data: place})} className="p-2 rounded-full bg-black/50 backdrop-blur text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-emerald-600"><Edit3 size={14}/></button>
+                                  <div className="flex gap-2">
+                                    <button onClick={() => setModals({active: 'editPlace', data: place})} className="p-2 rounded-full bg-black/50 backdrop-blur text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-emerald-600"><Edit3 size={14}/></button>
+                                    <button onClick={() => setDeleteGlobalPlaceConfirm({ place, inputValue: '' })} className="p-2 rounded-full bg-black/50 backdrop-blur text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-red-600" title="ลบสถานที่"><Trash2 size={14}/></button>
+                                  </div>
                               </div>
                               
                               <h3 className="text-3xl font-black italic text-white mb-2 uppercase tracking-tighter">{place.name}</h3>
@@ -4159,6 +4498,16 @@ const App = () => {
             )}
 
             {/* NOTE: Settings page is now rendered earlier via SettingsPage component */}
+
+            {/* CANVAS PAGE - The Plotting Canvas */}
+            {activeTab === 'canvas' && (
+              <CanvasPage 
+                dbCharacters={dbCharacters}
+                dbPlaces={dbPlaces}
+                currentDoc={currentDoc}
+                loadVault={loadVault}
+              />
+            )}
 
             {/* TRASH PAGE */}
             {activeTab === 'trash' && (
@@ -4749,30 +5098,53 @@ const App = () => {
                )}
 
                {/* addPlace / editPlace */}
+               {/* addPlace / editPlace */}
                {(modals.active === 'addPlace' || modals.active === 'editPlace') && (
-                 <form onSubmit={async (e) => {
-                     e.preventDefault();
-                     const fd = new FormData(e.target);
-                     const data = {
-                         id: modals.data?.id || 'place_' + Date.now(),
-                         name: fd.get('name'),
-                         type: fd.get('type'),
-                         cover: fd.get('cover'),
-                         desc: fd.get('desc'),
-                         createdAt: new Date().toISOString()
-                     };
-                     await saveToVault('places', data);
-                     loadVault();
-                     closeModals();
-                 }} className="space-y-8 animate-in slide-in-from-bottom-4">
-                   <div className="grid grid-cols-2 gap-6">
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Location Name</label><input name="name" defaultValue={modals.data?.name} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-lg font-black" required /></div>
-                      <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Location Type</label><input name="type" placeholder="e.g. City, Room, Park" defaultValue={modals.data?.type} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-lg font-black" /></div>
-                   </div>
-                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Cover Image URL</label><input name="cover" defaultValue={modals.data?.cover} placeholder="https://..." className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 shadow-inner text-sm font-mono" /></div>
-                   <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Description / Lore</label><textarea name="desc" defaultValue={modals.data?.desc} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-emerald-600 h-40 resize-none shadow-inner text-sm" /></div>
-                   <button type="submit" className="w-full bg-emerald-600 text-white font-black py-5 rounded-[2.5rem] shadow-2xl uppercase tracking-widest text-lg">Save Location</button>
-                 </form>
+                 <PlaceProfileModal 
+                    initialData={modals.data}
+                    onClose={closeModals}
+                    onSave={async (data) => {
+                        const projectId = modals.data?.projectId || null;
+                        const isProjectPlace = !!projectId;
+                        
+                        const saveData = {
+                          // ID logic: Use existing ID or generate new unique one
+                          id: data.id || modals.data?.id || 'place_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                          ...data,
+                          projectId: projectId,
+                          updatedAt: new Date().toISOString()
+                        };
+                        
+                        if (isProjectPlace) {
+                          // PROJECT-SPECIFIC PLACE: Save only to currentDoc.places (not to Global)
+                          if (currentDoc && currentDoc.id === projectId) {
+                            const places = currentDoc.places || [];
+                            // Only match by ID (each place has unique ID now)
+                            const idx = places.findIndex(p => p.id === saveData.id);
+                            let newPlaces;
+                            if (idx === -1) {
+                              // Add new place
+                              newPlaces = [...places, saveData];
+                            } else {
+                              // Update existing place
+                              newPlaces = places.map((p, i) => i === idx ? saveData : p);
+                            }
+                            
+                            const updatedDoc = { ...currentDoc, places: newPlaces };
+                            setCurrentDoc(updatedDoc);
+                            await saveToVault('documents', updatedDoc);
+                          }
+                        } else {
+                          // GLOBAL PLACE: Save to Global database
+                          await saveToVault('places', saveData);
+                        }
+
+                        // Force a reload of the vault to see changes immediately
+                        loadVault();
+                        setQuickViewPlace(null); // Close any open quick view
+                        closeModals();
+                    }}
+                 />
                )}
 
                {/* addResearch / editResearch */}
@@ -5624,7 +5996,86 @@ const App = () => {
         </>
       )}
 
-      {/* Delete Character Confirmation Modal (Type Name to Confirm) */}
+      {/* Import Place from Global Modal */}
+      {showImportPlaceModal && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
+            onClick={() => { setShowImportPlaceModal(false); setTimeout(() => window.focus(), 100); }}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-xl w-full rounded-3xl p-8 shadow-2xl max-h-[70vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
+                <Download size={20}/> นำเข้าสถานที่จาก Global
+              </h2>
+              <button onClick={() => { setShowImportPlaceModal(false); setTimeout(() => window.focus(), 100); }} className="text-gray-600 hover:text-white">
+                <EyeOff size={20}/>
+              </button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto space-y-2">
+              {dbPlaces.length === 0 ? (
+                <div className="text-center py-10 text-gray-600">
+                  <MapPin size={48} className="mx-auto mb-4 opacity-50"/>
+                  <p className="text-sm">ยังไม่มีสถานที่ใน Global Database</p>
+                  <p className="text-xs text-gray-700 mt-1">ไปที่หน้า "Places" เพื่อสร้างสถานที่ Global ก่อน</p>
+                </div>
+              ) : (
+                dbPlaces.map(place => {
+                  const alreadyImported = (currentDoc?.places || []).some(p => p.sourceGlobalId === place.id);
+                  return (
+                    <div 
+                      key={place.id}
+                      className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${
+                        alreadyImported 
+                          ? 'bg-green-950/20 border-green-900/30 opacity-60' 
+                          : 'bg-[#111] border-white/5 hover:border-emerald-500 cursor-pointer'
+                      }`}
+                      onClick={() => {
+                        if (alreadyImported) return;
+                        importGlobalPlace(place);
+                        setShowImportPlaceModal(false);
+                        setTimeout(() => window.focus(), 100);
+                      }}
+                    >
+                      {/* Cover */}
+                      {place.cover ? (
+                        <img src={place.cover} className="w-12 h-12 rounded-lg object-cover border border-white/10"/>
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg bg-emerald-900/20 flex items-center justify-center">
+                          <MapPin size={24} className="text-emerald-400"/>
+                        </div>
+                      )}
+                      
+                      {/* Info */}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-bold text-white truncate">{place.name}</h4>
+                        <p className="text-xs text-gray-500 truncate">{place.type || 'ไม่ระบุประเภท'}</p>
+                      </div>
+                      
+                      {/* Status */}
+                      {alreadyImported ? (
+                        <span className="text-[9px] font-bold text-green-400 uppercase">นำเข้าแล้ว</span>
+                      ) : (
+                        <span className="text-xs text-emerald-400 font-bold">+ เลือก</span>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            
+            <div className="mt-4 pt-4 border-t border-white/5 text-center">
+              <button 
+                onClick={() => { setShowImportPlaceModal(false); setTimeout(() => window.focus(), 100); }}
+                className="px-6 py-2 text-gray-500 hover:text-white text-sm font-bold"
+              >
+                ปิด
+              </button>
+            </div>
+          </div>
+        </>
+      )}
       {deleteCharConfirm && (
         <>
           <div 
@@ -5766,6 +6217,153 @@ const App = () => {
                 disabled={deleteGlobalCharConfirm.inputValue !== deleteGlobalCharConfirm.char.name}
                 className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
                   deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name
+                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
+                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                }`}
+              >
+                <Trash2 size={16}/> ลบถาวร
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+      
+      {/* Delete GLOBAL Place Confirmation Modal (Type Name to Confirm) */}
+      {deleteGlobalPlaceConfirm && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
+            onClick={() => { setDeleteGlobalPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
+                <AlertCircle size={32} className="text-red-500"/>
+              </div>
+              <h2 className="text-xl font-black text-white mb-2">ลบสถานที่จาก Global</h2>
+              <p className="text-sm text-red-400 font-bold">⚠️ การกระทำนี้จะลบถาวรจากทุกโปรเจค!</p>
+              <p className="text-xs text-gray-500 mt-1">สถานที่จะถูกลบออกจากฐานข้อมูลหลัก</p>
+            </div>
+            
+            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
+              <div className="flex items-center gap-3">
+                {deleteGlobalPlaceConfirm.place.cover ? (
+                  <img src={deleteGlobalPlaceConfirm.place.cover} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
+                    <MapPin size={20} className="text-red-400"/>
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-bold text-white">{deleteGlobalPlaceConfirm.place.name}</h4>
+                  <p className="text-xs text-gray-500">{deleteGlobalPlaceConfirm.place.type || 'ไม่ระบุประเภท'}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mb-6">
+              <label className="block text-xs text-gray-400 mb-2">พิมพ์ชื่อสถานที่เพื่อยืนยัน:</label>
+              <input 
+                type="text"
+                value={deleteGlobalPlaceConfirm.inputValue}
+                onChange={(e) => setDeleteGlobalPlaceConfirm({...deleteGlobalPlaceConfirm, inputValue: e.target.value})}
+                placeholder={deleteGlobalPlaceConfirm.place.name}
+                className="w-full bg-[#111] border border-red-900/30 rounded-lg px-4 py-3 text-white outline-none focus:border-red-500 transition-colors"
+              />
+            </div>
+            
+            <div className="flex gap-3">
+              <button 
+                onClick={() => { setDeleteGlobalPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
+                className="flex-1 py-3 rounded-xl font-bold text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+              >
+                ยกเลิก
+              </button>
+              <button 
+                onClick={async () => {
+                  if (deleteGlobalPlaceConfirm.inputValue === deleteGlobalPlaceConfirm.place.name) {
+                    await deleteGlobalPlace(deleteGlobalPlaceConfirm.place.id);
+                    setDeleteGlobalPlaceConfirm(null);
+                    setTimeout(() => window.focus(), 100);
+                  }
+                }}
+                disabled={deleteGlobalPlaceConfirm.inputValue !== deleteGlobalPlaceConfirm.place.name}
+                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+                  deleteGlobalPlaceConfirm.inputValue === deleteGlobalPlaceConfirm.place.name
+                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
+                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
+                }`}
+              >
+                <Trash2 size={16}/> ลบถาวร
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+      
+      {/* Delete PROJECT Place Confirmation Modal (Type Name to Confirm) */}
+      {deleteProjectPlaceConfirm && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
+            onClick={() => { setDeleteProjectPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
+          />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
+                <AlertCircle size={32} className="text-red-500"/>
+              </div>
+              <h2 className="text-xl font-black text-white mb-2">ลบสถานที่จากโปรเจค</h2>
+              <p className="text-sm text-red-400 font-bold">⚠️ ไม่มีสำเนาใน Global - จะลบถาวร!</p>
+              <p className="text-xs text-gray-500 mt-1">การกระทำนี้ไม่สามารถย้อนกลับได้</p>
+            </div>
+            
+            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
+              <div className="flex items-center gap-3">
+                {deleteProjectPlaceConfirm.place.cover ? (
+                  <img src={deleteProjectPlaceConfirm.place.cover} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
+                    <MapPin size={20} className="text-red-400"/>
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-bold text-white">{deleteProjectPlaceConfirm.place.name}</h4>
+                  <p className="text-xs text-gray-500">{deleteProjectPlaceConfirm.place.type || 'ไม่ระบุประเภท'}</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="mb-6">
+              <label className="block text-xs text-gray-400 mb-2">พิมพ์ชื่อสถานที่เพื่อยืนยัน:</label>
+              <input 
+                type="text"
+                value={deleteProjectPlaceConfirm.inputValue}
+                onChange={(e) => setDeleteProjectPlaceConfirm({...deleteProjectPlaceConfirm, inputValue: e.target.value})}
+                placeholder={deleteProjectPlaceConfirm.place.name}
+                className="w-full bg-[#111] border border-red-900/30 rounded-lg px-4 py-3 text-white outline-none focus:border-red-500 transition-colors"
+                autoFocus
+              />
+            </div>
+            
+            <div className="flex gap-3">
+              <button 
+                onClick={() => { setDeleteProjectPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
+                className="flex-1 py-3 rounded-xl font-bold text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+              >
+                ยกเลิก
+              </button>
+              <button 
+                onClick={async () => {
+                  if (deleteProjectPlaceConfirm.inputValue === deleteProjectPlaceConfirm.place.name) {
+                    removePlaceFromProject(deleteProjectPlaceConfirm.place.id);
+                    setDeleteProjectPlaceConfirm(null);
+                    setTimeout(() => window.focus(), 100);
+                  }
+                }}
+                disabled={deleteProjectPlaceConfirm.inputValue !== deleteProjectPlaceConfirm.place.name}
+                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
+                  deleteProjectPlaceConfirm.inputValue === deleteProjectPlaceConfirm.place.name
                     ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
                     : 'bg-gray-800 text-gray-600 cursor-not-allowed'
                 }`}

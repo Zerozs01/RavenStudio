@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-9.3.0-blue.svg)
+![Version](https://img.shields.io/badge/version-9.5.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)
 ![License](https://img.shields.io/badge/license-Private-red.svg)
 ![Electron](https://img.shields.io/badge/Electron-28-47848F.svg)
@@ -61,6 +61,15 @@ RavenStudio is a **local-first, privacy-focused** creative writing application d
 | **Focus Beam** | Export single scenes with character context for Gacha/AI |
 | **Grand Narrative** | Full project export for archival or long-context AI |
 | **Clean Markdown** | Auto-conversion of HTML to clean Markdown |
+
+### 🕸️ The Plotting Canvas (v9.5.0)
+| Feature | Description |
+|---------|-------------|
+| **Infinite Canvas** | ReactFlow-based pan/zoom canvas for plot mapping |
+| **Custom Nodes** | Character, Place, Scene, Text, Image nodes |
+| **Edge System** | 16 colors, labels, dashed lines for relationships |
+| **Real-time Sync** | Live updates from database to canvas |
+| **Quick Create** | Create Characters/Places directly from Canvas |
 
 ---
 
@@ -135,7 +144,8 @@ RavenStudio/
 | **Phase 5** | Polish - UX & Incognito | ✅ Complete |
 | **Phase 6** | Trash System Revamp | ✅ Complete (v9.1.0) |
 | **Phase 7** | Lexicon System (Poetic/Explicit) | ✅ Complete (v9.2.0) |
-| **Phase 8** | Character Relationship Graph | 🔜 Planned |
+| **Phase 8** | The Plotting Canvas | ✅ Complete (v9.5.0) |
+| **Phase 9** | Statistics Dashboard | 🔜 Planned |
 
 ---
 
@@ -156,6 +166,18 @@ RavenStudio/
 ---
 
 ## 📜 Version History
+
+### v9.5.0 (The Plotting Canvas)
+- 🕸️ **Infinite Canvas**: ReactFlow-based pan/zoom for plot mapping
+- 🎭 **Custom Nodes**: Character, Place, Scene, Text, Image
+- 🔴 **Edge System**: 16 colors, labels, dashed lines
+- ⚡ **Quick Create**: Create Characters/Places from Canvas
+- 🔄 **Real-time Sync**: Live database updates to canvas
+
+### v9.4.0 (Places Management)
+- 🏛️ **Places System**: Full CRUD with import/export
+- ✅ **Delete Confirmation**: Type name to confirm
+- 🔗 **Export Status Sync**: Visual indicators for Global/Project
 
 ### v9.3.0 (Raven Dossier Protocol)
 - ✨ **Focus Beam Export**: Export single scenes with context
@@ -201,6 +223,6 @@ Private - All rights reserved.
 
 **Built with ❤️ for Creative Writers**
 
-*RavenStudio v9.3.0 • Local-First • Privacy-Focused • Censorship-Free*
+*RavenStudio v9.5.0 • Local-First • Privacy-Focused • Censorship-Free*
 
 </div>
