@@ -1,12 +1,13 @@
 import React, { memo } from 'react';
 import { Handle, Position } from 'reactflow';
-import { User, Heart, Skull, Crown, Sparkles } from 'lucide-react';
+import { User, Heart, Skull, Crown, Sparkles, Expand } from 'lucide-react';
 
 /**
  * CharacterNode - Custom node for displaying character cards on canvas
  * Displays avatar, name, role, and status with connection handles
+ * Double-click to open full profile modal
  */
-const CharacterNode = memo(({ data, selected }) => {
+const CharacterNode = memo(({ data, selected, id }) => {
   const statusColors = {
     alive: 'text-green-400 bg-green-950/50',
     dead: 'text-red-400 bg-red-950/50',
@@ -25,16 +26,25 @@ const CharacterNode = memo(({ data, selected }) => {
 
   const status = data.status || 'alive';
 
+  // Handle double-click to open full profile
+  const handleDoubleClick = (e) => {
+    e.stopPropagation();
+    if (data.onOpenProfile && data.refId) {
+      data.onOpenProfile(data.refId, 'character');
+    }
+  };
+
   return (
     <div 
       className={`
         relative bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
-        min-w-[140px] transition-all duration-300
+        min-w-[140px] transition-all duration-300 cursor-pointer
         ${selected 
           ? 'border-indigo-500 shadow-[0_0_30px_rgba(99,102,241,0.3)]' 
           : 'border-white/10 hover:border-white/30'
         }
       `}
+      onDoubleClick={handleDoubleClick}
     >
       {/* Connection Handles */}
       <Handle
@@ -61,7 +71,7 @@ const CharacterNode = memo(({ data, selected }) => {
       />
 
       {/* Avatar */}
-      <div className="w-full aspect-square bg-gradient-to-br from-indigo-900/30 to-black overflow-hidden">
+      <div className="w-full aspect-square bg-gradient-to-br from-indigo-900/30 to-black overflow-hidden relative group">
         {data.avatar ? (
           <img 
             src={data.avatar} 
@@ -71,6 +81,16 @@ const CharacterNode = memo(({ data, selected }) => {
         ) : (
           <div className="w-full h-full flex items-center justify-center">
             <User size={48} className="text-gray-700" />
+          </div>
+        )}
+        
+        {/* Edit Overlay */}
+        {data.refId && (
+          <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            <div className="text-center">
+              <Expand size={20} className="mx-auto text-indigo-400 mb-1" />
+              <span className="text-[8px] text-white/70">Double-click to edit</span>
+            </div>
           </div>
         )}
       </div>

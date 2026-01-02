@@ -77,6 +77,7 @@ const CanvasWorkspace = ({
   onClose,
   onCreateCharacter, // Callback to create new character
   onCreatePlace,     // Callback to create new place
+  onOpenProfile,     // Callback to open full profile modal (refId, type: 'character'|'place')
 }) => {
   const reactFlowWrapper = useRef(null);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -101,12 +102,40 @@ const CanvasWorkspace = ({
   }, [setNodes]);
 
   // Re-inject callback functions into nodes after loading
+  // Also sync with live database data (Real-time Update)
   useEffect(() => {
     setNodes((nds) => nds.map((node) => {
-      const updatedData = { ...node.data, updateNodeData };
+      let updatedData = { ...node.data, updateNodeData, onOpenProfile };
+      
+      // Sync Character Node with live database
+      if (node.type === 'characterNode' && node.data.refId) {
+        const liveChar = characters.find(c => c.id === node.data.refId);
+        if (liveChar) {
+          updatedData = {
+            ...updatedData,
+            label: liveChar.name,
+            avatar: liveChar.avatar,
+            role: liveChar.role,
+          };
+        }
+      }
+      
+      // Sync Place Node with live database
+      if (node.type === 'placeNode' && node.data.refId) {
+        const livePlace = places.find(p => p.id === node.data.refId);
+        if (livePlace) {
+          updatedData = {
+            ...updatedData,
+            label: livePlace.name,
+            cover: livePlace.cover,
+            type: livePlace.type,
+          };
+        }
+      }
+      
       return { ...node, data: updatedData };
     }));
-  }, []); 
+  }, [characters, places, onOpenProfile]); 
 
   // Track changes
   useEffect(() => {

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import CanvasWorkspace from '../canvas/CanvasWorkspace';
+import CharacterProfileModal from '../CharacterProfileModal';
+import PlaceProfileModal from '../PlaceProfileModal';
 import { 
   Plus, Trash2, Network, Calendar, Search, Users, MapPin, X, Save
 } from 'lucide-react';
@@ -9,6 +11,7 @@ const { ipcRenderer } = window.require('electron');
 /**
  * CanvasPage - Main page for managing and viewing canvases
  * Now supports creating new Characters/Places from within Canvas
+ * And opening full Profile Modals for editing
  */
 const CanvasPage = ({ 
   dbCharacters = [], 
@@ -30,6 +33,10 @@ const CanvasPage = ({
   const [newCharRole, setNewCharRole] = useState('');
   const [newPlaceName, setNewPlaceName] = useState('');
   const [newPlaceType, setNewPlaceType] = useState('Public');
+  
+  // Full Profile Modal states (for editing existing)
+  const [editCharacterModal, setEditCharacterModal] = useState(null); // character object
+  const [editPlaceModal, setEditPlaceModal] = useState(null); // place object
 
   // Load all canvases
   const loadCanvases = useCallback(async () => {
@@ -205,6 +212,46 @@ const CanvasPage = ({
     }
   };
 
+  // === OPEN FULL PROFILE MODAL ===
+  const handleOpenProfile = useCallback((refId, type) => {
+    if (type === 'character') {
+      const char = dbCharacters.find(c => c.id === refId);
+      if (char) setEditCharacterModal(char);
+    } else if (type === 'place') {
+      const place = dbPlaces.find(p => p.id === refId);
+      if (place) setEditPlaceModal(place);
+    }
+  }, [dbCharacters, dbPlaces]);
+
+  // === SAVE PROFILE FROM MODAL ===
+  const handleSaveCharacter = async (charData) => {
+    try {
+      await ipcRenderer.invoke('vault:save', { 
+        category: 'characters', 
+        id: charData.id, 
+        data: charData 
+      });
+      if (loadVault) await loadVault();
+      setEditCharacterModal(null);
+    } catch (err) {
+      console.error('Failed to save character:', err);
+    }
+  };
+
+  const handleSavePlace = async (placeData) => {
+    try {
+      await ipcRenderer.invoke('vault:save', { 
+        category: 'places', 
+        id: placeData.id, 
+        data: placeData 
+      });
+      if (loadVault) await loadVault();
+      setEditPlaceModal(null);
+    } catch (err) {
+      console.error('Failed to save place:', err);
+    }
+  };
+
   // Filter canvases
   const filteredCanvases = canvases.filter(c => 
     c.name?.toLowerCase().includes(searchTerm.toLowerCase())
@@ -240,6 +287,7 @@ const CanvasPage = ({
           onClose={() => setActiveCanvas(null)}
           onCreateCharacter={() => setShowCreateCharModal(true)}
           onCreatePlace={() => setShowCreatePlaceModal(true)}
+          onOpenProfile={handleOpenProfile}
         />
 
         {/* Quick Create Character Modal */}
@@ -336,6 +384,58 @@ const CanvasPage = ({
                 >
                   <Save size={14} /> Create
                 </button>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Full Character Profile Modal */}
+        {editCharacterModal && (
+          <>
+            <div className="fixed inset-0 bg-black/95 z-[500]" onClick={() => setEditCharacterModal(null)} />
+            <div className="fixed inset-4 z-[501] bg-[#0a0a0a] border border-indigo-500/30 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-[#0d0d0d]">
+                <h2 className="text-lg font-black text-white flex items-center gap-2">
+                  <Users size={20} className="text-indigo-500" />
+                  Edit Character: {editCharacterModal.name}
+                </h2>
+                <button onClick={() => setEditCharacterModal(null)} className="p-2 hover:bg-white/10 rounded-lg text-gray-500 hover:text-white">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-6">
+                <CharacterProfileModal
+                  isOpen={true}
+                  onClose={() => setEditCharacterModal(null)}
+                  onSave={handleSaveCharacter}
+                  initialData={editCharacterModal}
+                />
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Full Place Profile Modal */}
+        {editPlaceModal && (
+          <>
+            <div className="fixed inset-0 bg-black/95 z-[500]" onClick={() => setEditPlaceModal(null)} />
+            <div className="fixed inset-4 z-[501] bg-[#0a0a0a] border border-emerald-500/30 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/5 bg-[#0d0d0d]">
+                <h2 className="text-lg font-black text-white flex items-center gap-2">
+                  <MapPin size={20} className="text-emerald-500" />
+                  Edit Place: {editPlaceModal.name}
+                </h2>
+                <button onClick={() => setEditPlaceModal(null)} className="p-2 hover:bg-white/10 rounded-lg text-gray-500 hover:text-white">
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-6">
+                <PlaceProfileModal
+                  isOpen={true}
+                  onClose={() => setEditPlaceModal(null)}
+                  onSave={handleSavePlace}
+                  initialData={editPlaceModal}
+                />
               </div>
             </div>
           </>
