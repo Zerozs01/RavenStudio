@@ -4,6 +4,88 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [9.5.0] - 2026-01-02 (The Plotting Canvas)
+
+### 🕸️ The Conspiracy Board - Infinite Canvas for Plot Mapping
+Major feature addition: A ReactFlow-based infinite canvas system for mapping relationships, visualizing plots, mood boarding, and integrating live data from characters and places.
+
+#### ✨ New Features
+
+**Plotting Canvas System**
+- **Infinite Canvas**: Pan/Zoom กระดานไร้ขอบเขตสำหรับวางแผนเนื้อเรื่อง
+- **Canvas Management**: สร้าง, แก้ไข, ลบ Canvas ได้ไม่จำกัด
+- **Auto-Save**: บันทึกอัตโนมัติเมื่อมีการเปลี่ยนแปลง
+
+**Custom Node Types**
+- 🎭 **Character Node**: แสดง Avatar, Name, Role, Status (alive/dead/broken)
+- 🏛️ **Place Node**: แสดง Cover Image, Name, Type (Public/Private/Forbidden)
+- 📝 **Text Node**: Sticky Note สำหรับจดไอเดีย พร้อมเปลี่ยนสีได้ 7 สี
+- 🎬 **Scene Node**: แสดงฉากพร้อม Title, Summary, Status (Draft/Writing/Done)
+- 🖼️ **Image Node**: Mood Board สำหรับอัปโหลดรูปภาพ
+
+**The Red String (Edge System)**
+- **16 Edge Colors**: เลือกสีเส้นเชื่อมได้หลากหลาย (Red, Blue, Pink, Purple, etc.)
+- **Edge Labels**: ใส่ข้อความบนเส้นได้ (เช่น "รัก", "เกลียด", "ฆ่า")
+- **Dashed Lines**: เลือกเส้นทึบหรือเส้นประ
+- **Click to Edit**: คลิกเส้นเพื่อแก้ไขสี/Label ได้ทันที
+
+**Quick Summoning Protocol**
+- **Quick Create Character**: สร้างตัวละครใหม่จาก Canvas ด้วยการกรอกแค่ชื่อ
+- **Quick Create Place**: สร้างสถานที่ใหม่จาก Canvas ด้วยการกรอกแค่ชื่อ
+- **Export to Global**: ข้อมูลถูกบันทึกลง Global Database ทันที
+
+**Real-time Data Sync**
+- **Live Updates**: แก้ไขชื่อในหน้า Characters/Places → Canvas อัปเดตตามทันที
+- **Double-click to Edit**: Double-click ที่ Node เพื่อเปิด Full Profile Modal
+- **Reference Linking**: Nodes เชื่อมโยงกับ Database ผ่าน `refId`
+
+**Entity Palette Sidebar**
+- **Character List**: แสดงตัวละครทั้งหมด พร้อม Avatar
+- **Place List**: แสดงสถานที่ทั้งหมด พร้อม Cover
+- **Click to Add**: คลิกเพื่อเพิ่ม Node ลง Canvas
+- **Quick Add Buttons**: Note, Scene, Image, Delete
+
+**UI/UX Features**
+- **MiniMap**: แผนที่ย่อมุมขวาล่าง
+- **Controls**: Zoom In/Out, Fit View, Reset View
+- **Grid Background**: พื้นหลังตาราง Dots
+- **Save Indicator**: แสดงสถานะ Saved/Unsaved
+
+#### 🔧 Technical Changes
+
+**New Dependencies**
+- `reactflow` - Library สำหรับสร้าง Node-based Canvas
+
+**New Components**
+- `src/components/canvas/CharacterNode.jsx` - Custom Character Node
+- `src/components/canvas/PlaceNode.jsx` - Custom Place Node
+- `src/components/canvas/TextNode.jsx` - Sticky Note Node
+- `src/components/canvas/SceneNode.jsx` - Scene/Chapter Node
+- `src/components/canvas/ImageNode.jsx` - Image/Mood Board Node
+- `src/components/canvas/CanvasWorkspace.jsx` - Main Canvas Component
+- `src/components/canvas/index.js` - Node Types Export
+- `src/components/pages/CanvasPage.jsx` - Canvas Management Page
+
+**Files Modified**
+- `src/App.jsx` - Added Canvas navigation and page rendering
+- `electron/services/vault.cjs` - Added `canvases` directory initialization
+
+**Data Structure (`.canvas` files)**
+```json
+{
+  "id": "canvas_xxx",
+  "name": "แผนผังความสัมพันธ์",
+  "projectId": null,
+  "nodes": [...],
+  "edges": [...],
+  "viewport": { "x": 0, "y": 0, "zoom": 1 },
+  "createdAt": "...",
+  "updatedAt": "..."
+}
+```
+
+---
+
 ## [9.4.0] - 2026-01-01 (The Places Management System)
 
 ### 🏛️ Places System Overhaul
