@@ -238,8 +238,9 @@ const SceneNode = memo(({ data, selected, id }) => {
   // Edit mode
   return (
     <div 
-      className="relative bg-[#0d0d0d] border-2 border-amber-500 rounded-xl overflow-hidden shadow-2xl w-[300px] shadow-[0_0_30px_rgba(245,158,11,0.3)]"
+      className="relative bg-[#0d0d0d] border-2 border-amber-500 rounded-xl overflow-hidden shadow-2xl w-[300px] shadow-[0_0_30px_rgba(245,158,11,0.3)] nodrag nopan nowheel"
       onKeyDown={handleKeyDown}
+      onMouseDown={(e) => e.stopPropagation()}
     >
       {/* Connection Handles */}
       <Handle
@@ -269,7 +270,10 @@ const SceneNode = memo(({ data, selected, id }) => {
             type="text"
             value={localTitle}
             onChange={(e) => setLocalTitle(e.target.value)}
-            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500 transition-colors"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onFocus={(e) => e.stopPropagation()}
+            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500 transition-colors nodrag"
             placeholder="Scene title..."
           />
         </div>
@@ -280,7 +284,10 @@ const SceneNode = memo(({ data, selected, id }) => {
           <textarea
             value={localSummary}
             onChange={(e) => setLocalSummary(e.target.value)}
-            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-[10px] text-white outline-none focus:border-amber-500 transition-colors resize-none h-14"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onFocus={(e) => e.stopPropagation()}
+            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-[10px] text-white outline-none focus:border-amber-500 transition-colors resize-none h-14 nodrag"
             placeholder="สรุปเนื้อหาของ Scene..."
           />
         </div>
