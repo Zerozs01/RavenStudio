@@ -966,6 +966,49 @@ const App = () => {
     }
   };
   
+  // Special function for Canvas navigation - handles everything atomically
+  // This bypasses the async state issue by using the loaded doc directly
+  const navigateToSceneFromCanvas = async (docId, chapterIdx, sceneIdx) => {
+    try {
+      console.log('🎯 Canvas navigation:', { docId, chapterIdx, sceneIdx });
+      
+      // Load the document from vault
+      const fullDoc = await ipcRenderer.invoke('vault:getFullItem', {
+        category: 'documents',
+        id: docId
+      });
+      
+      if (!fullDoc) {
+        console.error('Document not found:', docId);
+        return false;
+      }
+      
+      // Set the document
+      setCurrentDoc(fullDoc);
+      
+      // Get scene content directly from fullDoc (not from state!)
+      const scene = fullDoc.manuscript?.[chapterIdx]?.scenes?.[sceneIdx];
+      
+      if (scene) {
+        setSelectedChapter(null);
+        setSelectedScene({ chapterIdx, sceneIdx });
+        setContent(scene.content || '');
+        setViewMode('document');
+        console.log('✅ Scene loaded:', scene.title, 'content length:', (scene.content || '').length);
+      } else {
+        console.warn('Scene not found at:', chapterIdx, sceneIdx);
+      }
+      
+      // Switch to writing tab
+      setActiveTab('writing');
+      
+      return true;
+    } catch (err) {
+      console.error('Failed to navigate:', err);
+      return false;
+    }
+  };
+  
   // Drag and Drop for chapters
   const moveChapter = async (fromIdx, toIdx) => {
     if (fromIdx === toIdx) return;
@@ -4506,6 +4549,7 @@ const App = () => {
                 dbPlaces={dbPlaces}
                 currentDoc={currentDoc}
                 loadVault={loadVault}
+                navigateToSceneFromCanvas={navigateToSceneFromCanvas}
               />
             )}
 
