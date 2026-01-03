@@ -33,7 +33,7 @@ export const useUIStore = create((set, get) => ({
   setBinderOpen: (open) => set({ isBinderOpen: open }),
 
   // === VIEW MODES ===
-  viewMode: "document", // 'document' | 'corkboard' | 'outliner'
+  viewMode: "document", // 'document' | 'corkboard' | 'outliner' | 'timeline'
   homeViewMode: "grid", // 'grid' | 'corkboard' | 'list'
   gridScale: 4, // 2-6 columns
 

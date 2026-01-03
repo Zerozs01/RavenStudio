@@ -17,6 +17,7 @@ import { convertHtmlToMarkdown } from './utils/markdownConverter';
 // === PAGE COMPONENTS (Phase 4) ===
 import { SettingsPage } from './components/pages';
 import CanvasPage from './components/pages/CanvasPage';
+import TimelineView from './components/writing/TimelineView';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -27,7 +28,7 @@ import {
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
   Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
-  FilePlus, FolderPlus, Sun, Network
+  FilePlus, FolderPlus, Sun, Network, GanttChart
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -1931,6 +1932,13 @@ const App = () => {
                 title="Outliner View"
               >
                 <LayoutList size={12}/>
+              </button>
+              <button 
+                onClick={() => setViewMode('timeline')} 
+                className={`p-1.5 px-3 rounded transition-all flex items-center gap-1.5 ${viewMode === 'timeline' ? 'bg-amber-600 text-white' : 'text-gray-600 hover:text-amber-400'}`}
+                title="Timeline View (Scrivener-style)"
+              >
+                <GanttChart size={12}/>
               </button>
             </div>
           </div>
@@ -3867,6 +3875,37 @@ const App = () => {
                          </div>
                        </div>
                      )}
+
+                      {/* Timeline View - Scrivener-style visualization */}
+                      {viewMode === 'timeline' && (
+                        <TimelineView
+                          manuscript={getManuscript()}
+                          timelineLayout={currentDoc?.timelineLayout}
+                          onLayoutChange={(newLayout) => {
+                            // Save timeline layout to currentDoc
+                            if (currentDoc) {
+                              const updated = { 
+                                ...currentDoc, 
+                                timelineLayout: newLayout,
+                                updatedAt: new Date().toISOString() 
+                              };
+                              setCurrentDoc(updated);
+                              ipcRenderer.invoke('vault:save', { 
+                                category: 'documents', 
+                                id: currentDoc.id, 
+                                data: updated 
+                              });
+                            }
+                          }}
+                          onSceneClick={(chapterIdx, sceneIdx) => selectScene(chapterIdx, sceneIdx)}
+                          onSceneDoubleClick={(chapterIdx, sceneIdx) => {
+                            // Double-click: select scene and switch to document view
+                            selectScene(chapterIdx, sceneIdx);
+                            setViewMode('document');
+                          }}
+                          selectedScene={selectedScene}
+                        />
+                      )}
                   </div>
                    
                    {/* Right: Inspector Sidebar (Scrivener-style) */}
