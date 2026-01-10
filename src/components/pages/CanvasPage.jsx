@@ -3,7 +3,7 @@ import CanvasWorkspace from '../canvas/CanvasWorkspace';
 import CharacterProfileModal from '../CharacterProfileModal';
 import PlaceProfileModal from '../PlaceProfileModal';
 import { 
-  Plus, Trash2, Network, Calendar, Search, Users, MapPin, X, Save, Edit2, Tag, Hash
+  Plus, Trash2, Network, Calendar, Search, Users, MapPin, X, Save, Edit2, Tag, Hash, Settings, Upload
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -35,6 +35,22 @@ const CanvasPage = ({
   const [renameModal, setRenameModal] = useState({ visible: false, canvas: null, newName: '' });
   const [tagModal, setTagModal] = useState({ visible: false, canvas: null, tags: [] }); // tags = array of string IDs or names
   const [tagInput, setTagInput] = useState(''); // Search term for adding tags
+  
+  // Settings Modal
+  const [settingsModal, setSettingsModal] = useState({ 
+    visible: false, 
+    canvas: null, 
+    size: '0 KB',
+    tempCover: '', // For previewing upload before save
+    coverFile: null 
+  });
+  
+  // Delete Modal
+  const [deleteConfirmModal, setDeleteConfirmModal] = useState({ 
+    visible: false, 
+    canvas: null, 
+    confirmName: '' 
+  });
   
   // All projects (for SceneNode linking)
   const [allProjects, setAllProjects] = useState([]);
@@ -159,27 +175,40 @@ const CanvasPage = ({
   };
 
   // Delete canvas
+  // === CANVAS ACTIONS ===
   const handleDeleteCanvas = async (canvasId) => {
     // Hide context menu if open
     setContextMenu({ visible: false, x: 0, y: 0, canvas: null });
-    
-    const confirmed = await ipcRenderer.invoke('dialog:confirm', {
-      message: 'ต้องการลบ Canvas นี้ถาวรหรือไม่?',
-      title: 'ยืนยันการลบ'
-    });
 
-    if (confirmed) {
-      try {
-        await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: canvasId });
+    const canvasToDelete = canvases.find(c => c.id === canvasId);
+    if (!canvasToDelete) return;
+
+    // Open custom delete modal
+    setDeleteConfirmModal({
+        visible: true,
+        canvas: canvasToDelete,
+        confirmName: ''
+    });
+  };
+
+  const confirmDeleteCanvas = async () => {
+    const { canvas, confirmName } = deleteConfirmModal;
+    if (!canvas || confirmName !== canvas.name) return;
+
+    try {
+        await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: canvas.id });
         await loadCanvases();
         if (notifyVaultChange) notifyVaultChange(); // Sync
-        if (activeCanvas?.id === canvasId) {
-          setActiveCanvas(null);
+
+        // If deleted currently open canvas, go back to grid
+        if (activeCanvas?.id === canvas.id) {
+            setActiveCanvas(null);
         }
-      } catch (err) {
-        console.error('Failed to delete canvas:', err);
-      }
+    } catch (err) {
+        console.error("Failed to delete canvas:", err);
     }
+
+    setDeleteConfirmModal({ visible: false, canvas: null, confirmName: '' });
   };
 
   // === RENAME CANVAS ===
@@ -230,6 +259,76 @@ const CanvasPage = ({
     } catch (err) {
       console.error('Failed to update tags:', err);
     }
+  };
+
+  // === CANVAS SETTINGS ===
+  const handleOpenSettings = async (e, canvas) => {
+    e.stopPropagation(); // Prevent opening canvas
+    
+    // Load full canvas data to calculate size
+    let fullData = canvas;
+    try {
+        // If nodes/edges missing usually means it's a summary, try load full
+        fullData = await ipcRenderer.invoke('vault:load', { category: 'canvases', id: canvas.id });
+    } catch (err) {
+        console.error("Error loading canvas for settings:", err);
+    }
+    
+    // Fallbacks for data properties
+    const finalData = fullData || canvas;
+    if (!finalData.createdAt) finalData.createdAt = canvas.createdAt || canvas.updatedAt || new Date().toISOString();
+
+    // Calculate Size
+    const jsonString = JSON.stringify(finalData);
+    const bytes = new TextEncoder().encode(jsonString).length;
+    let sizeStr = '';
+    if (bytes > 1024 * 1024) {
+        sizeStr = (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    } else {
+        sizeStr = (bytes / 1024).toFixed(2) + ' KB';
+    }
+
+    setSettingsModal({
+        visible: true,
+        canvas: finalData,
+        size: sizeStr,
+        tempCover: finalData.cover || '',
+        coverFile: null
+    });
+  };
+
+  const handleSaveSettings = async () => {
+    if (!settingsModal.canvas) return;
+
+    try {
+        const updatedCanvas = {
+            ...settingsModal.canvas,
+            cover: settingsModal.tempCover,
+            updatedAt: new Date().toISOString()
+        };
+
+        await ipcRenderer.invoke('vault:save', {
+            category: 'canvases',
+            id: updatedCanvas.id,
+            data: updatedCanvas
+        });
+
+        await loadCanvases();
+        setSettingsModal({ visible: false, canvas: null, size: '0 KB', tempCover: '', coverFile: null });
+    } catch (err) {
+        console.error("Failed to save settings:", err);
+    }
+  };
+
+  const handleCoverUpload = (e) => {
+     const file = e.target.files?.[0];
+     if (!file) return;
+
+     const reader = new FileReader();
+     reader.onloadend = () => {
+         setSettingsModal(prev => ({ ...prev, tempCover: reader.result }));
+     };
+     reader.readAsDataURL(file);
   };
 
   // Close Context Menu on click outside
@@ -676,18 +775,24 @@ const CanvasPage = ({
                 }}
               >
                 {/* Preview Area */}
-                <div className="h-40 bg-gradient-to-br from-red-950/20 to-black relative overflow-hidden">
-                  <div className="absolute inset-0 opacity-30">
-                    <div className="absolute w-3 h-3 bg-indigo-500 rounded-full top-1/4 left-1/4" />
-                    <div className="absolute w-3 h-3 bg-emerald-500 rounded-full top-1/3 right-1/3" />
-                    <div className="absolute w-3 h-3 bg-pink-500 rounded-full bottom-1/4 left-1/2" />
-                    <svg className="absolute inset-0 w-full h-full">
-                      <line x1="25%" y1="25%" x2="67%" y2="33%" stroke="#ef4444" strokeWidth="2" opacity="0.5" />
-                      <line x1="67%" y1="33%" x2="50%" y2="75%" stroke="#ef4444" strokeWidth="2" opacity="0.5" />
-                    </svg>
-                  </div>
+                <div className="h-40 bg-[#050505] relative overflow-hidden">
+                  {canvas.cover ? (
+                     <img src={canvas.cover} className="w-full h-full object-cover opacity-60 group-hover:opacity-40 transition-all duration-500 group-hover:scale-105" alt="Cover" />
+                  ) : (
+                     <div className="absolute inset-0 bg-gradient-to-br from-red-950/20 to-black">
+                        <div className="absolute inset-0 opacity-30">
+                            <div className="absolute w-3 h-3 bg-indigo-500 rounded-full top-1/4 left-1/4" />
+                            <div className="absolute w-3 h-3 bg-emerald-500 rounded-full top-1/3 right-1/3" />
+                            <div className="absolute w-3 h-3 bg-pink-500 rounded-full bottom-1/4 left-1/2" />
+                            <svg className="absolute inset-0 w-full h-full">
+                            <line x1="25%" y1="25%" x2="67%" y2="33%" stroke="#ef4444" strokeWidth="2" opacity="0.5" />
+                            <line x1="67%" y1="33%" x2="50%" y2="75%" stroke="#ef4444" strokeWidth="2" opacity="0.5" />
+                            </svg>
+                        </div>
+                     </div>
+                  )}
                   
-                  <div className="absolute top-3 left-3 flex gap-2">
+                  <div className="absolute top-3 left-3 flex gap-2 z-10">
                     <span className="text-[9px] bg-black/50 backdrop-blur px-2 py-1 rounded-full text-gray-400 font-mono">
                       {canvas.nodes?.length || 0} nodes
                     </span>
@@ -696,10 +801,18 @@ const CanvasPage = ({
                     </span>
                   </div>
 
-                  <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                  <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 z-10">
+                    <button
+                      onClick={(e) => handleOpenSettings(e, canvas)}
+                      className="p-2 bg-black/60 hover:bg-indigo-600 rounded-lg text-white transition-colors backdrop-blur-sm"
+                      title="Settings"
+                    >
+                      <Settings size={14} />
+                    </button>
                     <button
                       onClick={(e) => { e.stopPropagation(); handleDeleteCanvas(canvas.id); }}
-                      className="p-2 bg-red-600 hover:bg-red-500 rounded-lg text-white transition-colors"
+                      className="p-2 bg-black/60 hover:bg-red-600 rounded-lg text-white transition-colors backdrop-blur-sm"
+                      title="Delete"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -968,6 +1081,157 @@ const CanvasPage = ({
                     </button>
                     <button onClick={handleUpdateTags} className="flex-1 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-500 transition-colors">
                         Save Changes
+                    </button>
+                </div>
+            </div>
+        </>
+      )}
+
+      {/* CANVAS SETTINGS MODAL */}
+      {settingsModal.visible && (
+        <>
+            <div className="fixed inset-0 bg-black/80 z-[300]" onClick={() => setSettingsModal(prev => ({ ...prev, visible: false }))} />
+            <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 rounded-2xl p-0 w-full max-w-lg shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between p-4 border-b border-white/5 bg-[#151515]">
+                    <h3 className="text-white font-bold flex items-center gap-2"><Settings size={18}/> Canvas Settings</h3>
+                    <button onClick={() => setSettingsModal(prev => ({ ...prev, visible: false }))} className="text-gray-500 hover:text-white"><X size={18}/></button>
+                </div>
+                
+                <div className="p-6">
+                    <div className="flex gap-6">
+                        {/* 1. Cover Image Section */}
+                        <div className="w-1/3">
+                            <div className="aspect-[4/3] bg-black border-2 border-dashed border-white/10 rounded-xl relative group overflow-hidden flex items-center justify-center cursor-pointer hover:border-indigo-500 transition-colors">
+                                {settingsModal.tempCover ? (
+                                    <>
+                                        <img src={settingsModal.tempCover} className="w-full h-full object-cover" />
+                                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
+                                            <Upload size={20} className="text-white"/>
+                                            <span className="text-[10px] text-white font-bold uppercase">Change Cover</span>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div className="text-center p-2">
+                                        <div className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-2 text-gray-500 group-hover:text-indigo-500">
+                                            <Upload size={20}/>
+                                        </div>
+                                        <span className="text-[10px] text-gray-500 font-bold uppercase">Upload Cover</span>
+                                    </div>
+                                )}
+                                <input 
+                                    type="file" 
+                                    accept="image/*" 
+                                    className="absolute inset-0 opacity-0 cursor-pointer" 
+                                    onChange={handleCoverUpload}
+                                />
+                            </div>
+                            {settingsModal.tempCover && (
+                                <button 
+                                    onClick={() => setSettingsModal(prev => ({ ...prev, tempCover: '' }))}
+                                    className="w-full mt-2 py-1.5 text-xs text-red-500 hover:bg-red-900/10 rounded-lg transition-colors flex items-center justify-center gap-1"
+                                >
+                                    <Trash2 size={10}/> Remove Cover
+                                </button>
+                            )}
+                        </div>
+
+                        {/* 2. Info Section */}
+                        <div className="flex-1 space-y-4">
+                            <div>
+                                <label className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Canvas Name</label>
+                                <div className="flex items-center gap-2">
+                                    <input 
+                                        value={settingsModal.canvas?.name || ''} 
+                                        onChange={(e) => setSettingsModal(prev => ({ ...prev, canvas: { ...prev.canvas, name: e.target.value } }))}
+                                        className="bg-black border border-white/10 rounded-lg px-3 py-2 text-white w-full outline-none focus:border-indigo-500 italic font-mono"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4 bg-white/5 p-4 rounded-xl border border-white/5">
+                                <div>
+                                    <span className="text-[10px] text-gray-500 block uppercase font-bold mb-0.5">Size</span>
+                                    <span className="text-indigo-400 font-mono text-sm">{settingsModal.size}</span>
+                                </div>
+                                <div>
+                                    <span className="text-[10px] text-gray-500 block uppercase font-bold mb-0.5">Created</span>
+                                    <span className="text-gray-300 font-mono text-xs">{settingsModal.canvas?.createdAt ? new Date(settingsModal.canvas.createdAt).toLocaleDateString() : '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-[10px] text-gray-500 block uppercase font-bold mb-0.5">Nodes</span>
+                                    <span className="text-gray-300 font-mono text-xs">{settingsModal.canvas?.nodes?.length || 0}</span>
+                                </div>
+                                <div>
+                                    <span className="text-[10px] text-gray-500 block uppercase font-bold mb-0.5">Edges</span>
+                                    <span className="text-gray-300 font-mono text-xs">{settingsModal.canvas?.edges?.length || 0}</span>
+                                </div>
+                                <div className="col-span-2">
+                                    <span className="text-[10px] text-gray-500 block uppercase font-bold mb-0.5">Last Modified</span>
+                                    <span className="text-gray-300 font-mono text-xs">{settingsModal.canvas?.updatedAt ? new Date(settingsModal.canvas.updatedAt).toLocaleString() : '-'}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="p-4 border-t border-white/5 bg-[#151515] flex justify-end gap-2">
+                    <button 
+                         onClick={() => setSettingsModal(prev => ({ ...prev, visible: false }))}
+                         className="px-4 py-2 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 text-sm font-bold"
+                    >
+                        Cancel
+                    </button>
+                    <button 
+                         onClick={handleSaveSettings}
+                         className="px-6 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-900/20 text-sm font-bold flex items-center gap-2"
+                    >
+                        <Save size={14}/> Save Changes
+                    </button>
+                </div>
+            </div>
+        </>
+      )}
+      {/* DELETE CONFIRMATION MODAL */}
+      {deleteConfirmModal.visible && (
+        <>
+            <div className="fixed inset-0 bg-black/80 z-[300] backdrop-blur-sm" onClick={() => setDeleteConfirmModal({ visible: false, canvas: null, confirmName: '' })} />
+            <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-red-900/50 rounded-2xl p-6 w-full max-w-sm shadow-2xl shadow-red-900/20">
+                <div className="text-center mb-6">
+                    <div className="w-16 h-16 bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-900/20 text-red-500">
+                        <Trash2 size={32}/>
+                    </div>
+                    <h3 className="text-white font-bold text-lg mb-2">Delete Canvas?</h3>
+                    <p className="text-gray-400 text-sm mb-4">
+                        This action cannot be undone. <br/>
+                        Please type <span className="text-red-400 font-mono font-bold select-all">{deleteConfirmModal.canvas?.name}</span> to confirm.
+                    </p>
+                    
+                    <input 
+                        value={deleteConfirmModal.confirmName}
+                        onChange={(e) => setDeleteConfirmModal(prev => ({ ...prev, confirmName: e.target.value }))}
+                        className="w-full bg-black border border-red-900/30 rounded-xl p-3 text-white text-center outline-none focus:border-red-500 font-bold placeholder-gray-700"
+                        placeholder="Type canvas name here"
+                        autoFocus
+                    />
+                </div>
+                
+                <div className="flex gap-3">
+                    <button 
+                        onClick={() => setDeleteConfirmModal({ visible: false, canvas: null, confirmName: '' })} 
+                        className="flex-1 py-3 rounded-xl bg-[#1a1a1a] text-gray-400 hover:text-white hover:bg-[#252525] font-bold transition-colors"
+                    >
+                        Cancel
+                    </button>
+                    <button 
+                        onClick={confirmDeleteCanvas}
+                        disabled={deleteConfirmModal.confirmName !== deleteConfirmModal.canvas?.name}
+                        className={`flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${
+                            deleteConfirmModal.confirmName === deleteConfirmModal.canvas?.name
+                            ? 'bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/40'
+                            : 'bg-red-900/10 text-red-900/50 cursor-not-allowed'
+                        }`}
+                    >
+                        <Trash2 size={16}/> Delete
                     </button>
                 </div>
             </div>

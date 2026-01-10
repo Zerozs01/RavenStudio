@@ -121,6 +121,7 @@ const App = () => {
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
   const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
 
+
   // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
   const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
     try {
@@ -145,6 +146,7 @@ const App = () => {
   const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
   const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
   const [quickViewPlace, setQuickViewPlace] = useState(null); // Quick View for Places Sidebar
+  const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
   
   // Reset quickViewPlace when currentDoc changes (switching projects)
   useEffect(() => {
@@ -436,10 +438,76 @@ const App = () => {
     return result;
   };
 
+
+
   // Helper: Notify all components to refresh vault data
   const notifyVaultChange = () => {
       window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
       loadVault(); // Also trigger local reload immediately
+  };
+
+  // === DELETE ITEM HANDLER ===
+  const handleConfirmDeleteGlobal = async () => {
+    const target = modals.data;
+    if (!target) return;
+
+    const isTag = target._type === 'tag';
+    const isCanvas = target.type === 'canvas'; 
+
+    try {
+        if (isTag) {
+            const deletedTagId = target.id;
+                      
+            // Delete the tag itself
+            await ipcRenderer.invoke('vault:delete', { category: 'tags', id: deletedTagId });
+                      
+            // Also remove this tag from all documents that have it
+            const docsWithTag = dbDocuments.filter(d => (d.tags || []).includes(deletedTagId));
+            for (const doc of docsWithTag) {
+                const updatedDoc = {
+                    ...doc,
+                    tags: (doc.tags || []).filter(t => t !== deletedTagId),
+                    updatedAt: new Date().toISOString()
+                };
+                await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: updatedDoc });
+            }
+                      
+            // Also delete child tags recursively
+            const childTags = dbTags.filter(t => t.parentId === deletedTagId);
+            for (const child of childTags) {
+                await ipcRenderer.invoke('vault:delete', { category: 'tags', id: child.id });
+            }
+                      
+            setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
+        } else if (isCanvas) {
+             // If deleting canvas from Tags Page
+             await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: target.id });
+             window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
+        } else {
+            // Move doc to trash - PRESERVE original parentId for restore
+            const newDocs = [...dbDocuments];
+            const idx = newDocs.findIndex(d => d.id === target.id);
+            if (idx !== -1) {
+                newDocs[idx] = { 
+                    ...newDocs[idx], 
+                    isTrashed: true, 
+                    trashedAt: new Date().toISOString(),
+                    originalParentId: newDocs[idx].parentId // Save original location
+                };
+                await saveToVault('documents', newDocs[idx]);
+                setDbDocuments(newDocs);
+            }
+        }
+        
+        loadVault();
+        if (notifyVaultChange) notifyVaultChange();
+
+    } catch (err) {
+        console.error("Delete failed:", err);
+    }
+
+    setModals({ active: null, data: null });
+    setDeleteInputName('');
   };
 
   // Combined taggable items (documents + research + canvases)
@@ -2881,15 +2949,16 @@ const App = () => {
                             const isResearchImage = doc._source === 'research' && doc.type === 'file' && 
                                 doc.fileType && ['jpg','jpeg','png','webp','gif'].includes(doc.fileType);
                             const isResearchFolder = doc._source === 'research' && doc.type === 'folder';
+                            const isCanvas = doc.type === 'canvas' || doc._source === 'canvas';
                             
                             return (
                            <div 
                                key={doc.id} 
-                               className={`group relative cursor-pointer transition-all hover:scale-[1.02] ${
-                                   isResearchImage 
-                                       ? 'aspect-square bg-black/20 border border-white/5 rounded-xl overflow-hidden' 
+                               className={`group relative cursor-pointer transition-all hover:scale-[1.02] overflow-hidden ${
+                                   isResearchImage || isCanvas
+                                       ? 'aspect-video bg-[#050505] border border-white/10 rounded-xl' 
                                        : 'p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3'
-                               } opacity-80 hover:opacity-100 hover:border-indigo-500/50`}
+                               } opacity-90 hover:opacity-100 hover:border-indigo-500/50 hover:shadow-xl hover:shadow-indigo-900/10`}
                                onClick={() => {
                                    // Research Images: Open preview directly
                                    if (isResearchImage) {
@@ -2924,39 +2993,90 @@ const App = () => {
                                    <>
                                        <img 
                                            src={doc.path} 
-                                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
+                                           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
                                            loading="lazy" 
                                        />
-                                       {/* Info / Go to Location Button */}
-                                       <button
-                                           onClick={(e) => {
-                                               e.stopPropagation();
-                                               navigateToResearchFile(doc);
-                                           }}
-                                           className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-indigo-600 rounded-lg backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                                           title="Open file location"
-                                       >
-                                           <ExternalLink size={12} />
-                                       </button>
-                                       <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
-                                           <h4 className="text-[10px] font-bold text-white truncate">{doc.name}</h4>
-                                           <p className="text-[8px] text-gray-400 uppercase">research • {doc.fileType}</p>
+                                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                                       <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <span className="text-[10px] font-mono bg-black/60 text-white px-1.5 py-0.5 rounded backdrop-blur-md uppercase">{doc.fileType}</span>
                                        </div>
                                    </>
+                               ) : isCanvas ? (
+                                   <div className="w-full h-full relative">
+                                       {/* Canvas Background (Cover or Gradient) */}
+                                       {doc.cover ? (
+                                           <img src={doc.cover} className="w-full h-full object-cover opacity-60 group-hover:opacity-40 transition-all duration-500 group-hover:scale-105" />
+                                       ) : (
+                                           <div className="absolute inset-0 bg-gradient-to-br from-red-950/30 to-black">
+                                                <div className="absolute inset-0 opacity-30">
+                                                    <svg className="absolute inset-0 w-full h-full">
+                                                        <line x1="25%" y1="25%" x2="67%" y2="33%" stroke="#ef4444" strokeWidth="2" opacity="0.5" />
+                                                        <circle cx="25%" cy="25%" r="10" fill="#6366f1" opacity="0.5" />
+                                                        <circle cx="67%" cy="33%" r="10" fill="#10b981" opacity="0.5" />
+                                                    </svg>
+                                                </div>
+                                           </div>
+                                       )}
+                                       
+                                       {/* Canvas Overlay Info */}
+                                       <div className="absolute inset-0 p-4 flex flex-col justify-end bg-gradient-to-t from-black via-black/50 to-transparent">
+                                           <div className="flex items-center gap-2 mb-1">
+                                                <Network size={14} className="text-red-500" />
+                                                <h4 className="font-bold text-white truncate text-sm">{doc.title || doc.name}</h4>
+                                           </div>
+                                           
+                                           <div className="flex items-center gap-3">
+                                               {doc.nodes && (
+                                                   <span className="text-[10px] text-gray-400 font-mono flex items-center gap-1">
+                                                       <div className="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>
+                                                       {doc.nodes.length} nodes
+                                                   </span>
+                                               )}
+                                               <span className="text-[10px] text-gray-500 font-mono">CANVAS</span>
+                                           </div>
+                                       </div>
+                                       
+                                       {/* Tags on Canvas Card */}
+                                       <div className="absolute top-2 right-2 flex gap-1 justify-end flex-wrap max-w-[80%]">
+                                            {doc.tags && doc.tags.slice(0, 3).map((tagId, i) => {
+                                                const tagObj = dbTags.find(t => t.id === tagId);
+                                                return tagObj ? (
+                                                    <div key={i} className="w-2 h-2 rounded-full ring-1 ring-white/10" style={{ backgroundColor: tagObj.color }} title={tagObj.title}></div>
+                                                ) : null;
+                                            })}
+                                       </div>
+                                   </div>
                                ) : (
+                                   // Normal Document / Folder
                                    <>
-                                       {/* Icon for folders/documents */}
-                                       <span className="text-xl" style={doc.folderColor || doc.color ? {filter: `drop-shadow(0 0 5px ${doc.folderColor || doc.color})`} : {}}>
-                                           {isResearchFolder 
-                                               ? '📂' 
-                                               : (doc._source === 'research' ? '📎' : (doc.icon || (doc.type === 'folder' ? '📁' : '📄')))
-                                           }
-                                       </span>
-                                       <div className="min-w-0">
-                                           <h4 className="text-xs font-bold text-white truncate">{doc.title || doc.name}</h4>
-                                           <p className="text-[9px] text-gray-600 uppercase font-mono">
-                                               {doc._source === 'research' ? `research • ${doc.type}` : doc.type}
-                                           </p>
+                                       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                                            doc.type === 'folder' || isResearchFolder ? 'bg-amber-500/10 text-amber-500' : 'bg-indigo-500/10 text-indigo-500'
+                                       }`}>
+                                           {doc.type === 'folder' || isResearchFolder ? (
+                                               <Folder size={20} />
+                                           ) : (
+                                               <FileText size={20} />
+                                           )}
+                                       </div>
+                                       <div className="flex-1 min-w-0">
+                                           <h4 className="text-sm font-bold text-gray-200 truncate group-hover:text-white transition-colors">
+                                               {doc.title || doc.name}
+                                           </h4>
+                                           <div className="flex items-center gap-2 mt-0.5">
+                                               <span className="text-[10px] text-gray-500 font-mono uppercase">
+                                                   {doc.type === 'folder' ? 'FOLDER' : 'DOC'}
+                                               </span>
+                                               {doc.tags && doc.tags.length > 0 && (
+                                                   <div className="flex gap-1">
+                                                       {doc.tags.slice(0, 2).map((tagId, i) => {
+                                                            const tagObj = dbTags.find(t => t.id === tagId);
+                                                            return (
+                                                                <div key={i} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: tagObj?.color || '#555' }}></div>
+                                                            );
+                                                       })}
+                                                   </div>
+                                               )}
+                                           </div>
                                        </div>
                                    </>
                                )}
@@ -5966,53 +6086,9 @@ const App = () => {
               
               {/* Delete */}
               <button 
-                onClick={async () => {
-                  const isTag = contextMenu.target?._type === 'tag';
-                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Delete "${contextMenu.target?.title}"?` })) {
-                    if (isTag) {
-                      const deletedTagId = contextMenu.target.id;
-                      
-                      // Delete the tag itself
-                      await ipcRenderer.invoke('vault:delete', { category: 'tags', id: deletedTagId });
-                      
-                      // Also remove this tag from all documents that have it
-                      const docsWithTag = dbDocuments.filter(d => (d.tags || []).includes(deletedTagId));
-                      for (const doc of docsWithTag) {
-                        const updatedDoc = {
-                          ...doc,
-                          tags: (doc.tags || []).filter(t => t !== deletedTagId),
-                          updatedAt: new Date().toISOString()
-                        };
-                        await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: updatedDoc });
-                      }
-                      
-                      // Also delete child tags recursively
-                      const childTags = dbTags.filter(t => t.parentId === deletedTagId);
-                      for (const child of childTags) {
-                        await ipcRenderer.invoke('vault:delete', { category: 'tags', id: child.id });
-                      }
-                      
-                      setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
-                    } else {
-                      // Move doc to trash - PRESERVE original parentId for restore
-                      const newDocs = [...dbDocuments];
-                      const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                      if (idx !== -1) {
-                        newDocs[idx] = { 
-                            ...newDocs[idx], 
-                            isTrashed: true, 
-                            trashedAt: new Date().toISOString(),
-                            originalParentId: newDocs[idx].parentId // Save original location
-                        };
-                        await saveToVault('documents', newDocs[idx]);
-                        setDbDocuments(newDocs);
-                      }
-                    }
-                    loadVault();
-                  }
-                  hideContextMenu();
-                  // Restore focus after native confirm dialog
-                  ipcRenderer.invoke('window:focus');
+                onClick={() => {
+                   setModals({ active: 'deleteItem', data: contextMenu.target });
+                   hideContextMenu();
                 }}
                 className="w-full px-4 py-2.5 text-left text-xs text-red-400 hover:text-red-300 hover:bg-red-950/30 transition-colors flex items-center gap-2"
               >
@@ -6557,6 +6633,78 @@ const App = () => {
           </div>
         </>
       )}
+
+
+      {/* GLOBAL DELETE ITEM MODAL */}
+      {modals.active === 'deleteItem' && modals.data && (() => {
+         const target = modals.data;
+         const isTag = target._type === 'tag';
+         const isCanvas = target.type === 'canvas';
+         const name = target.title || target.name;
+         
+         // Calculate Tag Usage if applicable
+         let usageCount = 0;
+         if (isTag) {
+             usageCount = allTaggableItems.filter(item => (item.tags || []).includes(target.id)).length;
+         }
+
+         return (
+            <>
+                <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-[300]" onClick={() => { setModals({ active: null, data: null }); setDeleteInputName(''); }} />
+                <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-red-900/50 rounded-2xl p-6 w-full max-w-sm shadow-2xl shadow-red-900/20">
+                    <div className="text-center mb-6">
+                        <div className="w-16 h-16 bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-900/20 text-red-500">
+                            <Trash2 size={32}/>
+                        </div>
+                        <h3 className="text-white font-bold text-lg mb-2">Delete {isTag ? 'Tag' : (isCanvas ? 'Canvas' : 'Item')}?</h3>
+                        
+                        {isTag && (
+                            <div className="mb-4 p-3 bg-red-950/30 rounded-lg border border-red-900/30">
+                                <p className="text-red-300 text-xs font-bold uppercase mb-1">Impact Warning</p>
+                                <p className="text-gray-400 text-xs">
+                                    Used by <span className="text-white font-bold">{usageCount}</span> items. 
+                                    Deleting this tag will remove it from all these files.
+                                </p>
+                            </div>
+                        )}
+
+                        <p className="text-gray-400 text-sm mb-4">
+                            This action cannot be undone. <br/>
+                            Please type <span className="text-red-400 font-mono font-bold select-all">{name}</span> to confirm.
+                        </p>
+                        
+                        <input 
+                            value={deleteInputName}
+                            onChange={(e) => setDeleteInputName(e.target.value)}
+                            className="w-full bg-black border border-red-900/30 rounded-xl p-3 text-white text-center outline-none focus:border-red-500 font-bold placeholder-gray-700"
+                            placeholder={`Type "${name}" here`}
+                            autoFocus
+                        />
+                    </div>
+                    
+                    <div className="flex gap-3">
+                        <button 
+                            onClick={() => { setModals({ active: null, data: null }); setDeleteInputName(''); }}
+                            className="flex-1 py-3 rounded-xl bg-[#1a1a1a] text-gray-400 hover:text-white hover:bg-[#252525] font-bold transition-colors"
+                        >
+                            Cancel
+                        </button>
+                        <button 
+                            onClick={handleConfirmDeleteGlobal}
+                            disabled={deleteInputName !== name}
+                            className={`flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${
+                                deleteInputName === name
+                                ? 'bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/40'
+                                : 'bg-red-900/10 text-red-900/50 cursor-not-allowed'
+                            }`}
+                        >
+                            <Trash2 size={16}/> Delete
+                        </button>
+                    </div>
+                </div>
+            </>
+         );
+      })()}
     </div>
   );
 };
