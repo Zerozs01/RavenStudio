@@ -508,13 +508,28 @@ const TimelineView = ({
         </div>
       </div>
 
-      {/* Timeline Canvas */}
+      {/* Timeline Canvas - Hidden scrollbar but still scrollable via wheel */}
       <div 
         ref={containerRef}
-        className="flex-1 overflow-auto relative"
+        className="flex-1 overflow-x-scroll overflow-y-hidden relative scrollbar-hide"
         style={{ 
           transform: `scale(${zoom})`,
-          transformOrigin: 'top left'
+          transformOrigin: 'top left',
+          scrollbarWidth: 'none', /* Firefox */
+          msOverflowStyle: 'none', /* IE/Edge */
+        }}
+        onWheel={(e) => {
+          // Premiere Pro style: Scroll wheel for horizontal scrolling
+          if (!e.ctrlKey && !e.shiftKey) {
+            e.preventDefault();
+            // deltaY > 0 = scroll down = move right (forward in timeline)
+            // deltaY < 0 = scroll up = move left (backward in timeline)
+            const container = containerRef.current;
+            if (container) {
+              container.scrollLeft += e.deltaY * 2; // Multiply for faster scroll
+            }
+          }
+          // Ctrl+Wheel can still be used for zoom if needed in the future
         }}
       >
         {/* Lanes */}
@@ -558,7 +573,7 @@ const TimelineView = ({
       {/* Instructions */}
       <div className="px-4 py-2 bg-[#111] border-t border-[#222] text-center">
         <span className="text-[9px] text-gray-600">
-          💡 Drag cards to move • Click to select • Double-click to open • Click lane name to edit
+          💡 Scroll wheel to pan left/right • Drag cards to move • Double-click to open scene • Click lane name to edit
         </span>
       </div>
 

@@ -1,22 +1,149 @@
+<!-- @format -->
+
 # 📜 Changelog - RavenStudio
 
 All notable changes to this project will be documented in this file.
 
 ---
 
+## [9.6.0] - 2026-01-10 (Timeline View & Code Refactoring)
+
+### 🎬 Timeline View - Visual Scene Management
+
+Major feature addition: A new view mode for managing scenes on a timeline, integrated into the Writer mode.
+
+#### ✨ Timeline View Features
+
+**Visual Timeline**
+
+- **Lane-Based Layout**: Scenes organized into customizable lanes (e.g., "Storyline A", "Subplot B")
+- **Drag-and-Drop Scenes**: Move scenes between lanes or reorder within lanes
+- **Scene Cards**: Each card shows title, status badge, and preview
+
+**Lane Management**
+
+- **Add/Remove Lanes**: Dynamic lane creation and deletion
+- **Lane Editor Modal**: Double-click lane header to edit name and color
+- **Lane Reordering**: Drag lanes to reorder (top-to-bottom)
+
+**Scene Interaction**
+
+- **Double-Click to Open**: Navigate directly to scene in Document view
+- **Status Colors**: Visual status indicators (TODO, Draft, Done, etc.)
+- **Create New Scenes**: Add scenes directly from Timeline view
+
+**UI/UX**
+
+- **Horizontal Scrolling**: Pan across long timelines
+- **View Mode Toggle**: Switch between Document, Corkboard, Outliner, and Timeline
+- **Integrated with Manuscript**: Changes sync with Binder and other views
+
+#### 🔧 Technical Changes
+
+**New Components**
+
+- `src/components/timeline/TimelineView.jsx` - Main timeline container
+- `src/components/timeline/TimelineLane.jsx` - Individual lane component
+- `src/components/timeline/TimelineSceneCard.jsx` - Scene card component
+- `src/components/timeline/LaneEditorModal.jsx` - Lane editing modal
+
+**Files Modified**
+
+- `src/App.jsx` - Added Timeline view mode integration
+
+---
+
+### 🔨 Code Refactoring - Component Extraction
+
+Improved code maintainability by extracting reusable UI components from the monolithic `App.jsx`.
+
+#### ✨ Extracted Components
+
+**Pure UI Components (No Data Logic)**
+
+- `src/components/ui/NavItem.jsx` - Sidebar navigation item
+- `src/components/ui/FormatBtn.jsx` - Text formatting toolbar button
+- `src/components/ui/NewFolderModal.jsx` - Folder creation modal
+- `src/components/ui/NewTagModal.jsx` - Tag creation modal
+- `src/components/ui/index.js` - Barrel export file
+
+#### 📊 Impact
+
+- **App.jsx Reduction**: ~150 lines moved to separate files
+- **Maintainability**: Components can be tested and modified independently
+- **Reusability**: UI components can be reused across pages
+
+#### 🔧 Technical Notes
+
+- All components are "Pure UI" - receive data/callbacks via props
+- No vault/data logic in extracted components
+- JSDoc comments added for documentation
+
+---
+
+### 🐛 Critical Bug Fix: Electron Focus Lost
+
+Fixed a critical bug where all input fields became unresponsive after moving items to trash.
+
+#### 🔍 Root Cause Analysis
+
+- **Pattern**: Delete folder → item goes to trash → ALL input fields stop working
+- **Cause**: Browser native `confirm()` dialog causes Electron window to lose focus permanently
+- **Why it persisted**: Focus was lost but not properly restored, and workarounds like `window:focus` weren't sufficient because the original `confirm()` dialog was the core issue
+
+#### ✅ Solution
+
+Changed all browser native `confirm()` calls to Electron's native dialog:
+
+```javascript
+// Before (breaks focus)
+if (confirm("Delete this item?")) { ... }
+
+// After (preserves focus)
+if (await ipcRenderer.invoke('dialog:confirm', { message: "Delete this item?" })) { ... }
+```
+
+#### 📁 Files Modified
+
+- `src/App.jsx`:
+  - Line ~1700: Delete key handler (Del key)
+  - Line ~3128: Character context menu
+  - Line ~5891: Document/Tag delete button
+- `electron/main.cjs`: `dialog:confirm` IPC handler (already existed)
+
+#### 🧪 Verification
+
+- Delete folder → item moves to trash
+- Open any modal (New Folder, New Tag, New Idea, etc.)
+- Input fields now work correctly without needing to click outside the app
+
+---
+
+### 🐛 Other Bug Fixes
+
+**Folder Status Badge**
+
+- Fixed: Folders now display TODO status badge (was hidden by condition `!== 'todo'`)
+- All 6 status options now visible for folders: TODO, In Progress, 1st Draft, Revised, Final, Done
+
+---
+
 ## [9.5.0] - 2026-01-02 (The Plotting Canvas)
 
 ### 🕸️ The Conspiracy Board - Infinite Canvas for Plot Mapping
+
 Major feature addition: A ReactFlow-based infinite canvas system for mapping relationships, visualizing plots, mood boarding, and integrating live data from characters and places.
 
 #### ✨ New Features
 
 **Plotting Canvas System**
+
 - **Infinite Canvas**: Pan/Zoom กระดานไร้ขอบเขตสำหรับวางแผนเนื้อเรื่อง
 - **Canvas Management**: สร้าง, แก้ไข, ลบ Canvas ได้ไม่จำกัด
 - **Auto-Save**: บันทึกอัตโนมัติเมื่อมีการเปลี่ยนแปลง
 
 **Custom Node Types**
+
 - 🎭 **Character Node**: แสดง Avatar, Name, Role, Status (alive/dead/broken)
 - 🏛️ **Place Node**: แสดง Cover Image, Name, Type (Public/Private/Forbidden)
 - 📝 **Text Node**: Sticky Note สำหรับจดไอเดีย พร้อมเปลี่ยนสีได้ 7 สี
@@ -24,28 +151,33 @@ Major feature addition: A ReactFlow-based infinite canvas system for mapping rel
 - 🖼️ **Image Node**: Mood Board สำหรับอัปโหลดรูปภาพ
 
 **The Red String (Edge System)**
+
 - **16 Edge Colors**: เลือกสีเส้นเชื่อมได้หลากหลาย (Red, Blue, Pink, Purple, etc.)
 - **Edge Labels**: ใส่ข้อความบนเส้นได้ (เช่น "รัก", "เกลียด", "ฆ่า")
 - **Dashed Lines**: เลือกเส้นทึบหรือเส้นประ
 - **Click to Edit**: คลิกเส้นเพื่อแก้ไขสี/Label ได้ทันที
 
 **Quick Summoning Protocol**
+
 - **Quick Create Character**: สร้างตัวละครใหม่จาก Canvas ด้วยการกรอกแค่ชื่อ
 - **Quick Create Place**: สร้างสถานที่ใหม่จาก Canvas ด้วยการกรอกแค่ชื่อ
 - **Export to Global**: ข้อมูลถูกบันทึกลง Global Database ทันที
 
 **Real-time Data Sync**
+
 - **Live Updates**: แก้ไขชื่อในหน้า Characters/Places → Canvas อัปเดตตามทันที
 - **Double-click to Edit**: Double-click ที่ Node เพื่อเปิด Full Profile Modal
 - **Reference Linking**: Nodes เชื่อมโยงกับ Database ผ่าน `refId`
 
 **Entity Palette Sidebar**
+
 - **Character List**: แสดงตัวละครทั้งหมด พร้อม Avatar
 - **Place List**: แสดงสถานที่ทั้งหมด พร้อม Cover
 - **Click to Add**: คลิกเพื่อเพิ่ม Node ลง Canvas
 - **Quick Add Buttons**: Note, Scene, Image, Delete
 
 **UI/UX Features**
+
 - **MiniMap**: แผนที่ย่อมุมขวาล่าง
 - **Controls**: Zoom In/Out, Fit View, Reset View
 - **Grid Background**: พื้นหลังตาราง Dots
@@ -54,9 +186,11 @@ Major feature addition: A ReactFlow-based infinite canvas system for mapping rel
 #### 🔧 Technical Changes
 
 **New Dependencies**
+
 - `reactflow` - Library สำหรับสร้าง Node-based Canvas
 
 **New Components**
+
 - `src/components/canvas/CharacterNode.jsx` - Custom Character Node
 - `src/components/canvas/PlaceNode.jsx` - Custom Place Node
 - `src/components/canvas/TextNode.jsx` - Sticky Note Node
@@ -67,10 +201,12 @@ Major feature addition: A ReactFlow-based infinite canvas system for mapping rel
 - `src/components/pages/CanvasPage.jsx` - Canvas Management Page
 
 **Files Modified**
+
 - `src/App.jsx` - Added Canvas navigation and page rendering
 - `electron/services/vault.cjs` - Added `canvases` directory initialization
 
 **Data Structure (`.canvas` files)**
+
 ```json
 {
   "id": "canvas_xxx",
@@ -89,17 +225,20 @@ Major feature addition: A ReactFlow-based infinite canvas system for mapping rel
 ## [9.4.0] - 2026-01-01 (The Places Management System)
 
 ### 🏛️ Places System Overhaul
+
 Major enhancement to the Places database with full CRUD operations, import/export functionality, and synchronized state management.
 
 #### ✨ New Features
 
 **Places Data Management**
+
 - **Project-Specific Places**: Places created in Writer mode are stored in `currentDoc.places` (not Global)
 - **Global Places Page**: Standalone page for managing universal location database
 - **Import from Global**: Import Global Places into any project with one click
 - **Export to Global**: Export project Places to Global database for reuse
 
 **Export/Import Status Sync**
+
 - **`isExportedPlaceStillExists()`**: New helper checks if exported Place still exists in Global
 - **`canExportPlace()`**: Smart logic to determine if a Place can be exported or re-exported
 - **Visual Indicators**:
@@ -109,15 +248,18 @@ Major enhancement to the Places database with full CRUD operations, import/expor
 - **Re-export Capability**: If Global copy is deleted, export button reappears
 
 **Delete Confirmation Modals (Type Name to Confirm)**
+
 - **Global Places Page**: Delete button shows confirmation modal requiring exact name match
 - **Project Places (Sidebar)**: Delete button (when no Global backup) shows confirmation modal
 - **Safety First**: Prevents accidental deletion of important data
 
 **Unique ID Generation**
+
 - **PlaceProfileModal**: Now generates unique ID immediately (`place_timestamp_random`)
 - **No More Overwrites**: Fixed bug where new Places replaced existing ones
 
 #### 🐛 Bug Fixes
+
 - **Fixed Place Overwrite Bug**: New Places no longer replace previous ones (ID matching only, not name)
 - **Fixed Global/Project Save Mix**: Project Places no longer accidentally saved to Global DB
 - **Fixed Export State Sync**: Deleting Global copy now properly shows warning and re-export option
@@ -125,15 +267,18 @@ Major enhancement to the Places database with full CRUD operations, import/expor
 #### 🔧 Technical Changes
 
 **New State Variables**
+
 - `deleteGlobalPlaceConfirm` - Confirmation modal for Global Place deletion
 - `deleteProjectPlaceConfirm` - Confirmation modal for Project Place deletion
 
 **New Helper Functions**
+
 - `isExportedPlaceStillExists(place)` - Check if Global copy still exists
 - `canExportPlace(place)` - Determine if export/re-export is available
 - `deleteGlobalPlace(placeId)` - Delete from Global Places database
 
 **Files Modified**
+
 - `src/App.jsx` - Added all Place management logic, modals, and UI
 - `src/components/PlaceProfileModal.jsx` - Fixed ID generation for new Places
 
@@ -142,16 +287,19 @@ Major enhancement to the Places database with full CRUD operations, import/expor
 ## [9.3.0] - 2024-12-30 (The Raven Dossier Protocol)
 
 ### 🦅 Raven Dossier Protocol - Clean Export System
+
 Introduced a robust export system designed for sharing content with AI Agents and human readers, featuring specific "Prompt Engineering" logic baked into the output.
 
 #### ✨ Features
-- **Focus Beam Export**: Export only the *currently selected scene* with context-aware metadata (Project, Export Type, Date) and Character Dossier. Perfect for "Scenario Gacha" sharing.
+
+- **Focus Beam Export**: Export only the _currently selected scene_ with context-aware metadata (Project, Export Type, Date) and Character Dossier. Perfect for "Scenario Gacha" sharing.
 - **Grand Narrative Export**: Full project export structured by chapters and scenes, including a Master Cast List.
 - **Clean Markdown Conversion**: New custom parser (`markdownConverter.js`) that strips raw HTML from the editor and converts it to pristine Markdown.
 - **Metadata Extraction**: Intelligent extraction of `[Time: XX:XX]` or `[Location: ...]` tags from the start of scenes into proper Markdown metadata blocks.
 - **Character Dossier Generation**: Automatically compiles a "Project Cast" list from the characters database, filtering out 'Atlas' and 'Library' to keep the context focused.
 
 #### 🔧 Technical Updates
+
 - **`ExportOptionsModal`**: Specialized UI for selecting export scope.
 - **Regex Parser**: Implemented a dependency-free HTML-to-Markdown converter to handle Tiptap's output without heavy libraries.
 - **App Integration**: Seamlessly integrated export trigger into the main App logic.
@@ -161,9 +309,11 @@ Introduced a robust export system designed for sharing content with AI Agents an
 ## [9.2.0] - 2024-12-29 (Feature Update)
 
 ### 🦅 Major Feature: RavenVault - The Ultimate Weapon
+
 Significant expansion of the vocabulary database to 20 categories, designed to be the ultimate weapon for psychological and dark romance writing.
 
 #### 📚 20 Categories Complete
+
 - **Core (1-7)**: Anatomy, Sensory, Actions, Dialogue, Atmosphere, Response, Power Dynamics 🫀👂⚡💬🌙💫👑
 - **Advanced (8-10)**: Kinks, Metaphors, Tools 🔞🖋️🛠️
 - **Extreme (11-13)**: Extreme Degradation, Visceral Carnality, Mind Break ⛓️🔥🧠
@@ -171,17 +321,17 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 - **Ultimate (17-20)**: Unveiling, Chemical Signals, Aftercare, Taboo Nuance 👗🧪❤️🥀
 
 #### ✨ New Features
+
 - **Categorized Lexicon**: Browse vocabulary by specific emotional impact or scene purpose.
 - **Tone Filtering**: Filter by 'Gold' (Poetic/Elevated) or 'Iron' (Raw/Explicit) tones.
 - **Paradox & Contrast**: Specific vocabulary sets designed to create psychological tension (e.g., Sacred Profanity).
 
 ---
 
-
-
 ### 🔴 Critical Bug Fixes - Data Loss Prevention
 
 #### 🛡️ Trash Page Data Loss Fix
+
 - **Root Cause**: ใช้ `dbDocuments` (cached metadata) แทน `vault:getFullItem` (full data) ก่อน save
 - **Fixed Functions**:
   - `deleteFromMainTrash()` - ใช้ `vault:getFullItem` ก่อน save
@@ -191,8 +341,9 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
   - **Empty Trash button** - ใช้ `vault:getFullItem` สำหรับทุก project ก่อน clear trash
 
 #### 🎯 Focus Loss Fix (Electron)
+
 - **Root Cause**: Browser `confirm()` dialog ทำให้ Electron window blur
-- **Solution**: 
+- **Solution**:
   - เพิ่ม IPC handler `dialog:confirm` ใน `main.cjs` ใช้ `dialog.showMessageBoxSync()`
   - Electron native dialog รักษา focus ได้ถูกต้อง
 - **Files Changed**:
@@ -201,6 +352,7 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
   - `src/components/pages/TrashPage.jsx` - เปลี่ยน `confirm()` เป็น `ipcRenderer.invoke('dialog:confirm', ...)`
 
 ### 🐛 Bug Fixes
+
 - **Fixed Binder Rename Focus**: เปลี่ยน `autoFocus` เป็น `ref={(el) => el?.focus()}` callback
 - **Fixed Renaming State Cleanup**: เพิ่ม `useEffect` reset `isRenamingBinder` เมื่อเปลี่ยน tab
 - **Fixed Restore All Loop Bug**: Loop เรียก restore หลายครั้งทำให้ data stale → ใช้ single operation แทน
@@ -218,6 +370,7 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 ### 🎉 Major Features
 
 #### 🗑️ Project-Specific Trash System
+
 - **Moved away from Global Trash**: Each project now has its own trash bin (`project.trash` array)
 - **Instant Delete**: Deleting Chapters/Scenes no longer shows confirmation dialog (moves to trash immediately)
 - **Binder Trash Section**: Sidebar now displays trash items with hover actions (Restore/Delete)
@@ -225,33 +378,39 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 - **Smart Restore**: Restores chapters/scenes back to their original position in manuscript
 
 #### 🏠 Main Trash Page Enhancement
+
 - **Project Trash Cards**: Displays trash from all projects grouped by project with icons
 - **Restore All / Delete All per Project**: Bulk actions for each project's trash
 - **Empty Trash**: Clears both global trash and all project-specific trash arrays
 - **Auto-Refresh**: Trash page auto-syncs when opened (no more Ctrl+R needed)
 
 #### 💾 Auto-Save System
+
 - **Tab Switch Auto-Save**: Content is automatically saved when switching away from Writer tab
 - **`contentRef` for Latest Data**: Uses React ref to ensure latest content is saved, not stale state
 - **Vault Refresh After Save**: Calls `loadVault()` after auto-save to ensure data consistency
 
 #### 📂 Folder Restore Fix (Home Page)
+
 - **`originalParentId` Preservation**: When trashing from Home page, original folder path is saved
 - **Smart Path Restore**: Restoring returns item to original folder if it still exists
 - **Fallback to Root**: If original folder was deleted, item is restored to Home root with notification
 
 #### 🖼️ Writer Page Improvements
+
 - **No Raw JSON Display**: Opening a project no longer shows raw JSON in editor
 - **Clean State on Document Open**: Clears editor and resets selection when opening from Home
 - **Manuscript Property Fix**: All manuscript operations now use `currentDoc.manuscript` consistently
 
 ### 🐛 Bug Fixes
+
 - **Fixed `isDeletingRef` ReferenceError**: Added missing `useRef` declaration
 - **Fixed Focus Loss After Delete**: Added `window.focus()` after deletion operations
 - **Fixed Rename Input Freeze**: Simplified rename logic with `autoFocus` instead of complex refs
 - **Fixed Tab Switch Not Saving**: Auto-save now properly persists content before tab change
 
 ### 🔧 Technical Improvements
+
 - **`confirmDeleteDirect` Function**: Direct delete without popup confirmation
 - **`restoreFromMainTrash` / `deleteFromMainTrash`**: Functions to operate on any project's trash
 - **`getAllProjectsTrash` Helper**: Aggregates trash from all projects for Main Trash Page
@@ -262,24 +421,28 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 ## [9.0.0] - 2024-12-XX (Base Version)
 
 ### Core Features
+
 - **Local-First Writing Tool**: Works 100% offline on user's machine
 - **AES-256 Encryption**: All data stored locally with encryption
 - **Electron + Vite + React**: Modern desktop app stack
 - **Tailwind CSS**: Premium dark theme UI
 
 ### Writing Features
+
 - **Manuscript Structure**: Chapters → Scenes hierarchy
 - **Tiptap Editor**: Rich text editing with formatting toolbar
 - **View Modes**: Document, Corkboard, Outliner
 - **Scene Metadata**: Synopsis, Status (TODO → DONE), Color Labels
 
 ### Binder Sidebar
+
 - **Drag & Drop**: Reorder chapters and scenes
 - **Inline Rename**: Double-click or F2 to rename
 - **Context Menu**: Add/Rename/Delete actions
 - **Collapsible Sections**: Manuscript, Characters, Places, Notes, Research, Trash
 
 ### Database Systems
+
 - **Documents Vault**: Projects/Folders/Files with hierarchical structure
 - **Characters Database**: Store character profiles
 - **Places/Atlas Database**: Location and pose reference data
@@ -287,6 +450,7 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 - **Tags System**: Hierarchical tags with colors
 
 ### Navigation
+
 - **Home**: File explorer with folders and documents
 - **Writer**: Main writing interface with binder
 - **Tags/Ideas**: Organize and filter by tags
@@ -298,6 +462,7 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 - **Trash**: Deleted items management
 
 ### Utility Features
+
 - **Export to Markdown**: Bundle project for AI context
 - **Incognito Mode**: Hide sensitive content
 - **Raw Mode**: View HTML source
@@ -308,15 +473,16 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 
 ## Roadmap Status
 
-| Phase | Description | Status |
-|-------|-------------|--------|
-| Phase 1 | The Shell - Electron Setup | ✅ Complete |
-| Phase 2 | The Vault - Database CRUD | ✅ Complete |
-| Phase 3 | Intelligent Editor | ✅ Complete |
-| Phase 4 | The Bridge - Export .md | ✅ Complete |
-| Phase 5 | Polish - UX & Incognito | ✅ Complete |
-| Phase 6 | Trash System Revamp | ✅ Complete (v9.1.0) |
+| Phase   | Description                | Status               |
+| ------- | -------------------------- | -------------------- |
+| Phase 1 | The Shell - Electron Setup | ✅ Complete          |
+| Phase 2 | The Vault - Database CRUD  | ✅ Complete          |
+| Phase 3 | Intelligent Editor         | ✅ Complete          |
+| Phase 4 | The Bridge - Export .md    | ✅ Complete          |
+| Phase 5 | Polish - UX & Incognito    | ✅ Complete          |
+| Phase 6 | Trash System Revamp        | ✅ Complete (v9.1.0) |
+| Phase 7 | Timeline View & Refactor   | ✅ Complete (v9.6.0) |
 
 ---
 
-*Last Updated: 2024-12-27*
+*Last Updated: 2026-01-10*
