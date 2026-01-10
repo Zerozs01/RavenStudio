@@ -11,3 +11,12 @@ body {
   color: #e5e5e5;
   overflow: hidden; /* App handles scrolling */
 }
+
+/* Hide scrollbar for Timeline View (Chrome/Safari/Edge) */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none; /* IE/Edge */
+  scrollbar-width: none; /* Firefox */
+}

@@ -20,7 +20,7 @@ import ImageNode from './ImageNode';
 
 import { 
   Plus, Save, Trash2, Users, MapPin, StickyNote, Film, Image as ImageIcon,
-  Maximize2, RotateCcw, Link2, X, Edit3, UserPlus
+  Maximize2, RotateCcw, Link2, X, Edit3, UserPlus, FolderOpen
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -65,19 +65,97 @@ const EDGE_STYLES = {
   gray: { stroke: '#6b7280', label: 'Gray', dashed: false },
 };
 
+// Semantic relationship presets (The Red String System)
+const RELATIONSHIP_PRESETS = {
+  lovers: { 
+    stroke: '#ef4444', 
+    label: '❤️ Lovers', 
+    dashed: false, 
+    strokeWidth: 3,
+    description: 'รักแท้ / คู่รัก'
+  },
+  soulmates: { 
+    stroke: '#f43f5e', 
+    label: '💕 Soulmates', 
+    dashed: false, 
+    strokeWidth: 3,
+    animated: true,
+    description: 'คู่แท้ / ชะตากรรม'
+  },
+  enemies: { 
+    stroke: '#1f2937', 
+    label: '⚔️ Enemies', 
+    dashed: true, 
+    strokeWidth: 2,
+    description: 'ศัตรู / เกลียดชัง'
+  },
+  rivals: { 
+    stroke: '#f97316', 
+    label: '🔥 Rivals', 
+    dashed: true, 
+    strokeWidth: 2,
+    description: 'คู่แข่ง / ปรปักษ์'
+  },
+  secret: { 
+    stroke: '#a855f7', 
+    label: '🌙 Secret', 
+    dashed: true, 
+    strokeWidth: 2,
+    animated: true,
+    description: 'ความลับ / FWB'
+  },
+  lust: { 
+    stroke: '#ec4899', 
+    label: '💋 Lust', 
+    dashed: true, 
+    strokeWidth: 2,
+    description: 'ตัณหา / ใคร่'
+  },
+  family: { 
+    stroke: '#3b82f6', 
+    label: '👨‍👩‍👧 Family', 
+    dashed: false, 
+    strokeWidth: 2,
+    description: 'ครอบครัว / สายเลือด'
+  },
+  alliance: { 
+    stroke: '#06b6d4', 
+    label: '🤝 Alliance', 
+    dashed: false, 
+    strokeWidth: 2,
+    description: 'พันธมิตร / ร่วมมือ'
+  },
+  master: { 
+    stroke: '#6366f1', 
+    label: '👑 Master/Slave', 
+    dashed: false, 
+    strokeWidth: 2,
+    description: 'เจ้านาย / บริวาร'
+  },
+  betrayal: { 
+    stroke: '#7c3aed', 
+    label: '🗡️ Betrayal', 
+    dashed: true, 
+    strokeWidth: 2,
+    description: 'หักหลัง / ทรยศ'
+  },
+};
+
 const CanvasWorkspace = ({ 
   canvasId, 
   projectId,
   canvasName = 'Untitled Canvas',
   characters = [], 
   places = [],
+  scenes = [],           // Available scenes from project (for SceneNode linking)
   initialNodes = [],
   initialEdges = [],
   onSave,
   onClose,
-  onCreateCharacter, // Callback to create new character
-  onCreatePlace,     // Callback to create new place
-  onOpenProfile,     // Callback to open full profile modal (refId, type: 'character'|'place')
+  onCreateCharacter,     // Callback to create new character
+  onCreatePlace,         // Callback to create new place
+  onOpenProfile,         // Callback to open full profile modal (refId, type: 'character'|'place')
+  onNavigateToScene,     // Callback to navigate to editor (docId, chapterIdx, sceneIdx)
 }) => {
   const reactFlowWrapper = useRef(null);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -91,6 +169,12 @@ const CanvasWorkspace = ({
   const [edgeLabelInput, setEdgeLabelInput] = useState('');
   const [edgeStyleInput, setEdgeStyleInput] = useState('red');
   const [edgeDashedInput, setEdgeDashedInput] = useState(false);
+  
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState(null); // { type: 'node'|'edge', item, x, y }
+  
+  // Scene picker state
+  const [scenePicker, setScenePicker] = useState(null); // { nodeId, onSelect }
 
   // === GLOBAL UPDATE FUNCTIONS ===
   const updateNodeData = useCallback((nodeId, newData) => {
@@ -133,9 +217,20 @@ const CanvasWorkspace = ({
         }
       }
       
+      // Add SceneNode callbacks
+      if (node.type === 'sceneNode') {
+        updatedData = {
+          ...updatedData,
+          onNavigateToScene,
+          onOpenScenePicker: (nodeId, onSelectCallback) => {
+            setScenePicker({ nodeId, onSelect: onSelectCallback });
+          },
+        };
+      }
+      
       return { ...node, data: updatedData };
     }));
-  }, [characters, places, onOpenProfile]); 
+  }, [characters, places, onOpenProfile, onNavigateToScene]); 
 
   // Track changes
   useEffect(() => {
@@ -240,10 +335,14 @@ const CanvasWorkspace = ({
         status: 'draft',
         number: nodes.filter(n => n.type === 'sceneNode').length + 1,
         updateNodeData,
+        onNavigateToScene,
+        onOpenScenePicker: (nodeId, onSelectCallback) => {
+          setScenePicker({ nodeId, onSelect: onSelectCallback });
+        },
       },
     };
     setNodes((nds) => [...nds, newNode]);
-  }, [setNodes, nodes, updateNodeData]);
+  }, [setNodes, nodes, updateNodeData, onNavigateToScene]);
 
   const addImageNode = useCallback(() => {
     const newNode = {
@@ -306,10 +405,14 @@ const CanvasWorkspace = ({
         ...n,
         data: {
           ...n.data,
+          // Remove all callback functions (they can't be serialized)
           updateNodeData: undefined,
           onTextChange: undefined,
           onColorChange: undefined,
           onImageChange: undefined,
+          onOpenProfile: undefined,
+          onNavigateToScene: undefined,
+          onOpenScenePicker: undefined,
         }
       })),
       edges,
@@ -561,10 +664,10 @@ const CanvasWorkspace = ({
               onClick={() => setEditingEdge(null)}
             />
             <div 
-              className="fixed z-[101] bg-[#0d0d0d] border border-white/20 rounded-2xl p-4 shadow-2xl w-72"
+              className="fixed z-[101] bg-[#0d0d0d] border border-white/20 rounded-2xl p-4 shadow-2xl w-80"
               style={{ 
-                left: Math.min(editingEdge.x, window.innerWidth - 300), 
-                top: Math.min(editingEdge.y, window.innerHeight - 300) 
+                left: Math.min(editingEdge.x, window.innerWidth - 340), 
+                top: Math.min(editingEdge.y, window.innerHeight - 500) 
               }}
             >
               <div className="flex items-center justify-between mb-4">
@@ -575,6 +678,32 @@ const CanvasWorkspace = ({
                 <button onClick={() => setEditingEdge(null)} className="p-1 hover:bg-white/10 rounded text-gray-500 hover:text-white">
                   <X size={14} />
                 </button>
+              </div>
+
+              {/* Relationship Presets */}
+              <div className="mb-4">
+                <label className="block text-[9px] text-gray-500 uppercase tracking-widest mb-2">Quick Presets</label>
+                <div className="grid grid-cols-2 gap-1.5 max-h-32 overflow-y-auto">
+                  {Object.entries(RELATIONSHIP_PRESETS).map(([key, preset]) => (
+                    <button
+                      key={key}
+                      onClick={() => {
+                        setEdgeLabelInput(preset.label);
+                        // Find matching color in EDGE_STYLES or use stroke directly
+                        const matchingStyle = Object.entries(EDGE_STYLES).find(([_, s]) => s.stroke === preset.stroke);
+                        if (matchingStyle) setEdgeStyleInput(matchingStyle[0]);
+                        setEdgeDashedInput(preset.dashed);
+                      }}
+                      className="flex items-center gap-1.5 px-2 py-1.5 text-[10px] text-left bg-white/5 hover:bg-white/10 rounded-lg transition-colors border border-transparent hover:border-white/20"
+                    >
+                      <div 
+                        className={`w-3 h-3 rounded-full ${preset.dashed ? 'border-2 border-dashed' : ''}`}
+                        style={{ backgroundColor: preset.stroke, borderColor: preset.stroke }}
+                      />
+                      <span className="text-white truncate">{preset.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Label Input */}
@@ -597,7 +726,7 @@ const CanvasWorkspace = ({
                     <button
                       key={key}
                       onClick={() => setEdgeStyleInput(key)}
-                      className={`w-6 h-6 rounded-full border-2 transition-all hover:scale-110 ${
+                      className={`w-5 h-5 rounded-full border-2 transition-all hover:scale-110 ${
                         edgeStyleInput === key ? 'ring-2 ring-white scale-110' : 'border-white/20'
                       }`}
                       style={{ backgroundColor: style.stroke }}
@@ -638,9 +767,102 @@ const CanvasWorkspace = ({
             </div>
           </>
         )}
+
+        {/* Scene Picker Modal */}
+        {scenePicker && (
+          <>
+            <div 
+              className="fixed inset-0 bg-black/80 z-[200]" 
+              onClick={() => setScenePicker(null)}
+            />
+            <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[201] bg-[#0d0d0d] border border-amber-500/30 rounded-2xl p-6 w-full max-w-md shadow-2xl max-h-[80vh] overflow-hidden flex flex-col">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-black text-white flex items-center gap-2">
+                  <Film size={20} className="text-amber-500" />
+                  เลือก Scene เพื่อเชื่อมโยง
+                </h3>
+                <button 
+                  onClick={() => setScenePicker(null)} 
+                  className="p-2 hover:bg-white/10 rounded-lg text-gray-500 hover:text-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              
+              <p className="text-[10px] text-gray-500 mb-4">
+                เลือก Scene จากโปรเจกต์เพื่อเชื่อมโยงกับ Node นี้ เมื่อเชื่อมแล้วจะสามารถ Ctrl+Double-click เพื่อเปิด Editor ได้
+              </p>
+
+              <div className="flex-1 overflow-y-auto space-y-3">
+                {scenes.length === 0 ? (
+                  <div className="text-center py-8 text-gray-600">
+                    <Film size={32} className="mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">ไม่มี Scene ในระบบ</p>
+                    <p className="text-[10px]">สร้าง Project และ Scene ในหน้า Home/Editor ก่อน</p>
+                  </div>
+                ) : (
+                  scenes.map((project) => (
+                    <div key={project.projectId} className="border border-indigo-900/30 rounded-xl overflow-hidden">
+                      {/* Project Header */}
+                      <div className="flex items-center gap-2 px-3 py-2 bg-indigo-950/30 border-b border-white/5">
+                        <FolderOpen size={14} className="text-indigo-400" />
+                        <span className="text-xs font-bold text-indigo-300">{project.projectTitle}</span>
+                      </div>
+                      
+                      {/* Chapters */}
+                      <div className="p-2 space-y-2">
+                        {project.chapters?.map((chapter) => (
+                          <div key={chapter.chapterIdx} className="bg-amber-950/10 rounded-lg overflow-hidden">
+                            <div className="flex items-center gap-2 px-3 py-1.5 border-b border-white/5">
+                              <span className="text-[10px] font-bold text-amber-400">{chapter.title}</span>
+                            </div>
+                            <div className="p-1 space-y-0.5">
+                              {chapter.scenes?.map((scene) => (
+                                <button
+                                  key={scene.id}
+                                  onClick={() => {
+                                    const scenePath = `${project.projectTitle} > ${chapter.title} > ${scene.title}`;
+                                    // Pass projectId as docId, not scene.id
+                                    scenePicker.onSelect(project.projectId, chapter.chapterIdx, scene.sceneIdx, scenePath);
+                                    setScenePicker(null);
+                                  }}
+                                  className="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-amber-950/40 rounded transition-colors"
+                                >
+                                  <Film size={10} className="text-amber-400" />
+                                  <span className="text-[10px] text-white flex-1 truncate">{scene.title}</span>
+                                  <span className="text-[8px] text-gray-600 uppercase">{scene.status}</span>
+                                </button>
+                              ))}
+                              {(!chapter.scenes || chapter.scenes.length === 0) && (
+                                <p className="text-[9px] text-gray-600 italic px-3 py-1">ไม่มี Scene</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                        {(!project.chapters || project.chapters.length === 0) && (
+                          <p className="text-[10px] text-gray-600 italic px-3 py-2">ไม่มี Chapter ในโปรเจกต์นี้</p>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="pt-4 border-t border-white/5 mt-4">
+                <button
+                  onClick={() => setScenePicker(null)}
+                  className="w-full py-2 text-gray-500 hover:text-white text-sm font-bold hover:bg-white/5 rounded-lg transition-colors"
+                >
+                  ยกเลิก
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 };
 
 export default CanvasWorkspace;
+

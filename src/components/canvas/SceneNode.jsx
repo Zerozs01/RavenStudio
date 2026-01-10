@@ -1,17 +1,29 @@
 import React, { memo, useState, useRef, useEffect } from 'react';
 import { Handle, Position } from 'reactflow';
-import { Film, CheckCircle2, Circle, Clock, AlertCircle, Edit3 } from 'lucide-react';
+import { 
+  Film, CheckCircle2, Circle, Clock, AlertCircle, Edit3, 
+  Link2, Unlink, ExternalLink, FolderOpen, ChevronRight
+} from 'lucide-react';
 
 /**
  * SceneNode - Node for representing scenes/chapters in the plot timeline
- * Supports inline editing of title, summary, and status
+ * Supports inline editing, document linking, and navigation to editor
+ * 
+ * Features:
+ * - Link to actual document (targetDocId)
+ * - Double-click: Edit inline
+ * - Ctrl+Double-click: Navigate to Editor (if linked)
+ * - Visual indicator: Linked/Unlinked status
  */
 const SceneNode = memo(({ data, selected, id }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [showScenePicker, setShowScenePicker] = useState(false);
   const [localTitle, setLocalTitle] = useState(data.title || 'New Scene');
   const [localSummary, setLocalSummary] = useState(data.summary || '');
   const [localStatus, setLocalStatus] = useState(data.status || 'draft');
   const titleRef = useRef(null);
+
+  const isLinked = !!data.targetDocId;
 
   const statusConfig = {
     'draft': { icon: <Circle size={10} />, color: 'text-gray-400 bg-gray-900/50', label: 'Draft' },
@@ -38,9 +50,26 @@ const SceneNode = memo(({ data, selected, id }) => {
     }
   }, [isEditing]);
 
+  // Handle double-click: Ctrl+DblClick = Navigate, DblClick = Edit
   const handleDoubleClick = (e) => {
     e.stopPropagation();
+    
+    // Ctrl+Double-click = Navigate to Editor
+    if (e.ctrlKey && isLinked && data.onNavigateToScene) {
+      data.onNavigateToScene(data.targetDocId, data.targetChapterIdx, data.targetSceneIdx);
+      return;
+    }
+    
+    // Normal double-click = Edit mode
     setIsEditing(true);
+  };
+
+  // Navigate button click
+  const handleNavigate = (e) => {
+    e.stopPropagation();
+    if (isLinked && data.onNavigateToScene) {
+      data.onNavigateToScene(data.targetDocId, data.targetChapterIdx, data.targetSceneIdx);
+    }
   };
 
   const handleSave = () => {
@@ -54,10 +83,35 @@ const SceneNode = memo(({ data, selected, id }) => {
     }
   };
 
+  // Link a document to this scene node
+  const handleLinkScene = (docId, chapterIdx, sceneIdx, scenePath) => {
+    if (data.updateNodeData) {
+      data.updateNodeData(id, {
+        targetDocId: docId,
+        targetChapterIdx: chapterIdx,
+        targetSceneIdx: sceneIdx,
+        linkedScenePath: scenePath, // For display: "Chapter 1 > Scene 2"
+      });
+    }
+    setShowScenePicker(false);
+  };
+
+  // Unlink document
+  const handleUnlink = (e) => {
+    e.stopPropagation();
+    if (data.updateNodeData) {
+      data.updateNodeData(id, {
+        targetDocId: null,
+        targetChapterIdx: null,
+        targetSceneIdx: null,
+        linkedScenePath: null,
+      });
+    }
+  };
+
   const handleKeyDown = (e) => {
     if (e.key === 'Escape') {
       setIsEditing(false);
-      // Revert changes
       setLocalTitle(data.title || 'New Scene');
       setLocalSummary(data.summary || '');
       setLocalStatus(data.status || 'draft');
@@ -73,10 +127,12 @@ const SceneNode = memo(({ data, selected, id }) => {
       <div 
         className={`
           relative bg-[#0d0d0d] border-2 rounded-xl overflow-hidden shadow-2xl
-          w-[200px] transition-all duration-300 cursor-pointer
+          w-[220px] transition-all duration-300 cursor-pointer
           ${selected 
             ? 'border-amber-500 shadow-[0_0_30px_rgba(245,158,11,0.3)]' 
-            : 'border-white/10 hover:border-white/30'
+            : isLinked 
+              ? 'border-amber-700/50 hover:border-amber-500/70'
+              : 'border-white/10 hover:border-white/30'
           }
         `}
         onDoubleClick={handleDoubleClick}
@@ -103,6 +159,13 @@ const SceneNode = memo(({ data, selected, id }) => {
             <span className="ml-auto text-[10px] font-mono text-amber-500/50">#{data.number}</span>
           )}
           
+          {/* Link Status Icon */}
+          {isLinked ? (
+            <Link2 size={10} className="text-amber-400" title="Linked to document" />
+          ) : (
+            <Unlink size={10} className="text-gray-600" title="Not linked" />
+          )}
+          
           {/* Edit button */}
           <button 
             onClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
@@ -118,8 +181,16 @@ const SceneNode = memo(({ data, selected, id }) => {
             {data.title || 'Untitled Scene'}
           </h4>
           
+          {/* Linked Path */}
+          {data.linkedScenePath && (
+            <div className="flex items-center gap-1 text-[9px] text-amber-400/70 bg-amber-950/30 px-2 py-1 rounded">
+              <FolderOpen size={10} />
+              <span className="truncate">{data.linkedScenePath}</span>
+            </div>
+          )}
+          
           {data.summary && (
-            <p className="text-[10px] text-gray-500 line-clamp-3 italic">
+            <p className="text-[10px] text-gray-500 line-clamp-2 italic">
               {data.summary}
             </p>
           )}
@@ -138,9 +209,22 @@ const SceneNode = memo(({ data, selected, id }) => {
           )}
         </div>
 
-        {/* Hint */}
-        <div className="px-3 pb-2 text-[8px] text-amber-500/30">
-          Double-click เพื่อแก้ไข
+        {/* Footer Actions */}
+        <div className="px-3 pb-2 flex items-center justify-between">
+          <span className="text-[8px] text-amber-500/30">
+            {isLinked ? 'Ctrl+DblClick to open' : 'Double-click to edit'}
+          </span>
+          
+          {isLinked && (
+            <button
+              onClick={handleNavigate}
+              className="flex items-center gap-1 text-[8px] text-amber-400 hover:text-amber-300 transition-colors"
+              title="Open in Editor"
+            >
+              <ExternalLink size={10} />
+              <span>Open</span>
+            </button>
+          )}
         </div>
 
         {/* Glow effect when selected */}
@@ -154,8 +238,9 @@ const SceneNode = memo(({ data, selected, id }) => {
   // Edit mode
   return (
     <div 
-      className="relative bg-[#0d0d0d] border-2 border-amber-500 rounded-xl overflow-hidden shadow-2xl w-[280px] shadow-[0_0_30px_rgba(245,158,11,0.3)]"
+      className="relative bg-[#0d0d0d] border-2 border-amber-500 rounded-xl overflow-hidden shadow-2xl w-[300px] shadow-[0_0_30px_rgba(245,158,11,0.3)] nodrag nopan nowheel"
       onKeyDown={handleKeyDown}
+      onMouseDown={(e) => e.stopPropagation()}
     >
       {/* Connection Handles */}
       <Handle
@@ -185,7 +270,10 @@ const SceneNode = memo(({ data, selected, id }) => {
             type="text"
             value={localTitle}
             onChange={(e) => setLocalTitle(e.target.value)}
-            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500 transition-colors"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onFocus={(e) => e.stopPropagation()}
+            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500 transition-colors nodrag"
             placeholder="Scene title..."
           />
         </div>
@@ -196,7 +284,10 @@ const SceneNode = memo(({ data, selected, id }) => {
           <textarea
             value={localSummary}
             onChange={(e) => setLocalSummary(e.target.value)}
-            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-[10px] text-white outline-none focus:border-amber-500 transition-colors resize-none h-16"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onFocus={(e) => e.stopPropagation()}
+            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-[10px] text-white outline-none focus:border-amber-500 transition-colors resize-none h-14 nodrag"
             placeholder="สรุปเนื้อหาของ Scene..."
           />
         </div>
@@ -220,6 +311,41 @@ const SceneNode = memo(({ data, selected, id }) => {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Link to Document Section */}
+        <div className="border-t border-amber-900/30 pt-3">
+          <label className="block text-[8px] text-amber-500/70 uppercase tracking-widest mb-2">
+            Link to Document
+          </label>
+          
+          {isLinked ? (
+            <div className="flex items-center gap-2">
+              <div className="flex-1 flex items-center gap-1 text-[10px] text-amber-400 bg-amber-950/30 px-2 py-1.5 rounded-lg truncate">
+                <Link2 size={12} />
+                <span className="truncate">{data.linkedScenePath || 'Linked'}</span>
+              </div>
+              <button
+                onClick={handleUnlink}
+                className="p-1.5 bg-red-900/30 hover:bg-red-600 text-red-500 hover:text-white rounded-lg transition-colors"
+                title="Unlink"
+              >
+                <Unlink size={12} />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => {
+                if (data.onOpenScenePicker) {
+                  data.onOpenScenePicker(id, handleLinkScene);
+                }
+              }}
+              className="w-full flex items-center justify-center gap-2 py-2 bg-amber-900/30 hover:bg-amber-800/50 text-amber-500 hover:text-amber-400 text-[10px] font-bold rounded-lg transition-colors"
+            >
+              <FolderOpen size={12} />
+              <span>เลือก Scene จาก Project</span>
+            </button>
+          )}
         </div>
 
         {/* Actions */}

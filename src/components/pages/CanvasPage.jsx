@@ -12,12 +12,14 @@ const { ipcRenderer } = window.require('electron');
  * CanvasPage - Main page for managing and viewing canvases
  * Now supports creating new Characters/Places from within Canvas
  * And opening full Profile Modals for editing
+ * And navigation to Editor from SceneNode
  */
 const CanvasPage = ({ 
   dbCharacters = [], 
   dbPlaces = [],
   currentDoc = null,
-  loadVault
+  loadVault,
+  navigateToSceneFromCanvas,   // Atomic function that loads doc + selects scene + switches tab
 }) => {
   const [canvases, setCanvases] = useState([]);
   const [activeCanvas, setActiveCanvas] = useState(null);
@@ -25,6 +27,9 @@ const CanvasPage = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewCanvasModal, setShowNewCanvasModal] = useState(false);
   const [newCanvasName, setNewCanvasName] = useState('');
+  
+  // All projects (for SceneNode linking)
+  const [allProjects, setAllProjects] = useState([]);
   
   // Create Character/Place modal states
   const [showCreateCharModal, setShowCreateCharModal] = useState(false);
@@ -52,9 +57,36 @@ const CanvasPage = ({
     }
   }, []);
 
+  // Load all projects (documents) for Scene linking
+  const loadAllProjects = useCallback(async () => {
+    try {
+      const result = await ipcRenderer.invoke('vault:list', { category: 'documents' });
+      // For each project, we need to load full content to get manuscript
+      const projectsWithScenes = [];
+      for (const doc of (result || [])) {
+        try {
+          const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { 
+            category: 'documents', 
+            id: doc.id 
+          });
+          if (fullDoc && fullDoc.manuscript && fullDoc.manuscript.length > 0) {
+            projectsWithScenes.push(fullDoc);
+          }
+        } catch (e) {
+          // Skip if can't load
+        }
+      }
+      setAllProjects(projectsWithScenes);
+    } catch (err) {
+      console.error('Failed to load projects:', err);
+      setAllProjects([]);
+    }
+  }, []);
+
   useEffect(() => {
     loadCanvases();
-  }, [loadCanvases]);
+    loadAllProjects();
+  }, [loadCanvases, loadAllProjects]);
 
   // Create new canvas
   const handleCreateCanvas = async () => {
@@ -252,6 +284,16 @@ const CanvasPage = ({
     }
   };
 
+  // === NAVIGATE TO SCENE IN EDITOR ===
+  // Just delegate to the atomic function from App.jsx
+  const handleNavigateToScene = useCallback(async (docId, chapterIdx, sceneIdx) => {
+    if (navigateToSceneFromCanvas) {
+      await navigateToSceneFromCanvas(docId, chapterIdx, sceneIdx);
+    } else {
+      console.error('navigateToSceneFromCanvas not provided');
+    }
+  }, [navigateToSceneFromCanvas]);
+
   // Filter canvases
   const filteredCanvases = canvases.filter(c => 
     c.name?.toLowerCase().includes(searchTerm.toLowerCase())
@@ -273,6 +315,24 @@ const CanvasPage = ({
       index === self.findIndex(p => p.id === place.id)
     );
 
+    // Prepare scenes data from ALL projects for SceneNode linking
+    // Structure: [{ projectTitle, projectId, chapters: [{ title, scenes: [{ id, title, status }] }] }]
+    // This allows linking to any scene in any project
+    const projectScenes = allProjects.map((project) => ({
+      projectTitle: project.title || project.name || 'Untitled Project',
+      projectId: project.id,
+      chapters: (project.manuscript || []).map((chapter, chapterIdx) => ({
+        title: chapter.title || `Chapter ${chapterIdx + 1}`,
+        chapterIdx,
+        scenes: (chapter.scenes || []).map((scene, sceneIdx) => ({
+          id: scene.id || `scene_${project.id}_${chapterIdx}_${sceneIdx}`,
+          title: scene.title || `Scene ${sceneIdx + 1}`,
+          status: scene.status || 'draft',
+          sceneIdx,
+        }))
+      }))
+    }));
+
     return (
       <>
         <CanvasWorkspace
@@ -281,6 +341,7 @@ const CanvasPage = ({
           canvasName={activeCanvas.name}
           characters={allCharacters}
           places={allPlaces}
+          scenes={projectScenes}
           initialNodes={activeCanvas.nodes || []}
           initialEdges={activeCanvas.edges || []}
           onSave={handleSaveCanvas}
@@ -288,6 +349,7 @@ const CanvasPage = ({
           onCreateCharacter={() => setShowCreateCharModal(true)}
           onCreatePlace={() => setShowCreatePlaceModal(true)}
           onOpenProfile={handleOpenProfile}
+          onNavigateToScene={handleNavigateToScene}
         />
 
         {/* Quick Create Character Modal */}
