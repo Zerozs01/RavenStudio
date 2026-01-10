@@ -269,13 +269,28 @@ const CanvasWorkspace = ({
     }
   }, [setNodes]);
 
+  // Flatten scenes for efficient lookup
+  const sceneMap = React.useMemo(() => {
+    const map = new Map();
+    scenes.forEach(project => {
+      project.chapters?.forEach(chapter => {
+        chapter.scenes?.forEach(scene => {
+          if (scene.id) {
+            map.set(scene.id, { ...scene, projectTitle: project.projectTitle });
+          }
+        });
+      });
+    });
+    return map;
+  }, [scenes]);
+
   // Re-inject callback functions into nodes after loading
   // Also sync with live database data (Real-time Update)
   useEffect(() => {
     setNodes((nds) => nds.map((node) => {
       let updatedData = { ...node.data, updateNodeData, onOpenProfile };
       
-      // Sync Character Node with live database
+      // 1. Sync Character Node
       if (node.type === 'characterNode' && node.data.refId) {
         const liveChar = characters.find(c => c.id === node.data.refId);
         if (liveChar) {
@@ -284,11 +299,20 @@ const CanvasWorkspace = ({
             label: liveChar.name,
             avatar: liveChar.avatar,
             role: liveChar.role,
+            isOrphan: false
+          };
+        } else {
+          // ORPHAN DETECTED: Mark as missing but keep minimal info
+          updatedData = {
+            ...updatedData,
+            label: updatedData.label.includes('(Deleted)') ? updatedData.label : `${updatedData.label} (Deleted)`,
+            isOrphan: true,
+            status: 'unknown'
           };
         }
       }
       
-      // Sync Place Node with live database
+      // 2. Sync Place Node
       if (node.type === 'placeNode' && node.data.refId) {
         const livePlace = places.find(p => p.id === node.data.refId);
         if (livePlace) {
@@ -297,12 +321,24 @@ const CanvasWorkspace = ({
             label: livePlace.name,
             cover: livePlace.cover,
             type: livePlace.type,
+            isOrphan: false
+          };
+        } else {
+          // ORPHAN DETECTED
+          updatedData = {
+            ...updatedData,
+            label: updatedData.label.includes('(Deleted)') ? updatedData.label : `${updatedData.label} (Deleted)`,
+            isOrphan: true,
+            type: 'Unknown'
           };
         }
       }
       
-      // Add SceneNode callbacks
+      // 3. Sync Scene Node (Fixing "Illusion of Sync")
       if (node.type === 'sceneNode') {
+        const sceneId = node.data.refId || node.data.id; // Try refId first
+        
+        // Setup callbacks
         updatedData = {
           ...updatedData,
           onNavigateToScene,
@@ -310,11 +346,32 @@ const CanvasWorkspace = ({
             setScenePicker({ nodeId, onSelect: onSelectCallback });
           },
         };
+
+        if (node.data.refId) {
+            const liveScene = sceneMap.get(node.data.refId);
+            if (liveScene) {
+                updatedData = {
+                    ...updatedData,
+                    title: liveScene.title,
+                    status: liveScene.status,
+                    isOrphan: false,
+                    // Optionally sync summary if available in liveScene
+                };
+            } else {
+                // ORPHAN SCENE
+                updatedData = {
+                    ...updatedData,
+                    title: updatedData.title.includes('(Deleted)') ? updatedData.title : `${updatedData.title} (Deleted)`,
+                    status: 'unknown',
+                    isOrphan: true
+                };
+            }
+        }
       }
       
       return { ...node, data: updatedData };
     }));
-  }, [characters, places, onOpenProfile, onNavigateToScene]); 
+  }, [characters, places, sceneMap, onOpenProfile, onNavigateToScene]); 
 
   // Mark changes only for user actions (not sync/initial load)
   const markAsChanged = useCallback(() => {
