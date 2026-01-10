@@ -32,7 +32,7 @@ import {
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
   Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
-  FilePlus, FolderPlus, Sun, Network, GanttChart
+  FilePlus, FolderPlus, Sun, Network, GanttChart, X
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -132,6 +132,7 @@ const App = () => {
   const [isResizingNotes, setIsResizingNotes] = useState(false);
   const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
   const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
+  const [tagPreviewItem, setTagPreviewItem] = useState(null); // Preview item from Tags Page
 
   // === RESIZABLE RIGHT SIDEBAR (Toolkit) ===
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
@@ -406,6 +407,18 @@ const App = () => {
     setDbTags(tags || []);
   };
 
+  // Listen for vault refresh requests from other components
+  useEffect(() => {
+    const handleRefresh = (e) => {
+        // Optional: Check if specific category needs update (e.detail?.category)
+        // For now, reload all to be safe and simple
+        loadVault();
+    };
+    
+    window.addEventListener('raven:refresh-vault', handleRefresh);
+    return () => window.removeEventListener('raven:refresh-vault', handleRefresh);
+  }, []);
+
   // Helper: Flatten research items (recursive tree to flat array)
   const flattenResearchItems = (items) => {
     let result = [];
@@ -421,6 +434,36 @@ const App = () => {
 
   // Combined taggable items (documents + research)
   const allTaggableItems = [...dbDocuments, ...flattenResearchItems(dbResearch)];
+
+  // Navigate to file location in Research page and highlight it
+  // Like Chrome's "Show in folder" functionality
+  const navigateToResearchFile = (item) => {
+      if (!item || item._source !== 'research') return;
+      
+      // Parse the path to get parent folder path
+      const itemId = item.id; // e.g., "folder1/subfolder/image.jpg"
+      const pathParts = itemId.split('/');
+      const fileName = pathParts.pop(); // Remove filename
+      const folderPath = pathParts; // Remaining is folder path
+      
+      // Build the path array for ResearchPage
+      let pathArray = [];
+      let currentPathString = '';
+      for (const part of folderPath) {
+          currentPathString = currentPathString ? `${currentPathString}/${part}` : part;
+          pathArray.push({ id: currentPathString, name: part });
+      }
+      
+      // Switch to Research tab and set the navigation state
+      setActiveTab('research');
+      
+      // Use localStorage to communicate with ResearchPage (cross-component state)
+      localStorage.setItem('raven-research-navigate', JSON.stringify({
+          path: pathArray,
+          highlightId: itemId, // Full path to highlight
+          timestamp: Date.now()
+      }));
+  };
 
   // --- MAINTENANCE: Cleanup orphan tags ---
   const runOrphanTagCleanup = async () => {
@@ -2819,15 +2862,31 @@ const App = () => {
                     </h3>
                     
                     <div className="grid grid-cols-4 gap-4">
-                        {allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => (
+                        {allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => {
+                            // Check if it's a research image
+                            const isResearchImage = doc._source === 'research' && doc.type === 'file' && 
+                                doc.fileType && ['jpg','jpeg','png','webp','gif'].includes(doc.fileType);
+                            const isResearchFolder = doc._source === 'research' && doc.type === 'folder';
+                            
+                            return (
                            <div 
                                key={doc.id} 
-                               className="p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3 cursor-pointer hover:border-indigo-500/50 transition-all opacity-80 hover:opacity-100"
+                               className={`group relative cursor-pointer transition-all hover:scale-[1.02] ${
+                                   isResearchImage 
+                                       ? 'aspect-square bg-black/20 border border-white/5 rounded-xl overflow-hidden' 
+                                       : 'p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3'
+                               } opacity-80 hover:opacity-100 hover:border-indigo-500/50`}
                                onClick={() => {
-                                   if (doc._source === 'research') {
-                                       // Navigate to Research tab
-                                       setActiveTab('research');
-                                   } else if (doc.type === 'folder') {
+                                   // Research Images: Open preview directly
+                                   if (isResearchImage) {
+                                       setTagPreviewItem(doc);
+                                   } 
+                                   // Research Folders: Navigate to that folder
+                                   else if (isResearchFolder) {
+                                       navigateToResearchFile({ ...doc, id: doc.id + '/__folder__' }); // Trick to go INTO folder
+                                   }
+                                   // Home Documents/Folders
+                                   else if (doc.type === 'folder') {
                                        setActiveTab('home');
                                        setTimeout(() => {
                                           setCurrentPath([{id: doc.id, title: doc.title}]); 
@@ -2837,20 +2896,49 @@ const App = () => {
                                    }
                                }}
                            >
-                               <span className="text-xl" style={doc.folderColor || doc.color ? {filter: `drop-shadow(0 0 5px ${doc.folderColor || doc.color})`} : {}}>
-                                   {doc._source === 'research' 
-                                       ? (doc.type === 'folder' ? '📂' : '🖼️') 
-                                       : (doc.icon || (doc.type === 'folder' ? '📁' : '📄'))
-                                   }
-                               </span>
-                               <div className="min-w-0">
-                                   <h4 className="text-xs font-bold text-white truncate">{doc.title || doc.name}</h4>
-                                   <p className="text-[9px] text-gray-600 uppercase font-mono">
-                                       {doc._source === 'research' ? `research • ${doc.type}` : doc.type}
-                                   </p>
-                               </div>
+                               {/* Research Image with Thumbnail */}
+                               {isResearchImage ? (
+                                   <>
+                                       <img 
+                                           src={doc.path} 
+                                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
+                                           loading="lazy" 
+                                       />
+                                       {/* Info / Go to Location Button */}
+                                       <button
+                                           onClick={(e) => {
+                                               e.stopPropagation();
+                                               navigateToResearchFile(doc);
+                                           }}
+                                           className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-indigo-600 rounded-lg backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                                           title="Open file location"
+                                       >
+                                           <ExternalLink size={12} />
+                                       </button>
+                                       <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
+                                           <h4 className="text-[10px] font-bold text-white truncate">{doc.name}</h4>
+                                           <p className="text-[8px] text-gray-400 uppercase">research • {doc.fileType}</p>
+                                       </div>
+                                   </>
+                               ) : (
+                                   <>
+                                       {/* Icon for folders/documents */}
+                                       <span className="text-xl" style={doc.folderColor || doc.color ? {filter: `drop-shadow(0 0 5px ${doc.folderColor || doc.color})`} : {}}>
+                                           {isResearchFolder 
+                                               ? '📂' 
+                                               : (doc._source === 'research' ? '📎' : (doc.icon || (doc.type === 'folder' ? '📁' : '📄')))
+                                           }
+                                       </span>
+                                       <div className="min-w-0">
+                                           <h4 className="text-xs font-bold text-white truncate">{doc.title || doc.name}</h4>
+                                           <p className="text-[9px] text-gray-600 uppercase font-mono">
+                                               {doc._source === 'research' ? `research • ${doc.type}` : doc.type}
+                                           </p>
+                                       </div>
+                                   </>
+                               )}
                            </div>
-                        ))}
+                        )})}
                         {allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length === 0 && (
                             <div className="col-span-4 text-center text-gray-600 py-4 italic text-xs">No items tagged with this tag</div>
                         )}
@@ -2858,6 +2946,47 @@ const App = () => {
                   </div>
                 )}
               </div>
+            )}
+
+            {/* === TAG PREVIEW MODAL === */}
+            {tagPreviewItem && (
+                <div 
+                    className="fixed inset-0 z-[500] flex items-center justify-center bg-black/90 backdrop-blur-sm animate-in fade-in duration-200"
+                    onClick={() => setTagPreviewItem(null)}
+                >
+                    <div className="relative max-w-[90vw] max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+                        {/* Close Button */}
+                        <button 
+                            onClick={() => setTagPreviewItem(null)}
+                            className="absolute -top-10 right-0 p-2 text-gray-400 hover:text-white transition-colors"
+                        >
+                            <X size={24} />
+                        </button>
+                        
+                        {/* Image */}
+                        <img 
+                            src={tagPreviewItem.path} 
+                            className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl" 
+                        />
+                        
+                        {/* Bottom Info Bar */}
+                        <div className="absolute inset-x-0 -bottom-12 flex items-center justify-between">
+                            <div>
+                                <h3 className="text-sm font-bold text-white">{tagPreviewItem.name}</h3>
+                                <p className="text-xs text-gray-500">{tagPreviewItem.id}</p>
+                            </div>
+                            <button 
+                                onClick={() => {
+                                    navigateToResearchFile(tagPreviewItem);
+                                    setTagPreviewItem(null);
+                                }}
+                                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold transition-colors"
+                            >
+                                <ExternalLink size={14} /> Open Location
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
 
                         {/* ====================== SETTINGS PAGE ====================== */}

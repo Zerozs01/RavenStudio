@@ -205,6 +205,11 @@ const ResearchPage = () => {
   // Hidden input ref
   const fileInputRef = React.useRef(null);
 
+  // Notify App.jsx to refresh vault data (Tags Page sync)
+  const notifyVaultChange = () => {
+      window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
+  };
+
   // Load files from vault
   const loadFiles = async () => {
     try {
@@ -221,6 +226,56 @@ const ResearchPage = () => {
   useEffect(() => {
     loadFiles();
     loadVault(); // Load dbTags for tag autocomplete
+  }, []);
+
+  // Listen for navigation commands from Tags Page (via localStorage)
+  useEffect(() => {
+    const checkNavigateCommand = () => {
+        const navData = localStorage.getItem('raven-research-navigate');
+        if (!navData) return;
+        
+        try {
+            const { path, highlightId, timestamp } = JSON.parse(navData);
+            
+            // Only process if recent (within 2 seconds)
+            if (Date.now() - timestamp > 2000) return;
+            
+            // Clear the command
+            localStorage.removeItem('raven-research-navigate');
+            
+            // Set the path
+            if (path && path.length > 0) {
+                setCurrentPath(path);
+            }
+            
+            // Highlight the file after a short delay (let UI update)
+            if (highlightId) {
+                setTimeout(() => {
+                    setSelectedId(highlightId);
+                    
+                    // Try to scroll to the element
+                    const element = document.querySelector(`[data-item-id="${highlightId}"]`);
+                    if (element) {
+                        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                }, 100);
+            }
+        } catch (e) {
+            console.error('Parse navigate command error:', e);
+        }
+    };
+    
+    // Check immediately and on storage change
+    checkNavigateCommand();
+    window.addEventListener('storage', checkNavigateCommand);
+    
+    // Also check on focus (in case same-tab navigation)
+    const interval = setInterval(checkNavigateCommand, 500);
+    
+    return () => {
+        window.removeEventListener('storage', checkNavigateCommand);
+        clearInterval(interval);
+    };
   }, []);
 
   // Compute current directory contents based on currentPath
@@ -380,6 +435,7 @@ const ResearchPage = () => {
                  }
                  setClipboard({ action: null, items: [] });
                  loadFiles();
+                 notifyVaultChange();
              }
          }
      };
@@ -411,6 +467,7 @@ const ResearchPage = () => {
               const sourceItem = JSON.parse(data);
               await moveItem(sourceItem.id, targetFolder.id); // targetFolder.id is relative path e.g. "root/sub"
               loadFiles();
+              notifyVaultChange();
           }
       } catch (err) {
           console.error("Drop Error:", err);
@@ -436,6 +493,7 @@ const ResearchPage = () => {
               
               await moveItem(sourceItem.id, finalTarget);
               loadFiles();
+              notifyVaultChange();
           }
       } catch (err) {
           console.error("Drop Breadcrumb Error:", err);
@@ -450,6 +508,7 @@ const ResearchPage = () => {
        // item.id IS the full relative path e.g. "folder/img.png"
        await ipcRenderer.invoke('vault:delete', { category: 'research', id: item.id });
        loadFiles();
+       notifyVaultChange();
     }
   };
 
@@ -529,6 +588,7 @@ const ResearchPage = () => {
       await ipcRenderer.invoke('vault:move', { category: 'research', oldId: oldPath, newId: newPath });
       setRenameModal({ visible: false, folder: null, newName: '' });
       loadFiles();
+      notifyVaultChange();
   };
 
   // --- New Sub-folder (Modal-based) ---
@@ -552,6 +612,7 @@ const ResearchPage = () => {
       
       setSubFolderModal({ visible: false, parentFolder: null, name: '' });
       loadFiles();
+      notifyVaultChange();
   };
 
   // --- Properties ---
@@ -593,6 +654,7 @@ const ResearchPage = () => {
       if (confirmed) {
           await ipcRenderer.invoke('vault:delete', { category: 'research', id: contextMenu.target.id });
           loadFiles();
+          notifyVaultChange();
       }
       closeContextMenu();
   };
@@ -683,6 +745,7 @@ const ResearchPage = () => {
       
       setTagEditorModal({ visible: false, file: null, tags: [] });
       loadFiles();
+      notifyVaultChange();
   };
 
   // === FOLDER COLOR HANDLERS ===
@@ -722,6 +785,7 @@ const ResearchPage = () => {
       
       setColorPickerModal({ visible: false, folder: null, color: null });
       loadFiles();
+      notifyVaultChange();
   };
 
   // Predefined color palette
@@ -1070,6 +1134,7 @@ const ResearchPage = () => {
                 return (
                 <div 
                   key={item.id}
+                  data-item-id={item.id}
                   draggable
                   onDragStart={(e) => handleDragStart(e, item)}
                   onDragOver={(e) => item.type === 'folder' ? handleDragOver(e) : null}
