@@ -47,6 +47,16 @@ ipcMain.handle("vault:open-folder", async () => {
   return result; // returns empty string if success, error message if failure
 });
 
+// Save metadata for research items (tags, color)
+ipcMain.handle("vault:saveResearchMeta", async (event, { itemPath, meta }) => {
+  return vault.saveResearchMeta(itemPath, meta);
+});
+
+// Load metadata for research items
+ipcMain.handle("vault:loadResearchMeta", async (event, { itemPath }) => {
+  return vault.loadResearchMeta(itemPath);
+});
+
 ipcMain.handle("shell:open", async (event, filePath) => {
   let targetPath = filePath;
   // If protocol path, resolve to absolute path
@@ -74,6 +84,38 @@ ipcMain.handle("dialog:confirm", async (_, { message, title = "Confirm" }) => {
   // result === 1 means "OK" was clicked
   return result === 1;
 });
+
+// === OPEN DIRECTORY DIALOG ===
+ipcMain.handle("dialog:openDirectory", async () => {
+  if (!mainWindow) return null;
+
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openDirectory", "createDirectory"],
+    title: "Select Export Destination",
+  });
+
+  return result.canceled ? null : result.filePaths[0];
+});
+
+// === EXPORT FOLDER ===
+// Copies all files from a vault folder to a destination
+ipcMain.handle(
+  "vault:exportFolder",
+  async (event, { category, folderPath, destination }) => {
+    const fs = require("fs");
+    const sourcePath = path.join(vault.vaultPath, category, folderPath);
+    const destPath = path.join(destination, path.basename(folderPath));
+
+    try {
+      // fs.cpSync is available in Node 16.7+
+      fs.cpSync(sourcePath, destPath, { recursive: true });
+      return { success: true, count: -1 }; // Count not calculated for simplicity
+    } catch (err) {
+      console.error("Export Error:", err);
+      return { success: false, error: err.message };
+    }
+  }
+);
 
 // === SCREENSHOT PROTECTION ===
 // Toggle content protection from renderer

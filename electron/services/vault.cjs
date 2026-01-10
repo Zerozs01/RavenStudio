@@ -438,18 +438,30 @@ class VaultService {
   }
 
   // Helper to scan directory recursively for 'research'
+  // Now includes metadata loading from .meta.json sidecar files
   scanDirectory(dir, basePath = "") {
     let results = [];
     try {
       if (!fs.existsSync(dir)) return [];
       const list = fs.readdirSync(dir);
       list.forEach((file) => {
-        // Skip hidden files
-        if (file.startsWith(".")) return;
+        // Skip hidden files and meta files
+        if (file.startsWith(".") || file.endsWith(".meta.json")) return;
 
         const fullPath = path.join(dir, file);
         const relativePath = path.join(basePath, file);
         const stat = fs.statSync(fullPath);
+
+        // Try to load sidecar metadata
+        let meta = {};
+        const metaPath = fullPath + ".meta.json";
+        if (fs.existsSync(metaPath)) {
+          try {
+            meta = JSON.parse(fs.readFileSync(metaPath, "utf-8"));
+          } catch (e) {
+            /* ignore parse errors */
+          }
+        }
 
         if (stat.isDirectory()) {
           // Recursively scan subdirectories
@@ -457,6 +469,8 @@ class VaultService {
             id: relativePath.replace(/\\/g, "/"), // Normalized ID
             name: file,
             type: "folder",
+            tags: meta.tags || [],
+            color: meta.color || null,
             children: this.scanDirectory(fullPath, relativePath),
           });
         } else {
@@ -468,6 +482,8 @@ class VaultService {
             type: "file",
             fileType: ext.substring(1), // remove dot
             size: stat.size,
+            tags: meta.tags || [],
+            color: meta.color || null,
             // This URL can be used by the frontend to load the image/file
             // protocol logic: vault://research/path/to/file.ext
             path: `vault://research/${relativePath.replace(/\\/g, "/")}`,
@@ -480,6 +496,37 @@ class VaultService {
       console.error("Scan Directory Error:", e);
     }
     return results;
+  }
+
+  // Save metadata for research item (file or folder)
+  // Creates/updates a .meta.json sidecar file
+  saveResearchMeta(itemPath, meta) {
+    const fullPath = path.join(this.vaultPath, "research", itemPath);
+    const metaPath = fullPath + ".meta.json";
+
+    try {
+      fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2), "utf-8");
+      return { success: true };
+    } catch (e) {
+      console.error("Save Research Meta Error:", e);
+      return { success: false, error: e.message };
+    }
+  }
+
+  // Load metadata for research item
+  loadResearchMeta(itemPath) {
+    const fullPath = path.join(this.vaultPath, "research", itemPath);
+    const metaPath = fullPath + ".meta.json";
+
+    try {
+      if (fs.existsSync(metaPath)) {
+        return JSON.parse(fs.readFileSync(metaPath, "utf-8"));
+      }
+      return {};
+    } catch (e) {
+      console.error("Load Research Meta Error:", e);
+      return {};
+    }
   }
 
   // List all items in a category

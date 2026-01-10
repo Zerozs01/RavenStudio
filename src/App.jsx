@@ -406,6 +406,22 @@ const App = () => {
     setDbTags(tags || []);
   };
 
+  // Helper: Flatten research items (recursive tree to flat array)
+  const flattenResearchItems = (items) => {
+    let result = [];
+    for (const item of items) {
+      // Add research identifier for Tags Page to distinguish
+      result.push({ ...item, _source: 'research', title: item.name });
+      if (item.children && item.children.length > 0) {
+        result = result.concat(flattenResearchItems(item.children));
+      }
+    }
+    return result;
+  };
+
+  // Combined taggable items (documents + research)
+  const allTaggableItems = [...dbDocuments, ...flattenResearchItems(dbResearch)];
+
   // --- MAINTENANCE: Cleanup orphan tags ---
   const runOrphanTagCleanup = async () => {
     const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
@@ -2799,16 +2815,19 @@ const App = () => {
                 {tagPath.length > 0 && (
                   <div>
                     <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em] mb-6">
-                       Tagged Items ({dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length})
+                       Tagged Items ({allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length})
                     </h3>
                     
                     <div className="grid grid-cols-4 gap-4">
-                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => (
+                        {allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => (
                            <div 
                                key={doc.id} 
                                className="p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3 cursor-pointer hover:border-indigo-500/50 transition-all opacity-80 hover:opacity-100"
                                onClick={() => {
-                                   if (doc.type === 'folder') {
+                                   if (doc._source === 'research') {
+                                       // Navigate to Research tab
+                                       setActiveTab('research');
+                                   } else if (doc.type === 'folder') {
                                        setActiveTab('home');
                                        setTimeout(() => {
                                           setCurrentPath([{id: doc.id, title: doc.title}]); 
@@ -2818,14 +2837,21 @@ const App = () => {
                                    }
                                }}
                            >
-                               <span className="text-xl" style={doc.folderColor ? {filter: `drop-shadow(0 0 5px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
+                               <span className="text-xl" style={doc.folderColor || doc.color ? {filter: `drop-shadow(0 0 5px ${doc.folderColor || doc.color})`} : {}}>
+                                   {doc._source === 'research' 
+                                       ? (doc.type === 'folder' ? '📂' : '🖼️') 
+                                       : (doc.icon || (doc.type === 'folder' ? '📁' : '📄'))
+                                   }
+                               </span>
                                <div className="min-w-0">
-                                   <h4 className="text-xs font-bold text-white truncate">{doc.title}</h4>
-                                   <p className="text-[9px] text-gray-600 uppercase font-mono">{doc.type}</p>
+                                   <h4 className="text-xs font-bold text-white truncate">{doc.title || doc.name}</h4>
+                                   <p className="text-[9px] text-gray-600 uppercase font-mono">
+                                       {doc._source === 'research' ? `research • ${doc.type}` : doc.type}
+                                   </p>
                                </div>
                            </div>
                         ))}
-                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length === 0 && (
+                        {allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length === 0 && (
                             <div className="col-span-4 text-center text-gray-600 py-4 italic text-xs">No items tagged with this tag</div>
                         )}
                     </div>

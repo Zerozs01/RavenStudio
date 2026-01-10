@@ -3,11 +3,13 @@ import {
   Folder, FileText, Image as ImageIcon, Film, File, 
   ChevronRight, ChevronDown, Search, Plus, Grid, List as ListIcon,
   Download, Trash2, ExternalLink, FolderPlus, Scissors, X,
-  ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut
+  ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, Hash
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
 import { useSettingsStore } from '../../stores';
+import { useVaultStore } from '../../stores';
+import { TagInputWithAutocomplete } from '../TagInput';
 
 /**
  * ResearchPage - The Alchemist's Library
@@ -180,11 +182,25 @@ const MediaPreviewModal = ({ item, onClose }) => {
 
 const ResearchPage = () => {
   const { singleClickNav } = useSettingsStore();
+  const { dbTags, saveToVault, loadVault } = useVaultStore();
+  
   const [files, setFiles] = useState([]); // Flat list of root items ? No, tree structure.
   const [isLoading, setIsLoading] = useState(true);
   const [currentPath, setCurrentPath] = useState([]); // Stack of folder objects {id, name}
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('grid');
+  
+  // === CONTEXT MENU STATE ===
+  const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null, targetType: null }); // targetType: 'folder' | 'file'
+  const [renameModal, setRenameModal] = useState({ visible: false, folder: null, newName: '' });
+  const [propertiesModal, setPropertiesModal] = useState({ visible: false, folder: null, stats: null });
+  const [subFolderModal, setSubFolderModal] = useState({ visible: false, parentFolder: null, name: '' });
+  
+  // === TAG EDITOR STATE ===
+  const [tagEditorModal, setTagEditorModal] = useState({ visible: false, file: null, tags: [] });
+  
+  // === COLOR PICKER STATE ===
+  const [colorPickerModal, setColorPickerModal] = useState({ visible: false, folder: null, color: null });
   
   // Hidden input ref
   const fileInputRef = React.useRef(null);
@@ -204,6 +220,7 @@ const ResearchPage = () => {
 
   useEffect(() => {
     loadFiles();
+    loadVault(); // Load dbTags for tag autocomplete
   }, []);
 
   // Compute current directory contents based on currentPath
@@ -462,6 +479,258 @@ const ResearchPage = () => {
      }
   };
 
+  // === CONTEXT MENU HANDLERS ===
+  const handleContextMenu = (e, item) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setContextMenu({ 
+          visible: true, 
+          x: e.clientX, 
+          y: e.clientY, 
+          target: item,
+          targetType: item.type // 'folder' or 'file'
+      });
+  };
+
+  // Legacy alias for folder context menu
+  const handleFolderContextMenu = (e, folder) => handleContextMenu(e, folder);
+
+  const closeContextMenu = () => setContextMenu({ visible: false, x: 0, y: 0, target: null, targetType: null });
+
+  // Close context menu on outside click
+  useEffect(() => {
+      const handleClick = () => closeContextMenu();
+      if (contextMenu.visible) {
+          window.addEventListener('click', handleClick);
+          window.addEventListener('contextmenu', handleClick);
+      }
+      return () => {
+          window.removeEventListener('click', handleClick);
+          window.removeEventListener('contextmenu', handleClick);
+      };
+  }, [contextMenu.visible]);
+
+  // --- Rename ---
+  const openRenameModal = () => {
+      if (contextMenu.target) {
+          setRenameModal({ visible: true, folder: contextMenu.target, newName: contextMenu.target.name });
+      }
+      closeContextMenu();
+  };
+
+  const handleRename = async () => {
+      if (!renameModal.folder || !renameModal.newName.trim()) return;
+      
+      const oldPath = renameModal.folder.id; // e.g., "parent/oldfolder"
+      const pathParts = oldPath.split('/');
+      pathParts[pathParts.length - 1] = renameModal.newName.trim();
+      const newPath = pathParts.join('/');
+      
+      await ipcRenderer.invoke('vault:move', { category: 'research', oldId: oldPath, newId: newPath });
+      setRenameModal({ visible: false, folder: null, newName: '' });
+      loadFiles();
+  };
+
+  // --- New Sub-folder (Modal-based) ---
+  const handleNewSubFolder = () => {
+      if (!contextMenu.target) return;
+      setSubFolderModal({ visible: true, parentFolder: contextMenu.target, name: '' });
+      closeContextMenu();
+  };
+
+  const confirmNewSubFolder = async () => {
+      if (!subFolderModal.parentFolder || !subFolderModal.name.trim()) return;
+      
+      const parentPath = subFolderModal.parentFolder.id;
+      const newFolderPath = `${parentPath}/${subFolderModal.name.trim()}`;
+      
+      await ipcRenderer.invoke('vault:save', {
+          category: 'research',
+          id: newFolderPath,
+          data: { isFolder: true }
+      });
+      
+      setSubFolderModal({ visible: false, parentFolder: null, name: '' });
+      loadFiles();
+  };
+
+  // --- Properties ---
+  const openPropertiesModal = async () => {
+      if (!contextMenu.target) return;
+      
+      // Calculate folder stats
+      const folder = contextMenu.target;
+      const countItems = (items) => {
+          let count = 0;
+          for (const item of items) {
+              count++;
+              if (item.type === 'folder' && item.children) {
+                  count += countItems(item.children);
+              }
+          }
+          return count;
+      };
+      
+      const stats = {
+          name: folder.name,
+          path: folder.id,
+          itemCount: folder.children ? countItems(folder.children) : 0,
+          type: 'Folder',
+      };
+      
+      setPropertiesModal({ visible: true, folder, stats });
+      closeContextMenu();
+  };
+
+  // --- Delete Folder ---
+  const handleDeleteFolder = async () => {
+      if (!contextMenu.target) return;
+      
+      const confirmed = await ipcRenderer.invoke('dialog:confirm', { 
+          message: `Delete folder "${contextMenu.target.name}" and all its contents?` 
+      });
+      
+      if (confirmed) {
+          await ipcRenderer.invoke('vault:delete', { category: 'research', id: contextMenu.target.id });
+          loadFiles();
+      }
+      closeContextMenu();
+  };
+
+  // --- Export Folder ---
+  const handleExportFolder = async () => {
+      if (!contextMenu.target) {
+          closeContextMenu();
+          return;
+      }
+      
+      const folderPath = contextMenu.target.id;
+      closeContextMenu();
+      
+      // Open directory picker
+      const destination = await ipcRenderer.invoke('dialog:openDirectory');
+      if (!destination) return; // User cancelled
+      
+      // Perform export
+      const result = await ipcRenderer.invoke('vault:exportFolder', {
+          category: 'research',
+          folderPath,
+          destination
+      });
+      
+      if (result.success) {
+          await ipcRenderer.invoke('dialog:confirm', { 
+              message: `Folder "${contextMenu.target?.name || 'Folder'}" exported successfully!`,
+              title: 'Export Complete'
+          });
+      } else {
+          await ipcRenderer.invoke('dialog:confirm', { 
+              message: `Export failed: ${result.error}`,
+              title: 'Export Error'
+          });
+      }
+  };
+
+  // === TAG SYSTEM HANDLERS ===
+  
+  // Create new tag (callback for TagInputWithAutocomplete)
+  const handleCreateTag = async (tagData) => {
+      const newTag = {
+          ...tagData,
+          id: 'tag_' + Date.now(),
+      };
+      await saveToVault('tags', newTag);
+      await loadVault(); // Refresh tags
+      return newTag;
+  };
+
+  // Open Tag Editor for a file or folder
+  const openTagEditor = () => {
+      if (!contextMenu.target) {
+          closeContextMenu();
+          return;
+      }
+      
+      const item = contextMenu.target;
+      setTagEditorModal({ 
+          visible: true, 
+          file: item, // works for both file and folder
+          tags: item.tags || [] // Load existing tags
+      });
+      closeContextMenu();
+  };
+
+  // Save Tags to file or folder (uses sidecar .meta.json)
+  const saveFileTags = async () => {
+      if (!tagEditorModal.file) return;
+      
+      const item = tagEditorModal.file;
+      
+      // Load existing meta first (to preserve color if exists)
+      const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: item.id });
+      
+      // Merge with new tags
+      const newMeta = {
+          ...existingMeta,
+          tags: tagEditorModal.tags
+      };
+      
+      // Save to sidecar file
+      await ipcRenderer.invoke('vault:saveResearchMeta', {
+          itemPath: item.id,
+          meta: newMeta
+      });
+      
+      setTagEditorModal({ visible: false, file: null, tags: [] });
+      loadFiles();
+  };
+
+  // === FOLDER COLOR HANDLERS ===
+  const openColorPicker = () => {
+      if (!contextMenu.target || contextMenu.targetType !== 'folder') {
+          closeContextMenu();
+          return;
+      }
+      
+      setColorPickerModal({ 
+          visible: true, 
+          folder: contextMenu.target,
+          color: contextMenu.target.color || null
+      });
+      closeContextMenu();
+  };
+
+  const saveFolderColor = async (color) => {
+      if (!colorPickerModal.folder) return;
+      
+      const folder = colorPickerModal.folder;
+      
+      // Load existing meta
+      const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: folder.id }) || {};
+      
+      // Merge with new color
+      const newMeta = {
+          ...existingMeta,
+          color
+      };
+      
+      // Save to sidecar file
+      await ipcRenderer.invoke('vault:saveResearchMeta', {
+          itemPath: folder.id,
+          meta: newMeta
+      });
+      
+      setColorPickerModal({ visible: false, folder: null, color: null });
+      loadFiles();
+  };
+
+  // Predefined color palette
+  const FOLDER_COLORS = [
+      '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e',
+      '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1',
+      '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#6b7280'
+  ];
+
   return (
     <div className="h-full flex flex-col bg-[#050505] text-white relative">
       
@@ -470,6 +739,187 @@ const ResearchPage = () => {
       {previewItem && (
          <MediaPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} />
       )}
+
+      {/* === CONTEXT MENU (Folder / File) === */}
+      {contextMenu.visible && (
+          <div 
+             className="fixed z-[200] bg-[#1a1a1a] border border-white/10 rounded-lg shadow-2xl py-2 min-w-[180px] animate-in fade-in zoom-in-95 duration-100"
+             style={{ left: contextMenu.x, top: contextMenu.y }}
+             onClick={(e) => e.stopPropagation()}
+          >
+              {/* === FILE OPTIONS === */}
+              {contextMenu.targetType === 'file' && (
+                  <>
+                      <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <Hash size={14} className="text-indigo-400" /> Manage Tags
+                      </button>
+                      <button onClick={() => { openPreview(contextMenu.target); closeContextMenu(); }} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">👁️</span> Preview
+                      </button>
+                      <div className="border-t border-white/10 my-1" />
+                      <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
+                          <span>🗑️</span> Delete
+                      </button>
+                  </>
+              )}
+              
+              {/* === FOLDER OPTIONS === */}
+              {contextMenu.targetType === 'folder' && (
+                  <>
+                      <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <Hash size={14} className="text-indigo-400" /> Manage Tags
+                      </button>
+                      <button onClick={openRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">✏️</span> Rename
+                      </button>
+                      <button onClick={handleNewSubFolder} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">📂</span> New Sub-folder
+                      </button>
+                      <button onClick={openPropertiesModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">ℹ️</span> Properties
+                      </button>
+                      <button onClick={openColorPicker} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">🎨</span> Change Color
+                      </button>
+                      <div className="border-t border-white/10 my-1" />
+                      <button onClick={handleExportFolder} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-blue-400">
+                          <span>📤</span> Export Folder
+                      </button>
+                      <button onClick={handleDeleteFolder} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
+                          <span>🗑️</span> Delete
+                      </button>
+                  </>
+              )}
+          </div>
+      )}
+
+      {/* === RENAME MODAL === */}
+      {renameModal.visible && (
+          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
+                  <h3 className="text-sm font-bold text-white mb-4">Rename Folder</h3>
+                  <input 
+                      type="text"
+                      value={renameModal.newName}
+                      onChange={(e) => setRenameModal(m => ({...m, newName: e.target.value}))}
+                      onKeyDown={(e) => e.key === 'Enter' && handleRename()}
+                      className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500 mb-4"
+                      autoFocus
+                  />
+                  <div className="flex gap-2 justify-end">
+                      <button onClick={() => setRenameModal({ visible: false, folder: null, newName: '' })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
+                      <button onClick={handleRename} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold">Rename</button>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* === PROPERTIES MODAL === */}
+      {propertiesModal.visible && propertiesModal.stats && (
+          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
+                  <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
+                      <Folder size={16} className="text-yellow-500" /> Folder Properties
+                  </h3>
+                  <div className="space-y-3 text-sm">
+                      <div className="flex justify-between">
+                          <span className="text-gray-500">Name</span>
+                          <span className="text-white font-medium">{propertiesModal.stats.name}</span>
+                      </div>
+                      <div className="flex justify-between">
+                          <span className="text-gray-500">Path</span>
+                          <span className="text-white font-mono text-xs truncate max-w-[150px]">{propertiesModal.stats.path}</span>
+                      </div>
+                      <div className="flex justify-between">
+                          <span className="text-gray-500">Items Inside</span>
+                          <span className="text-white">{propertiesModal.stats.itemCount}</span>
+                      </div>
+                  </div>
+                  <div className="mt-6 flex justify-end">
+                      <button onClick={() => setPropertiesModal({ visible: false, folder: null, stats: null })} className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm">Close</button>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* === NEW SUB-FOLDER MODAL === */}
+      {subFolderModal.visible && (
+          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
+                  <h3 className="text-sm font-bold text-white mb-1">New Sub-folder</h3>
+                  <p className="text-xs text-gray-500 mb-4">Inside: {subFolderModal.parentFolder?.name}</p>
+                  <input 
+                      type="text"
+                      value={subFolderModal.name}
+                      onChange={(e) => setSubFolderModal(m => ({...m, name: e.target.value}))}
+                      onKeyDown={(e) => e.key === 'Enter' && confirmNewSubFolder()}
+                      placeholder="Folder name..."
+                      className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500 mb-4"
+                      autoFocus
+                  />
+                  <div className="flex gap-2 justify-end">
+                      <button onClick={() => setSubFolderModal({ visible: false, parentFolder: null, name: '' })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
+                      <button onClick={confirmNewSubFolder} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold">Create</button>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* === TAG EDITOR MODAL === */}
+      {tagEditorModal.visible && (
+          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
+                  <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
+                      <Hash size={16} className="text-indigo-400" /> Manage Tags
+                  </h3>
+                  <p className="text-xs text-gray-500 mb-4 truncate">File: {tagEditorModal.file?.name}</p>
+                  
+                  <div className="mb-4">
+                      <TagInputWithAutocomplete
+                          value={tagEditorModal.tags}
+                          onChange={(newTags) => setTagEditorModal(m => ({...m, tags: newTags}))}
+                          allTags={dbTags}
+                          onCreateTag={handleCreateTag}
+                          placeholder="Search or create tags..."
+                      />
+                  </div>
+                  
+                  <div className="flex gap-2 justify-end">
+                      <button onClick={() => setTagEditorModal({ visible: false, file: null, tags: [] })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
+                      <button onClick={saveFileTags} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold">Save Tags</button>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* === COLOR PICKER MODAL === */}
+      {colorPickerModal.visible && (
+          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
+                  <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
+                      🎨 Change Folder Color
+                  </h3>
+                  <p className="text-xs text-gray-500 mb-4 truncate">Folder: {colorPickerModal.folder?.name}</p>
+                  
+                  <div className="grid grid-cols-6 gap-2 mb-4">
+                      {FOLDER_COLORS.map(color => (
+                          <button
+                              key={color}
+                              onClick={() => saveFolderColor(color)}
+                              className={`w-8 h-8 rounded-lg transition-transform hover:scale-110 ${colorPickerModal.color === color ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111]' : ''}`}
+                              style={{ backgroundColor: color }}
+                          />
+                      ))}
+                  </div>
+                  
+                  <div className="flex gap-2 justify-end">
+                      <button onClick={() => setColorPickerModal({ visible: false, folder: null, color: null })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
+                      <button onClick={() => saveFolderColor(null)} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">Reset</button>
+                  </div>
+              </div>
+          </div>
+      )}
+
       {/* New Folder Modal */}
       {showFolderModal && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -624,6 +1074,7 @@ const ResearchPage = () => {
                   onDragStart={(e) => handleDragStart(e, item)}
                   onDragOver={(e) => item.type === 'folder' ? handleDragOver(e) : null}
                   onDrop={(e) => item.type === 'folder' ? handleDropOnFolder(e, item) : null}
+                  onContextMenu={(e) => handleContextMenu(e, item)}
                   onClick={(e) => { 
                       e.stopPropagation(); 
                       // Single Click Nav: Only for Folders
@@ -655,7 +1106,14 @@ const ResearchPage = () => {
                   {/* Content Preview */}
                   <div className="h-2/3 w-full bg-black/20 flex items-center justify-center overflow-hidden relative">
                       {item.type === 'folder' ? (
-                          <Folder size={48} className="text-yellow-500/80 group-hover:text-yellow-400 transition-colors" />
+                          <Folder 
+                              size={48} 
+                              className="group-hover:scale-105 transition-all" 
+                              style={{ 
+                                  color: item.color || '#eab308', // Default yellow
+                                  filter: item.color ? `drop-shadow(0 0 10px ${item.color}80)` : undefined
+                              }}
+                          />
                       ) : (
                           item.fileType && ['jpg','jpeg','png','webp','gif'].includes(item.fileType) ? (
                               <img src={item.path} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" loading="lazy" />
@@ -680,6 +1138,30 @@ const ResearchPage = () => {
                      <p className="text-[10px] text-gray-500 mt-1">
                         {item.type === 'folder' ? `${item.children?.length || 0} items` : (item.size ? `${(item.size/1024).toFixed(0)} KB` : '')}
                      </p>
+                     {/* Tags Display */}
+                     {item.tags && item.tags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                            {item.tags.slice(0, 3).map(tagId => {
+                                const tag = dbTags.find(t => t.id === tagId);
+                                if (!tag) return null;
+                                return (
+                                    <span 
+                                        key={tagId}
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[8px] font-medium"
+                                        style={{ 
+                                            backgroundColor: (tag.color || '#6366f1') + '30',
+                                            color: tag.color || '#6366f1'
+                                        }}
+                                    >
+                                        <Hash size={7} /> {tag.title}
+                                    </span>
+                                );
+                            })}
+                            {item.tags.length > 3 && (
+                                <span className="text-[8px] text-gray-500">+{item.tags.length - 3}</span>
+                            )}
+                        </div>
+                     )}
                   </div>
                 </div>
                 );
@@ -693,6 +1175,7 @@ const ResearchPage = () => {
                  return (
                  <div 
                     key={item.id} 
+                    onContextMenu={(e) => handleContextMenu(e, item)}
                     onClick={(e) => { 
                        e.stopPropagation(); 
                        // Single Click Nav: Only for Folders
@@ -711,7 +1194,9 @@ const ResearchPage = () => {
                     className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-colors ${isSelected ? 'bg-white/10 border-indigo-500' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'}`}
                  >
                     <div className="w-8 h-8 flex items-center justify-center bg-black/20 rounded">
-                       {item.type === 'folder' ? <Folder size={16} className="text-yellow-500" /> : <File size={16} className="text-gray-400" />}
+                       {item.type === 'folder' 
+                           ? <Folder size={16} style={{ color: item.color || '#eab308' }} /> 
+                           : <File size={16} className="text-gray-400" />}
                     </div>
                     <span className={`flex-1 text-sm transition-colors truncate ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`}>{item.name}</span>
                     <span className="text-xs text-gray-500 w-20 text-right uppercase">{item.fileType || 'DIR'}</span>
