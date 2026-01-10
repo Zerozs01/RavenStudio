@@ -32,7 +32,7 @@ import {
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
   Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
-  FilePlus, FolderPlus, Sun, Network, GanttChart, X
+  FilePlus, FolderPlus, Sun, Network, GanttChart, X, RotateCcw, Folder
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -480,9 +480,32 @@ const App = () => {
                       
             setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
         } else if (isCanvas) {
-             // If deleting canvas from Tags Page
-             await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: target.id });
+             // Soft Delete Canvas - Move to Trash
+             const trashedCanvas = {
+                 ...target,
+                 isTrashed: true,
+                 trashedAt: new Date().toISOString()
+             };
+             await ipcRenderer.invoke('vault:save', { category: 'canvases', id: target.id, data: trashedCanvas });
              window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
+        } else if (target._type === 'place') {
+             // Soft Delete Place - Move to Trash
+             const trashedPlace = {
+                 ...target,
+                 isTrashed: true,
+                 trashedAt: new Date().toISOString()
+             };
+             await ipcRenderer.invoke('vault:save', { category: 'places', id: target.id, data: trashedPlace });
+             setDbPlaces(prev => prev.map(p => p.id === target.id ? trashedPlace : p));
+        } else if (target._type === 'character') {
+             // Soft Delete Character - Move to Trash
+             const trashedChar = {
+                 ...target,
+                 isTrashed: true,
+                 trashedAt: new Date().toISOString()
+             };
+             await ipcRenderer.invoke('vault:save', { category: 'characters', id: target.id, data: trashedChar });
+             setDbCharacters(prev => prev.map(c => c.id === target.id ? trashedChar : c));
         } else {
             // Move doc to trash - PRESERVE original parentId for restore
             const newDocs = [...dbDocuments];
@@ -1486,13 +1509,22 @@ const App = () => {
   
   const [deleteGlobalCharConfirm, setDeleteGlobalCharConfirm] = useState(null); // { char, inputValue }
 
-  // Delete global character from Character Page
+  // Delete global character from Character Page (Soft Delete - Move to Trash)
   const deleteGlobalCharacter = async (charId) => {
     try {
-      await ipcRenderer.invoke('vault:delete', { category: 'characters', id: charId });
+      const char = dbCharacters.find(c => c.id === charId);
+      if (!char) return;
+      
+      const trashedChar = {
+        ...char,
+        isTrashed: true,
+        trashedAt: new Date().toISOString()
+      };
+      await ipcRenderer.invoke('vault:save', { category: 'characters', id: charId, data: trashedChar });
+      setDbCharacters(prev => prev.map(c => c.id === charId ? trashedChar : c));
       await loadVault();
     } catch (err) {
-      console.error('Failed to delete global character:', err);
+      console.error('Failed to move character to trash:', err);
     }
   };
   
@@ -1502,14 +1534,22 @@ const App = () => {
   // State for delete Project Place confirmation (in Writer mode sidebar)
   const [deleteProjectPlaceConfirm, setDeleteProjectPlaceConfirm] = useState(null); // { place, inputValue }
   
-  // Delete global place from Places Page
+  // Delete global place from Places Page (Soft Delete - Move to Trash)
   const deleteGlobalPlace = async (placeId) => {
     try {
-      await ipcRenderer.invoke('vault:delete', { category: 'places', id: placeId });
-      setDbPlaces(prev => prev.filter(p => p.id !== placeId));
+      const place = dbPlaces.find(p => p.id === placeId);
+      if (!place) return;
+      
+      const trashedPlace = {
+        ...place,
+        isTrashed: true,
+        trashedAt: new Date().toISOString()
+      };
+      await ipcRenderer.invoke('vault:save', { category: 'places', id: placeId, data: trashedPlace });
+      setDbPlaces(prev => prev.map(p => p.id === placeId ? trashedPlace : p));
       await loadVault();
     } catch (err) {
-      console.error('Failed to delete global place:', err);
+      console.error('Failed to move place to trash:', err);
     }
   };
 
@@ -3136,6 +3176,157 @@ const App = () => {
             {/* === PHASE 4: Extracted to separate component === */}
             {activeTab === 'settings' && <SettingsPage />}
 
+            {/* ====================== TRASH PAGE ====================== */}
+            {activeTab === 'trash' && (
+              <div className="flex-1 overflow-auto p-8 custom-scrollbar">
+                <div className="max-w-5xl mx-auto">
+                  <div className="flex items-center justify-between mb-8">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 bg-red-900/20 rounded-2xl flex items-center justify-center border border-red-900/30">
+                        <Trash2 size={28} className="text-red-500" />
+                      </div>
+                      <div>
+                        <h1 className="text-2xl font-black text-white uppercase tracking-wider">Trash</h1>
+                        <p className="text-xs text-gray-500">Items moved here can be restored or permanently deleted</p>
+                      </div>
+                    </div>
+                    
+                    {/* Empty Trash Button - Always at top-right */}
+                    {(() => {
+                      const hasTrash = dbDocuments.some(d => d.isTrashed) || 
+                                       (dbCanvases || []).some(c => c.isTrashed) || 
+                                       (dbPlaces || []).some(p => p.isTrashed) || 
+                                       (dbCharacters || []).some(c => c.isTrashed);
+                      return hasTrash ? (
+                        <button 
+                          onClick={async () => {
+                            if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete ALL items in trash? This cannot be undone.' })) {
+                              // Delete all trashed items
+                              const trashedDocs = dbDocuments.filter(d => d.isTrashed);
+                              const trashedCanvases = (dbCanvases || []).filter(c => c.isTrashed);
+                              const trashedPlaces = (dbPlaces || []).filter(p => p.isTrashed);
+                              const trashedChars = (dbCharacters || []).filter(c => c.isTrashed);
+                              
+                              for (const doc of trashedDocs) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                              }
+                              for (const canvas of trashedCanvases) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: canvas.id });
+                              }
+                              for (const place of trashedPlaces) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'places', id: place.id });
+                              }
+                              for (const char of trashedChars) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'characters', id: char.id });
+                              }
+                              
+                              loadVault();
+                            }
+                          }}
+                          className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-colors shadow-lg shadow-red-900/30"
+                        >
+                          <Trash2 size={14} /> Empty Trash
+                        </button>
+                      ) : null;
+                    })()}
+                  </div>
+
+                  {/* Trashed Documents */}
+                  {(() => {
+                    const trashedDocs = dbDocuments.filter(d => d.isTrashed);
+                    const trashedCanvases = (dbCanvases || []).filter(c => c.isTrashed);
+                    const trashedPlaces = (dbPlaces || []).filter(p => p.isTrashed);
+                    const trashedChars = (dbCharacters || []).filter(c => c.isTrashed);
+
+                    const allTrashed = [
+                      ...trashedDocs.map(d => ({ ...d, _category: 'documents', _type: 'document' })),
+                      ...trashedCanvases.map(c => ({ ...c, _category: 'canvases', _type: 'canvas', title: c.name })),
+                      ...trashedPlaces.map(p => ({ ...p, _category: 'places', _type: 'place', title: p.name })),
+                      ...trashedChars.map(c => ({ ...c, _category: 'characters', _type: 'character', title: c.name }))
+                    ];
+
+                    return allTrashed.length === 0 ? (
+                      <div className="text-center py-20">
+                        <Trash2 size={64} className="mx-auto text-gray-800 mb-6" />
+                        <h2 className="text-xl font-bold text-gray-600 mb-2">Trash is Empty</h2>
+                        <p className="text-sm text-gray-700">Items you delete will appear here</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-4">
+                        {allTrashed.map(item => (
+                          <div 
+                            key={item.id} 
+                            className="relative p-4 bg-[#0d0d0d] border border-red-900/20 rounded-xl group hover:border-red-500/50 transition-colors"
+                          >
+                            {/* Type Badge */}
+                            <div className={`absolute top-3 right-3 text-[8px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                              item._type === 'canvas' ? 'bg-red-900/30 text-red-400' :
+                              item._type === 'place' ? 'bg-emerald-900/30 text-emerald-400' :
+                              item._type === 'character' ? 'bg-indigo-900/30 text-indigo-400' :
+                              'bg-gray-800 text-gray-500'
+                            }`}>
+                              {item._type}
+                            </div>
+                            
+                            <div className="flex items-center gap-3 mb-3">
+                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                                item._type === 'canvas' ? 'bg-red-900/20 text-red-500' :
+                                item._type === 'place' ? 'bg-emerald-900/20 text-emerald-500' :
+                                item._type === 'character' ? 'bg-indigo-900/20 text-indigo-500' :
+                                item.type === 'folder' ? 'bg-amber-900/20 text-amber-500' :
+                                'bg-gray-800 text-gray-500'
+                              }`}>
+                                {item._type === 'canvas' ? <Network size={20} /> :
+                                 item._type === 'place' ? <MapPin size={20} /> :
+                                 item._type === 'character' ? <Users size={20} /> :
+                                 item.type === 'folder' ? <Folder size={20} /> :
+                                 <FileText size={20} />}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-bold text-white truncate">{item.title}</h4>
+                                <p className="text-[10px] text-gray-600">
+                                  Deleted: {item.trashedAt ? new Date(item.trashedAt).toLocaleDateString() : 'Unknown'}
+                                </p>
+                              </div>
+                            </div>
+                            
+                            {/* Actions */}
+                            <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button 
+                                onClick={async () => {
+                                  // Restore
+                                  const restored = { ...item, isTrashed: false, trashedAt: null };
+                                  delete restored._category;
+                                  delete restored._type;
+                                  await ipcRenderer.invoke('vault:save', { category: item._category, id: item.id, data: restored });
+                                  loadVault();
+                                }}
+                                className="flex-1 py-2 text-xs font-bold text-emerald-400 bg-emerald-900/10 hover:bg-emerald-900/30 rounded-lg transition-colors flex items-center justify-center gap-1"
+                              >
+                                <RotateCcw size={12} /> Restore
+                              </button>
+                              <button 
+                                onClick={async () => {
+                                  // Permanent Delete
+                                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Permanently delete "${item.title}"? This cannot be undone.` })) {
+                                    await ipcRenderer.invoke('vault:delete', { category: item._category, id: item.id });
+                                    loadVault();
+                                  }
+                                }}
+                                className="flex-1 py-2 text-xs font-bold text-red-400 bg-red-900/10 hover:bg-red-900/30 rounded-lg transition-colors flex items-center justify-center gap-1"
+                              >
+                                <Trash2 size={12} /> Delete Forever
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()} 
+                </div>
+              </div>
+            )}
+
             {activeTab === 'writing' && !currentDoc && (
               <div className="flex w-full h-[calc(100vh-2rem)] items-center justify-center bg-[#111]">
                  <div className="text-center animate-in fade-in zoom-in duration-300">
@@ -4647,7 +4838,7 @@ const App = () => {
                     <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40 flex items-center gap-2 hover:bg-indigo-500 transition-colors"><UserPlus size={14}/> เพิ่มตัวละคร</button>
                   </div>
                   
-                  {dbCharacters.length === 0 ? (
+                  {dbCharacters.filter(c => !c.isTrashed).length === 0 ? (
                     <div className="text-center py-20 border-2 border-dashed border-[#1a1a1a] rounded-3xl">
                       <Users size={64} className="mx-auto text-gray-800 mb-6"/>
                       <p className="text-lg font-black text-gray-600 uppercase tracking-widest">ยังไม่มีตัวละคร</p>
@@ -4655,7 +4846,7 @@ const App = () => {
                     </div>
                   ) : (
                   <div className="grid grid-cols-2 gap-8">
-                     {dbCharacters.map(char => (
+                     {dbCharacters.filter(c => !c.isTrashed).map(char => (
                         <div key={char.id} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-indigo-500/50 transition-all overflow-hidden">
                            {/* Action Buttons */}
                            <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all z-10">
@@ -4762,7 +4953,7 @@ const App = () => {
                     <button onClick={() => setModals({active: 'addPlace', data: null})} className="bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(5,150,105,0.3)]"><Plus size={14} className="inline mr-2"/> NEW LOCATION</button>
                   </div>
                   <div className="grid grid-cols-2 gap-10">
-                     {dbPlaces.map(place => (
+                     {dbPlaces.filter(p => !p.isTrashed).map(place => (
                         <div key={place.id} className="group relative h-72 rounded-[2rem] overflow-hidden bg-[#0a0a0a] border border-[#1a1a1a] shadow-2xl">
                            {/* Background Image */}
                            <div className="absolute inset-0 bg-cover bg-center opacity-50 group-hover:opacity-30 transition-all duration-700 group-hover:scale-110" style={{backgroundImage: place.cover ? `url(${place.cover})` : 'none'}}>
@@ -4810,8 +5001,8 @@ const App = () => {
               />
             )}
 
-            {/* TRASH PAGE */}
-            {activeTab === 'trash' && (
+            {/* OLD TRASH PAGE - DISABLED (duplicated with new one at line 3179) */}
+            {false && (
                <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in pb-40 p-12">
                   <div className="flex justify-between items-center border-l-4 border-red-600 pl-6">
                     <div>

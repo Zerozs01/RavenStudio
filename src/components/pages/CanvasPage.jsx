@@ -72,7 +72,8 @@ const CanvasPage = ({
     try {
       setIsLoading(true);
       const result = await ipcRenderer.invoke('vault:list', { category: 'canvases' });
-      setCanvases(result || []);
+      // Filter out trashed canvases
+      setCanvases((result || []).filter(c => !c.isTrashed));
     } catch (err) {
       console.error('Failed to load canvases:', err);
       setCanvases([]);
@@ -196,7 +197,13 @@ const CanvasPage = ({
     if (!canvas || confirmName !== canvas.name) return;
 
     try {
-        await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: canvas.id });
+        // Soft Delete - Move to Trash instead of permanent delete
+        const trashedCanvas = {
+            ...canvas,
+            isTrashed: true,
+            trashedAt: new Date().toISOString()
+        };
+        await ipcRenderer.invoke('vault:save', { category: 'canvases', id: canvas.id, data: trashedCanvas });
         await loadCanvases();
         if (notifyVaultChange) notifyVaultChange(); // Sync
 
@@ -205,7 +212,7 @@ const CanvasPage = ({
             setActiveCanvas(null);
         }
     } catch (err) {
-        console.error("Failed to delete canvas:", err);
+        console.error("Failed to move canvas to trash:", err);
     }
 
     setDeleteConfirmModal({ visible: false, canvas: null, confirmName: '' });
