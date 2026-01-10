@@ -3,7 +3,7 @@ import CanvasWorkspace from '../canvas/CanvasWorkspace';
 import CharacterProfileModal from '../CharacterProfileModal';
 import PlaceProfileModal from '../PlaceProfileModal';
 import { 
-  Plus, Trash2, Network, Calendar, Search, Users, MapPin, X, Save
+  Plus, Trash2, Network, Calendar, Search, Users, MapPin, X, Save, Edit2, Tag, Hash
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -20,6 +20,8 @@ const CanvasPage = ({
   currentDoc = null,
   loadVault,
   navigateToSceneFromCanvas,   // Atomic function that loads doc + selects scene + switches tab
+  notifyVaultChange, // Trigger refreshing vault in App.jsx
+  dbTags = [],       // Global tags from App.jsx
 }) => {
   const [canvases, setCanvases] = useState([]);
   const [activeCanvas, setActiveCanvas] = useState(null);
@@ -27,6 +29,12 @@ const CanvasPage = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewCanvasModal, setShowNewCanvasModal] = useState(false);
   const [newCanvasName, setNewCanvasName] = useState('');
+  
+  // Context Menu & Modals
+  const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, canvas: null });
+  const [renameModal, setRenameModal] = useState({ visible: false, canvas: null, newName: '' });
+  const [tagModal, setTagModal] = useState({ visible: false, canvas: null, tags: [] }); // tags = array of string IDs or names
+  const [tagInput, setTagInput] = useState(''); // Search term for adding tags
   
   // All projects (for SceneNode linking)
   const [allProjects, setAllProjects] = useState([]);
@@ -88,6 +96,22 @@ const CanvasPage = ({
     loadAllProjects();
   }, [loadCanvases, loadAllProjects]);
 
+  // Listen for 'raven:open-canvas' event (from Tags Page)
+  useEffect(() => {
+    const handleOpenRequest = (e) => {
+      const { canvasId } = e.detail || {};
+      if (canvasId && canvases.length > 0) {
+        const targetCanvas = canvases.find(c => c.id === canvasId);
+        if (targetCanvas) {
+          handleOpenCanvas(targetCanvas);
+        }
+      }
+    };
+    
+    window.addEventListener('raven:open-canvas', handleOpenRequest);
+    return () => window.removeEventListener('raven:open-canvas', handleOpenRequest);
+  }, [canvases]); // Need canvases to be loaded
+
   // Create new canvas
   const handleCreateCanvas = async () => {
     if (!newCanvasName.trim()) return;
@@ -98,6 +122,7 @@ const CanvasPage = ({
       projectId: currentDoc?.id || null,
       nodes: [],
       edges: [],
+      tags: [], // Include tags support
       viewport: { x: 0, y: 0, zoom: 1 },
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -110,6 +135,7 @@ const CanvasPage = ({
         data: canvasData 
       });
       await loadCanvases();
+      if (notifyVaultChange) notifyVaultChange(); // Sync
       setNewCanvasName('');
       setShowNewCanvasModal(false);
       setActiveCanvas(canvasData);
@@ -134,6 +160,9 @@ const CanvasPage = ({
 
   // Delete canvas
   const handleDeleteCanvas = async (canvasId) => {
+    // Hide context menu if open
+    setContextMenu({ visible: false, x: 0, y: 0, canvas: null });
+    
     const confirmed = await ipcRenderer.invoke('dialog:confirm', {
       message: 'ต้องการลบ Canvas นี้ถาวรหรือไม่?',
       title: 'ยืนยันการลบ'
@@ -143,6 +172,7 @@ const CanvasPage = ({
       try {
         await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: canvasId });
         await loadCanvases();
+        if (notifyVaultChange) notifyVaultChange(); // Sync
         if (activeCanvas?.id === canvasId) {
           setActiveCanvas(null);
         }
@@ -151,6 +181,63 @@ const CanvasPage = ({
       }
     }
   };
+
+  // === RENAME CANVAS ===
+  const handleRenameCanvas = async () => {
+    if (!renameModal.canvas || !renameModal.newName.trim()) return;
+    
+    try {
+      const updatedCanvas = {
+        ...renameModal.canvas,
+        name: renameModal.newName.trim(),
+        updatedAt: new Date().toISOString()
+      };
+      
+      await ipcRenderer.invoke('vault:save', {
+        category: 'canvases',
+        id: updatedCanvas.id,
+        data: updatedCanvas
+      });
+      
+      await loadCanvases();
+      if (notifyVaultChange) notifyVaultChange();
+      setRenameModal({ visible: false, canvas: null, newName: '' });
+    } catch (err) {
+      console.error('Failed to rename canvas:', err);
+    }
+  };
+
+  // === TAGS MANAGEMENT ===
+  const handleUpdateTags = async () => {
+    if (!tagModal.canvas) return;
+    
+    try {
+      const updatedCanvas = {
+        ...tagModal.canvas,
+        tags: tagModal.tags,
+        updatedAt: new Date().toISOString()
+      };
+      
+      await ipcRenderer.invoke('vault:save', {
+        category: 'canvases',
+        id: updatedCanvas.id,
+        data: updatedCanvas
+      });
+      
+      await loadCanvases();
+      if (notifyVaultChange) notifyVaultChange();
+      setTagModal({ visible: false, canvas: null, tags: [] });
+    } catch (err) {
+      console.error('Failed to update tags:', err);
+    }
+  };
+
+  // Close Context Menu on click outside
+  useEffect(() => {
+    const handleClick = () => setContextMenu({ visible: false, x: 0, y: 0, canvas: null });
+    window.addEventListener('click', handleClick);
+    return () => window.removeEventListener('click', handleClick);
+  }, []);
 
   // Open canvas for editing
   const handleOpenCanvas = async (canvas) => {
@@ -577,6 +664,16 @@ const CanvasPage = ({
                 key={canvas.id}
                 className="group bg-[#0d0d0d] border border-white/10 rounded-2xl overflow-hidden hover:border-red-500/50 transition-all hover:shadow-xl hover:shadow-red-900/10 cursor-pointer"
                 onClick={() => handleOpenCanvas(canvas)}
+                onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setContextMenu({
+                        visible: true,
+                        x: e.clientX,
+                        y: e.clientY,
+                        canvas: canvas
+                    });
+                }}
               >
                 {/* Preview Area */}
                 <div className="h-40 bg-gradient-to-br from-red-950/20 to-black relative overflow-hidden">
@@ -611,13 +708,29 @@ const CanvasPage = ({
 
                 <div className="p-4">
                   <h3 className="font-bold text-white truncate mb-1">{canvas.name}</h3>
-                  <div className="flex items-center gap-2 text-[10px] text-gray-600">
-                    <Calendar size={10} />
-                    <span>
-                      {canvas.updatedAt 
-                        ? new Date(canvas.updatedAt).toLocaleDateString('th-TH')
-                        : 'Unknown date'}
-                    </span>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-[10px] text-gray-600">
+                      <Calendar size={10} />
+                      <span>
+                        {canvas.updatedAt 
+                          ? new Date(canvas.updatedAt).toLocaleDateString('th-TH')
+                          : 'Unknown date'}
+                      </span>
+                    </div>
+                    {/* Tags Indicator */}
+                    {canvas.tags && canvas.tags.length > 0 && (
+                        <div className="flex gap-1 flex-wrap">
+                            {canvas.tags.slice(0, 3).map((tagId, i) => {
+                                // Try to find global tag, or fallback if it's a legacy string tag
+                                const tagObj = dbTags.find(t => t.id === tagId);
+                                const color = tagObj ? tagObj.color : '#6b7280'; // Gray for unlinked
+                                return (
+                                   <div key={i} className="w-2 h-2 rounded-full ring-1 ring-white/10" style={{ backgroundColor: color }}></div>
+                                );
+                            })}
+                            {canvas.tags.length > 3 && <div className="text-[8px] text-gray-500">+{canvas.tags.length-3}</div>}
+                        </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -665,6 +778,199 @@ const CanvasPage = ({
               </button>
             </div>
           </div>
+        </>
+      )}
+
+
+      {/* CONTEXT MENU */}
+      {contextMenu.visible && (
+        <div 
+          className="fixed z-[999] bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl py-1 w-48 animate-in fade-in zoom-in-95 duration-100"
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          onClick={(e) => e.stopPropagation()}
+        >
+           <button 
+             onClick={() => {
+                 setRenameModal({ visible: true, canvas: contextMenu.canvas, newName: contextMenu.canvas.name });
+                 setContextMenu({ visible: false, x: 0, y: 0, canvas: null });
+             }}
+             className="w-full text-left px-4 py-2.5 text-xs font-bold text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2"
+           >
+             <Edit2 size={12}/> Rename
+           </button>
+           <button 
+             onClick={() => {
+                 setTagModal({ visible: true, canvas: contextMenu.canvas, tags: contextMenu.canvas.tags || [] });
+                 setContextMenu({ visible: false, x: 0, y: 0, canvas: null });
+             }}
+             className="w-full text-left px-4 py-2.5 text-xs font-bold text-gray-300 hover:bg-indigo-600 hover:text-white flex items-center gap-2"
+           >
+             <Tag size={12}/> Manage Tags
+           </button>
+           <div className="h-px bg-white/10 my-1"></div>
+           <button 
+             onClick={() => handleDeleteCanvas(contextMenu.canvas.id)}
+             className="w-full text-left px-4 py-2.5 text-xs font-bold text-red-400 hover:bg-red-900/50 hover:text-red-300 flex items-center gap-2"
+           >
+             <Trash2 size={12}/> Delete
+           </button>
+        </div>
+      )}
+
+      {/* RENAME MODAL */}
+      {renameModal.visible && (
+        <>
+            <div className="fixed inset-0 bg-black/80 z-[300]" onClick={() => setRenameModal({ visible: false, canvas: null, newName: '' })} />
+            <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 rounded-2xl p-6 w-full max-w-sm">
+                <h3 className="text-white font-bold mb-4">Rename Canvas</h3>
+                <input 
+                    value={renameModal.newName}
+                    onChange={(e) => setRenameModal(prev => ({ ...prev, newName: e.target.value }))}
+                    className="w-full bg-black border border-white/10 rounded-xl p-3 text-white outline-none focus:border-indigo-600 mb-4"
+                    autoFocus
+                    onKeyDown={(e) => e.key === 'Enter' && handleRenameCanvas()}
+                />
+                <div className="flex gap-2">
+                    <button onClick={() => setRenameModal({ visible: false, canvas: null, newName: '' })} className="flex-1 py-2 text-gray-500 hover:text-white">Cancel</button>
+                    <button onClick={handleRenameCanvas} className="flex-1 py-2 bg-indigo-600 text-white rounded-xl font-bold">Save</button>
+                </div>
+            </div>
+        </>
+      )}
+
+      {/* TAG MODAL (Advanced with Autocomplete) */}
+      {tagModal.visible && (
+        <>
+            <div className="fixed inset-0 bg-black/80 z-[300]" onClick={() => {
+                setTagModal({ visible: false, canvas: null, tags: [] });
+                setTagInput('');
+            }} />
+            <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+                <h3 className="text-white font-bold mb-4 flex items-center gap-2">
+                    <Tag size={16}/> 
+                    Edit Tags: <span className="text-gray-400 font-normal truncate max-w-[150px]">{tagModal.canvas?.name}</span>
+                </h3>
+                
+                {/* 1. Selected Tags Area */}
+                <div className="flex flex-wrap gap-2 mb-4 min-h-[40px] p-3 bg-black/50 rounded-xl border border-white/5">
+                    {tagModal.tags.length === 0 && <span className="text-gray-600 text-xs italic">No tags selected</span>}
+                    {tagModal.tags.map((tagId, idx) => {
+                        const tagRef = dbTags.find(t => t.id === tagId);
+                        // Fallback purely for display if user has legacy string tags
+                        const tagName = tagRef ? tagRef.title : tagId;
+                        const tagColor = tagRef ? tagRef.color : '#6b7280';
+                        
+                        return (
+                            <span 
+                                key={idx} 
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold ring-1 ring-white/10"
+                                style={{ backgroundColor: tagColor + '20', color: tagColor }}
+                            >
+                                {tagName}
+                                <button 
+                                    onClick={() => setTagModal(prev => ({ ...prev, tags: prev.tags.filter(t => t !== tagId) }))}
+                                    className="hover:text-white"
+                                >
+                                    <X size={10} />
+                                </button>
+                            </span>
+                        );
+                    })}
+                </div>
+
+                {/* 2. Tag Input & Suggestions */}
+                <div className="relative mb-6">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"/>
+                    <input 
+                        value={tagInput}
+                        onChange={(e) => setTagInput(e.target.value)}
+                        className="w-full bg-black border border-white/10 rounded-xl pl-9 pr-3 py-3 text-white outline-none focus:border-indigo-600 text-sm"
+                        placeholder="Search or Create tag..."
+                        autoFocus
+                    />
+                    
+                    {/* Suggestions Dropdown */}
+                    {tagInput && (
+                        <div className="absolute top-full left-0 right-0 mt-1 bg-[#151515] border border-white/10 rounded-xl shadow-xl overflow-hidden z-20 max-h-40 overflow-y-auto custom-scrollbar">
+                           {/* Filter logic */}
+                           {(() => {
+                               const availableTags = dbTags.filter(t => 
+                                   !tagModal.tags.includes(t.id) && 
+                                   t.title.toLowerCase().includes(tagInput.toLowerCase())
+                               );
+                               
+                               const exactMatch = availableTags.find(t => t.title.toLowerCase() === tagInput.toLowerCase());
+
+                               return (
+                                   <>
+                                     {availableTags.map(tag => (
+                                         <button
+                                            key={tag.id}
+                                            onClick={() => {
+                                                setTagModal(prev => ({ ...prev, tags: [...prev.tags, tag.id] }));
+                                                setTagInput('');
+                                            }}
+                                            className="w-full text-left px-4 py-2 hover:bg-white/5 flex items-center gap-2 group transition-colors"
+                                         >
+                                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: tag.color }}></div>
+                                            <span className="text-gray-300 text-sm group-hover:text-white">{tag.title}</span>
+                                         </button>
+                                     ))}
+                                     
+                                     {/* Create Option if no exact match */}
+                                     {!exactMatch && (
+                                         <button
+                                            onClick={async () => {
+                                                // Create New Tag Logic
+                                                const newColor = '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
+                                                const newTagData = {
+                                                    id: 'tag_' + Date.now(),
+                                                    title: tagInput.trim(),
+                                                    color: newColor,
+                                                    parentId: null
+                                                };
+                                                
+                                                try {
+                                                    // Save to Global Vault
+                                                    await ipcRenderer.invoke('vault:save', { category: 'tags', id: newTagData.id, data: newTagData });
+                                                    
+                                                    // Add to local selection immediately
+                                                    setTagModal(prev => ({ ...prev, tags: [...prev.tags, newTagData.id] }));
+                                                    setTagInput('');
+                                                    
+                                                    // Notify app to refresh global tags
+                                                    if(notifyVaultChange) notifyVaultChange();
+                                                } catch(e) {
+                                                    console.error("Failed to create tag", e);
+                                                }
+                                            }}
+                                            className="w-full text-left px-4 py-2 hover:bg-indigo-600 hover:text-white flex items-center gap-2 text-indigo-400 font-bold border-t border-white/5"
+                                         >
+                                            <Plus size={12} /> Create "{tagInput}"
+                                         </button>
+                                     )}
+                                   </>
+                               );
+                           })()}
+                        </div>
+                    )}
+                </div>
+
+                <div className="flex gap-2">
+                    <button 
+                        onClick={() => {
+                            setTagModal({ visible: false, canvas: null, tags: [] });
+                            setTagInput('');
+                        }} 
+                        className="flex-1 py-2 text-gray-500 hover:text-white"
+                    >
+                        Cancel
+                    </button>
+                    <button onClick={handleUpdateTags} className="flex-1 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-500 transition-colors">
+                        Save Changes
+                    </button>
+                </div>
+            </div>
         </>
       )}
     </div>

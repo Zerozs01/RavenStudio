@@ -19,26 +19,42 @@ const PlaceProfileModal = ({ initialData, onClose, onSave }) => {
     cover: initialData?.cover || '',
     type: initialData?.type || 'Public',
     accessibility: initialData?.accessibility || '',
-    layout: initialData?.layout || '',
+    layout: initialData?.layout || initialData?.layoutNote || '',
 
     // Tab 2: Atmosphere (บรรยากาศ)
-    lighting: initialData?.lighting || '',
-    scent: initialData?.scent || '',
-    sound: initialData?.sound || '',
-    temperature: initialData?.temperature || 'Comfortable',
+    lighting: initialData?.lighting || initialData?.atmosphere?.lighting || '',
+    scent: initialData?.scent || initialData?.atmosphere?.scent || '',
+    sound: initialData?.sound || initialData?.atmosphere?.soundscape || initialData?.atmosphere?.sound || '',
+    temperature: initialData?.temperature || initialData?.atmosphere?.temperature || 'Comfortable',
 
     // Tab 3: Hidden Features (ความลับและอุปกรณ์)
-    privacy: initialData?.privacy || 3,
-    risk: initialData?.risk || 'None',
-    props: initialData?.props || [], // Multi-select tags expected, will store as array
-    history: initialData?.history || '' 
+    privacy: initialData?.privacy || initialData?.hiddenFeatures?.privacyScore || 3,
+    risk: initialData?.risk || initialData?.hiddenFeatures?.riskFactor || 'None',
+    props: initialData?.props || initialData?.hiddenFeatures?.props || [], 
+    history: initialData?.history || initialData?.hiddenFeatures?.history || '' 
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const propsArray = Array.isArray(formData.props) 
+      ? formData.props 
+      : formData.props.split(',').map(s=>s.trim()).filter(Boolean);
+
     onSave({
       ...formData,
-      props: Array.isArray(formData.props) ? formData.props : formData.props.split(',').map(s=>s.trim()).filter(Boolean),
+      layoutNote: formData.layout, // Keep layoutNote for back-compat
+      atmosphere: {
+        lighting: formData.lighting,
+        scent: formData.scent,
+        soundscape: formData.sound,
+        temperature: formData.temperature
+      },
+      hiddenFeatures: {
+        privacyScore: formData.privacy,
+        riskFactor: formData.risk,
+        props: propsArray,
+        history: formData.history
+      }
     });
   };
 

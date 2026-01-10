@@ -75,6 +75,7 @@ const App = () => {
   const [dbPlaces, setDbPlaces] = useState([]);
   const [dbResearch, setDbResearch] = useState([]);
   const [dbDocuments, setDbDocuments] = useState([]);
+  const [dbCanvases, setDbCanvases] = useState([]);
   const [currentDoc, setCurrentDoc] = useState(null);
   
   // Tags System State
@@ -381,6 +382,7 @@ const App = () => {
   }, [activeTab]);
 
   // --- VAULT LINK ---
+  // --- VAULT LINK ---
   const loadVault = async () => {
     const chars = await ipcRenderer.invoke('vault:list', { category: 'characters' });
     const library = await ipcRenderer.invoke('vault:list', { category: 'archive' });
@@ -390,6 +392,7 @@ const App = () => {
     const research = await ipcRenderer.invoke('vault:list', { category: 'research' });
     const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
     const tags = await ipcRenderer.invoke('vault:list', { category: 'tags' });
+    const canvases = await ipcRenderer.invoke('vault:list', { category: 'canvases' });
     
     // Process Atlas into categories
     const processedAtlas = { standing: [], sitting: [], laying_down: [] };
@@ -405,6 +408,7 @@ const App = () => {
     setDbAtlas(processedAtlas);
     setDbDocuments(docs);
     setDbTags(tags || []);
+    setDbCanvases(canvases || []);
   };
 
   // Listen for vault refresh requests from other components
@@ -432,8 +436,18 @@ const App = () => {
     return result;
   };
 
-  // Combined taggable items (documents + research)
-  const allTaggableItems = [...dbDocuments, ...flattenResearchItems(dbResearch)];
+  // Helper: Notify all components to refresh vault data
+  const notifyVaultChange = () => {
+      window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
+      loadVault(); // Also trigger local reload immediately
+  };
+
+  // Combined taggable items (documents + research + canvases)
+  const allTaggableItems = [
+      ...dbDocuments, 
+      ...flattenResearchItems(dbResearch),
+      ...(dbCanvases || []).map(c => ({...c, _source: 'canvas', title: c.name, type: 'canvas'}))
+  ];
 
   // Navigate to file location in Research page and highlight it
   // Like Chrome's "Show in folder" functionality
@@ -2891,7 +2905,16 @@ const App = () => {
                                        setTimeout(() => {
                                           setCurrentPath([{id: doc.id, title: doc.title}]); 
                                        }, 50);
-                                   } else {
+                                   } 
+                                   // Canvas Items
+                                   else if (doc.type === 'canvas') {
+                                       setActiveTab('canvas');
+                                       // Dispatch event after a small delay to ensure CanvasPage is mounted/active
+                                       setTimeout(() => {
+                                          window.dispatchEvent(new CustomEvent('raven:open-canvas', { detail: { canvasId: doc.id } }));
+                                       }, 100);
+                                   }
+                                   else {
                                        openDocument(doc);
                                    }
                                }}
@@ -4662,6 +4685,8 @@ const App = () => {
                 currentDoc={currentDoc}
                 loadVault={loadVault}
                 navigateToSceneFromCanvas={navigateToSceneFromCanvas}
+                notifyVaultChange={notifyVaultChange}
+                dbTags={dbTags}
               />
             )}
 
