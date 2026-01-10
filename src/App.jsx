@@ -2018,14 +2018,13 @@ const App = () => {
             <div className="py-2">
                 <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => handleTabSwitch('home')} isOpen={isSidebarOpen} />
                 <NavItem icon={<Network size={18}/>} label="Canvas" active={activeTab === 'canvas'} onClick={() => handleTabSwitch('canvas')} isOpen={isSidebarOpen} />
-                {currentDoc && <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => handleTabSwitch('writing')} isOpen={isSidebarOpen} />}
-                <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => handleTabSwitch('tags')} isOpen={isSidebarOpen} />
-                {/* Ideas Tab Removed - Replaced by Canvas */}
                 <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => handleTabSwitch('research')} isOpen={isSidebarOpen} />
+                <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => handleTabSwitch('tags')} isOpen={isSidebarOpen} />
+                {currentDoc && <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => handleTabSwitch('writing')} isOpen={isSidebarOpen} />}
                 <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => handleTabSwitch('places')} isOpen={isSidebarOpen} />
                 <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => handleTabSwitch('characters')} isOpen={isSidebarOpen} />
-                <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => handleTabSwitch('atlas_page')} isOpen={isSidebarOpen} />
                 <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => handleTabSwitch('library')} isOpen={isSidebarOpen} />
+                <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => handleTabSwitch('atlas_page')} isOpen={isSidebarOpen} />
                <div className="mt-4 border-t border-[#1a1a1a] pt-4">
                    <NavItem icon={<Trash2 size={18}/>} label="Trash" active={activeTab === 'trash'} onClick={() => handleTabSwitch('trash')} isOpen={isSidebarOpen} />
                    <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => handleTabSwitch('settings')} isOpen={isSidebarOpen} />

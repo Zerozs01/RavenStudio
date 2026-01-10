@@ -3,7 +3,7 @@ import {
   Folder, FileText, Image as ImageIcon, Film, File, 
   ChevronRight, ChevronDown, Search, Plus, Grid, List as ListIcon,
   Download, Trash2, ExternalLink, FolderPlus, Scissors, X,
-  ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, Hash
+  ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, Hash, Filter, Star, SlidersHorizontal
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -202,6 +202,19 @@ const ResearchPage = () => {
   // === COLOR PICKER STATE ===
   const [colorPickerModal, setColorPickerModal] = useState({ visible: false, folder: null, color: null });
   
+  // === FILTER STATE ===
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
+  const [currentFilters, setCurrentFilters] = useState({
+    sortBy: 'name_asc', // 'name_asc' | 'name_desc' | 'newest' | 'oldest' | 'rating_high' | 'rating_low'
+    rating: 0, // Filter by exact rating (0 = disabled)
+    ratingMin: 0, // Min rating range
+    ratingMax: 5, // Max rating range
+    unratedOnly: false, // Show only unrated items
+    includedTags: [], // Must have ALL these tags (AND logic)
+    excludedTags: [], // Must NOT have any of these tags
+    fileTypes: [] // Filter by extensions, empty = all
+  });
+  
   // Hidden input ref
   const fileInputRef = React.useRef(null);
 
@@ -294,6 +307,104 @@ const ResearchPage = () => {
     }
     return currentLevel;
   }, [files, currentPath]);
+
+  // === FILTERED & SORTED CONTENT ===
+  const filteredContent = useMemo(() => {
+    let result = [...currentContent];
+    
+    // 1. Filter by File Types (only for non-folders)
+    if (currentFilters.fileTypes.length > 0) {
+      result = result.filter(item => {
+        if (item.type === 'folder') return true; // Always show folders
+        const ext = item.name.split('.').pop()?.toLowerCase() || '';
+        return currentFilters.fileTypes.includes(ext);
+      });
+    }
+    
+    // 2. Filter by Rating
+    if (currentFilters.unratedOnly) {
+      result = result.filter(item => item.type === 'folder' || !item.rating || item.rating === 0);
+    } else if (currentFilters.rating > 0) {
+      result = result.filter(item => item.type === 'folder' || item.rating === currentFilters.rating);
+    } else if (currentFilters.ratingMin > 0 || currentFilters.ratingMax < 5) {
+      result = result.filter(item => {
+        if (item.type === 'folder') return true;
+        const r = item.rating || 0;
+        return r >= currentFilters.ratingMin && r <= currentFilters.ratingMax;
+      });
+    }
+    
+    // 3. Filter by Included Tags (AND logic - item must have ALL these tags)
+    // ✓ = Show items that have ALL selected tags (more tags = fewer results)
+    if (currentFilters.includedTags.length > 0) {
+      // Convert tag titles to IDs using dbTags lookup
+      const includedTagIds = currentFilters.includedTags.map(tagTitle => {
+        const found = dbTags.find(t => t.title === tagTitle || t.title?.toLowerCase() === tagTitle.toLowerCase());
+        return found?.id || tagTitle; // fallback to title if not found
+      });
+      
+      result = result.filter(item => {
+        if (item.type === 'folder') return true;
+        const itemTags = item.tags || [];
+        // item.tags contains tag IDs, includedTagIds are also IDs
+        // AND logic: show only if item has ALL of the included tags
+        return includedTagIds.every(tagId => itemTags.includes(tagId));
+      });
+    }
+    
+    // 4. Filter by Excluded Tags (item must NOT have ANY of these tags)
+    // ✕ = HIDE items that have this tag
+    if (currentFilters.excludedTags.length > 0) {
+      // Convert tag titles to IDs using dbTags lookup
+      const excludedTagIds = currentFilters.excludedTags.map(tagTitle => {
+        const found = dbTags.find(t => t.title === tagTitle || t.title?.toLowerCase() === tagTitle.toLowerCase());
+        return found?.id || tagTitle; // fallback to title if not found
+      });
+      
+      result = result.filter(item => {
+        if (item.type === 'folder') return true;
+        const itemTags = item.tags || [];
+        // Return true only if item has NONE of the excluded tags
+        return !excludedTagIds.some(tagId => itemTags.includes(tagId));
+      });
+    }
+    
+    // 5. Sort
+    const getTimestamp = (item) => {
+      // Try multiple date fields that might exist
+      if (item.mtime) return new Date(item.mtime).getTime();
+      if (item.createdAt) return new Date(item.createdAt).getTime();
+      if (item.modifiedAt) return new Date(item.modifiedAt).getTime();
+      if (item.importedAt) return new Date(item.importedAt).getTime();
+      // Fallback: use file name (often has date/time info in research files)
+      return 0;
+    };
+    
+    const sortFn = (a, b) => {
+      // Folders always first
+      if (a.type === 'folder' && b.type !== 'folder') return -1;
+      if (a.type !== 'folder' && b.type === 'folder') return 1;
+      
+      switch (currentFilters.sortBy) {
+        case 'name_asc':
+          return a.name.localeCompare(b.name);
+        case 'name_desc':
+          return b.name.localeCompare(a.name);
+        case 'newest':
+          return getTimestamp(b) - getTimestamp(a);
+        case 'oldest':
+          return getTimestamp(a) - getTimestamp(b);
+        case 'rating_high':
+          return (b.rating || 0) - (a.rating || 0);
+        case 'rating_low':
+          return (a.rating || 0) - (b.rating || 0);
+        default:
+          return 0;
+      }
+    };
+    
+    return result.sort(sortFn);
+  }, [currentContent, currentFilters]);
 
   // Handle File Import
   const handleImportClick = () => {
@@ -804,6 +915,209 @@ const ResearchPage = () => {
          <MediaPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} />
       )}
 
+      {/* === FILTER PANEL === */}
+      {filterPanelOpen && (
+        <>
+          <div className="fixed inset-0 z-[190]" onClick={() => setFilterPanelOpen(false)} />
+          <div className="fixed right-6 top-20 z-[200] w-80 bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-2xl shadow-black/80 animate-in slide-in-from-right-5 duration-200">
+            <div className="p-4 border-b border-white/10 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <SlidersHorizontal size={16} className="text-indigo-400" /> Filters
+              </h3>
+              <button 
+                onClick={() => setCurrentFilters({
+                  sortBy: 'name_asc', rating: 0, ratingMin: 0, ratingMax: 5,
+                  unratedOnly: false, includedTags: [], excludedTags: [], fileTypes: []
+                })}
+                className="text-xs text-red-400 hover:text-red-300"
+              >
+                Reset All
+              </button>
+            </div>
+            
+            <div className="p-4 space-y-5 max-h-[70vh] overflow-y-auto custom-scrollbar">
+              {/* SORT BY */}
+              <div>
+                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Sort By</p>
+                <div className="grid grid-cols-4 gap-1">
+                  {[
+                    { id: 'name_asc', label: 'A→Z' },
+                    { id: 'name_desc', label: 'Z→A' },
+                    { id: 'newest', label: 'New' },
+                    { id: 'oldest', label: 'Old' }
+                  ].map(s => (
+                    <button
+                      key={s.id}
+                      onClick={() => setCurrentFilters(f => ({ ...f, sortBy: s.id }))}
+                      className={`px-2 py-1.5 text-[10px] font-bold rounded-lg border transition-all ${
+                        currentFilters.sortBy === s.id
+                          ? 'bg-indigo-600 border-indigo-500 text-white'
+                          : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1 mt-1">
+                  {[
+                    { id: 'rating_high', label: '⭐ High' },
+                    { id: 'rating_low', label: '⭐ Low' }
+                  ].map(s => (
+                    <button
+                      key={s.id}
+                      onClick={() => setCurrentFilters(f => ({ ...f, sortBy: s.id }))}
+                      className={`px-2 py-1.5 text-[10px] font-bold rounded-lg border transition-all ${
+                        currentFilters.sortBy === s.id
+                          ? 'bg-indigo-600 border-indigo-500 text-white'
+                          : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              
+              {/* RATING FILTER */}
+              <div>
+                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Rating</p>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs text-gray-500">Only:</span>
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map(star => (
+                      <button
+                        key={star}
+                        onClick={() => setCurrentFilters(f => ({ ...f, rating: f.rating === star ? 0 : star, unratedOnly: false }))}
+                        className={`text-lg transition-colors ${currentFilters.rating >= star ? 'text-yellow-400' : 'text-gray-700 hover:text-yellow-600'}`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => setCurrentFilters(f => ({ ...f, unratedOnly: !f.unratedOnly, rating: 0 }))}
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded border ml-2 ${
+                        currentFilters.unratedOnly
+                          ? 'bg-amber-600 border-amber-500 text-white'
+                          : 'bg-white/5 border-white/10 text-gray-500 hover:text-white'
+                      }`}
+                    >
+                      ☆ None
+                    </button>
+                  </div>
+                </div>
+              </div>
+              
+              {/* FILE TYPES */}
+              <div>
+                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">File Types</p>
+                <div className="flex flex-wrap gap-1">
+                  {['jpg', 'png', 'webp', 'gif', 'mp4', 'pdf', 'zip', 'rar'].map(ext => (
+                    <button
+                      key={ext}
+                      onClick={() => setCurrentFilters(f => ({
+                        ...f,
+                        fileTypes: f.fileTypes.includes(ext)
+                          ? f.fileTypes.filter(t => t !== ext)
+                          : [...f.fileTypes, ext]
+                      }))}
+                      className={`px-2 py-1 text-[10px] font-bold uppercase rounded-lg border transition-all ${
+                        currentFilters.fileTypes.includes(ext)
+                          ? 'bg-emerald-600 border-emerald-500 text-white'
+                          : 'bg-white/5 border-white/10 text-gray-500 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      {ext}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              
+              {/* TAGS (Include/Exclude) */}
+              <div>
+                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">
+                  Tags <span className="text-gray-700">({dbTags.length} available)</span>
+                </p>
+                {currentFilters.includedTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {currentFilters.includedTags.map(tag => (
+                      <span 
+                        key={tag} 
+                        onClick={() => setCurrentFilters(f => ({ ...f, includedTags: f.includedTags.filter(t => t !== tag) }))}
+                        className="px-2 py-0.5 text-[10px] font-bold bg-emerald-900/30 text-emerald-400 rounded-full border border-emerald-800 cursor-pointer hover:bg-emerald-800"
+                      >
+                        ✓ {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {currentFilters.excludedTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {currentFilters.excludedTags.map(tag => (
+                      <span 
+                        key={tag} 
+                        onClick={() => setCurrentFilters(f => ({ ...f, excludedTags: f.excludedTags.filter(t => t !== tag) }))}
+                        className="px-2 py-0.5 text-[10px] font-bold bg-red-900/30 text-red-400 rounded-full border border-red-800 cursor-pointer hover:bg-red-800"
+                      >
+                        ✕ {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="max-h-32 overflow-y-auto space-y-1">
+                  {dbTags.filter(t => !t.isTrashed).slice(0, 20).map(tag => (
+                    <div key={tag.id} className="flex items-center justify-between py-1 px-2 rounded hover:bg-white/5 group">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tag.color || '#6366f1' }} />
+                        <span className="text-xs text-gray-300">{tag.title}</span>
+                      </div>
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => {
+                            if (!currentFilters.includedTags.includes(tag.title)) {
+                              setCurrentFilters(f => ({
+                                ...f,
+                                includedTags: [...f.includedTags, tag.title],
+                                excludedTags: f.excludedTags.filter(t => t !== tag.title)
+                              }));
+                            }
+                          }}
+                          className={`p-1 rounded text-[10px] ${
+                            currentFilters.includedTags.includes(tag.title)
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-white/10 text-gray-400 hover:bg-emerald-600 hover:text-white'
+                          }`}
+                        >
+                          ✓
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (!currentFilters.excludedTags.includes(tag.title)) {
+                              setCurrentFilters(f => ({
+                                ...f,
+                                excludedTags: [...f.excludedTags, tag.title],
+                                includedTags: f.includedTags.filter(t => t !== tag.title)
+                              }));
+                            }
+                          }}
+                          className={`p-1 rounded text-[10px] ${
+                            currentFilters.excludedTags.includes(tag.title)
+                              ? 'bg-red-600 text-white'
+                              : 'bg-white/10 text-gray-400 hover:bg-red-600 hover:text-white'
+                          }`}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
       {/* === CONTEXT MENU (Folder / File) === */}
       {contextMenu.visible && (
           <div 
@@ -1055,6 +1369,23 @@ const ResearchPage = () => {
           
           <div className="h-4 w-px bg-white/10 mx-2" />
           
+          {/* Filter Button */}
+          <div className="relative">
+            <button 
+              onClick={() => setFilterPanelOpen(!filterPanelOpen)}
+              className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg border transition-all flex items-center gap-2 ${
+                filterPanelOpen || currentFilters.fileTypes.length > 0 || currentFilters.includedTags.length > 0 || currentFilters.rating > 0
+                  ? 'bg-indigo-600/20 border-indigo-500 text-indigo-400'
+                  : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <Filter size={14} /> Filter
+              {(currentFilters.fileTypes.length > 0 || currentFilters.includedTags.length > 0 || currentFilters.rating > 0) && (
+                <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+              )}
+            </button>
+          </div>
+          
           <div className="flex bg-black rounded-lg p-0.5 border border-white/10">
             <button 
                 onClick={() => setViewMode('grid')}
@@ -1111,7 +1442,7 @@ const ResearchPage = () => {
 
         {/* Content Area */}
         <div className="flex-1 p-6 overflow-y-auto" onClick={() => setSelectedId(null)}>
-          {!isLoading && currentContent.length === 0 && (
+          {!isLoading && filteredContent.length === 0 && (
             <div 
                onClick={handleImportClick}
                className="flex flex-col items-center justify-center h-64 text-gray-500 border-2 border-dashed border-white/10 rounded-xl hover:border-indigo-500/30 hover:bg-white/5 transition-all cursor-pointer group"
@@ -1127,7 +1458,7 @@ const ResearchPage = () => {
 
           {viewMode === 'grid' ? (
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {currentContent.map((item) => {
+              {filteredContent.map((item) => {
                 const isCut = clipboard.action === 'cut' && clipboard.items.includes(item.id);
                 const isSelected = selectedId === item.id;
                 
@@ -1235,7 +1566,7 @@ const ResearchPage = () => {
           ) : (
             <div className="flex flex-col gap-1">
                {/* List View */}
-               {currentContent.map((item) => {
+               {filteredContent.map((item) => {
                  const isSelected = selectedId === item.id;
                  return (
                  <div 
