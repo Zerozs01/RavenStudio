@@ -18,6 +18,7 @@ import { convertHtmlToMarkdown } from './utils/markdownConverter';
 import { SettingsPage } from './components/pages';
 import CanvasPage from './components/pages/CanvasPage';
 import TimelineView from './components/writing/TimelineView';
+import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Alchemist's Library
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
 import { NavItem, FormatBtn, NewFolderModal, NewTagModal } from './components/ui';
@@ -1838,7 +1839,7 @@ const App = () => {
                 <NavItem icon={<Network size={18}/>} label="Canvas" active={activeTab === 'canvas'} onClick={() => handleTabSwitch('canvas')} isOpen={isSidebarOpen} />
                 {currentDoc && <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => handleTabSwitch('writing')} isOpen={isSidebarOpen} />}
                 <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => handleTabSwitch('tags')} isOpen={isSidebarOpen} />
-                <NavItem icon={<Lightbulb size={18}/>} label="Ideas" active={activeTab === 'ideas'} onClick={() => handleTabSwitch('ideas')} isOpen={isSidebarOpen} />
+                {/* Ideas Tab Removed - Replaced by Canvas */}
                 <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => handleTabSwitch('research')} isOpen={isSidebarOpen} />
                 <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => handleTabSwitch('places')} isOpen={isSidebarOpen} />
                 <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => handleTabSwitch('characters')} isOpen={isSidebarOpen} />
@@ -4453,63 +4454,6 @@ const App = () => {
                </div>
             )}
 
-            {activeTab === 'ideas' && (
-               <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-yellow-500 pl-6">
-                    <div>
-                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Idea Board</h3>
-                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Brainstorming & Concept Fragments</p>
-                    </div>
-                    <button onClick={() => setModals({active: 'addIdea', data: null})} className="bg-yellow-600 hover:bg-yellow-500 px-5 py-2.5 rounded-xl text-black font-black text-[10px] shadow-[0_0_20px_rgba(234,179,8,0.2)]"><Plus size={16} className="inline mr-2"/> NEW SPARK</button>
-                  </div>
-                  
-                  {/* Corkboard Grid Style */}
-                  <div className="grid grid-cols-3 gap-6">
-                     {dbIdeas.filter(i => !i.isTrashed).map(item => (
-                        <div key={item.id} className="bg-[#1a1810] border-t-4 border-yellow-600 p-6 shadow-xl relative group hover:-translate-y-1 transition-transform duration-300">
-                           <div className="absolute top-0 right-0 p-4 opacity-5"><Lightbulb size={60} /></div>
-                           
-                           {/* Action Buttons */}
-                           <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <button onClick={() => setModals({active: 'editIdea', data: item})} className="p-1.5 text-gray-500 hover:text-white bg-[#111] rounded"><Edit3 size={14}/></button>
-                              <button 
-                                onClick={async () => {
-                                  const trashed = { ...item, isTrashed: true, trashedAt: new Date().toISOString() };
-                                  await ipcRenderer.invoke('vault:save', { category: 'ideas', id: item.id, data: trashed });
-                                  loadVault();
-                                }} 
-                                className="p-1.5 text-gray-500 hover:text-red-500 bg-[#111] rounded"
-                                title="Move to Trash"
-                              >
-                                <Trash2 size={14}/>
-                              </button>
-                           </div>
-                           
-                           <h4 className="font-bold text-gray-200 mb-4 text-lg pr-12 leading-tight">{item.title}</h4>
-                           <p className="text-xs text-gray-400 font-serif leading-relaxed line-clamp-4 mb-4 min-h-[4em]">{item.desc}</p>
-                           
-                           <div className="border-t border-white/5 pt-3 flex flex-wrap gap-2">
-                                                           {item.tags && item.tags.map(tagId => {
-                                const tag = dbTags.find(t => t.id === tagId);
-                                return tag ? (
-                                  <span key={tagId} className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded" style={{ color: tag.color || '#ca8a04', backgroundColor: (tag.color || '#ca8a04') + '15' }}>
-                                    #{tag.title}
-                                  </span>
-                                ) : null;
-                              })}
-                           </div>
-                        </div>
-                     ))}
-                     {dbIdeas.length === 0 && (
-                        <div className="col-span-3 border-2 border-dashed border-[#222] rounded-2xl p-12 text-center text-gray-600">
-                           <Lightbulb size={48} className="mx-auto mb-4 opacity-20"/>
-                           <p className="text-sm font-bold uppercase tracking-widest">No signals detected</p>
-                        </div>
-                     )}
-                  </div>
-               </div>
-            )}
-
             {activeTab === 'places' && (
                <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
                   <div className="flex justify-between items-center border-l-4 border-emerald-600 pl-6">
@@ -4551,60 +4495,7 @@ const App = () => {
                </div>
             )}
 
-            {activeTab === 'research' && (
-               <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-blue-500 pl-6">
-                    <div>
-                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Research Dossier</h3>
-                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">References & Materials</p>
-                    </div>
-                    <button onClick={() => setModals({active: 'addResearch', data: null})} className="bg-blue-600 hover:bg-blue-500 px-5 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(37,99,235,0.3)]"><Plus size={16} className="inline mr-2"/> ADD SOURCE</button>
-                  </div>
-                  
-                  <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] overflow-hidden">
-                     <table className="w-full text-left">
-                        <thead className="bg-[#111] text-[9px] font-black uppercase tracking-widest text-gray-500">
-                           <tr>
-                              <th className="p-6 w-16">Type</th>
-                              <th className="p-6">Title / Topic</th>
-                              <th className="p-6">Source / Origin</th>
-                              <th className="p-6 w-24 text-right">Actions</th>
-                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#1a1a1a]">
-                           {dbResearch.map(item => (
-                              <tr key={item.id} className="group hover:bg-white/5 transition-colors cursor-default">
-                                 <td className="p-6 py-4">
-                                    {item.type === 'Video' && <div className="w-8 h-8 rounded-lg bg-red-900/20 text-red-500 flex items-center justify-center"><Volume2 size={14}/></div>} 
-                                    {item.type === 'Image' && <div className="w-8 h-8 rounded-lg bg-purple-900/20 text-purple-500 flex items-center justify-center"><Eye size={14}/></div>}
-                                    {item.type === 'Article' && <div className="w-8 h-8 rounded-lg bg-blue-900/20 text-blue-500 flex items-center justify-center"><FileText size={14}/></div>}
-                                    {(!item.type || item.type === 'Other') && <div className="w-8 h-8 rounded-lg bg-gray-800 text-gray-400 flex items-center justify-center"><Link2 size={14}/></div>}
-                                 </td>
-                                 <td className="p-6 py-4">
-                                    <div className="font-bold text-gray-200 text-sm">{item.title}</div>
-                                 </td>
-                                 <td className="p-6 py-4">
-                                    {item.link ? (
-                                       <a href={item.link} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-blue-400 hover:text-blue-300 flex items-center gap-1"><ExternalLink size={10}/> {new URL(item.link).hostname}</a>
-                                    ) : (
-                                       <span className="text-[10px] font-mono text-gray-600">Local Reference</span>
-                                    )}
-                                 </td>
-                                 <td className="p-6 py-4 text-right">
-                                    <button onClick={() => setModals({active: 'editResearch', data: item})} className="p-2 text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all"><Edit3 size={14}/></button>
-                                 </td>
-                              </tr>
-                           ))}
-                           {dbResearch.length === 0 && (
-                              <tr>
-                                 <td colSpan="4" className="p-10 text-center text-gray-600 italic text-xs">No research materials collected yet.</td>
-                              </tr>
-                           )}
-                        </tbody>
-                     </table>
-                  </div>
-               </div>
-            )}
+            {activeTab === 'research' && <ResearchPage />}
 
             {/* NOTE: Settings page is now rendered earlier via SettingsPage component */}
 
