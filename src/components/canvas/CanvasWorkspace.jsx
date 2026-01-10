@@ -20,7 +20,7 @@ import ImageNode from './ImageNode';
 
 import { 
   Plus, Save, Trash2, Users, MapPin, StickyNote, Film, Image as ImageIcon,
-  Maximize2, RotateCcw, Link2, X, Edit3, UserPlus, FolderOpen
+  Maximize2, RotateCcw, Link2, X, Edit3, UserPlus, FolderOpen, Check, Loader2
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -164,6 +164,10 @@ const CanvasWorkspace = ({
   const [selectedEdgeStyle, setSelectedEdgeStyle] = useState('red');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   
+  // Save status for animation feedback
+  const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved'
+  const [lastSavedAt, setLastSavedAt] = useState(null);
+  
   // Edge editing state
   const [editingEdge, setEditingEdge] = useState(null); // { edge, x, y }
   const [edgeLabelInput, setEdgeLabelInput] = useState('');
@@ -176,6 +180,82 @@ const CanvasWorkspace = ({
   // Scene picker state
   const [scenePicker, setScenePicker] = useState(null); // { nodeId, onSelect }
 
+
+  // === UNDO/REDO SYSTEM ===
+  const undoStackRef = useRef([]);
+  const redoStackRef = useRef([]);
+  const isUndoRedoActionRef = useRef(false);
+  const MAX_HISTORY = 50;
+
+  // Track if this is the initial load (to prevent marking as changed on load)
+  const isInitialLoadRef = useRef(true);
+  useEffect(() => {
+    // After initial load, set to false
+    const timer = setTimeout(() => {
+      isInitialLoadRef.current = false;
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Save state to undo stack (debounced to avoid too many saves)
+  const saveToHistory = useCallback(() => {
+    if (isUndoRedoActionRef.current) {
+      isUndoRedoActionRef.current = false;
+      return;
+    }
+    
+    // Don't save if nodes/edges are empty (initial load)
+    if (nodes.length === 0 && edges.length === 0) return;
+
+    const snapshot = {
+      nodes: JSON.parse(JSON.stringify(nodes.map(n => ({...n, data: {...n.data, updateNodeData: undefined, onOpenProfile: undefined, onNavigateToScene: undefined, onOpenScenePicker: undefined}})))),
+      edges: JSON.parse(JSON.stringify(edges)),
+    };
+    
+    undoStackRef.current.push(snapshot);
+    if (undoStackRef.current.length > MAX_HISTORY) {
+      undoStackRef.current.shift();
+    }
+    // Clear redo stack when new action is made
+    redoStackRef.current = [];
+  }, [nodes, edges]);
+
+  // Debounced history save
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      saveToHistory();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [nodes, edges]);
+
+  // Undo action
+  const handleUndo = useCallback(() => {
+    if (undoStackRef.current.length <= 1) return; // Keep at least 1 state
+    
+    const currentState = undoStackRef.current.pop();
+    redoStackRef.current.push(currentState);
+    
+    const previousState = undoStackRef.current[undoStackRef.current.length - 1];
+    if (previousState) {
+      isUndoRedoActionRef.current = true;
+      setNodes(previousState.nodes);
+      setEdges(previousState.edges);
+    }
+  }, [setNodes, setEdges]);
+
+  // Redo action
+  const handleRedo = useCallback(() => {
+    if (redoStackRef.current.length === 0) return;
+    
+    const nextState = redoStackRef.current.pop();
+    if (nextState) {
+      undoStackRef.current.push(nextState);
+      isUndoRedoActionRef.current = true;
+      setNodes(nextState.nodes);
+      setEdges(nextState.edges);
+    }
+  }, [setNodes, setEdges]);
+
   // === GLOBAL UPDATE FUNCTIONS ===
   const updateNodeData = useCallback((nodeId, newData) => {
     setNodes((nds) => 
@@ -183,6 +263,10 @@ const CanvasWorkspace = ({
         node.id === nodeId ? { ...node, data: { ...node.data, ...newData } } : node
       )
     );
+    // Mark as changed for autosave (but only after initial load)
+    if (!isInitialLoadRef.current) {
+      setHasUnsavedChanges(true);
+    }
   }, [setNodes]);
 
   // Re-inject callback functions into nodes after loading
@@ -232,10 +316,12 @@ const CanvasWorkspace = ({
     }));
   }, [characters, places, onOpenProfile, onNavigateToScene]); 
 
-  // Track changes
-  useEffect(() => {
-    setHasUnsavedChanges(true);
-  }, [nodes, edges]);
+  // Mark changes only for user actions (not sync/initial load)
+  const markAsChanged = useCallback(() => {
+    if (!isInitialLoadRef.current) {
+      setHasUnsavedChanges(true);
+    }
+  }, []);
 
   // Handle new connections
   const onConnect = useCallback(
@@ -262,8 +348,9 @@ const CanvasWorkspace = ({
         data: { colorKey: selectedEdgeStyle, dashed: false }
       };
       setEdges((eds) => addEdge(newEdge, eds));
+      markAsChanged();
     },
-    [setEdges, selectedEdgeStyle]
+    [setEdges, selectedEdgeStyle, markAsChanged]
   );
 
   // Handle edge click - open editor
@@ -301,14 +388,16 @@ const CanvasWorkspace = ({
       return e;
     }));
     setEditingEdge(null);
-  }, [editingEdge, edgeLabelInput, edgeStyleInput, edgeDashedInput, setEdges]);
+    markAsChanged();
+  }, [editingEdge, edgeLabelInput, edgeStyleInput, edgeDashedInput, setEdges, markAsChanged]);
 
   // Delete edge
   const deleteEdge = useCallback(() => {
     if (!editingEdge) return;
     setEdges((eds) => eds.filter((e) => e.id !== editingEdge.edge.id));
     setEditingEdge(null);
-  }, [editingEdge, setEdges]);
+    markAsChanged();
+  }, [editingEdge, setEdges, markAsChanged]);
 
   // Generate unique ID
   const generateId = () => `node_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -322,7 +411,8 @@ const CanvasWorkspace = ({
       data: { text: '', color: '#fbbf24', updateNodeData },
     };
     setNodes((nds) => [...nds, newNode]);
-  }, [setNodes, updateNodeData]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
 
   const addSceneNode = useCallback(() => {
     const newNode = {
@@ -342,7 +432,8 @@ const CanvasWorkspace = ({
       },
     };
     setNodes((nds) => [...nds, newNode]);
-  }, [setNodes, nodes, updateNodeData, onNavigateToScene]);
+    markAsChanged();
+  }, [setNodes, nodes, updateNodeData, onNavigateToScene, markAsChanged]);
 
   const addImageNode = useCallback(() => {
     const newNode = {
@@ -352,7 +443,8 @@ const CanvasWorkspace = ({
       data: { src: '', label: '', updateNodeData },
     };
     setNodes((nds) => [...nds, newNode]);
-  }, [setNodes, updateNodeData]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
 
   const addCharacterNode = useCallback((character) => {
     const newNode = {
@@ -369,7 +461,8 @@ const CanvasWorkspace = ({
       },
     };
     setNodes((nds) => [...nds, newNode]);
-  }, [setNodes, updateNodeData]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
 
   const addPlaceNode = useCallback((place) => {
     const newNode = {
@@ -385,17 +478,22 @@ const CanvasWorkspace = ({
       },
     };
     setNodes((nds) => [...nds, newNode]);
-  }, [setNodes, updateNodeData]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
 
   // Delete selected nodes
   const deleteSelectedNodes = useCallback(() => {
     setNodes((nds) => nds.filter((node) => !node.selected));
     setEdges((eds) => eds.filter((edge) => !edge.selected));
-  }, [setNodes, setEdges]);
+    markAsChanged();
+  }, [setNodes, setEdges, markAsChanged]);
 
-  // Save canvas
-  const handleSave = useCallback(async () => {
+  // Save canvas with animation feedback
+  const handleSave = useCallback(async (isAutoSave = false) => {
     if (!reactFlowInstance) return;
+    
+    // Show saving status
+    setSaveStatus('saving');
     
     const canvasData = {
       id: canvasId || generateId(),
@@ -423,8 +521,73 @@ const CanvasWorkspace = ({
     if (onSave) {
       await onSave(canvasData);
       setHasUnsavedChanges(false);
+      setLastSavedAt(new Date());
+      
+      // Show saved animation
+      setSaveStatus('saved');
+      setTimeout(() => setSaveStatus('idle'), 2000);
     }
   }, [nodes, edges, reactFlowInstance, canvasId, canvasName, projectId, onSave]);
+
+  // === AUTOSAVE SYSTEM (every 2 seconds when changes exist) ===
+  useEffect(() => {
+    // Don't autosave if: no changes, no instance, already saving, or initial load
+    if (!hasUnsavedChanges || !reactFlowInstance || saveStatus === 'saving' || isInitialLoadRef.current) {
+      return;
+    }
+    
+    const autoSaveTimer = setTimeout(() => {
+      handleSave(true); // isAutoSave = true
+    }, 2000);
+    
+    return () => clearTimeout(autoSaveTimer);
+  }, [hasUnsavedChanges, reactFlowInstance, saveStatus]);
+
+  // === SAVE ON UNMOUNT (when switching pages) ===
+  // Use refs to access latest values in cleanup function
+  const hasUnsavedRef = useRef(hasUnsavedChanges);
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  
+  useEffect(() => {
+    hasUnsavedRef.current = hasUnsavedChanges;
+    nodesRef.current = nodes;
+    edgesRef.current = edges;
+  }, [hasUnsavedChanges, nodes, edges]);
+
+  useEffect(() => {
+    // Cleanup function runs when component unmounts (page switch)
+    return () => {
+      if (hasUnsavedRef.current && onSave && reactFlowInstance) {
+        // Synchronous save before unmount
+        const canvasData = {
+          id: canvasId || generateId(),
+          name: canvasName,
+          projectId,
+          nodes: nodesRef.current.map(n => ({
+            ...n,
+            data: {
+              ...n.data,
+              updateNodeData: undefined,
+              onTextChange: undefined,
+              onColorChange: undefined,
+              onImageChange: undefined,
+              onOpenProfile: undefined,
+              onNavigateToScene: undefined,
+              onOpenScenePicker: undefined,
+            }
+          })),
+          edges: edgesRef.current,
+          viewport: reactFlowInstance.getViewport(),
+          updatedAt: new Date().toISOString(),
+        };
+        
+        // Fire and forget save
+        onSave(canvasData);
+        console.log('Canvas: Auto-saved on page switch');
+      }
+    };
+  }, [canvasId, canvasName, projectId, onSave, reactFlowInstance]);
 
   const handleFitView = useCallback(() => {
     if (reactFlowInstance) reactFlowInstance.fitView({ padding: 0.2 });
@@ -437,13 +600,26 @@ const CanvasWorkspace = ({
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // Delete selected nodes
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (!editingEdge) deleteSelectedNodes();
       }
+      // Save
       if (e.ctrlKey && e.key === 's') {
         e.preventDefault();
         handleSave();
       }
+      // Undo (Ctrl+Z)
+      if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      }
+      // Redo (Ctrl+Y or Ctrl+Shift+Z)
+      if ((e.ctrlKey && e.key === 'y') || (e.ctrlKey && e.shiftKey && e.key === 'z')) {
+        e.preventDefault();
+        handleRedo();
+      }
+      // Escape
       if (e.key === 'Escape') {
         setEditingEdge(null);
       }
@@ -451,7 +627,7 @@ const CanvasWorkspace = ({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [deleteSelectedNodes, handleSave, editingEdge]);
+  }, [deleteSelectedNodes, handleSave, editingEdge, handleUndo, handleRedo]);
 
   return (
     <div className="w-full h-full flex bg-[#0a0a0a]">
@@ -603,15 +779,50 @@ const CanvasWorkspace = ({
           className="bg-[#0a0a0a]"
         >
           <Panel position="top-right" className="flex gap-2">
+            {/* Undo/Redo Buttons */}
+            <div className="flex bg-white/5 rounded-xl border border-white/10">
+              <button
+                onClick={handleUndo}
+                className="px-3 py-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-l-xl transition-colors"
+                title="Undo (Ctrl+Z)"
+              >
+                <RotateCcw size={14} />
+              </button>
+              <button
+                onClick={handleRedo}
+                className="px-3 py-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-r-xl transition-colors border-l border-white/10"
+                title="Redo (Ctrl+Y)"
+              >
+                <RotateCcw size={14} className="scale-x-[-1]" />
+              </button>
+            </div>
+            
             <button
-              onClick={handleSave}
+              onClick={() => handleSave(false)}
+              disabled={saveStatus === 'saving'}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
-                hasUnsavedChanges 
+                saveStatus === 'saving'
+                  ? 'bg-yellow-600 text-white cursor-wait animate-pulse'
+                  : saveStatus === 'saved'
+                  ? 'bg-green-600 text-white shadow-lg shadow-green-900/50'
+                  : hasUnsavedChanges 
                   ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-900/50' 
                   : 'bg-green-900/30 text-green-500 border border-green-900/30'
               }`}
             >
-              <Save size={14} /> {hasUnsavedChanges ? 'Save' : 'Saved'}
+              {saveStatus === 'saving' ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" /> Saving...
+                </>
+              ) : saveStatus === 'saved' ? (
+                <>
+                  <Check size={14} /> Saved!
+                </>
+              ) : (
+                <>
+                  <Save size={14} /> {hasUnsavedChanges ? 'Save' : 'Saved'}
+                </>
+              )}
             </button>
             {onClose && (
               <button onClick={onClose} className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white rounded-xl font-bold text-xs transition-colors">

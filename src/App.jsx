@@ -3900,7 +3900,7 @@ const App = () => {
                           manuscript={getManuscript()}
                           timelineLayout={currentDoc?.timelineLayout}
                           onLayoutChange={(newLayout) => {
-                            // Save timeline layout to currentDoc
+                            // Update state immediately for smooth UI
                             if (currentDoc) {
                               const updated = { 
                                 ...currentDoc, 
@@ -3908,11 +3908,20 @@ const App = () => {
                                 updatedAt: new Date().toISOString() 
                               };
                               setCurrentDoc(updated);
-                              ipcRenderer.invoke('vault:save', { 
-                                category: 'documents', 
-                                id: currentDoc.id, 
-                                data: updated 
-                              });
+                              
+                              // Debounce the actual save to prevent excessive writes during drag
+                              // Clear previous timer if exists
+                              if (window._timelineSaveTimer) {
+                                clearTimeout(window._timelineSaveTimer);
+                              }
+                              // Set new timer - save 300ms after last change
+                              window._timelineSaveTimer = setTimeout(() => {
+                                ipcRenderer.invoke('vault:save', { 
+                                  category: 'documents', 
+                                  id: currentDoc.id, 
+                                  data: updated 
+                                });
+                              }, 300);
                             }
                           }}
                           onSceneClick={(chapterIdx, sceneIdx) => selectScene(chapterIdx, sceneIdx)}
