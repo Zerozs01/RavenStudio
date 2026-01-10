@@ -18,6 +18,9 @@ import { convertHtmlToMarkdown } from './utils/markdownConverter';
 import { SettingsPage } from './components/pages';
 import CanvasPage from './components/pages/CanvasPage';
 import TimelineView from './components/writing/TimelineView';
+
+// === UI COMPONENTS (Extracted from App.jsx) ===
+import { NavItem, FormatBtn, NewFolderModal, NewTagModal } from './components/ui';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -1694,7 +1697,7 @@ const App = () => {
          if (selection.length === 0) return;
          
          const isPerm = e.shiftKey;
-         if (confirm(isPerm ? `Permanently delete ${selection.length} items?` : `Move ${selection.length} items to Trash?`)) {
+         if (await ipcRenderer.invoke('dialog:confirm', { message: isPerm ? `Permanently delete ${selection.length} items?` : `Move ${selection.length} items to Trash?` })) {
              const newDocs = [...dbDocuments];
              for (const itemId of selection) {
                  if (isPerm) {
@@ -1715,6 +1718,8 @@ const App = () => {
              setSelection([]);
              loadVault();
          }
+         // Restore focus after native confirm dialog
+         ipcRenderer.invoke('window:focus');
       }
     };
 
@@ -2255,7 +2260,20 @@ const App = () => {
                             {/* Meta Info */}
                             <div className="flex flex-col items-center gap-1.5 w-full">
                                 {doc.type === 'folder' ? (
-                                  <span className="text-[9px] font-mono text-gray-500 uppercase pointer-events-none tracking-widest">{dbDocuments.filter(d => d.parentId === doc.id).length} ITEMS</span>
+                                  <>
+                                    <span className="text-[9px] font-mono text-gray-500 uppercase pointer-events-none tracking-widest">{dbDocuments.filter(d => d.parentId === doc.id).length} ITEMS</span>
+                                    {/* Status Pill for Folders */}
+                                    <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full border border-white/5 uppercase tracking-wider ${
+                                      doc.status === 'done' ? 'bg-green-900/20 text-green-400' :
+                                      doc.status === 'final_draft' ? 'bg-emerald-900/20 text-emerald-400' :
+                                      doc.status === 'revised_draft' ? 'bg-blue-900/20 text-blue-400' :
+                                      doc.status === 'first_draft' ? 'bg-yellow-900/20 text-yellow-400' :
+                                      doc.status === 'in_progress' ? 'bg-purple-900/20 text-purple-400' :
+                                      'bg-gray-800/50 text-gray-500'
+                                    }`}>
+                                      {doc.status?.replace('_', ' ') || 'TODO'}
+                                    </span>
+                                  </>
                                 ) : (
                                   <>
                                     {/* Status Pill */}
@@ -3104,10 +3122,10 @@ const App = () => {
                                 <div 
                                   key={char.id} 
                                   onClick={() => setEditingProjectChar(char)}
-                                  onContextMenu={(e) => {
+                                  onContextMenu={async (e) => {
                                     e.preventDefault();
                                     // Simple context menu via confirm for now
-                                    const action = window.confirm(`${char.name}\n\n[OK] = แก้ไข\n[Cancel] = ลบ/Export (ใช้ปุ่มใน Modal)`);
+                                    const action = await ipcRenderer.invoke('dialog:confirm', { message: `${char.name}\n\n[OK] = แก้ไข\n[Cancel] = ลบ/Export (ใช้ปุ่มใน Modal)` });
                                     if (action) setEditingProjectChar(char);
                                   }}
                                   className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/char"
@@ -5870,7 +5888,7 @@ const App = () => {
               <button 
                 onClick={async () => {
                   const isTag = contextMenu.target?._type === 'tag';
-                  if (confirm(`Delete "${contextMenu.target?.title}"?`)) {
+                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Delete "${contextMenu.target?.title}"?` })) {
                     if (isTag) {
                       const deletedTagId = contextMenu.target.id;
                       
@@ -5913,6 +5931,8 @@ const App = () => {
                     loadVault();
                   }
                   hideContextMenu();
+                  // Restore focus after native confirm dialog
+                  ipcRenderer.invoke('window:focus');
                 }}
                 className="w-full px-4 py-2.5 text-left text-xs text-red-400 hover:text-red-300 hover:bg-red-950/30 transition-colors flex items-center gap-2"
               >
@@ -6461,19 +6481,7 @@ const App = () => {
   );
 };
 
-// --- HELPER COMPONENTS ---
-const NavItem = ({ icon, label, active, onClick, isOpen }) => (
-  <button onClick={onClick} className={`w-full flex items-center gap-4 px-6 py-5 transition-all group relative ${active ? 'bg-[#151515] text-white shadow-inner border-r-4 border-indigo-600' : 'text-gray-600 hover:text-gray-300 hover:bg-[#111]'}`}>
-    <div className={`${active ? 'text-indigo-500 drop-shadow-[0_0_15px_rgba(79,70,229,0.8)]' : 'group-hover:text-gray-300'}`}>{icon}</div>
-    {isOpen && <span className="text-[12px] font-black uppercase tracking-[0.25em]">{label}</span>}
-  </button>
-);
-
-const FormatBtn = ({ icon, title, onClick }) => (
-  <button onClick={onClick} title={title} className="p-3 bg-black border border-white/5 rounded-2xl flex items-center justify-center text-gray-500 hover:text-white hover:border-purple-600 transition-all shadow-xl active:scale-90 hover:shadow-purple-900/20">{icon}</button>
-);
-
-// Binder Section (Scrivener-style collapsible)
+// BinderSection (Scrivener-style collapsible) - kept here as it uses React.useState pattern
 const BinderSection = ({ icon, label, count, isOpen, children }) => {
   const [expanded, setExpanded] = React.useState(false);
   return (
@@ -6500,161 +6508,7 @@ const BinderSection = ({ icon, label, count, isOpen, children }) => {
   );
 };
 
-// NewFolderModal with Icon Picker and Color Selector
-const NewFolderModal = ({ onClose, onSubmit }) => {
-  const [title, setTitle] = useState('');
-  const [selectedIcon, setSelectedIcon] = useState('📁');
-  const [selectedColor, setSelectedColor] = useState(null);
-  
-  const icons = ['📁', '📂', '🗂️', '📄', '📝', '✏️', '📕', '📚', '📖', '🎯', '💡', '⭐', '🔥', '💎', '🎨', '🎭', '🎬', '📷'];
-  const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#06b6d4'];
-  
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    onSubmit({
-      title: title || 'Untitled Folder',
-      icon: selectedIcon,
-      folderColor: selectedColor,
-    });
-  };
-  
-  return (
-    <form onSubmit={handleSubmit} className="space-y-8 animate-in slide-in-from-bottom-4">
-      {/* Folder Name */}
-      <div>
-        <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Folder Name</label>
-        <input 
-          type="text" 
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="My New Folder" 
-          className="w-full bg-black border border-white/5 rounded-2xl p-5 text-white outline-none focus:border-amber-600 shadow-inner text-lg font-black" 
-          required 
-          autoFocus
-        />
-      </div>
-      
-      {/* Icon Picker */}
-      <div>
-        <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Choose Icon</label>
-        <div className="grid grid-cols-9 gap-2 p-4 bg-black/50 rounded-2xl border border-white/5">
-          {icons.map(emoji => (
-            <button 
-              key={emoji}
-              type="button"
-              onClick={() => setSelectedIcon(emoji)}
-              className={`text-2xl p-2 rounded-xl transition-all hover:bg-white/10 ${selectedIcon === emoji ? 'bg-amber-600/30 ring-2 ring-amber-500' : ''}`}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-      </div>
-      
-      {/* Color Picker */}
-      <div>
-        <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Folder Glow Color</label>
-        <div className="flex gap-3 p-4 bg-black/50 rounded-2xl border border-white/5">
-          {colors.map((color, i) => (
-            <button 
-              key={i}
-              type="button"
-              onClick={() => setSelectedColor(color)}
-              className={`w-8 h-8 rounded-full border-2 transition-all hover:scale-110 ${selectedColor === color ? 'ring-2 ring-white ring-offset-2 ring-offset-black' : 'border-white/20'}`}
-              style={{ backgroundColor: color }}
-            />
-          ))}
-          <button 
-            type="button"
-            onClick={() => setSelectedColor(null)}
-            className={`w-8 h-8 rounded-full border-2 border-dashed border-gray-600 transition-all hover:scale-110 flex items-center justify-center text-gray-600 text-xs ${selectedColor === null ? 'ring-2 ring-white ring-offset-2 ring-offset-black' : ''}`}
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-      
-      {/* Preview */}
-      <div className="flex items-center justify-center p-6 bg-[#0d0d0d] rounded-2xl border border-white/5">
-        <div className="flex flex-col items-center gap-2">
-          <span className="text-4xl" style={selectedColor ? {filter: `drop-shadow(0 0 10px ${selectedColor})`} : {}}>{selectedIcon}</span>
-          <span className="text-sm font-black text-white">{title || 'Untitled Folder'}</span>
-        </div>
-      </div>
-      
-      <button type="submit" className="w-full bg-amber-600 text-white font-black py-5 rounded-[2rem] shadow-2xl shadow-amber-900/40 uppercase tracking-widest text-lg hover:bg-amber-500 transition-all">
-        Create Folder
-      </button>
-    </form>
-  );
-};
-
-// NewTagModal with Color Selector
-const NewTagModal = ({ parentId, onClose, onSubmit }) => {
-  const [title, setTitle] = useState('');
-  const [selectedColor, setSelectedColor] = useState('#6366f1');
-  
-  const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#06b6d4', '#84cc16', '#f97316'];
-  
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    onSubmit({
-      title: title || 'Untitled Tag',
-      color: selectedColor,
-    });
-  };
-  
-  return (
-    <form onSubmit={handleSubmit} className="space-y-8 animate-in slide-in-from-bottom-4">
-      {/* Tag Name */}
-      <div>
-        <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Tag Name</label>
-        <input 
-          type="text" 
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Enter tag name..." 
-          className="w-full bg-black border border-white/5 rounded-2xl p-5 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" 
-          required 
-          autoFocus
-        />
-      </div>
-      
-      {/* Color Picker */}
-      <div>
-        <label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Tag Color</label>
-        <div className="flex flex-wrap gap-3 p-4 bg-black/50 rounded-2xl border border-white/5">
-          {colors.map((color, i) => (
-            <button 
-              key={i}
-              type="button"
-              onClick={() => setSelectedColor(color)}
-              className={`w-8 h-8 rounded-full border-2 transition-all hover:scale-110 ${selectedColor === color ? 'ring-2 ring-white ring-offset-2 ring-offset-black scale-110' : 'border-white/20'}`}
-              style={{ backgroundColor: color }}
-            />
-          ))}
-        </div>
-      </div>
-      
-      {/* Preview */}
-      <div className="flex items-center justify-center p-6 bg-[#0d0d0d] rounded-2xl border border-white/5">
-        <div className="flex items-center gap-3">
-          <div 
-            className="w-10 h-10 rounded-full flex items-center justify-center text-white text-lg font-black"
-            style={{ backgroundColor: selectedColor }}
-          >
-            #
-          </div>
-          <span className="text-lg font-black text-white">{title || 'Untitled Tag'}</span>
-        </div>
-      </div>
-      
-      <button type="submit" className="w-full bg-purple-600 text-white font-black py-5 rounded-[2rem] shadow-2xl shadow-purple-900/40 uppercase tracking-widest text-lg hover:bg-purple-500 transition-all">
-        Create Tag
-      </button>
-    </form>
-  );
-};
+// NOTE: NavItem, FormatBtn, NewFolderModal, NewTagModal have been extracted to ./components/ui/
 
 export default App;
 
