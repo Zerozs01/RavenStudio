@@ -3,7 +3,8 @@ import {
   Folder, FileText, Image as ImageIcon, Film, File, 
   ChevronRight, ChevronDown, Search, Plus, Grid, List as ListIcon,
   Download, Trash2, ExternalLink, FolderPlus, Scissors, X,
-  ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, Hash, Filter, Star, SlidersHorizontal
+  ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, Hash, Filter, Star, SlidersHorizontal,
+  Pin, Link, Bookmark, MessageSquare, Eye, PanelRightOpen, PanelRightClose
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -215,6 +216,25 @@ const ResearchPage = () => {
     fileTypes: [] // Filter by extensions, empty = all
   });
   
+  const [previewPanelOpen, setPreviewPanelOpen] = useState(true); // Default open
+  const [panelWidth, setPanelWidth] = useState(500); // Increased default width
+  const [compareSplit, setCompareSplit] = useState(50); // 50:50 equal split
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
+  const [pinnedItems, setPinnedItems] = useState([]); // Max 2 items for compare mode
+  const [propertiesPopup, setPropertiesPopup] = useState({ 
+    visible: false, 
+    item: null,
+    sourceUrl: '',
+    artistUrl: '',
+    notes: ''
+  });
+  
+  // === SELECTION & DRAG STATE ===
+  const [selectedId, setSelectedId] = useState(null);
+  const [dragOverTarget, setDragOverTarget] = useState(null); // 'root' | index (0,1,...)
+  const [clipboard, setClipboard] = useState({ action: null, items: [] }); // { action: 'cut'|'copy', items: [path] }
+  
   // Hidden input ref
   const fileInputRef = React.useRef(null);
 
@@ -404,7 +424,159 @@ const ResearchPage = () => {
     };
     
     return result.sort(sortFn);
-  }, [currentContent, currentFilters]);
+  }, [currentContent, currentFilters, dbTags]);
+
+  // Get selected item from filteredContent
+  const selectedItem = useMemo(() => {
+    if (!selectedId) return null;
+    // Search recursively in all files
+    const findItem = (items) => {
+      for (const item of items) {
+        if (item.id === selectedId) return item;
+        if (item.type === 'folder' && item.children) {
+          const found = findItem(item.children);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    return findItem(files) || filteredContent.find(i => i.id === selectedId);
+  }, [selectedId, files, filteredContent]);
+
+  // === SYNC PINNED ITEMS ===
+  // Fix: Sync pinned items with files state when files change (e.g. rating/tags update)
+  useEffect(() => {
+    if (pinnedItems.length === 0) return;
+    
+    const findInArray = (arr, id) => {
+        for (const item of arr) {
+            if (item.id === id) return item;
+            if (item.children) {
+                const found = findInArray(item.children, id);
+                if (found) return found;
+            }
+        }
+        return null;
+    };
+
+    setPinnedItems(prev => prev.map(p => {
+        const found = findInArray(files, p.id);
+        return found ? found : p;
+    }));
+  }, [files]); // Intentionally not including pinnedItems to avoid loops, only when source data changes
+
+  // === PREVIEW PANEL HANDLERS ===
+  
+  // Update item rating (with Optimistic UI)
+  const handleUpdateRating = async (item, newRating) => {
+    if (!item) return;
+    
+    // 1. Optimistic Update (Recursive)
+    const updateRecursive = (items) => {
+        return items.map(f => {
+            if (f.id === item.id) return { ...f, rating: newRating };
+            if (f.type === 'folder' && f.children) return { ...f, children: updateRecursive(f.children) };
+            return f;
+        });
+    };
+    
+    setFiles(prev => updateRecursive(prev));
+
+    // 2. Persist to Disk
+    try {
+        console.log(`Saving rating ${newRating} for ${item.id}`);
+        const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: item.id }) || {};
+        const newMeta = { ...existingMeta, rating: newRating };
+        await ipcRenderer.invoke('vault:saveResearchMeta', { itemPath: item.id, meta: newMeta });
+        
+        console.log('Rating saved successfully');
+        // 3. Sync
+        notifyVaultChange();
+    } catch (err) {
+        console.error("Failed to save rating:", err);
+        // Revert on error could be implemented here, but ignoring for now
+    }
+  };
+
+  // === IMAGE ZOOM/PAN HANDLERS ===
+  const [isPanning, setIsPanning] = useState(false);
+  const [startPan, setStartPan] = useState({ x: 0, y: 0 });
+
+  const handleWheelZoom = (e) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setPreviewZoom(prev => Math.min(Math.max(0.5, prev * delta), 5));
+  };
+  
+  const handleStartPan = (e) => {
+    e.preventDefault();
+    setIsPanning(true);
+    setStartPan({ x: e.clientX - previewPan.x, y: e.clientY - previewPan.y });
+  };
+  
+  const handlePanImage = (e) => {
+    if (!isPanning) return;
+    e.preventDefault();
+    setPreviewPan({
+      x: e.clientX - startPan.x,
+      y: e.clientY - startPan.y
+    });
+  };
+  
+  const handleStopPan = () => {
+    setIsPanning(false);
+  };
+  
+  const resetZoom = () => {
+    setPreviewZoom(1);
+    setPreviewPan({ x: 0, y: 0 });
+  };
+  
+  // Reset zoom when item changes
+  useEffect(() => {
+    resetZoom();
+  }, [selectedId]);
+
+  // Pin/Unpin item for compare mode
+  const handlePinItem = (item) => {
+    if (pinnedItems.some(p => p.id === item.id)) {
+      // Unpin
+      setPinnedItems(prev => prev.filter(p => p.id !== item.id));
+    } else if (pinnedItems.length < 2) {
+      // Pin (max 2)
+      setPinnedItems(prev => [...prev, item]);
+    }
+  };
+
+  // Open properties popup
+  const openPropertiesPopup = async (item) => {
+    const meta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: item.id }) || {};
+    setPropertiesPopup({
+      visible: true,
+      item,
+      sourceUrl: meta.sourceUrl || '',
+      artistUrl: meta.artistUrl || '',
+      notes: meta.notes || ''
+    });
+  };
+
+  // Save properties
+  const saveProperties = async () => {
+    if (!propertiesPopup.item) return;
+    
+    const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: propertiesPopup.item.id }) || {};
+    const newMeta = {
+      ...existingMeta,
+      sourceUrl: propertiesPopup.sourceUrl,
+      artistUrl: propertiesPopup.artistUrl,
+      notes: propertiesPopup.notes
+    };
+    
+    await ipcRenderer.invoke('vault:saveResearchMeta', { itemPath: propertiesPopup.item.id, meta: newMeta });
+    setPropertiesPopup({ visible: false, item: null, sourceUrl: '', artistUrl: '', notes: '' });
+    loadFiles();
+    notifyVaultChange();
+  };
 
   // Handle File Import
   const handleImportClick = () => {
@@ -466,9 +638,7 @@ const ResearchPage = () => {
     loadFiles();
   };
   
-  const [selectedId, setSelectedId] = useState(null);
-  const [dragOverTarget, setDragOverTarget] = useState(null); // 'root' | index (0,1,...)
-  const [clipboard, setClipboard] = useState({ action: null, items: [] }); // { action: 'cut'|'copy', items: [path] }
+
 
   // Drag Over Breadcrumb Indicators
   const handleDragEnterBreadcrumb = (e, target) => {
@@ -915,6 +1085,81 @@ const ResearchPage = () => {
          <MediaPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} />
       )}
 
+      {/* === PROPERTIES POPUP === */}
+      {propertiesPopup.visible && (
+        <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Link size={16} className="text-indigo-400" /> Properties
+              </h3>
+              <button 
+                onClick={() => setPropertiesPopup({ visible: false, item: null, sourceUrl: '', artistUrl: '', notes: '' })}
+                className="p-1 hover:bg-white/10 rounded"
+              >
+                <X size={14} className="text-gray-500" />
+              </button>
+            </div>
+            <p className="text-xs text-gray-500 mb-4 truncate">File: {propertiesPopup.item?.name}</p>
+            
+            <div className="space-y-4">
+              {/* Source URL */}
+              <div>
+                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1">Source URL</label>
+                <input 
+                  type="url"
+                  value={propertiesPopup.sourceUrl}
+                  onChange={(e) => setPropertiesPopup(p => ({ ...p, sourceUrl: e.target.value }))}
+                  placeholder="https://pixiv.net/..."
+                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+              
+              {/* Artist URL */}
+              <div>
+                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1">Artist / Contact</label>
+                <input 
+                  type="url"
+                  value={propertiesPopup.artistUrl}
+                  onChange={(e) => setPropertiesPopup(p => ({ ...p, artistUrl: e.target.value }))}
+                  placeholder="https://twitter.com/..."
+                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+              
+              {/* Secret Notes */}
+              <div>
+                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+                  <MessageSquare size={10} /> Secret Notes
+                </label>
+                <textarea 
+                  value={propertiesPopup.notes}
+                  onChange={(e) => setPropertiesPopup(p => ({ ...p, notes: e.target.value }))}
+                  placeholder="Prompts, passwords, thoughts..."
+                  rows={3}
+                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 resize-none"
+                />
+              </div>
+            </div>
+            
+            <div className="flex gap-2 justify-end mt-6">
+              <button 
+                onClick={() => setPropertiesPopup({ visible: false, item: null, sourceUrl: '', artistUrl: '', notes: '' })}
+                className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={saveProperties}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold"
+              >
+                Save Properties
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* === FILTER PANEL === */}
       {filterPanelOpen && (
         <>
@@ -1343,12 +1588,12 @@ const ResearchPage = () => {
       />
 
       {/* Header */}
-      <div className="h-16 px-6 border-b border-white/10 flex items-center justify-between bg-[#0a0a0a]">
+      <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between bg-[#0a0a0a] shrink-0">
         <div>
-          <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-500">
+          <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-500">
             Archive & Research
           </h1>
-          <p className="text-xs text-gray-500 flex items-center gap-1">
+          <p className="text-[10px] text-gray-500 flex items-center gap-1">
              The Alchemist's Library <span className="w-1 h-1 rounded-full bg-gray-500"/> {files.length} items
           </p>
         </div>
@@ -1400,6 +1645,19 @@ const ResearchPage = () => {
                 <ListIcon size={16} />
             </button>
           </div>
+          
+          {/* Preview Panel Toggle */}
+          <button 
+            onClick={() => setPreviewPanelOpen(!previewPanelOpen)}
+            className={`p-1.5 rounded-lg border transition-colors ${
+              previewPanelOpen 
+                ? 'bg-indigo-600/20 border-indigo-500 text-indigo-400' 
+                : 'bg-white/5 border-white/10 text-gray-500 hover:text-white'
+            }`}
+            title={previewPanelOpen ? 'Hide Preview Panel' : 'Show Preview Panel'}
+          >
+            {previewPanelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          </button>
         </div>
       </div>
 
@@ -1440,8 +1698,10 @@ const ResearchPage = () => {
              ))}
         </div>
 
-        {/* Content Area */}
-        <div className="flex-1 p-6 overflow-y-auto" onClick={() => setSelectedId(null)}>
+        {/* Main Content Row: File Grid + Preview Panel */}
+        <div className="flex-1 flex overflow-hidden">
+          {/* Content Area */}
+          <div className={`flex-1 px-4 py-2 overflow-y-auto transition-all ${previewPanelOpen && selectedItem ? '' : ''}`} onClick={() => setSelectedId(null)}>
           {!isLoading && filteredContent.length === 0 && (
             <div 
                onClick={handleImportClick}
@@ -1606,6 +1866,292 @@ const ResearchPage = () => {
             </div>
           )}
         </div>
+
+        {/* === PREVIEW PANEL === */}
+        {previewPanelOpen && (selectedItem || pinnedItems.length > 0) && (() => {
+          // Calculate if we're comparing 2 items
+          const isComparing = pinnedItems.length === 2 || 
+            (pinnedItems.length === 1 && selectedItem && selectedItem.id !== pinnedItems[0].id);
+          
+          // Use larger width when comparing (60% of window or panelWidth, whichever is bigger)
+          const effectiveWidth = isComparing 
+            ? Math.max(panelWidth, Math.min(window.innerWidth * 0.65, 900)) 
+            : panelWidth;
+            
+          return (
+          <div 
+            className="border-l border-white/10 bg-[#0a0a0a] flex flex-col relative"
+            style={{ 
+              width: effectiveWidth, 
+              minWidth: isComparing ? 600 : 320, 
+              maxWidth: '90%',
+              transition: isPanning ? 'none' : 'width 0.2s ease-out' 
+            }}
+          >
+            {/* Panel Resizer Handle (Left) */}
+            <div 
+              className="absolute left-0 top-0 bottom-0 w-1.5 -ml-1 cursor-col-resize hover:bg-indigo-500/50 z-[100] transition-colors"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const startX = e.clientX;
+                const startWidth = panelWidth;
+                const onMouseMove = (moveEvent) => {
+                  requestAnimationFrame(() => {
+                    const newWidth = startWidth + (startX - moveEvent.clientX);
+                    setPanelWidth(Math.max(320, Math.min(window.innerWidth - 300, newWidth)));
+                  });
+                };
+                const onMouseUp = () => {
+                  document.removeEventListener('mousemove', onMouseMove);
+                  document.removeEventListener('mouseup', onMouseUp);
+                };
+                document.addEventListener('mousemove', onMouseMove);
+                document.addEventListener('mouseup', onMouseUp);
+              }}
+            />
+
+            <div className="flex-1 flex overflow-hidden relative" onMouseMove={(e) => e.preventDefault()}>
+              {/* Determine items to display */}
+              {(() => {
+                 // Pin order: Selected item LEFT, Pinned item RIGHT
+                 const itemsToDisplay = pinnedItems.length === 2 
+                    ? pinnedItems 
+                    : (pinnedItems.length === 1 && selectedItem && selectedItem.id !== pinnedItems[0].id)
+                        ? [selectedItem, pinnedItems[0]] // Selected LEFT, Pinned RIGHT
+                        : (pinnedItems.length > 0 ? [pinnedItems[0]] : (selectedItem ? [selectedItem] : []));
+                 
+                 const isComparing = itemsToDisplay.length === 2;
+
+                 return itemsToDisplay.map((item, idx) => (
+                    <div 
+                      key={item.id}
+                      className="h-full flex flex-col transition-[flex-basis]"
+                      style={{ 
+                        flexBasis: isComparing
+                          ? (idx === 0 ? `${compareSplit}%` : `${100 - compareSplit}%`) 
+                          : '100%' 
+                      }}
+                    >
+                       <FilePreviewPane 
+                          item={item}
+                          isPinned={pinnedItems.some(p => p.id === item.id)}
+                          onPin={handlePinItem}
+                          onUnpin={(it) => setPinnedItems(prev => prev.filter(p => p.id !== it.id))}
+                          onClose={(it) => {
+                             if (pinnedItems.some(p => p.id === it.id)) {
+                                setPinnedItems(prev => prev.filter(p => p.id !== it.id));
+                             } else {
+                                setPreviewPanelOpen(false);
+                             }
+                          }}
+                          onRate={handleUpdateRating}
+                          onOpenProperties={openPropertiesPopup}
+                          onOpenTags={(it) => setTagEditorModal({ visible: true, file: it, tags: it.tags || [] })}
+                          dbTags={dbTags}
+                       />
+                    </div>
+                 ));
+              })()}
+
+              {/* Splitter Handle (Only visible if 2 items) */}
+              {(pinnedItems.length === 2 || (pinnedItems.length === 1 && selectedItem && selectedItem.id !== pinnedItems[0].id)) && (
+                <div 
+                  className="absolute top-0 bottom-0 w-1.5 bg-indigo-500/20 hover:bg-indigo-500 cursor-col-resize z-30 transition-colors"
+                  style={{ left: `calc(${compareSplit}% - 3px)` }}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const panelRect = e.currentTarget.parentElement.getBoundingClientRect();
+                    const onMouseMove = (moveEvent) => {
+                       requestAnimationFrame(() => {
+                          const relativeX = moveEvent.clientX - panelRect.left;
+                          const percentage = Math.min(90, Math.max(10, (relativeX / panelRect.width) * 100));
+                          setCompareSplit(percentage);
+                       });
+                    };
+                    const onMouseUp = () => {
+                      document.removeEventListener('mousemove', onMouseMove);
+                      document.removeEventListener('mouseup', onMouseUp);
+                    };
+                    document.addEventListener('mousemove', onMouseMove);
+                    document.addEventListener('mouseup', onMouseUp);
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        );})()}
+      </div>
+      </div>
+    </div>
+  );
+};
+
+
+
+// === SUB-COMPONENT: File Preview Pane ===
+const FilePreviewPane = ({ 
+  item, 
+  isPinned, 
+  onPin, 
+  onUnpin, 
+  onClose, 
+  onRate, 
+  onOpenProperties, 
+  onOpenTags,
+  dbTags 
+}) => {
+  // Local state for zoom/pan
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  // Reset zoom/pan when item changes
+  useEffect(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, [item.id]);
+
+  const handleWheelZoom = (e) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    setZoom(prev => Math.min(Math.max(0.1, prev * delta), 5));
+  };
+  
+  const handleStartPan = (e) => {
+    e.preventDefault();
+    setIsPanning(true);
+    setDragStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+  };
+  
+  const handlePan = (e) => {
+    if (!isPanning) return;
+    setPan({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+  };
+  
+  const handleStopPan = () => setIsPanning(false);
+
+  return (
+    <div className="flex-1 flex flex-col h-full bg-[#0a0a0a] min-w-[300px] border-r border-white/5 last:border-r-0 relative group">
+      {/* 1. Header */}
+      <div className="min-h-[48px] px-3 border-b border-white/10 flex items-center justify-between gap-3 bg-[#0a0a0a] z-10 shrink-0">
+        {/* Name & Rating */}
+        <div className="flex items-center gap-2 overflow-hidden flex-1">
+          <h3 className="text-xs font-bold text-white truncate max-w-[60%]" title={item.name}>
+            {item.name}
+          </h3>
+          {/* Stars */}
+          <div className="flex items-center">
+            {[1, 2, 3, 4, 5].map(star => (
+              <button
+                key={star}
+                onClick={() => onRate(item, item.rating === star ? 0 : star)}
+                className={`text-xs transition-colors px-0.5 ${(item.rating || 0) >= star ? 'text-yellow-400' : 'text-gray-800 hover:text-yellow-600'}`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+        </div>
+        
+        {/* Actions */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button 
+            onClick={() => isPinned ? onUnpin(item) : onPin(item)} 
+            className={`p-1.5 rounded transition-colors ${isPinned ? 'bg-indigo-600 text-white' : 'hover:bg-white/10 text-gray-500 hover:text-white'}`}
+            title={isPinned ? "Unpin" : "Pin"}
+          >
+             <Pin size={12} fill={isPinned ? "currentColor" : "none"} />
+          </button>
+          <button onClick={() => onOpenProperties(item)} className="p-1.5 rounded hover:bg-white/10 text-gray-500 hover:text-white" title="Properties">
+             <Link size={12} />
+          </button>
+          <div className="w-px h-3 bg-white/10 mx-1" />
+          <button 
+            onClick={() => onClose(item)}
+            className="p-1.5 hover:bg-white/10 rounded transition-colors text-gray-500 hover:text-white"
+            title="Close"
+          >
+              <PanelRightClose size={12} />
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Image Body */}
+      <div 
+        className="flex-1 overflow-hidden relative bg-[#050505] cursor-grab active:cursor-grabbing flex items-center justify-center"
+        onWheel={handleWheelZoom}
+        onMouseDown={handleStartPan}
+        onMouseMove={handlePan}
+        onMouseUp={handleStopPan}
+        onMouseLeave={handleStopPan}
+      >
+        {/* Float Controls */}
+        <div className="absolute top-2 right-2 z-20 bg-black/60 backdrop-blur rounded flex items-center gap-1 px-1.5 py-1 text-[10px] text-white border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
+           <button onClick={() => setZoom(z => Math.max(0.1, z - 0.1))} className="hover:text-indigo-400 p-0.5"><ZoomOut size={10} /></button>
+           <span className="min-w-[24px] text-center">{Math.round(zoom * 100)}%</span>
+           <button onClick={() => setZoom(z => Math.min(5, z + 0.1))} className="hover:text-indigo-400 p-0.5"><ZoomIn size={10} /></button>
+           <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-indigo-400 ml-1 uppercase">R</button>
+        </div>
+
+        {item.fileType && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(item.fileType.toLowerCase()) ? (
+          <div 
+            style={{ 
+              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+              transition: isPanning ? 'none' : 'transform 0.1s ease-out'
+            }}
+            className="w-full h-full flex items-center justify-center"
+          >
+            <img 
+              src={`vault://research/${item.id}`}
+              alt={item.name}
+              draggable={false}
+              className="max-w-none object-contain shadow-2xl"
+              style={{ maxHeight: '95%', maxWidth: '95%' }}
+            />
+          </div>
+        ) : (
+           <div className="text-gray-600 flex flex-col items-center">
+              <File size={48} className="mb-2 opacity-20" />
+              <span className="text-xs uppercase font-bold opacity-50">{item.fileType || 'FILE'}</span>
+           </div>
+        )}
+      </div>
+
+      {/* 3. Footer Tags */}
+      <div className="p-2 border-t border-white/10 bg-[#0a0a0a] min-h-[40px] shrink-0 z-10 flex items-center justify-between gap-2">
+         <div className="flex flex-wrap gap-1 flex-1">
+            {(item.tags || []).map(tagId => {
+                const tag = dbTags ? dbTags.find(t => t.id === tagId) : null;
+                return tag ? (
+                  <span 
+                    key={tagId}
+                    className="px-1.5 py-0.5 text-[9px] font-bold rounded flex items-center gap-1 cursor-default hover:opacity-80"
+                    style={{ backgroundColor: `${tag.color}20`, color: tag.color, border: `1px solid ${tag.color}30` }}
+                  >
+                    <span className="w-1 h-1 rounded-full" style={{ backgroundColor: tag.color }} />
+                    {tag.title}
+                  </span>
+                ) : null;
+            })}
+            
+            <button 
+               onClick={() => onOpenTags(item)}
+               className="px-1.5 py-0.5 text-[9px] bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 hover:text-white rounded transition-colors flex items-center gap-1"
+               title="Add Tag"
+            >
+               <Plus size={8} /> Add
+            </button>
+         </div>
+         <button 
+            onClick={() => onOpenTags(item)}
+            className="p-1 rounded hover:bg-white/10 text-gray-500 hover:text-indigo-400 transition-colors"
+            title="Edit Tags"
+         >
+           <Hash size={12} />
+         </button>
       </div>
     </div>
   );

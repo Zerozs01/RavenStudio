@@ -2163,7 +2163,7 @@ const App = () => {
 
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
-          <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' ? 'p-0' : 'p-12'}`}>
+          <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' || activeTab === 'research' ? 'p-0' : 'p-12'}`}>
                         {/* --- HOME PAGE --- */}
             {activeTab === 'home' && (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">

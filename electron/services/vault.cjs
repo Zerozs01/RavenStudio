@@ -471,6 +471,7 @@ class VaultService {
             type: "folder",
             tags: meta.tags || [],
             color: meta.color || null,
+            rating: meta.rating || 0, // FIX: Load rating
             children: this.scanDirectory(fullPath, relativePath),
           });
         } else {
@@ -484,6 +485,8 @@ class VaultService {
             size: stat.size,
             tags: meta.tags || [],
             color: meta.color || null,
+            rating: meta.rating || 0, // FIX: Load rating
+            urlNote: meta.urlNote || "", // FIX: Load urlNote
             // This URL can be used by the frontend to load the image/file
             // protocol logic: vault://research/path/to/file.ext
             path: `vault://research/${relativePath.replace(/\\/g, "/")}`,
