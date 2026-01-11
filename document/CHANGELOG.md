@@ -6,6 +6,46 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [9.7.0] - 2026-01-11 (Research Preview Panel Overhaul)
+
+### 🔬 Research Page Refinement
+
+Major overhaul of the Research Page's preview panel and data persistence logic to ensure a seamless and robust user experience.
+
+#### ✨ Features & Improvements
+
+**Unified Preview Panel**
+
+- **New `FilePreviewPane` Component**: Standardized UI for both single-file view and comparison mode.
+- **Responsive Compare Mode**: 
+  - **50:50 Split**: Equal size distribution for comparing two files.
+  - **Auto-Expand**: Panel automatically expands (min 600px) when entering compare mode to ensure visibility.
+  - **Independent Controls**: Separate Zoom, Pan, and reset controls for each pane.
+- **Correct Pinning Logic**:
+  - **Left**: Currently Selected File (Active)
+  - **Right**: Pinned File (Reference)
+
+**Data Persistence & state Sync**
+
+- **Rating & Tag Persistence**: Fixed a critical bug where ratings and new tags were not saved to disk after a restart.
+- **Sidecar Metadata**: Updated `vault.cjs` to correctly load `rating` and `urlNote` from `.meta.json`.
+- **Live State Sync**: Ratings and Tags now update immediately across the app (including Pinned items) without needing a refresh.
+
+**UI/UX Polish**
+
+- **Maximized Screen Space**: Removed unnecessary padding (`p-12` -> `p-0`) from the main container for the Research tab.
+- **Better Grid Spacing**: Adjusted grid margins to prevent content from touching the sidebar.
+
+#### 🔧 Technical Changes
+
+**Files Modified**
+
+- `src/components/pages/ResearchPage.jsx` - Component refactor & logic fixes
+- `src/App.jsx` - Layout container padding logic
+- `electron/services/vault.cjs` - Metadata loading logic (`rating`, `urlNote`)
+
+---
+
 ## [9.6.0] - 2026-01-10 (Timeline View & Code Refactoring)
 
 ### 🎬 Timeline View - Visual Scene Management
