@@ -10,6 +10,7 @@ const {
 } = require("electron");
 const path = require("path");
 const vault = require("./services/vault.cjs");
+const importService = require("./services/importService.cjs");
 
 // --- IPC HANDLERS ---
 ipcMain.handle("vault:save", async (event, { category, id, data }) => {
@@ -97,25 +98,179 @@ ipcMain.handle("dialog:openDirectory", async () => {
   return result.canceled ? null : result.filePaths[0];
 });
 
-// === EXPORT FOLDER ===
-// Copies all files from a vault folder to a destination
+// === EXPORT FOLDER/FILE ===
+// Copies files with optional tag embedding
+
+// Export single file
 ipcMain.handle(
-  "vault:exportFolder",
-  async (event, { category, folderPath, destination }) => {
+  "vault:exportFile",
+  async (event, { category, filePath, destination, withTags }) => {
     const fs = require("fs");
-    const sourcePath = path.join(vault.vaultPath, category, folderPath);
-    const destPath = path.join(destination, path.basename(folderPath));
+    const sourcePath = path.join(vault.vaultPath, category, filePath);
+    const fileName = path.basename(filePath);
+
+    // Try to get original name from metadata
+    const meta = vault.loadResearchMeta(filePath);
+    const exportName = meta?.originalName || fileName;
+    const destPath = path.join(destination, exportName);
 
     try {
-      // fs.cpSync is available in Node 16.7+
-      fs.cpSync(sourcePath, destPath, { recursive: true });
-      return { success: true, count: -1 }; // Count not calculated for simplicity
+      // Copy file
+      await fs.promises.copyFile(sourcePath, destPath);
+
+      if (withTags && meta?.tags?.length > 0) {
+        // Embed tags from app's tag database
+        await embedTagsToFile(destPath, meta.tags);
+      } else {
+        // NO TAGS: Strip all keyword metadata from exported file
+        await stripTagsFromFile(destPath);
+      }
+
+      return { success: true, exportedPath: destPath };
     } catch (err) {
-      console.error("Export Error:", err);
+      console.error("Export File Error:", err);
       return { success: false, error: err.message };
     }
   }
 );
+
+// Export folder with optional tag embedding
+ipcMain.handle(
+  "vault:exportFolder",
+  async (event, { category, folderPath, destination, withTags }) => {
+    const fs = require("fs");
+    const sourcePath = path.join(vault.vaultPath, category, folderPath);
+    const folderName = path.basename(folderPath);
+    const destPath = path.join(destination, folderName);
+
+    try {
+      // Create destination folder
+      await fs.promises.mkdir(destPath, { recursive: true });
+
+      // Get all files recursively
+      const exportedFiles = await exportFolderRecursive(
+        sourcePath,
+        destPath,
+        folderPath,
+        withTags
+      );
+
+      return { success: true, count: exportedFiles, destPath };
+    } catch (err) {
+      console.error("Export Folder Error:", err);
+      return { success: false, error: err.message };
+    }
+  }
+);
+
+// Helper: Recursively export folder
+async function exportFolderRecursive(
+  sourcePath,
+  destPath,
+  relativeBase,
+  withTags
+) {
+  const fs = require("fs");
+  let count = 0;
+
+  const items = await fs.promises.readdir(sourcePath, { withFileTypes: true });
+
+  for (const item of items) {
+    // Skip meta files
+    if (item.name.endsWith(".meta.json")) continue;
+
+    const srcItem = path.join(sourcePath, item.name);
+    const destItem = path.join(destPath, item.name);
+    const relPath = path.join(relativeBase, item.name).replace(/\\/g, "/");
+
+    if (item.isDirectory()) {
+      await fs.promises.mkdir(destItem, { recursive: true });
+      count += await exportFolderRecursive(
+        srcItem,
+        destItem,
+        relPath,
+        withTags
+      );
+    } else {
+      // Get metadata to find original name
+      const meta = vault.loadResearchMeta(relPath);
+      const exportName = meta?.originalName || item.name;
+      const finalDest = path.join(destPath, exportName);
+
+      await fs.promises.copyFile(srcItem, finalDest);
+      count++;
+
+      if (withTags && meta?.tags?.length > 0) {
+        // Embed tags from app's tag database
+        await embedTagsToFile(finalDest, meta.tags);
+      } else {
+        // NO TAGS: Strip all keyword metadata
+        await stripTagsFromFile(finalDest);
+      }
+    }
+  }
+
+  return count;
+}
+
+// Helper: Embed tags to file using exiftool
+async function embedTagsToFile(filePath, tagIds) {
+  try {
+    // Get tag titles from IDs
+    const allTags = vault.listItems("tags");
+    const tagNames = tagIds
+      .map((id) => allTags.find((t) => t.id === id)?.title)
+      .filter(Boolean);
+
+    if (tagNames.length === 0) return;
+
+    // Use exiftool to embed tags
+    const { exiftool } = require("exiftool-vendored");
+
+    await exiftool.write(
+      filePath,
+      {
+        Keywords: tagNames,
+        Subject: tagNames,
+        XPKeywords: tagNames.join("; "),
+      },
+      ["-overwrite_original"]
+    );
+
+    console.log(
+      `📋 Embedded ${tagNames.length} tags to ${path.basename(filePath)}`
+    );
+  } catch (err) {
+    console.error("Embed tags error:", err);
+    // Don't fail export just because tag embedding failed
+  }
+}
+
+// Helper: Strip all keyword tags from file using exiftool (for "No Tags" export)
+async function stripTagsFromFile(filePath) {
+  try {
+    const { exiftool } = require("exiftool-vendored");
+
+    // Remove all keyword-related metadata
+    await exiftool.write(
+      filePath,
+      {
+        Keywords: null, // IPTC
+        Subject: null, // XMP
+        XPKeywords: null, // Windows
+        HierarchicalSubject: null, // Lightroom hierarchy
+        TagsList: null, // Other apps
+        Categories: null, // Categories
+      },
+      ["-overwrite_original"]
+    );
+
+    console.log(`🧹 Stripped tags from ${path.basename(filePath)}`);
+  } catch (err) {
+    console.error("Strip tags error:", err);
+    // Don't fail export - file may not support metadata
+  }
+}
 
 // === SCREENSHOT PROTECTION ===
 // Toggle content protection from renderer
@@ -141,6 +296,27 @@ ipcMain.handle("window:focus", async () => {
   return false;
 });
 
+// === 🗑️ RESEARCH TRASH SYSTEM ===
+ipcMain.handle("vault:moveToTrash", async (_, { itemPath }) => {
+  return vault.moveToTrash(itemPath);
+});
+
+ipcMain.handle("vault:restoreFromTrash", async (_, { trashName }) => {
+  return vault.restoreFromTrash(trashName);
+});
+
+ipcMain.handle("vault:listTrash", async () => {
+  return vault.listTrash();
+});
+
+ipcMain.handle("vault:permanentDelete", async (_, { trashName }) => {
+  return vault.permanentDelete(trashName);
+});
+
+ipcMain.handle("vault:emptyTrash", async () => {
+  return vault.emptyTrash();
+});
+
 // === PHASE 3: VERSION HISTORY ===
 ipcMain.handle("vault:createSnapshot", async (_, { docId, data }) => {
   return vault.createSnapshot(docId, data);
@@ -158,6 +334,76 @@ ipcMain.handle("vault:deleteAllVersions", async (_, { docId }) => {
   vault.deleteAllVersions(docId);
   return true;
 });
+
+// === 🌑 SHADOW RELOCATION: Intelligent File Import ===
+// Imports files with partition-aware move/copy and auto-tag extraction
+ipcMain.handle(
+  "vault:importFiles",
+  async (_, { sourcePaths, targetFolder, options }) => {
+    return await importService.importFiles(sourcePaths, targetFolder, options);
+  }
+);
+
+// Import single file
+ipcMain.handle(
+  "vault:importFile",
+  async (_, { sourcePath, targetFolder, options }) => {
+    return await importService.importFile(sourcePath, targetFolder, options);
+  }
+);
+
+// Sync extracted tags with vault tag database
+// This creates new tags if they don't exist and returns tag ID mappings
+ipcMain.handle("vault:syncTags", async (_, { extractedTags }) => {
+  const results = [];
+
+  for (const tagName of extractedTags) {
+    // Load existing tags
+    const existingTags = vault.listItems("tags");
+    let existingTag = existingTags.find(
+      (t) => t.title?.toLowerCase() === tagName.toLowerCase()
+    );
+
+    if (!existingTag) {
+      // Create new tag
+      const newTagId = `tag_${Date.now()}_${Math.random()
+        .toString(36)
+        .slice(2, 7)}`;
+      const newTag = {
+        id: newTagId,
+        title: tagName,
+        color: getRandomTagColor(),
+        createdAt: new Date().toISOString(),
+      };
+      vault.saveData("tags", newTagId, newTag);
+      existingTag = newTag;
+    }
+
+    results.push({ name: tagName, id: existingTag.id });
+  }
+
+  return results;
+});
+
+// Helper: Random tag color
+function getRandomTagColor() {
+  const colors = [
+    "#ef4444",
+    "#f97316",
+    "#f59e0b",
+    "#84cc16",
+    "#22c55e",
+    "#10b981",
+    "#06b6d4",
+    "#3b82f6",
+    "#6366f1",
+    "#8b5cf6",
+    "#a855f7",
+    "#ec4899",
+  ];
+  return colors[Math.floor(Math.random() * colors.length)];
+}
+
 // --------------------
 
 function createWindow() {
@@ -278,4 +524,9 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {
     app.quit();
   }
+});
+
+// Cleanup ExifTool on app exit
+app.on("before-quit", async () => {
+  await importService.cleanup();
 });

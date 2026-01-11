@@ -44,6 +44,12 @@ class VaultService {
       if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath);
     });
 
+    // === RESEARCH TRASH FOLDER ===
+    const trashPath = path.join(this.vaultPath, "research", ".trash");
+    if (!fs.existsSync(trashPath)) {
+      fs.mkdirSync(trashPath, { recursive: true });
+    }
+
     // --- SEED MOCKUP DATA IF EMPTY ---
     this.seedMockups();
   }
@@ -730,6 +736,268 @@ class VaultService {
       return { success: false, error: "Category not supported for move" };
     } catch (error) {
       console.error("Move Item Error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  // === 🗑️ RESEARCH TRASH SYSTEM ===
+  // Uses Move (not Copy+Delete) to preserve metadata timestamps
+
+  /**
+   * Move file/folder to trash (soft delete)
+   * @param {string} itemPath - Relative path within research folder
+   * @returns {object} - { success, trashPath, error? }
+   */
+  moveToTrash(itemPath) {
+    try {
+      const researchPath = path.join(this.vaultPath, "research");
+      const sourcePath = path.join(researchPath, itemPath);
+      const trashPath = path.join(researchPath, ".trash");
+
+      if (!fs.existsSync(sourcePath)) {
+        return { success: false, error: "Source not found" };
+      }
+
+      // Generate unique trash name (timestamp + original name)
+      const timestamp = Date.now();
+      const basename = path.basename(itemPath);
+      const trashName = `${timestamp}_${basename}`;
+      const destPath = path.join(trashPath, trashName);
+
+      // Also move metadata sidecar if exists
+      const metaPath = sourcePath + ".meta.json";
+      const metaDestPath = destPath + ".meta.json";
+
+      // Use rename (atomic move) to preserve timestamps
+      fs.renameSync(sourcePath, destPath);
+
+      if (fs.existsSync(metaPath)) {
+        fs.renameSync(metaPath, metaDestPath);
+      }
+
+      // Save trash metadata (original path for restore)
+      const trashMeta = {
+        originalPath: itemPath,
+        trashedAt: new Date().toISOString(),
+        trashName,
+      };
+      fs.writeFileSync(
+        destPath + ".trash.json",
+        JSON.stringify(trashMeta, null, 2),
+        "utf-8"
+      );
+
+      console.log(`🗑️ Moved to trash: ${itemPath} → .trash/${trashName}`);
+      return { success: true, trashPath: `.trash/${trashName}` };
+    } catch (error) {
+      console.error("Move to trash error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Restore file/folder from trash
+   * @param {string} trashName - Name of item in trash (with timestamp prefix)
+   * @returns {object} - { success, restoredPath, error? }
+   */
+  restoreFromTrash(trashName) {
+    try {
+      const researchPath = path.join(this.vaultPath, "research");
+      const trashPath = path.join(researchPath, ".trash");
+      const sourcePath = path.join(trashPath, trashName);
+
+      if (!fs.existsSync(sourcePath)) {
+        return { success: false, error: "Trash item not found" };
+      }
+
+      // Load trash metadata to get original path
+      const trashMetaPath = sourcePath + ".trash.json";
+      let originalPath;
+
+      if (fs.existsSync(trashMetaPath)) {
+        const trashMeta = JSON.parse(fs.readFileSync(trashMetaPath, "utf-8"));
+        originalPath = trashMeta.originalPath;
+      } else {
+        // Fallback: remove timestamp prefix
+        originalPath = trashName.replace(/^\d+_/, "");
+      }
+
+      const destPath = path.join(researchPath, originalPath);
+
+      // Ensure destination directory exists
+      const destDir = path.dirname(destPath);
+      if (!fs.existsSync(destDir)) {
+        fs.mkdirSync(destDir, { recursive: true });
+      }
+
+      // Check if destination already exists
+      if (fs.existsSync(destPath)) {
+        // Add suffix to avoid overwrite
+        const ext = path.extname(originalPath);
+        const base = path.basename(originalPath, ext);
+        const dir = path.dirname(originalPath);
+        originalPath = path.join(dir, `${base}_restored_${Date.now()}${ext}`);
+      }
+
+      const finalDest = path.join(researchPath, originalPath);
+
+      // Move back
+      fs.renameSync(sourcePath, finalDest);
+
+      // Move metadata sidecar if exists
+      const metaPath = sourcePath + ".meta.json";
+      if (fs.existsSync(metaPath)) {
+        fs.renameSync(metaPath, finalDest + ".meta.json");
+      }
+
+      // Delete trash metadata
+      if (fs.existsSync(trashMetaPath)) {
+        fs.unlinkSync(trashMetaPath);
+      }
+
+      console.log(`♻️ Restored from trash: ${trashName} → ${originalPath}`);
+      return { success: true, restoredPath: originalPath };
+    } catch (error) {
+      console.error("Restore from trash error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * List items in trash
+   * @returns {array} - Array of trash items with metadata
+   */
+  listTrash() {
+    try {
+      const trashPath = path.join(this.vaultPath, "research", ".trash");
+      if (!fs.existsSync(trashPath)) return [];
+
+      const items = fs.readdirSync(trashPath, { withFileTypes: true });
+      const results = [];
+
+      for (const item of items) {
+        // Skip metadata files
+        if (
+          item.name.endsWith(".meta.json") ||
+          item.name.endsWith(".trash.json")
+        ) {
+          continue;
+        }
+
+        const itemPath = path.join(trashPath, item.name);
+        const stat = fs.statSync(itemPath);
+
+        // Load trash metadata
+        const trashMetaPath = itemPath + ".trash.json";
+        let trashMeta = {};
+        if (fs.existsSync(trashMetaPath)) {
+          try {
+            trashMeta = JSON.parse(fs.readFileSync(trashMetaPath, "utf-8"));
+          } catch (e) {
+            /* ignore */
+          }
+        }
+
+        // Load file metadata
+        let fileMeta = {};
+        const fileMetaPath = itemPath + ".meta.json";
+        if (fs.existsSync(fileMetaPath)) {
+          try {
+            fileMeta = JSON.parse(fs.readFileSync(fileMetaPath, "utf-8"));
+          } catch (e) {
+            /* ignore */
+          }
+        }
+
+        results.push({
+          trashName: item.name,
+          originalPath:
+            trashMeta.originalPath || item.name.replace(/^\d+_/, ""),
+          originalName:
+            fileMeta.originalName ||
+            path.basename(trashMeta.originalPath || item.name),
+          trashedAt: trashMeta.trashedAt,
+          isDirectory: item.isDirectory(),
+          size: stat.size,
+          type: item.isDirectory() ? "folder" : "file",
+        });
+      }
+
+      // Sort by trashedAt (newest first)
+      results.sort((a, b) => new Date(b.trashedAt) - new Date(a.trashedAt));
+
+      return results;
+    } catch (error) {
+      console.error("List trash error:", error);
+      return [];
+    }
+  }
+
+  /**
+   * Permanently delete item from trash
+   * @param {string} trashName - Name of item in trash
+   * @returns {object} - { success, error? }
+   */
+  permanentDelete(trashName) {
+    try {
+      const trashPath = path.join(this.vaultPath, "research", ".trash");
+      const itemPath = path.join(trashPath, trashName);
+
+      if (!fs.existsSync(itemPath)) {
+        return { success: false, error: "Trash item not found" };
+      }
+
+      const stat = fs.statSync(itemPath);
+
+      if (stat.isDirectory()) {
+        fs.rmSync(itemPath, { recursive: true, force: true });
+      } else {
+        fs.unlinkSync(itemPath);
+      }
+
+      // Delete metadata files
+      const metaPath = itemPath + ".meta.json";
+      const trashMetaPath = itemPath + ".trash.json";
+
+      if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
+      if (fs.existsSync(trashMetaPath)) fs.unlinkSync(trashMetaPath);
+
+      console.log(`💀 Permanently deleted: ${trashName}`);
+      return { success: true };
+    } catch (error) {
+      console.error("Permanent delete error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Empty entire trash
+   * @returns {object} - { success, count, error? }
+   */
+  emptyTrash() {
+    try {
+      const trashPath = path.join(this.vaultPath, "research", ".trash");
+      if (!fs.existsSync(trashPath)) return { success: true, count: 0 };
+
+      const items = fs.readdirSync(trashPath);
+      let count = 0;
+
+      for (const item of items) {
+        const itemPath = path.join(trashPath, item);
+        const stat = fs.statSync(itemPath);
+
+        if (stat.isDirectory()) {
+          fs.rmSync(itemPath, { recursive: true, force: true });
+        } else {
+          fs.unlinkSync(itemPath);
+        }
+        count++;
+      }
+
+      console.log(`🧹 Emptied trash: ${count} items deleted`);
+      return { success: true, count };
+    } catch (error) {
+      console.error("Empty trash error:", error);
       return { success: false, error: error.message };
     }
   }

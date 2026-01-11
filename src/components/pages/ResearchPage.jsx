@@ -4,7 +4,8 @@ import {
   ChevronRight, ChevronDown, Search, Plus, Grid, List as ListIcon,
   Download, Trash2, ExternalLink, FolderPlus, Scissors, X,
   ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, Hash, Filter, Star, SlidersHorizontal,
-  Pin, Link, Bookmark, MessageSquare, Eye, PanelRightOpen, PanelRightClose
+  Pin, Link, Bookmark, MessageSquare, Eye, PanelRightOpen, PanelRightClose,
+  Upload, Inbox, Archive
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -235,8 +236,30 @@ const ResearchPage = () => {
   const [dragOverTarget, setDragOverTarget] = useState(null); // 'root' | index (0,1,...)
   const [clipboard, setClipboard] = useState({ action: null, items: [] }); // { action: 'cut'|'copy', items: [path] }
   
+  // === 🌑 GHOST PREVIEW: External Drag & Drop Import ===
+  const [ghostPreview, setGhostPreview] = useState({
+    active: false,           // Is external file being dragged over?
+    targetFolder: null,      // Which folder is being hovered? null = root/uncategorized
+    fileCount: 0,            // Number of files being dragged
+    fileTypes: []            // Array of file extensions
+  });
+  const [importProgress, setImportProgress] = useState({
+    active: false,
+    current: 0,
+    total: 0,
+    currentFile: ''
+  });
+  
+  // === EXPORT OPTIONS MODAL ===
+  const [exportModal, setExportModal] = useState({
+    visible: false,
+    items: [],      // Array of items to export (files/folders)
+    type: 'file'    // 'file' | 'folder'
+  });
+  
   // Hidden input ref
   const fileInputRef = React.useRef(null);
+  const dragCounter = React.useRef(0); // Track nested drag events
 
   // Notify App.jsx to refresh vault data (Tags Page sync)
   const notifyVaultChange = () => {
@@ -783,13 +806,20 @@ const ResearchPage = () => {
   
   // Handle Delete
   const handleDelete = async (e, item) => {
-    e.stopPropagation();
-    const confirmed = await ipcRenderer.invoke('dialog:confirm', { message: `Delete '${item.name}'?` });
+    if (e) e.stopPropagation();
+    const confirmed = await ipcRenderer.invoke('dialog:confirm', { 
+      message: `Move '${item.name}' to Trash?\n\n(You can restore it later from Trash)` 
+    });
     if (confirmed) {
-       // item.id IS the full relative path e.g. "folder/img.png"
-       await ipcRenderer.invoke('vault:delete', { category: 'research', id: item.id });
-       loadFiles();
-       notifyVaultChange();
+       // Move to trash instead of permanent delete
+       const result = await ipcRenderer.invoke('vault:moveToTrash', { itemPath: item.id });
+       if (result.success) {
+         console.log(`🗑️ Moved to trash: ${item.id}`);
+         loadFiles();
+         notifyVaultChange();
+       } else {
+         console.error('Failed to move to trash:', result.error);
+       }
     }
   };
 
@@ -803,6 +833,191 @@ const ResearchPage = () => {
         e.dataTransfer.setData('application/raven-image-url', item.path);
     }
     e.dataTransfer.setData('text/plain', item.name);
+  };
+
+  // === 🌑 GHOST PREVIEW: External Drag & Drop Handlers ===
+  
+  // Check if drag event contains external files (not internal vault items)
+  const isExternalFileDrag = (e) => {
+    // If it has our custom type, it's internal
+    if (e.dataTransfer.types.includes('application/raven-research')) return false;
+    // Check for file drag
+    return e.dataTransfer.types.includes('Files');
+  };
+
+  // Handle external drag enter on page
+  const handleExternalDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    if (!isExternalFileDrag(e)) return;
+    
+    dragCounter.current++;
+    
+    if (dragCounter.current === 1) {
+      // First enter - show ghost preview
+      const files = e.dataTransfer.items;
+      const fileCount = files.length;
+      const fileTypes = [];
+      
+      for (let i = 0; i < files.length; i++) {
+        if (files[i].kind === 'file') {
+          const ext = files[i].type?.split('/')[1] || 'unknown';
+          if (!fileTypes.includes(ext)) fileTypes.push(ext);
+        }
+      }
+      
+      setGhostPreview({
+        active: true,
+        targetFolder: null,
+        fileCount,
+        fileTypes
+      });
+    }
+  };
+
+  // Handle external drag leave on page
+  const handleExternalDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    dragCounter.current--;
+    
+    if (dragCounter.current === 0) {
+      setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
+    }
+  };
+
+  // Handle drag over for external files
+  const handleExternalDragOver = (e) => {
+    if (!isExternalFileDrag(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  // Handle external file drop on folder
+  const handleExternalDropOnFolder = async (e, folder) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current = 0;
+    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
+    
+    if (!isExternalFileDrag(e)) return;
+    
+    // Get files from drop
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
+    
+    await processExternalImport(files, folder?.id || '');
+  };
+
+  // Handle external file drop on empty area (uncategorized)
+  const handleExternalDropOnPage = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current = 0;
+    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
+    
+    if (!isExternalFileDrag(e)) return;
+    
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
+    
+    // Determine target: current folder path or root
+    const targetPath = currentPath.map(f => f.name).join('/');
+    await processExternalImport(files, targetPath);
+  };
+
+  // Process external file import with intelligent move and auto-tagging
+  const processExternalImport = async (files, targetFolder) => {
+    setImportProgress({
+      active: true,
+      current: 0,
+      total: files.length,
+      currentFile: ''
+    });
+    
+    try {
+      // Get file paths (Electron gives us full paths!)
+      const sourcePaths = files.map(f => f.path).filter(p => p);
+      
+      if (sourcePaths.length === 0) {
+        console.error('No file paths available - might be browser security restriction');
+        setImportProgress({ active: false, current: 0, total: 0, currentFile: '' });
+        return;
+      }
+      
+      // Call intelligent import
+      const result = await ipcRenderer.invoke('vault:importFiles', {
+        sourcePaths,
+        targetFolder,
+        options: { preserveOriginal: false, useUUID: true }
+      });
+      
+      if (result.success || result.imported?.length > 0) {
+        console.log(`✅ Imported ${result.imported?.length || 0} files`);
+        
+        // Sync extracted tags with vault tag database
+        const allExtractedTags = [];
+        result.imported?.forEach(item => {
+          item.extractedTags?.forEach(tag => {
+            if (!allExtractedTags.includes(tag)) allExtractedTags.push(tag);
+          });
+        });
+        
+        if (allExtractedTags.length > 0) {
+          console.log(`📋 Syncing ${allExtractedTags.length} extracted tags...`);
+          const tagMapping = await ipcRenderer.invoke('vault:syncTags', { extractedTags: allExtractedTags });
+          
+          // Update imported items' metadata with tag IDs
+          for (const imported of result.imported || []) {
+            if (imported.extractedTags?.length > 0) {
+              const tagIds = imported.extractedTags
+                .map(tagName => tagMapping.find(t => t.name === tagName)?.id)
+                .filter(Boolean);
+              
+              // Save tags to item metadata
+              const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: imported.id }) || {};
+              await ipcRenderer.invoke('vault:saveResearchMeta', {
+                itemPath: imported.id,
+                meta: { ...existingMeta, tags: tagIds }
+              });
+            }
+          }
+          
+          // ✅ FIX: Reload vault to sync new tags immediately
+          await loadVault();
+        }
+        
+        // Refresh file list
+        loadFiles();
+        notifyVaultChange();
+      }
+      
+      if (result.failed?.length > 0) {
+        console.warn(`⚠️ Failed to import ${result.failed.length} files:`, result.failed);
+      }
+    } catch (err) {
+      console.error('Import error:', err);
+    } finally {
+      setImportProgress({ active: false, current: 0, total: 0, currentFile: '' });
+    }
+  };
+
+  // Update ghost preview target when hovering over folders
+  const handleFolderDragEnterForGhost = (e, folder) => {
+    if (!ghostPreview.active) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setGhostPreview(prev => ({ ...prev, targetFolder: folder }));
+  };
+
+  const handleFolderDragLeaveForGhost = (e) => {
+    if (!ghostPreview.active) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // Don't reset target here as we might be entering a child element
   };
   
   // Navigate
@@ -929,48 +1144,119 @@ const ResearchPage = () => {
       if (!contextMenu.target) return;
       
       const confirmed = await ipcRenderer.invoke('dialog:confirm', { 
-          message: `Delete folder "${contextMenu.target.name}" and all its contents?` 
+          message: `Move folder "${contextMenu.target.name}" to Trash?\n\n(All contents will be moved. You can restore it later.)` 
       });
       
       if (confirmed) {
-          await ipcRenderer.invoke('vault:delete', { category: 'research', id: contextMenu.target.id });
-          loadFiles();
-          notifyVaultChange();
+          const result = await ipcRenderer.invoke('vault:moveToTrash', { 
+            itemPath: contextMenu.target.id 
+          });
+          if (result.success) {
+            console.log(`🗑️ Folder moved to trash: ${contextMenu.target.id}`);
+            loadFiles();
+            notifyVaultChange();
+          } else {
+            console.error('Failed to move folder to trash:', result.error);
+          }
       }
       closeContextMenu();
   };
 
-  // --- Export Folder ---
-  const handleExportFolder = async () => {
+  // --- Export Folder (Open Modal) ---
+  const handleExportFolder = () => {
       if (!contextMenu.target) {
           closeContextMenu();
           return;
       }
       
-      const folderPath = contextMenu.target.id;
+      setExportModal({
+        visible: true,
+        items: [contextMenu.target],
+        type: 'folder'
+      });
       closeContextMenu();
+  };
+
+  // --- Export File (from context menu) ---
+  const handleExportFile = () => {
+      if (!contextMenu.target) {
+          closeContextMenu();
+          return;
+      }
+      
+      setExportModal({
+        visible: true,
+        items: [contextMenu.target],
+        type: 'file'
+      });
+      closeContextMenu();
+  };
+
+  // --- Perform Export with Tag Option ---
+  const performExport = async (withTags) => {
+      if (exportModal.items.length === 0) {
+          setExportModal({ visible: false, items: [], type: 'file' });
+          return;
+      }
       
       // Open directory picker
       const destination = await ipcRenderer.invoke('dialog:openDirectory');
-      if (!destination) return; // User cancelled
+      if (!destination) {
+          setExportModal({ visible: false, items: [], type: 'file' });
+          return; // User cancelled
+      }
       
-      // Perform export
-      const result = await ipcRenderer.invoke('vault:exportFolder', {
-          category: 'research',
-          folderPath,
-          destination
-      });
+      const item = exportModal.items[0]; // For now, single item export
+      const itemType = exportModal.type === 'folder' || item.type === 'folder' ? 'Folder' : 'File';
       
-      if (result.success) {
-          await ipcRenderer.invoke('dialog:confirm', { 
-              message: `Folder "${contextMenu.target?.name || 'Folder'}" exported successfully!`,
-              title: 'Export Complete'
-          });
-      } else {
-          await ipcRenderer.invoke('dialog:confirm', { 
-              message: `Export failed: ${result.error}`,
-              title: 'Export Error'
-          });
+      try {
+          let result;
+          
+          if (itemType === 'Folder') {
+              result = await ipcRenderer.invoke('vault:exportFolder', {
+                  category: 'research',
+                  folderPath: item.id,
+                  destination,
+                  withTags
+              });
+          } else {
+              result = await ipcRenderer.invoke('vault:exportFile', {
+                  category: 'research',
+                  filePath: item.id,
+                  destination,
+                  withTags
+              });
+          }
+          
+          setExportModal({ visible: false, items: [], type: 'file' });
+          
+          if (result.success) {
+              // Export = Move out of app → Delete from vault automatically
+              // (user wants to move file out, so remove from app)
+              const deleteResult = await ipcRenderer.invoke('vault:delete', { 
+                category: 'research', 
+                id: item.id 
+              });
+              
+              if (deleteResult?.success !== false) {
+                console.log(`📤 Exported & removed from vault: ${item.id}`);
+                loadFiles();
+                notifyVaultChange();
+                
+                await ipcRenderer.invoke('dialog:confirm', { 
+                    message: `${itemType} exported successfully!\n\nFile has been removed from vault.`,
+                    title: 'Export Complete'
+                });
+              }
+          } else {
+              await ipcRenderer.invoke('dialog:confirm', { 
+                  message: `Export failed: ${result.error}`,
+                  title: 'Export Error'
+              });
+          }
+      } catch (err) {
+          console.error("Export error:", err);
+          setExportModal({ visible: false, items: [], type: 'file' });
       }
   };
 
@@ -1077,7 +1363,112 @@ const ResearchPage = () => {
   ];
 
   return (
-    <div className="h-full flex flex-col bg-[#050505] text-white relative">
+    <div 
+      className="h-full flex flex-col bg-[#050505] text-white relative"
+      onDragEnter={handleExternalDragEnter}
+      onDragLeave={handleExternalDragLeave}
+      onDragOver={handleExternalDragOver}
+      onDrop={handleExternalDropOnPage}
+    >
+      
+      {/* === 🌑 GHOST PREVIEW OVERLAY === */}
+      {ghostPreview.active && (
+        <div className="absolute inset-0 z-[300] pointer-events-none animate-in fade-in duration-150">
+          {/* Background blur overlay */}
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+          
+          {/* Center content */}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="flex flex-col items-center gap-4 text-center">
+              {/* Icon */}
+              <div className={`
+                p-6 rounded-3xl 
+                ${ghostPreview.targetFolder 
+                  ? 'bg-gradient-to-br from-emerald-500/30 to-teal-600/30 border-2 border-emerald-400/50' 
+                  : 'bg-gradient-to-br from-indigo-500/30 to-purple-600/30 border-2 border-indigo-400/50'
+                }
+                shadow-2xl shadow-indigo-500/20
+                animate-pulse
+              `}>
+                {ghostPreview.targetFolder ? (
+                  <Folder size={48} className="text-emerald-300" />
+                ) : (
+                  <Upload size={48} className="text-indigo-300" />
+                )}
+              </div>
+              
+              {/* Target text */}
+              <div>
+                <h2 className={`text-2xl font-bold mb-2 ${ghostPreview.targetFolder ? 'text-emerald-300' : 'text-indigo-300'}`}>
+                  {ghostPreview.targetFolder 
+                    ? `Drop to "${ghostPreview.targetFolder.name}"` 
+                    : currentPath.length > 0 
+                      ? `Import to "${currentPath[currentPath.length - 1].name}"`
+                      : 'Import to Uncategorized Evidence'
+                  }
+                </h2>
+                <p className="text-gray-400 text-sm">
+                  {ghostPreview.fileCount} file{ghostPreview.fileCount > 1 ? 's' : ''} ready to import
+                  {ghostPreview.fileTypes.length > 0 && (
+                    <span className="text-gray-500 ml-1">
+                      ({ghostPreview.fileTypes.slice(0, 3).join(', ')}{ghostPreview.fileTypes.length > 3 ? '...' : ''})
+                    </span>
+                  )}
+                </p>
+              </div>
+              
+              {/* Features info */}
+              <div className="flex gap-4 mt-4 text-xs text-gray-500">
+                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
+                  <Archive size={12} className="text-purple-400" />
+                  <span>UUID Obfuscation</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
+                  <Hash size={12} className="text-cyan-400" />
+                  <span>Auto-Tag from EXIF</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
+                  <Star size={12} className="text-amber-400" />
+                  <span>Preserve Timestamps</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === IMPORT PROGRESS OVERLAY === */}
+      {importProgress.active && (
+        <div className="absolute inset-0 z-[310] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <div className="bg-[#111] border border-white/10 rounded-2xl p-8 shadow-2xl min-w-[320px]">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="animate-spin">
+                <Upload size={24} className="text-indigo-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">Importing Files...</h3>
+                <p className="text-sm text-gray-500">
+                  {importProgress.current} / {importProgress.total} complete
+                </p>
+              </div>
+            </div>
+            
+            {/* Progress bar */}
+            <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300"
+                style={{ width: `${importProgress.total > 0 ? (importProgress.current / importProgress.total) * 100 : 0}%` }}
+              />
+            </div>
+            
+            {importProgress.currentFile && (
+              <p className="text-xs text-gray-600 mt-2 truncate">
+                {importProgress.currentFile}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       
       {/* Preview Modal */}
       {/* Preview Modal */}
@@ -1159,6 +1550,83 @@ const ResearchPage = () => {
           </div>
         </div>
       )}
+
+      {/* === EXPORT OPTIONS MODAL === */}
+      {exportModal.visible && (
+        <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#0a0a12] border border-white/10 rounded-2xl shadow-2xl w-[420px] overflow-hidden">
+            {/* Header */}
+            <div className="p-6 pb-4 flex items-center gap-4">
+              <div className="p-3 bg-gradient-to-br from-indigo-500/30 to-purple-500/30 rounded-xl">
+                <Download size={28} className="text-indigo-400" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-white">Export Options</h2>
+                <p className="text-sm text-gray-500">
+                  {exportModal.items.length} {exportModal.type === 'folder' ? 'folder' : 'file'}{exportModal.items.length > 1 ? 's' : ''} selected
+                </p>
+              </div>
+            </div>
+            
+            {/* Content */}
+            <div className="px-6 py-4 border-t border-b border-white/5 bg-white/[0.02]">
+              <p className="text-sm text-gray-300 mb-1">
+                Do you want to include tags in the exported files?
+              </p>
+              <p className="text-xs text-gray-500">
+                Tags will be embedded as IPTC/XMP metadata (Keywords), readable by Windows Explorer, Lightroom, etc.
+              </p>
+            </div>
+            
+            {/* Ghost Mode Notice */}
+            <div className="mx-6 my-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+              <div className="flex items-start gap-3">
+                <div className="p-1 bg-amber-500/20 rounded">
+                  <Eye size={14} className="text-amber-400" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-amber-300">Ghost Mode Notice</p>
+                  <p className="text-xs text-amber-400/70 mt-0.5">
+                    "No Tags" keeps files clean with no trace of your organization system.
+                  </p>
+                </div>
+              </div>
+            </div>
+            
+            {/* Buttons */}
+            <div className="p-6 pt-2 space-y-3">
+              {/* No Tags Button */}
+              <button
+                onClick={() => performExport(false)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-gray-300 hover:text-white transition-all group"
+              >
+                <X size={18} className="text-red-400 group-hover:scale-110 transition-transform" />
+                <span className="font-medium">No Tags</span>
+                <span className="text-xs text-gray-500 ml-1">(Clean Export)</span>
+              </button>
+              
+              {/* With Tags Button */}
+              <button
+                onClick={() => performExport(true)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-gradient-to-r from-indigo-600 to-blue-500 hover:from-indigo-500 hover:to-blue-400 rounded-xl text-white font-medium transition-all shadow-lg shadow-indigo-500/20 group"
+              >
+                <Hash size={18} className="group-hover:rotate-12 transition-transform" />
+                <span>With Tags</span>
+                <span className="text-xs text-indigo-200 ml-1">(Embed Metadata)</span>
+              </button>
+              
+              {/* Cancel */}
+              <button
+                onClick={() => setExportModal({ visible: false, items: [], type: 'file' })}
+                className="w-full py-2 text-sm text-gray-500 hover:text-gray-300 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {/* === FILTER PANEL === */}
       {filterPanelOpen && (
@@ -1380,6 +1848,9 @@ const ResearchPage = () => {
                           <span className="text-gray-400">👁️</span> Preview
                       </button>
                       <div className="border-t border-white/10 my-1" />
+                      <button onClick={handleExportFile} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-blue-400">
+                          <span>📤</span> Export
+                      </button>
                       <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
                           <span>🗑️</span> Delete
                       </button>
@@ -1728,8 +2199,32 @@ const ResearchPage = () => {
                   data-item-id={item.id}
                   draggable
                   onDragStart={(e) => handleDragStart(e, item)}
-                  onDragOver={(e) => item.type === 'folder' ? handleDragOver(e) : null}
-                  onDrop={(e) => item.type === 'folder' ? handleDropOnFolder(e, item) : null}
+                  onDragOver={(e) => {
+                    if (item.type === 'folder') {
+                      handleDragOver(e);
+                      handleExternalDragOver(e);
+                    }
+                  }}
+                  onDragEnter={(e) => {
+                    if (item.type === 'folder' && ghostPreview.active) {
+                      handleFolderDragEnterForGhost(e, item);
+                    }
+                  }}
+                  onDragLeave={(e) => {
+                    if (item.type === 'folder') {
+                      handleFolderDragLeaveForGhost(e);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    if (item.type === 'folder') {
+                      // Check if external first
+                      if (e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('application/raven-research')) {
+                        handleExternalDropOnFolder(e, item);
+                      } else {
+                        handleDropOnFolder(e, item);
+                      }
+                    }
+                  }}
                   onContextMenu={(e) => handleContextMenu(e, item)}
                   onClick={(e) => { 
                       e.stopPropagation(); 
@@ -1746,7 +2241,7 @@ const ResearchPage = () => {
                       
                       item.type === 'folder' ? enterFolder(item) : openPreview(item);
                   }}
-                  className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${isSelected ? 'border-indigo-500 ring-1 ring-indigo-500 bg-white/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''}`}
+                  className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${isSelected ? 'border-indigo-500 ring-1 ring-indigo-500 bg-white/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105' : ''}`}
                 >
                   <div className="absolute top-2 right-2 z-20 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       {/* Delete Button */}
@@ -1831,6 +2326,33 @@ const ResearchPage = () => {
                  return (
                  <div 
                     key={item.id} 
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, item)}
+                    onDragOver={(e) => {
+                      if (item.type === 'folder') {
+                        handleDragOver(e);
+                        handleExternalDragOver(e);
+                      }
+                    }}
+                    onDragEnter={(e) => {
+                      if (item.type === 'folder' && ghostPreview.active) {
+                        handleFolderDragEnterForGhost(e, item);
+                      }
+                    }}
+                    onDragLeave={(e) => {
+                      if (item.type === 'folder') {
+                        handleFolderDragLeaveForGhost(e);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      if (item.type === 'folder') {
+                        if (e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('application/raven-research')) {
+                          handleExternalDropOnFolder(e, item);
+                        } else {
+                          handleDropOnFolder(e, item);
+                        }
+                      }
+                    }}
                     onContextMenu={(e) => handleContextMenu(e, item)}
                     onClick={(e) => { 
                        e.stopPropagation(); 
@@ -1847,7 +2369,7 @@ const ResearchPage = () => {
 
                        item.type === 'folder' ? enterFolder(item) : openPreview(item);
                     }}
-                    className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-colors ${isSelected ? 'bg-white/10 border-indigo-500' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'}`}
+                    className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-all ${isSelected ? 'bg-white/10 border-indigo-500' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10' : ''}`}
                  >
                     <div className="w-8 h-8 flex items-center justify-center bg-black/20 rounded">
                        {item.type === 'folder' 
