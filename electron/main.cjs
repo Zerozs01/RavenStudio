@@ -28,6 +28,10 @@ ipcMain.handle("vault:delete", async (event, { category, id }) => {
   return vault.deleteItem(category, id);
 });
 
+ipcMain.handle("vault:move", async (event, { category, oldId, newId }) => {
+  return vault.moveItem(category, oldId, newId);
+});
+
 // === NEW: Get Full Item with Content (Phase 1.2) ===
 // Use this when opening a document for editing
 ipcMain.handle("vault:getFullItem", async (event, { category, id }) => {
@@ -41,6 +45,26 @@ ipcMain.handle("vault:export", async (event, { filename, content }) => {
 ipcMain.handle("vault:open-folder", async () => {
   const result = await shell.openPath(vault.vaultPath);
   return result; // returns empty string if success, error message if failure
+});
+
+// Save metadata for research items (tags, color)
+ipcMain.handle("vault:saveResearchMeta", async (event, { itemPath, meta }) => {
+  return vault.saveResearchMeta(itemPath, meta);
+});
+
+// Load metadata for research items
+ipcMain.handle("vault:loadResearchMeta", async (event, { itemPath }) => {
+  return vault.loadResearchMeta(itemPath);
+});
+
+ipcMain.handle("shell:open", async (event, filePath) => {
+  let targetPath = filePath;
+  // If protocol path, resolve to absolute path
+  if (filePath.startsWith("vault://")) {
+    const relative = filePath.replace(/^vault:\/\//, "");
+    targetPath = path.join(vault.vaultPath, decodeURI(relative));
+  }
+  return await shell.openPath(targetPath);
 });
 
 // === CONFIRM DIALOG ===
@@ -60,6 +84,38 @@ ipcMain.handle("dialog:confirm", async (_, { message, title = "Confirm" }) => {
   // result === 1 means "OK" was clicked
   return result === 1;
 });
+
+// === OPEN DIRECTORY DIALOG ===
+ipcMain.handle("dialog:openDirectory", async () => {
+  if (!mainWindow) return null;
+
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openDirectory", "createDirectory"],
+    title: "Select Export Destination",
+  });
+
+  return result.canceled ? null : result.filePaths[0];
+});
+
+// === EXPORT FOLDER ===
+// Copies all files from a vault folder to a destination
+ipcMain.handle(
+  "vault:exportFolder",
+  async (event, { category, folderPath, destination }) => {
+    const fs = require("fs");
+    const sourcePath = path.join(vault.vaultPath, category, folderPath);
+    const destPath = path.join(destination, path.basename(folderPath));
+
+    try {
+      // fs.cpSync is available in Node 16.7+
+      fs.cpSync(sourcePath, destPath, { recursive: true });
+      return { success: true, count: -1 }; // Count not calculated for simplicity
+    } catch (err) {
+      console.error("Export Error:", err);
+      return { success: false, error: err.message };
+    }
+  }
+);
 
 // === SCREENSHOT PROTECTION ===
 // Toggle content protection from renderer
@@ -160,15 +216,52 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  // === REGISTER VAULT PROTOCOL ===
-  protocol.registerFileProtocol("vault", (request, callback) => {
+  // === REGISTER VAULT PROTOCOL (SECURE STREAMING) ===
+  // Implements Crow Explorer Architecture:
+  // 1. Internal Protocol Serving (No direct file access)
+  // 2. HTTP Range Headers (Video seeking / lazy loading)
+  // 3. Security Headers
+  protocol.handle("vault", async (request) => {
     try {
-      const url = request.url.replace("vault://", "");
-      const decodedUrl = decodeURI(url);
+      // Parse URL: vault://category/path/to/file
+      // Note: request.url is the full URL
+      const url = request.url.replace(/^vault:\/\//, "");
+      const decodedUrl = decodeURI(url); // e.g., "research/myfolder/image.png"
+
+      // Determine absolute path
+      // Logic: If path starts with category name that maps to a folder, use it.
+      // Current vault structure: RavenVault/{category}/{id}
+      // But decodedUrl already contains "category/..." usually?
+      // Let's check how frontend calls it.
+      // Frontend: `vault://${item.path}` ???
+      // Wait, item.path in vault.cjs scanDirectory returns: `vault://research/relative/path`
+      // So decodedUrl is "research/relative/path"
+
       const filePath = path.join(vault.vaultPath, decodedUrl);
-      callback({ path: filePath });
+
+      // Security Check: Prevent Path Traversal
+      if (!filePath.startsWith(vault.vaultPath)) {
+        return new Response("Access Denied", { status: 403 });
+      }
+
+      // Check if file exists
+      // We can use fs.promises.stat to check existence/type
+      try {
+        // Use Node's built-in fetch/Response if available, or construct Response manually.
+        // Electron protocol.handle expects a standard Request/Response object (Fetch API)
+
+        // However, for Range requests (Video), we need to handle headers manually.
+        return await require("./services/protocolHandler.cjs").handleFileRequest(
+          request,
+          filePath
+        );
+      } catch (err) {
+        console.error("Protocol File Error:", err);
+        return new Response("File not found", { status: 404 });
+      }
     } catch (error) {
-      console.error("Vault Protocol error:", error);
+      console.error("Vault Protocol Fatal Error:", error);
+      return new Response("Internal Server Error", { status: 500 });
     }
   });
 

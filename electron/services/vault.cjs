@@ -307,6 +307,40 @@ class VaultService {
         return { success: true, path: jsonPath };
       }
 
+      // === RESEARCH HANDLING (Raw Assets) ===
+      if (category === "research") {
+        const researchPath = path.join(this.vaultPath, "research");
+        if (!fs.existsSync(researchPath))
+          fs.mkdirSync(researchPath, { recursive: true });
+
+        // id here serves as the relative path/filename
+        // e.g., "my_image.png" or "subfolder/doc.pdf"
+        const filePath = path.join(researchPath, id);
+        const dirName = path.dirname(filePath);
+
+        // Ensure directory exists
+        if (!fs.existsSync(dirName)) fs.mkdirSync(dirName, { recursive: true });
+
+        if (data.isFolder) {
+          if (!fs.existsSync(filePath)) fs.mkdirSync(filePath);
+          return { success: true, path: filePath };
+        }
+
+        // Handle File Write via Base64 or Text
+        if (data.content && typeof data.content === "string") {
+          if (data.content.startsWith("data:")) {
+            // Base64 Image/PDF
+            const base64Data = data.content.split(",")[1];
+            fs.writeFileSync(filePath, base64Data, "base64");
+          } else {
+            // Plain Text / MD
+            fs.writeFileSync(filePath, data.content, "utf-8");
+          }
+        }
+
+        return { success: true, path: filePath };
+      }
+
       // === STANDARD HANDLING (.raven files) ===
       const encrypted = security.encrypt(data);
       const filePath = path.join(this.vaultPath, category, `${id}.raven`);
@@ -396,9 +430,105 @@ class VaultService {
       const fileContent = fs.readFileSync(filePath, "utf-8");
       const encrypted = JSON.parse(fileContent);
       return security.decrypt(encrypted);
+      return security.decrypt(encrypted);
     } catch (error) {
       console.error("Vault Load Error:", error);
       return null;
+    }
+  }
+
+  // Helper to scan directory recursively for 'research'
+  // Now includes metadata loading from .meta.json sidecar files
+  scanDirectory(dir, basePath = "") {
+    let results = [];
+    try {
+      if (!fs.existsSync(dir)) return [];
+      const list = fs.readdirSync(dir);
+      list.forEach((file) => {
+        // Skip hidden files and meta files
+        if (file.startsWith(".") || file.endsWith(".meta.json")) return;
+
+        const fullPath = path.join(dir, file);
+        const relativePath = path.join(basePath, file);
+        const stat = fs.statSync(fullPath);
+
+        // Try to load sidecar metadata
+        let meta = {};
+        const metaPath = fullPath + ".meta.json";
+        if (fs.existsSync(metaPath)) {
+          try {
+            meta = JSON.parse(fs.readFileSync(metaPath, "utf-8"));
+          } catch (e) {
+            /* ignore parse errors */
+          }
+        }
+
+        if (stat.isDirectory()) {
+          // Recursively scan subdirectories
+          results.push({
+            id: relativePath.replace(/\\/g, "/"), // Normalized ID
+            name: file,
+            type: "folder",
+            tags: meta.tags || [],
+            color: meta.color || null,
+            rating: meta.rating || 0, // FIX: Load rating
+            children: this.scanDirectory(fullPath, relativePath),
+          });
+        } else {
+          // It's a file
+          const ext = path.extname(file).toLowerCase();
+          results.push({
+            id: relativePath.replace(/\\/g, "/"),
+            name: file,
+            type: "file",
+            fileType: ext.substring(1), // remove dot
+            size: stat.size,
+            tags: meta.tags || [],
+            color: meta.color || null,
+            rating: meta.rating || 0, // FIX: Load rating
+            urlNote: meta.urlNote || "", // FIX: Load urlNote
+            // This URL can be used by the frontend to load the image/file
+            // protocol logic: vault://research/path/to/file.ext
+            path: `vault://research/${relativePath.replace(/\\/g, "/")}`,
+            createdAt: stat.birthtime.toISOString(),
+            updatedAt: stat.mtime.toISOString(),
+          });
+        }
+      });
+    } catch (e) {
+      console.error("Scan Directory Error:", e);
+    }
+    return results;
+  }
+
+  // Save metadata for research item (file or folder)
+  // Creates/updates a .meta.json sidecar file
+  saveResearchMeta(itemPath, meta) {
+    const fullPath = path.join(this.vaultPath, "research", itemPath);
+    const metaPath = fullPath + ".meta.json";
+
+    try {
+      fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2), "utf-8");
+      return { success: true };
+    } catch (e) {
+      console.error("Save Research Meta Error:", e);
+      return { success: false, error: e.message };
+    }
+  }
+
+  // Load metadata for research item
+  loadResearchMeta(itemPath) {
+    const fullPath = path.join(this.vaultPath, "research", itemPath);
+    const metaPath = fullPath + ".meta.json";
+
+    try {
+      if (fs.existsSync(metaPath)) {
+        return JSON.parse(fs.readFileSync(metaPath, "utf-8"));
+      }
+      return {};
+    } catch (e) {
+      console.error("Load Research Meta Error:", e);
+      return {};
     }
   }
 
@@ -413,6 +543,13 @@ class VaultService {
       // Initialize category cache if not exists
       if (!this.metadataCache[category]) {
         this.metadataCache[category] = {};
+      }
+
+      // === RESEARCH HANDLING (File System Explorer) ===
+      if (category === "research") {
+        // Just return the full tree of the research directory
+        // Frontend will handle the navigation/viewing
+        return this.scanDirectory(dirPath);
       }
 
       // === PLACES HANDLING (Folder Structure) ===
@@ -519,6 +656,24 @@ class VaultService {
   // Delete
   deleteItem(category, id) {
     try {
+      // === RESEARCH HANDLING ===
+      if (category === "research") {
+        const researchPath = path.join(this.vaultPath, "research");
+        const itemPath = path.join(researchPath, id);
+
+        if (fs.existsSync(itemPath)) {
+          // Check if directory
+          const stat = fs.statSync(itemPath);
+          if (stat.isDirectory()) {
+            fs.rmSync(itemPath, { recursive: true, force: true });
+          } else {
+            fs.unlinkSync(itemPath);
+          }
+          return true;
+        }
+        return false;
+      }
+
       // === PLACES HANDLING ===
       if (category === "places") {
         const placeDir = path.join(this.vaultPath, "places", id);
@@ -549,7 +704,33 @@ class VaultService {
       }
       return false;
     } catch (error) {
+      console.error(`Delete Error (${category}/${id}):`, error);
       return false;
+    }
+  }
+
+  // Move / Rename Item (Phase 4.4)
+  moveItem(category, oldId, newId) {
+    try {
+      if (category === "research") {
+        const researchPath = path.join(this.vaultPath, "research");
+        const oldPath = path.join(researchPath, oldId);
+        const newPath = path.join(researchPath, newId);
+
+        if (fs.existsSync(oldPath)) {
+          // Ensure target dir exists
+          const newDir = path.dirname(newPath);
+          if (!fs.existsSync(newDir)) fs.mkdirSync(newDir, { recursive: true });
+
+          fs.renameSync(oldPath, newPath);
+          return { success: true };
+        }
+        return { success: false, error: "Source not found" };
+      }
+      return { success: false, error: "Category not supported for move" };
+    } catch (error) {
+      console.error("Move Item Error:", error);
+      return { success: false, error: error.message };
     }
   }
 

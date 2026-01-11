@@ -18,6 +18,7 @@ import { convertHtmlToMarkdown } from './utils/markdownConverter';
 import { SettingsPage } from './components/pages';
 import CanvasPage from './components/pages/CanvasPage';
 import TimelineView from './components/writing/TimelineView';
+import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Alchemist's Library
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
 import { NavItem, FormatBtn, NewFolderModal, NewTagModal } from './components/ui';
@@ -31,7 +32,7 @@ import {
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
   Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
-  FilePlus, FolderPlus, Sun, Network, GanttChart
+  FilePlus, FolderPlus, Sun, Network, GanttChart, X, RotateCcw, Folder
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -74,6 +75,7 @@ const App = () => {
   const [dbPlaces, setDbPlaces] = useState([]);
   const [dbResearch, setDbResearch] = useState([]);
   const [dbDocuments, setDbDocuments] = useState([]);
+  const [dbCanvases, setDbCanvases] = useState([]);
   const [currentDoc, setCurrentDoc] = useState(null);
   
   // Tags System State
@@ -119,6 +121,7 @@ const App = () => {
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
   const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
 
+
   // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
   const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
     try {
@@ -131,6 +134,7 @@ const App = () => {
   const [isResizingNotes, setIsResizingNotes] = useState(false);
   const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
   const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
+  const [tagPreviewItem, setTagPreviewItem] = useState(null); // Preview item from Tags Page
 
   // === RESIZABLE RIGHT SIDEBAR (Toolkit) ===
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
@@ -142,6 +146,7 @@ const App = () => {
   const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
   const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
   const [quickViewPlace, setQuickViewPlace] = useState(null); // Quick View for Places Sidebar
+  const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
   
   // Reset quickViewPlace when currentDoc changes (switching projects)
   useEffect(() => {
@@ -379,6 +384,7 @@ const App = () => {
   }, [activeTab]);
 
   // --- VAULT LINK ---
+  // --- VAULT LINK ---
   const loadVault = async () => {
     const chars = await ipcRenderer.invoke('vault:list', { category: 'characters' });
     const library = await ipcRenderer.invoke('vault:list', { category: 'archive' });
@@ -388,6 +394,7 @@ const App = () => {
     const research = await ipcRenderer.invoke('vault:list', { category: 'research' });
     const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
     const tags = await ipcRenderer.invoke('vault:list', { category: 'tags' });
+    const canvases = await ipcRenderer.invoke('vault:list', { category: 'canvases' });
     
     // Process Atlas into categories
     const processedAtlas = { standing: [], sitting: [], laying_down: [] };
@@ -403,6 +410,164 @@ const App = () => {
     setDbAtlas(processedAtlas);
     setDbDocuments(docs);
     setDbTags(tags || []);
+    setDbCanvases(canvases || []);
+  };
+
+  // Listen for vault refresh requests from other components
+  useEffect(() => {
+    const handleRefresh = (e) => {
+        // Optional: Check if specific category needs update (e.detail?.category)
+        // For now, reload all to be safe and simple
+        loadVault();
+    };
+    
+    window.addEventListener('raven:refresh-vault', handleRefresh);
+    return () => window.removeEventListener('raven:refresh-vault', handleRefresh);
+  }, []);
+
+  // Helper: Flatten research items (recursive tree to flat array)
+  const flattenResearchItems = (items) => {
+    let result = [];
+    for (const item of items) {
+      // Add research identifier for Tags Page to distinguish
+      result.push({ ...item, _source: 'research', title: item.name });
+      if (item.children && item.children.length > 0) {
+        result = result.concat(flattenResearchItems(item.children));
+      }
+    }
+    return result;
+  };
+
+
+
+  // Helper: Notify all components to refresh vault data
+  const notifyVaultChange = () => {
+      window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
+      loadVault(); // Also trigger local reload immediately
+  };
+
+  // === DELETE ITEM HANDLER ===
+  const handleConfirmDeleteGlobal = async () => {
+    const target = modals.data;
+    if (!target) return;
+
+    const isTag = target._type === 'tag';
+    const isCanvas = target.type === 'canvas'; 
+
+    try {
+        if (isTag) {
+            const deletedTagId = target.id;
+                      
+            // Delete the tag itself
+            await ipcRenderer.invoke('vault:delete', { category: 'tags', id: deletedTagId });
+                      
+            // Also remove this tag from all documents that have it
+            const docsWithTag = dbDocuments.filter(d => (d.tags || []).includes(deletedTagId));
+            for (const doc of docsWithTag) {
+                const updatedDoc = {
+                    ...doc,
+                    tags: (doc.tags || []).filter(t => t !== deletedTagId),
+                    updatedAt: new Date().toISOString()
+                };
+                await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: updatedDoc });
+            }
+                      
+            // Also delete child tags recursively
+            const childTags = dbTags.filter(t => t.parentId === deletedTagId);
+            for (const child of childTags) {
+                await ipcRenderer.invoke('vault:delete', { category: 'tags', id: child.id });
+            }
+                      
+            setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
+        } else if (isCanvas) {
+             // Soft Delete Canvas - Move to Trash
+             const trashedCanvas = {
+                 ...target,
+                 isTrashed: true,
+                 trashedAt: new Date().toISOString()
+             };
+             await ipcRenderer.invoke('vault:save', { category: 'canvases', id: target.id, data: trashedCanvas });
+             window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
+        } else if (target._type === 'place') {
+             // Soft Delete Place - Move to Trash
+             const trashedPlace = {
+                 ...target,
+                 isTrashed: true,
+                 trashedAt: new Date().toISOString()
+             };
+             await ipcRenderer.invoke('vault:save', { category: 'places', id: target.id, data: trashedPlace });
+             setDbPlaces(prev => prev.map(p => p.id === target.id ? trashedPlace : p));
+        } else if (target._type === 'character') {
+             // Soft Delete Character - Move to Trash
+             const trashedChar = {
+                 ...target,
+                 isTrashed: true,
+                 trashedAt: new Date().toISOString()
+             };
+             await ipcRenderer.invoke('vault:save', { category: 'characters', id: target.id, data: trashedChar });
+             setDbCharacters(prev => prev.map(c => c.id === target.id ? trashedChar : c));
+        } else {
+            // Move doc to trash - PRESERVE original parentId for restore
+            const newDocs = [...dbDocuments];
+            const idx = newDocs.findIndex(d => d.id === target.id);
+            if (idx !== -1) {
+                newDocs[idx] = { 
+                    ...newDocs[idx], 
+                    isTrashed: true, 
+                    trashedAt: new Date().toISOString(),
+                    originalParentId: newDocs[idx].parentId // Save original location
+                };
+                await saveToVault('documents', newDocs[idx]);
+                setDbDocuments(newDocs);
+            }
+        }
+        
+        loadVault();
+        if (notifyVaultChange) notifyVaultChange();
+
+    } catch (err) {
+        console.error("Delete failed:", err);
+    }
+
+    setModals({ active: null, data: null });
+    setDeleteInputName('');
+  };
+
+  // Combined taggable items (documents + research + canvases)
+  const allTaggableItems = [
+      ...dbDocuments, 
+      ...flattenResearchItems(dbResearch),
+      ...(dbCanvases || []).map(c => ({...c, _source: 'canvas', title: c.name, type: 'canvas'}))
+  ];
+
+  // Navigate to file location in Research page and highlight it
+  // Like Chrome's "Show in folder" functionality
+  const navigateToResearchFile = (item) => {
+      if (!item || item._source !== 'research') return;
+      
+      // Parse the path to get parent folder path
+      const itemId = item.id; // e.g., "folder1/subfolder/image.jpg"
+      const pathParts = itemId.split('/');
+      const fileName = pathParts.pop(); // Remove filename
+      const folderPath = pathParts; // Remaining is folder path
+      
+      // Build the path array for ResearchPage
+      let pathArray = [];
+      let currentPathString = '';
+      for (const part of folderPath) {
+          currentPathString = currentPathString ? `${currentPathString}/${part}` : part;
+          pathArray.push({ id: currentPathString, name: part });
+      }
+      
+      // Switch to Research tab and set the navigation state
+      setActiveTab('research');
+      
+      // Use localStorage to communicate with ResearchPage (cross-component state)
+      localStorage.setItem('raven-research-navigate', JSON.stringify({
+          path: pathArray,
+          highlightId: itemId, // Full path to highlight
+          timestamp: Date.now()
+      }));
   };
 
   // --- MAINTENANCE: Cleanup orphan tags ---
@@ -1344,13 +1509,22 @@ const App = () => {
   
   const [deleteGlobalCharConfirm, setDeleteGlobalCharConfirm] = useState(null); // { char, inputValue }
 
-  // Delete global character from Character Page
+  // Delete global character from Character Page (Soft Delete - Move to Trash)
   const deleteGlobalCharacter = async (charId) => {
     try {
-      await ipcRenderer.invoke('vault:delete', { category: 'characters', id: charId });
+      const char = dbCharacters.find(c => c.id === charId);
+      if (!char) return;
+      
+      const trashedChar = {
+        ...char,
+        isTrashed: true,
+        trashedAt: new Date().toISOString()
+      };
+      await ipcRenderer.invoke('vault:save', { category: 'characters', id: charId, data: trashedChar });
+      setDbCharacters(prev => prev.map(c => c.id === charId ? trashedChar : c));
       await loadVault();
     } catch (err) {
-      console.error('Failed to delete global character:', err);
+      console.error('Failed to move character to trash:', err);
     }
   };
   
@@ -1360,14 +1534,22 @@ const App = () => {
   // State for delete Project Place confirmation (in Writer mode sidebar)
   const [deleteProjectPlaceConfirm, setDeleteProjectPlaceConfirm] = useState(null); // { place, inputValue }
   
-  // Delete global place from Places Page
+  // Delete global place from Places Page (Soft Delete - Move to Trash)
   const deleteGlobalPlace = async (placeId) => {
     try {
-      await ipcRenderer.invoke('vault:delete', { category: 'places', id: placeId });
-      setDbPlaces(prev => prev.filter(p => p.id !== placeId));
+      const place = dbPlaces.find(p => p.id === placeId);
+      if (!place) return;
+      
+      const trashedPlace = {
+        ...place,
+        isTrashed: true,
+        trashedAt: new Date().toISOString()
+      };
+      await ipcRenderer.invoke('vault:save', { category: 'places', id: placeId, data: trashedPlace });
+      setDbPlaces(prev => prev.map(p => p.id === placeId ? trashedPlace : p));
       await loadVault();
     } catch (err) {
-      console.error('Failed to delete global place:', err);
+      console.error('Failed to move place to trash:', err);
     }
   };
 
@@ -1836,14 +2018,13 @@ const App = () => {
             <div className="py-2">
                 <NavItem icon={<Home size={18}/>} label="Home" active={activeTab === 'home'} onClick={() => handleTabSwitch('home')} isOpen={isSidebarOpen} />
                 <NavItem icon={<Network size={18}/>} label="Canvas" active={activeTab === 'canvas'} onClick={() => handleTabSwitch('canvas')} isOpen={isSidebarOpen} />
-                {currentDoc && <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => handleTabSwitch('writing')} isOpen={isSidebarOpen} />}
-                <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => handleTabSwitch('tags')} isOpen={isSidebarOpen} />
-                <NavItem icon={<Lightbulb size={18}/>} label="Ideas" active={activeTab === 'ideas'} onClick={() => handleTabSwitch('ideas')} isOpen={isSidebarOpen} />
                 <NavItem icon={<FileSearch size={18}/>} label="Research" active={activeTab === 'research'} onClick={() => handleTabSwitch('research')} isOpen={isSidebarOpen} />
+                <NavItem icon={<Hash size={18}/>} label="Tags" active={activeTab === 'tags'} onClick={() => handleTabSwitch('tags')} isOpen={isSidebarOpen} />
+                {currentDoc && <NavItem icon={<Layers size={18}/>} label="Writer" active={activeTab === 'writing'} onClick={() => handleTabSwitch('writing')} isOpen={isSidebarOpen} />}
                 <NavItem icon={<MapPin size={18}/>} label="Places" active={activeTab === 'places'} onClick={() => handleTabSwitch('places')} isOpen={isSidebarOpen} />
                 <NavItem icon={<Users size={18}/>} label="Characters" active={activeTab === 'characters'} onClick={() => handleTabSwitch('characters')} isOpen={isSidebarOpen} />
-                <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => handleTabSwitch('atlas_page')} isOpen={isSidebarOpen} />
                 <NavItem icon={<Book size={18}/>} label="Archive" active={activeTab === 'library'} onClick={() => handleTabSwitch('library')} isOpen={isSidebarOpen} />
+                <NavItem icon={<Wind size={18}/>} label="Atlas" active={activeTab === 'atlas_page'} onClick={() => handleTabSwitch('atlas_page')} isOpen={isSidebarOpen} />
                <div className="mt-4 border-t border-[#1a1a1a] pt-4">
                    <NavItem icon={<Trash2 size={18}/>} label="Trash" active={activeTab === 'trash'} onClick={() => handleTabSwitch('trash')} isOpen={isSidebarOpen} />
                    <NavItem icon={<Settings size={18}/>} label="Settings" active={activeTab === 'settings'} onClick={() => handleTabSwitch('settings')} isOpen={isSidebarOpen} />
@@ -1982,7 +2163,7 @@ const App = () => {
 
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
-          <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' ? 'p-0' : 'p-12'}`}>
+          <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' || activeTab === 'research' ? 'p-0' : 'p-12'}`}>
                         {/* --- HOME PAGE --- */}
             {activeTab === 'home' && (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
@@ -2798,33 +2979,149 @@ const App = () => {
                 {tagPath.length > 0 && (
                   <div>
                     <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em] mb-6">
-                       Tagged Items ({dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length})
+                       Tagged Items ({allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length})
                     </h3>
                     
                     <div className="grid grid-cols-4 gap-4">
-                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => (
+                        {allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => {
+                            // Check if it's a research image
+                            const isResearchImage = doc._source === 'research' && doc.type === 'file' && 
+                                doc.fileType && ['jpg','jpeg','png','webp','gif'].includes(doc.fileType);
+                            const isResearchFolder = doc._source === 'research' && doc.type === 'folder';
+                            const isCanvas = doc.type === 'canvas' || doc._source === 'canvas';
+                            
+                            return (
                            <div 
                                key={doc.id} 
-                               className="p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3 cursor-pointer hover:border-indigo-500/50 transition-all opacity-80 hover:opacity-100"
+                               className={`group relative cursor-pointer transition-all hover:scale-[1.02] overflow-hidden ${
+                                   isResearchImage || isCanvas
+                                       ? 'aspect-video bg-[#050505] border border-white/10 rounded-xl' 
+                                       : 'p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3'
+                               } opacity-90 hover:opacity-100 hover:border-indigo-500/50 hover:shadow-xl hover:shadow-indigo-900/10`}
                                onClick={() => {
-                                   if (doc.type === 'folder') {
+                                   // Research Images: Open preview directly
+                                   if (isResearchImage) {
+                                       setTagPreviewItem(doc);
+                                   } 
+                                   // Research Folders: Navigate to that folder
+                                   else if (isResearchFolder) {
+                                       navigateToResearchFile({ ...doc, id: doc.id + '/__folder__' }); // Trick to go INTO folder
+                                   }
+                                   // Home Documents/Folders
+                                   else if (doc.type === 'folder') {
                                        setActiveTab('home');
                                        setTimeout(() => {
                                           setCurrentPath([{id: doc.id, title: doc.title}]); 
                                        }, 50);
-                                   } else {
+                                   } 
+                                   // Canvas Items
+                                   else if (doc.type === 'canvas') {
+                                       setActiveTab('canvas');
+                                       // Dispatch event after a small delay to ensure CanvasPage is mounted/active
+                                       setTimeout(() => {
+                                          window.dispatchEvent(new CustomEvent('raven:open-canvas', { detail: { canvasId: doc.id } }));
+                                       }, 100);
+                                   }
+                                   else {
                                        openDocument(doc);
                                    }
                                }}
                            >
-                               <span className="text-xl" style={doc.folderColor ? {filter: `drop-shadow(0 0 5px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
-                               <div className="min-w-0">
-                                   <h4 className="text-xs font-bold text-white truncate">{doc.title}</h4>
-                                   <p className="text-[9px] text-gray-600 uppercase font-mono">{doc.type}</p>
-                               </div>
+                               {/* Research Image with Thumbnail */}
+                               {isResearchImage ? (
+                                   <>
+                                       <img 
+                                           src={doc.path} 
+                                           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
+                                           loading="lazy" 
+                                       />
+                                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                                       <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <span className="text-[10px] font-mono bg-black/60 text-white px-1.5 py-0.5 rounded backdrop-blur-md uppercase">{doc.fileType}</span>
+                                       </div>
+                                   </>
+                               ) : isCanvas ? (
+                                   <div className="w-full h-full relative">
+                                       {/* Canvas Background (Cover or Gradient) */}
+                                       {doc.cover ? (
+                                           <img src={doc.cover} className="w-full h-full object-cover opacity-60 group-hover:opacity-40 transition-all duration-500 group-hover:scale-105" />
+                                       ) : (
+                                           <div className="absolute inset-0 bg-gradient-to-br from-red-950/30 to-black">
+                                                <div className="absolute inset-0 opacity-30">
+                                                    <svg className="absolute inset-0 w-full h-full">
+                                                        <line x1="25%" y1="25%" x2="67%" y2="33%" stroke="#ef4444" strokeWidth="2" opacity="0.5" />
+                                                        <circle cx="25%" cy="25%" r="10" fill="#6366f1" opacity="0.5" />
+                                                        <circle cx="67%" cy="33%" r="10" fill="#10b981" opacity="0.5" />
+                                                    </svg>
+                                                </div>
+                                           </div>
+                                       )}
+                                       
+                                       {/* Canvas Overlay Info */}
+                                       <div className="absolute inset-0 p-4 flex flex-col justify-end bg-gradient-to-t from-black via-black/50 to-transparent">
+                                           <div className="flex items-center gap-2 mb-1">
+                                                <Network size={14} className="text-red-500" />
+                                                <h4 className="font-bold text-white truncate text-sm">{doc.title || doc.name}</h4>
+                                           </div>
+                                           
+                                           <div className="flex items-center gap-3">
+                                               {doc.nodes && (
+                                                   <span className="text-[10px] text-gray-400 font-mono flex items-center gap-1">
+                                                       <div className="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>
+                                                       {doc.nodes.length} nodes
+                                                   </span>
+                                               )}
+                                               <span className="text-[10px] text-gray-500 font-mono">CANVAS</span>
+                                           </div>
+                                       </div>
+                                       
+                                       {/* Tags on Canvas Card */}
+                                       <div className="absolute top-2 right-2 flex gap-1 justify-end flex-wrap max-w-[80%]">
+                                            {doc.tags && doc.tags.slice(0, 3).map((tagId, i) => {
+                                                const tagObj = dbTags.find(t => t.id === tagId);
+                                                return tagObj ? (
+                                                    <div key={i} className="w-2 h-2 rounded-full ring-1 ring-white/10" style={{ backgroundColor: tagObj.color }} title={tagObj.title}></div>
+                                                ) : null;
+                                            })}
+                                       </div>
+                                   </div>
+                               ) : (
+                                   // Normal Document / Folder
+                                   <>
+                                       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                                            doc.type === 'folder' || isResearchFolder ? 'bg-amber-500/10 text-amber-500' : 'bg-indigo-500/10 text-indigo-500'
+                                       }`}>
+                                           {doc.type === 'folder' || isResearchFolder ? (
+                                               <Folder size={20} />
+                                           ) : (
+                                               <FileText size={20} />
+                                           )}
+                                       </div>
+                                       <div className="flex-1 min-w-0">
+                                           <h4 className="text-sm font-bold text-gray-200 truncate group-hover:text-white transition-colors">
+                                               {doc.title || doc.name}
+                                           </h4>
+                                           <div className="flex items-center gap-2 mt-0.5">
+                                               <span className="text-[10px] text-gray-500 font-mono uppercase">
+                                                   {doc.type === 'folder' ? 'FOLDER' : 'DOC'}
+                                               </span>
+                                               {doc.tags && doc.tags.length > 0 && (
+                                                   <div className="flex gap-1">
+                                                       {doc.tags.slice(0, 2).map((tagId, i) => {
+                                                            const tagObj = dbTags.find(t => t.id === tagId);
+                                                            return (
+                                                                <div key={i} className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: tagObj?.color || '#555' }}></div>
+                                                            );
+                                                       })}
+                                                   </div>
+                                               )}
+                                           </div>
+                                       </div>
+                                   </>
+                               )}
                            </div>
-                        ))}
-                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length === 0 && (
+                        )})}
+                        {allTaggableItems.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length === 0 && (
                             <div className="col-span-4 text-center text-gray-600 py-4 italic text-xs">No items tagged with this tag</div>
                         )}
                     </div>
@@ -2833,9 +3130,201 @@ const App = () => {
               </div>
             )}
 
+            {/* === TAG PREVIEW MODAL === */}
+            {tagPreviewItem && (
+                <div 
+                    className="fixed inset-0 z-[500] flex items-center justify-center bg-black/90 backdrop-blur-sm animate-in fade-in duration-200"
+                    onClick={() => setTagPreviewItem(null)}
+                >
+                    <div className="relative max-w-[90vw] max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+                        {/* Close Button */}
+                        <button 
+                            onClick={() => setTagPreviewItem(null)}
+                            className="absolute -top-10 right-0 p-2 text-gray-400 hover:text-white transition-colors"
+                        >
+                            <X size={24} />
+                        </button>
+                        
+                        {/* Image */}
+                        <img 
+                            src={tagPreviewItem.path} 
+                            className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl" 
+                        />
+                        
+                        {/* Bottom Info Bar */}
+                        <div className="absolute inset-x-0 -bottom-12 flex items-center justify-between">
+                            <div>
+                                <h3 className="text-sm font-bold text-white">{tagPreviewItem.name}</h3>
+                                <p className="text-xs text-gray-500">{tagPreviewItem.id}</p>
+                            </div>
+                            <button 
+                                onClick={() => {
+                                    navigateToResearchFile(tagPreviewItem);
+                                    setTagPreviewItem(null);
+                                }}
+                                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold transition-colors"
+                            >
+                                <ExternalLink size={14} /> Open Location
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
                         {/* ====================== SETTINGS PAGE ====================== */}
             {/* === PHASE 4: Extracted to separate component === */}
             {activeTab === 'settings' && <SettingsPage />}
+
+            {/* ====================== TRASH PAGE ====================== */}
+            {activeTab === 'trash' && (
+              <div className="flex-1 overflow-auto p-8 custom-scrollbar">
+                <div className="max-w-5xl mx-auto">
+                  <div className="flex items-center justify-between mb-8">
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 bg-red-900/20 rounded-2xl flex items-center justify-center border border-red-900/30">
+                        <Trash2 size={28} className="text-red-500" />
+                      </div>
+                      <div>
+                        <h1 className="text-2xl font-black text-white uppercase tracking-wider">Trash</h1>
+                        <p className="text-xs text-gray-500">Items moved here can be restored or permanently deleted</p>
+                      </div>
+                    </div>
+                    
+                    {/* Empty Trash Button - Always at top-right */}
+                    {(() => {
+                      const hasTrash = dbDocuments.some(d => d.isTrashed) || 
+                                       (dbCanvases || []).some(c => c.isTrashed) || 
+                                       (dbPlaces || []).some(p => p.isTrashed) || 
+                                       (dbCharacters || []).some(c => c.isTrashed);
+                      return hasTrash ? (
+                        <button 
+                          onClick={async () => {
+                            if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete ALL items in trash? This cannot be undone.' })) {
+                              // Delete all trashed items
+                              const trashedDocs = dbDocuments.filter(d => d.isTrashed);
+                              const trashedCanvases = (dbCanvases || []).filter(c => c.isTrashed);
+                              const trashedPlaces = (dbPlaces || []).filter(p => p.isTrashed);
+                              const trashedChars = (dbCharacters || []).filter(c => c.isTrashed);
+                              
+                              for (const doc of trashedDocs) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                              }
+                              for (const canvas of trashedCanvases) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'canvases', id: canvas.id });
+                              }
+                              for (const place of trashedPlaces) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'places', id: place.id });
+                              }
+                              for (const char of trashedChars) {
+                                await ipcRenderer.invoke('vault:delete', { category: 'characters', id: char.id });
+                              }
+                              
+                              loadVault();
+                            }
+                          }}
+                          className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-xl flex items-center gap-2 transition-colors shadow-lg shadow-red-900/30"
+                        >
+                          <Trash2 size={14} /> Empty Trash
+                        </button>
+                      ) : null;
+                    })()}
+                  </div>
+
+                  {/* Trashed Documents */}
+                  {(() => {
+                    const trashedDocs = dbDocuments.filter(d => d.isTrashed);
+                    const trashedCanvases = (dbCanvases || []).filter(c => c.isTrashed);
+                    const trashedPlaces = (dbPlaces || []).filter(p => p.isTrashed);
+                    const trashedChars = (dbCharacters || []).filter(c => c.isTrashed);
+
+                    const allTrashed = [
+                      ...trashedDocs.map(d => ({ ...d, _category: 'documents', _type: 'document' })),
+                      ...trashedCanvases.map(c => ({ ...c, _category: 'canvases', _type: 'canvas', title: c.name })),
+                      ...trashedPlaces.map(p => ({ ...p, _category: 'places', _type: 'place', title: p.name })),
+                      ...trashedChars.map(c => ({ ...c, _category: 'characters', _type: 'character', title: c.name }))
+                    ];
+
+                    return allTrashed.length === 0 ? (
+                      <div className="text-center py-20">
+                        <Trash2 size={64} className="mx-auto text-gray-800 mb-6" />
+                        <h2 className="text-xl font-bold text-gray-600 mb-2">Trash is Empty</h2>
+                        <p className="text-sm text-gray-700">Items you delete will appear here</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-4">
+                        {allTrashed.map(item => (
+                          <div 
+                            key={item.id} 
+                            className="relative p-4 bg-[#0d0d0d] border border-red-900/20 rounded-xl group hover:border-red-500/50 transition-colors"
+                          >
+                            {/* Type Badge */}
+                            <div className={`absolute top-3 right-3 text-[8px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                              item._type === 'canvas' ? 'bg-red-900/30 text-red-400' :
+                              item._type === 'place' ? 'bg-emerald-900/30 text-emerald-400' :
+                              item._type === 'character' ? 'bg-indigo-900/30 text-indigo-400' :
+                              'bg-gray-800 text-gray-500'
+                            }`}>
+                              {item._type}
+                            </div>
+                            
+                            <div className="flex items-center gap-3 mb-3">
+                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                                item._type === 'canvas' ? 'bg-red-900/20 text-red-500' :
+                                item._type === 'place' ? 'bg-emerald-900/20 text-emerald-500' :
+                                item._type === 'character' ? 'bg-indigo-900/20 text-indigo-500' :
+                                item.type === 'folder' ? 'bg-amber-900/20 text-amber-500' :
+                                'bg-gray-800 text-gray-500'
+                              }`}>
+                                {item._type === 'canvas' ? <Network size={20} /> :
+                                 item._type === 'place' ? <MapPin size={20} /> :
+                                 item._type === 'character' ? <Users size={20} /> :
+                                 item.type === 'folder' ? <Folder size={20} /> :
+                                 <FileText size={20} />}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h4 className="text-sm font-bold text-white truncate">{item.title}</h4>
+                                <p className="text-[10px] text-gray-600">
+                                  Deleted: {item.trashedAt ? new Date(item.trashedAt).toLocaleDateString() : 'Unknown'}
+                                </p>
+                              </div>
+                            </div>
+                            
+                            {/* Actions */}
+                            <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button 
+                                onClick={async () => {
+                                  // Restore
+                                  const restored = { ...item, isTrashed: false, trashedAt: null };
+                                  delete restored._category;
+                                  delete restored._type;
+                                  await ipcRenderer.invoke('vault:save', { category: item._category, id: item.id, data: restored });
+                                  loadVault();
+                                }}
+                                className="flex-1 py-2 text-xs font-bold text-emerald-400 bg-emerald-900/10 hover:bg-emerald-900/30 rounded-lg transition-colors flex items-center justify-center gap-1"
+                              >
+                                <RotateCcw size={12} /> Restore
+                              </button>
+                              <button 
+                                onClick={async () => {
+                                  // Permanent Delete
+                                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Permanently delete "${item.title}"? This cannot be undone.` })) {
+                                    await ipcRenderer.invoke('vault:delete', { category: item._category, id: item.id });
+                                    loadVault();
+                                  }
+                                }}
+                                className="flex-1 py-2 text-xs font-bold text-red-400 bg-red-900/10 hover:bg-red-900/30 rounded-lg transition-colors flex items-center justify-center gap-1"
+                              >
+                                <Trash2 size={12} /> Delete Forever
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()} 
+                </div>
+              </div>
+            )}
 
             {activeTab === 'writing' && !currentDoc && (
               <div className="flex w-full h-[calc(100vh-2rem)] items-center justify-center bg-[#111]">
@@ -3900,7 +4389,7 @@ const App = () => {
                           manuscript={getManuscript()}
                           timelineLayout={currentDoc?.timelineLayout}
                           onLayoutChange={(newLayout) => {
-                            // Save timeline layout to currentDoc
+                            // Update state immediately for smooth UI
                             if (currentDoc) {
                               const updated = { 
                                 ...currentDoc, 
@@ -3908,11 +4397,20 @@ const App = () => {
                                 updatedAt: new Date().toISOString() 
                               };
                               setCurrentDoc(updated);
-                              ipcRenderer.invoke('vault:save', { 
-                                category: 'documents', 
-                                id: currentDoc.id, 
-                                data: updated 
-                              });
+                              
+                              // Debounce the actual save to prevent excessive writes during drag
+                              // Clear previous timer if exists
+                              if (window._timelineSaveTimer) {
+                                clearTimeout(window._timelineSaveTimer);
+                              }
+                              // Set new timer - save 300ms after last change
+                              window._timelineSaveTimer = setTimeout(() => {
+                                ipcRenderer.invoke('vault:save', { 
+                                  category: 'documents', 
+                                  id: currentDoc.id, 
+                                  data: updated 
+                                });
+                              }, 300);
                             }
                           }}
                           onSceneClick={(chapterIdx, sceneIdx) => selectScene(chapterIdx, sceneIdx)}
@@ -4339,7 +4837,7 @@ const App = () => {
                     <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40 flex items-center gap-2 hover:bg-indigo-500 transition-colors"><UserPlus size={14}/> เพิ่มตัวละคร</button>
                   </div>
                   
-                  {dbCharacters.length === 0 ? (
+                  {dbCharacters.filter(c => !c.isTrashed).length === 0 ? (
                     <div className="text-center py-20 border-2 border-dashed border-[#1a1a1a] rounded-3xl">
                       <Users size={64} className="mx-auto text-gray-800 mb-6"/>
                       <p className="text-lg font-black text-gray-600 uppercase tracking-widest">ยังไม่มีตัวละคร</p>
@@ -4347,7 +4845,7 @@ const App = () => {
                     </div>
                   ) : (
                   <div className="grid grid-cols-2 gap-8">
-                     {dbCharacters.map(char => (
+                     {dbCharacters.filter(c => !c.isTrashed).map(char => (
                         <div key={char.id} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-indigo-500/50 transition-all overflow-hidden">
                            {/* Action Buttons */}
                            <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all z-10">
@@ -4444,63 +4942,6 @@ const App = () => {
                </div>
             )}
 
-            {activeTab === 'ideas' && (
-               <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-yellow-500 pl-6">
-                    <div>
-                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Idea Board</h3>
-                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Brainstorming & Concept Fragments</p>
-                    </div>
-                    <button onClick={() => setModals({active: 'addIdea', data: null})} className="bg-yellow-600 hover:bg-yellow-500 px-5 py-2.5 rounded-xl text-black font-black text-[10px] shadow-[0_0_20px_rgba(234,179,8,0.2)]"><Plus size={16} className="inline mr-2"/> NEW SPARK</button>
-                  </div>
-                  
-                  {/* Corkboard Grid Style */}
-                  <div className="grid grid-cols-3 gap-6">
-                     {dbIdeas.filter(i => !i.isTrashed).map(item => (
-                        <div key={item.id} className="bg-[#1a1810] border-t-4 border-yellow-600 p-6 shadow-xl relative group hover:-translate-y-1 transition-transform duration-300">
-                           <div className="absolute top-0 right-0 p-4 opacity-5"><Lightbulb size={60} /></div>
-                           
-                           {/* Action Buttons */}
-                           <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <button onClick={() => setModals({active: 'editIdea', data: item})} className="p-1.5 text-gray-500 hover:text-white bg-[#111] rounded"><Edit3 size={14}/></button>
-                              <button 
-                                onClick={async () => {
-                                  const trashed = { ...item, isTrashed: true, trashedAt: new Date().toISOString() };
-                                  await ipcRenderer.invoke('vault:save', { category: 'ideas', id: item.id, data: trashed });
-                                  loadVault();
-                                }} 
-                                className="p-1.5 text-gray-500 hover:text-red-500 bg-[#111] rounded"
-                                title="Move to Trash"
-                              >
-                                <Trash2 size={14}/>
-                              </button>
-                           </div>
-                           
-                           <h4 className="font-bold text-gray-200 mb-4 text-lg pr-12 leading-tight">{item.title}</h4>
-                           <p className="text-xs text-gray-400 font-serif leading-relaxed line-clamp-4 mb-4 min-h-[4em]">{item.desc}</p>
-                           
-                           <div className="border-t border-white/5 pt-3 flex flex-wrap gap-2">
-                                                           {item.tags && item.tags.map(tagId => {
-                                const tag = dbTags.find(t => t.id === tagId);
-                                return tag ? (
-                                  <span key={tagId} className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded" style={{ color: tag.color || '#ca8a04', backgroundColor: (tag.color || '#ca8a04') + '15' }}>
-                                    #{tag.title}
-                                  </span>
-                                ) : null;
-                              })}
-                           </div>
-                        </div>
-                     ))}
-                     {dbIdeas.length === 0 && (
-                        <div className="col-span-3 border-2 border-dashed border-[#222] rounded-2xl p-12 text-center text-gray-600">
-                           <Lightbulb size={48} className="mx-auto mb-4 opacity-20"/>
-                           <p className="text-sm font-bold uppercase tracking-widest">No signals detected</p>
-                        </div>
-                     )}
-                  </div>
-               </div>
-            )}
-
             {activeTab === 'places' && (
                <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
                   <div className="flex justify-between items-center border-l-4 border-emerald-600 pl-6">
@@ -4511,7 +4952,7 @@ const App = () => {
                     <button onClick={() => setModals({active: 'addPlace', data: null})} className="bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(5,150,105,0.3)]"><Plus size={14} className="inline mr-2"/> NEW LOCATION</button>
                   </div>
                   <div className="grid grid-cols-2 gap-10">
-                     {dbPlaces.map(place => (
+                     {dbPlaces.filter(p => !p.isTrashed).map(place => (
                         <div key={place.id} className="group relative h-72 rounded-[2rem] overflow-hidden bg-[#0a0a0a] border border-[#1a1a1a] shadow-2xl">
                            {/* Background Image */}
                            <div className="absolute inset-0 bg-cover bg-center opacity-50 group-hover:opacity-30 transition-all duration-700 group-hover:scale-110" style={{backgroundImage: place.cover ? `url(${place.cover})` : 'none'}}>
@@ -4542,60 +4983,7 @@ const App = () => {
                </div>
             )}
 
-            {activeTab === 'research' && (
-               <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-blue-500 pl-6">
-                    <div>
-                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Research Dossier</h3>
-                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">References & Materials</p>
-                    </div>
-                    <button onClick={() => setModals({active: 'addResearch', data: null})} className="bg-blue-600 hover:bg-blue-500 px-5 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(37,99,235,0.3)]"><Plus size={16} className="inline mr-2"/> ADD SOURCE</button>
-                  </div>
-                  
-                  <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2rem] overflow-hidden">
-                     <table className="w-full text-left">
-                        <thead className="bg-[#111] text-[9px] font-black uppercase tracking-widest text-gray-500">
-                           <tr>
-                              <th className="p-6 w-16">Type</th>
-                              <th className="p-6">Title / Topic</th>
-                              <th className="p-6">Source / Origin</th>
-                              <th className="p-6 w-24 text-right">Actions</th>
-                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#1a1a1a]">
-                           {dbResearch.map(item => (
-                              <tr key={item.id} className="group hover:bg-white/5 transition-colors cursor-default">
-                                 <td className="p-6 py-4">
-                                    {item.type === 'Video' && <div className="w-8 h-8 rounded-lg bg-red-900/20 text-red-500 flex items-center justify-center"><Volume2 size={14}/></div>} 
-                                    {item.type === 'Image' && <div className="w-8 h-8 rounded-lg bg-purple-900/20 text-purple-500 flex items-center justify-center"><Eye size={14}/></div>}
-                                    {item.type === 'Article' && <div className="w-8 h-8 rounded-lg bg-blue-900/20 text-blue-500 flex items-center justify-center"><FileText size={14}/></div>}
-                                    {(!item.type || item.type === 'Other') && <div className="w-8 h-8 rounded-lg bg-gray-800 text-gray-400 flex items-center justify-center"><Link2 size={14}/></div>}
-                                 </td>
-                                 <td className="p-6 py-4">
-                                    <div className="font-bold text-gray-200 text-sm">{item.title}</div>
-                                 </td>
-                                 <td className="p-6 py-4">
-                                    {item.link ? (
-                                       <a href={item.link} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-blue-400 hover:text-blue-300 flex items-center gap-1"><ExternalLink size={10}/> {new URL(item.link).hostname}</a>
-                                    ) : (
-                                       <span className="text-[10px] font-mono text-gray-600">Local Reference</span>
-                                    )}
-                                 </td>
-                                 <td className="p-6 py-4 text-right">
-                                    <button onClick={() => setModals({active: 'editResearch', data: item})} className="p-2 text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all"><Edit3 size={14}/></button>
-                                 </td>
-                              </tr>
-                           ))}
-                           {dbResearch.length === 0 && (
-                              <tr>
-                                 <td colSpan="4" className="p-10 text-center text-gray-600 italic text-xs">No research materials collected yet.</td>
-                              </tr>
-                           )}
-                        </tbody>
-                     </table>
-                  </div>
-               </div>
-            )}
+            {activeTab === 'research' && <ResearchPage />}
 
             {/* NOTE: Settings page is now rendered earlier via SettingsPage component */}
 
@@ -4607,11 +4995,13 @@ const App = () => {
                 currentDoc={currentDoc}
                 loadVault={loadVault}
                 navigateToSceneFromCanvas={navigateToSceneFromCanvas}
+                notifyVaultChange={notifyVaultChange}
+                dbTags={dbTags}
               />
             )}
 
-            {/* TRASH PAGE */}
-            {activeTab === 'trash' && (
+            {/* OLD TRASH PAGE - DISABLED (duplicated with new one at line 3179) */}
+            {false && (
                <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in pb-40 p-12">
                   <div className="flex justify-between items-center border-l-4 border-red-600 pl-6">
                     <div>
@@ -5886,53 +6276,9 @@ const App = () => {
               
               {/* Delete */}
               <button 
-                onClick={async () => {
-                  const isTag = contextMenu.target?._type === 'tag';
-                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Delete "${contextMenu.target?.title}"?` })) {
-                    if (isTag) {
-                      const deletedTagId = contextMenu.target.id;
-                      
-                      // Delete the tag itself
-                      await ipcRenderer.invoke('vault:delete', { category: 'tags', id: deletedTagId });
-                      
-                      // Also remove this tag from all documents that have it
-                      const docsWithTag = dbDocuments.filter(d => (d.tags || []).includes(deletedTagId));
-                      for (const doc of docsWithTag) {
-                        const updatedDoc = {
-                          ...doc,
-                          tags: (doc.tags || []).filter(t => t !== deletedTagId),
-                          updatedAt: new Date().toISOString()
-                        };
-                        await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: updatedDoc });
-                      }
-                      
-                      // Also delete child tags recursively
-                      const childTags = dbTags.filter(t => t.parentId === deletedTagId);
-                      for (const child of childTags) {
-                        await ipcRenderer.invoke('vault:delete', { category: 'tags', id: child.id });
-                      }
-                      
-                      setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
-                    } else {
-                      // Move doc to trash - PRESERVE original parentId for restore
-                      const newDocs = [...dbDocuments];
-                      const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                      if (idx !== -1) {
-                        newDocs[idx] = { 
-                            ...newDocs[idx], 
-                            isTrashed: true, 
-                            trashedAt: new Date().toISOString(),
-                            originalParentId: newDocs[idx].parentId // Save original location
-                        };
-                        await saveToVault('documents', newDocs[idx]);
-                        setDbDocuments(newDocs);
-                      }
-                    }
-                    loadVault();
-                  }
-                  hideContextMenu();
-                  // Restore focus after native confirm dialog
-                  ipcRenderer.invoke('window:focus');
+                onClick={() => {
+                   setModals({ active: 'deleteItem', data: contextMenu.target });
+                   hideContextMenu();
                 }}
                 className="w-full px-4 py-2.5 text-left text-xs text-red-400 hover:text-red-300 hover:bg-red-950/30 transition-colors flex items-center gap-2"
               >
@@ -6477,6 +6823,78 @@ const App = () => {
           </div>
         </>
       )}
+
+
+      {/* GLOBAL DELETE ITEM MODAL */}
+      {modals.active === 'deleteItem' && modals.data && (() => {
+         const target = modals.data;
+         const isTag = target._type === 'tag';
+         const isCanvas = target.type === 'canvas';
+         const name = target.title || target.name;
+         
+         // Calculate Tag Usage if applicable
+         let usageCount = 0;
+         if (isTag) {
+             usageCount = allTaggableItems.filter(item => (item.tags || []).includes(target.id)).length;
+         }
+
+         return (
+            <>
+                <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-[300]" onClick={() => { setModals({ active: null, data: null }); setDeleteInputName(''); }} />
+                <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-red-900/50 rounded-2xl p-6 w-full max-w-sm shadow-2xl shadow-red-900/20">
+                    <div className="text-center mb-6">
+                        <div className="w-16 h-16 bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-900/20 text-red-500">
+                            <Trash2 size={32}/>
+                        </div>
+                        <h3 className="text-white font-bold text-lg mb-2">Delete {isTag ? 'Tag' : (isCanvas ? 'Canvas' : 'Item')}?</h3>
+                        
+                        {isTag && (
+                            <div className="mb-4 p-3 bg-red-950/30 rounded-lg border border-red-900/30">
+                                <p className="text-red-300 text-xs font-bold uppercase mb-1">Impact Warning</p>
+                                <p className="text-gray-400 text-xs">
+                                    Used by <span className="text-white font-bold">{usageCount}</span> items. 
+                                    Deleting this tag will remove it from all these files.
+                                </p>
+                            </div>
+                        )}
+
+                        <p className="text-gray-400 text-sm mb-4">
+                            This action cannot be undone. <br/>
+                            Please type <span className="text-red-400 font-mono font-bold select-all">{name}</span> to confirm.
+                        </p>
+                        
+                        <input 
+                            value={deleteInputName}
+                            onChange={(e) => setDeleteInputName(e.target.value)}
+                            className="w-full bg-black border border-red-900/30 rounded-xl p-3 text-white text-center outline-none focus:border-red-500 font-bold placeholder-gray-700"
+                            placeholder={`Type "${name}" here`}
+                            autoFocus
+                        />
+                    </div>
+                    
+                    <div className="flex gap-3">
+                        <button 
+                            onClick={() => { setModals({ active: null, data: null }); setDeleteInputName(''); }}
+                            className="flex-1 py-3 rounded-xl bg-[#1a1a1a] text-gray-400 hover:text-white hover:bg-[#252525] font-bold transition-colors"
+                        >
+                            Cancel
+                        </button>
+                        <button 
+                            onClick={handleConfirmDeleteGlobal}
+                            disabled={deleteInputName !== name}
+                            className={`flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${
+                                deleteInputName === name
+                                ? 'bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/40'
+                                : 'bg-red-900/10 text-red-900/50 cursor-not-allowed'
+                            }`}
+                        >
+                            <Trash2 size={16}/> Delete
+                        </button>
+                    </div>
+                </div>
+            </>
+         );
+      })()}
     </div>
   );
 };
