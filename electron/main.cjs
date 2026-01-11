@@ -97,9 +97,8 @@ ipcMain.handle("dialog:openDirectory", async () => {
 
   return result.canceled ? null : result.filePaths[0];
 });
-
 // === EXPORT FOLDER/FILE ===
-// Copies files with optional tag embedding
+// Copies files with optional tag embedding + timestamp preservation
 
 // Export single file
 ipcMain.handle(
@@ -109,22 +108,35 @@ ipcMain.handle(
     const sourcePath = path.join(vault.vaultPath, category, filePath);
     const fileName = path.basename(filePath);
 
-    // Try to get original name from metadata
+    // Try to get original name and timestamps from metadata
     const meta = vault.loadResearchMeta(filePath);
     const exportName = meta?.originalName || fileName;
     const destPath = path.join(destination, exportName);
 
     try {
+      // Get original timestamps from source file (in vault)
+      const sourceStat = await fs.promises.stat(sourcePath);
+
       // Copy file
       await fs.promises.copyFile(sourcePath, destPath);
 
+      // Handle tags
       if (withTags && meta?.tags?.length > 0) {
-        // Embed tags from app's tag database
         await embedTagsToFile(destPath, meta.tags);
       } else {
-        // NO TAGS: Strip all keyword metadata from exported file
         await stripTagsFromFile(destPath);
       }
+
+      // === RESTORE ORIGINAL TIMESTAMPS ===
+      // Use stored birthtime from meta (original file) or source file timestamps
+      const originalBirthtime = meta?.birthtime
+        ? new Date(meta.birthtime)
+        : sourceStat.birthtime;
+      const originalMtime = meta?.mtime
+        ? new Date(meta.mtime)
+        : sourceStat.mtime;
+
+      await restoreFileTimestamps(destPath, originalBirthtime, originalMtime);
 
       return { success: true, exportedPath: destPath };
     } catch (err) {
@@ -192,21 +204,30 @@ async function exportFolderRecursive(
         withTags
       );
     } else {
-      // Get metadata to find original name
+      // Get metadata and source timestamps
       const meta = vault.loadResearchMeta(relPath);
+      const sourceStat = await fs.promises.stat(srcItem);
       const exportName = meta?.originalName || item.name;
       const finalDest = path.join(destPath, exportName);
 
       await fs.promises.copyFile(srcItem, finalDest);
       count++;
 
+      // Handle tags
       if (withTags && meta?.tags?.length > 0) {
-        // Embed tags from app's tag database
         await embedTagsToFile(finalDest, meta.tags);
       } else {
-        // NO TAGS: Strip all keyword metadata
         await stripTagsFromFile(finalDest);
       }
+
+      // Restore original timestamps
+      const originalBirthtime = meta?.birthtime
+        ? new Date(meta.birthtime)
+        : sourceStat.birthtime;
+      const originalMtime = meta?.mtime
+        ? new Date(meta.mtime)
+        : sourceStat.mtime;
+      await restoreFileTimestamps(finalDest, originalBirthtime, originalMtime);
     }
   }
 
@@ -269,6 +290,46 @@ async function stripTagsFromFile(filePath) {
   } catch (err) {
     console.error("Strip tags error:", err);
     // Don't fail export - file may not support metadata
+  }
+}
+
+// Helper: Restore original file timestamps (Created/Modified dates)
+// On Windows, uses PowerShell to set CreationTime (birthtime)
+// Uses fs.utimes for mtime/atime (works on all platforms)
+async function restoreFileTimestamps(filePath, birthtime, mtime) {
+  const fs = require("fs");
+  const { exec } = require("child_process");
+  const util = require("util");
+  const execPromise = util.promisify(exec);
+
+  try {
+    // 1. Restore mtime/atime using fs.utimes (cross-platform)
+    const atime = mtime; // Use mtime for atime as well
+    await fs.promises.utimes(filePath, atime, mtime);
+
+    // 2. Restore birthtime (CreationTime) - Windows only via PowerShell
+    if (process.platform === "win32" && birthtime) {
+      const isoDate = birthtime.toISOString();
+      // PowerShell command to set CreationTime
+      const psCommand = `(Get-Item -LiteralPath '${filePath.replace(
+        /'/g,
+        "''"
+      )}').CreationTime = [DateTime]::Parse('${isoDate}')`;
+
+      try {
+        await execPromise(`powershell -Command "${psCommand}"`, {
+          windowsHide: true,
+        });
+      } catch (psErr) {
+        // If PowerShell fails, try alternative method
+        console.warn("PowerShell birthtime restore warning:", psErr.message);
+      }
+    }
+
+    console.log(`📅 Restored timestamps for ${path.basename(filePath)}`);
+  } catch (err) {
+    console.error("Restore timestamps error:", err);
+    // Don't fail export just because timestamp restoration failed
   }
 }
 
