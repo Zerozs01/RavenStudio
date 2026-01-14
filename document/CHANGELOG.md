@@ -6,6 +6,74 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [9.8.0] - 2026-01-14 (Multi-Selection & Intelligent Import)
+
+### 🎯 Multi-Selection System
+
+Major feature addition: Full multi-file selection for Research Page with keyboard modifiers and bulk operations.
+
+#### ✨ Selection Features
+
+**Keyboard Modifiers**
+
+- **Click**: Single file selection
+- **Ctrl+Click**: Toggle individual file selection (add/remove from selection)
+- **Shift+Click**: Range selection (select all files between last clicked and current)
+- **ESC**: Clear all selections
+
+**Visual Feedback**
+
+- Selected files show **Indigo border with ring effect**
+- Selection persists across Grid and List view modes
+- **Ghost Selection Prevention**: Automatically removes hidden items from selection when filtering
+
+**Bulk Operations**
+
+- **Drag & Drop Multiple Files**: Drag any selected file to move ALL selected files at once
+- **Bulk Export**: Right-click any selected file → Export moves all selected files
+- **Bulk Move**: Drop on folder or breadcrumb to move entire selection
+
+#### 🚀 Intelligent Import System
+
+**Replaced Base64 Import with File Path-Based Import**
+
+- **No More RAM Overflow**: Sends file paths instead of Base64 data through IPC
+- **Partition-Aware Move**: Uses `fs.rename` when same drive (preserves all timestamps), `copyFile + utimes` when cross-drive
+- **Auto-Tag Extraction**: Reads IPTC/XMP/Windows Keywords from imported files automatically
+- **Sidecar Metadata**: Stores `birthtime`, `originalName`, and extracted tags in `.meta.json`
+
+**Import Dialog**
+
+- New `dialog:openFiles` IPC handler with file type filters (Images, Documents, Videos)
+- Supports multi-file selection from native OS dialog
+
+#### 🐛 Bug Fixes & Improvements
+
+- **Removed Export Popup**: No more confirmation dialog after successful export
+- **Silent Export**: Export operation completes without interrupting workflow
+
+#### 🔧 Technical Changes
+
+**New State Variables**
+
+- `selectedIds` (Set) - For O(1) lookup of selected items
+- `lastClickedIndex` - For Shift+Click range calculation
+
+**New Functions**
+
+- `handleItemClick(e, item, index)` - Unified click handler with modifier support
+- `handleDragStart(e, item)` - Multi-selection aware drag initiator
+- `getSelectedItems()` - Returns array of currently selected item objects
+- `clearSelection()` - Clears all selection state
+
+**Files Modified**
+
+- `src/components/pages/ResearchPage.jsx` - Multi-selection system
+- `electron/main.cjs` - `dialog:openFiles` IPC handler
+- `electron/services/importService.cjs` - Already had intelligent import (now connected)
+
+---
+
 ## [9.7.0] - 2026-01-11 (Research Preview Panel Overhaul)
 
 ### 🔬 Research Page Refinement

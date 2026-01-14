@@ -97,6 +97,27 @@ ipcMain.handle("dialog:openDirectory", async () => {
 
   return result.canceled ? null : result.filePaths[0];
 });
+
+// === OPEN FILE(S) DIALOG FOR IMPORT ===
+ipcMain.handle("dialog:openFiles", async () => {
+  if (!mainWindow) return null;
+
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ["openFile", "multiSelections"],
+    title: "Select Files to Import",
+    filters: [
+      {
+        name: "Images",
+        extensions: ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"],
+      },
+      { name: "Documents", extensions: ["pdf", "txt", "md", "doc", "docx"] },
+      { name: "Videos", extensions: ["mp4", "webm", "mov", "avi", "mkv"] },
+      { name: "All Files", extensions: ["*"] },
+    ],
+  });
+
+  return result.canceled ? null : result.filePaths;
+});
 // === EXPORT FOLDER/FILE ===
 // Copies files with optional tag embedding + timestamp preservation
 

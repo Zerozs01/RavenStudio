@@ -232,7 +232,9 @@ const ResearchPage = () => {
   });
   
   // === SELECTION & DRAG STATE ===
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);  // For single preview focus
+  const [selectedIds, setSelectedIds] = useState(new Set()); // Multi-selection (Set for O(1) lookup)
+  const [lastClickedIndex, setLastClickedIndex] = useState(null); // For Shift+Click range
   const [dragOverTarget, setDragOverTarget] = useState(null); // 'root' | index (0,1,...)
   const [clipboard, setClipboard] = useState({ action: null, items: [] }); // { action: 'cut'|'copy', items: [path] }
   
@@ -333,6 +335,20 @@ const ResearchPage = () => {
         clearInterval(interval);
     };
   }, []);
+
+  // ESC key to clear multi-selection
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (selectedIds.size > 0) {
+          clearSelection();
+        }
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedIds.size]);
 
   // Compute current directory contents based on currentPath
   const currentContent = useMemo(() => {
@@ -488,6 +504,109 @@ const ResearchPage = () => {
     }));
   }, [files]); // Intentionally not including pinnedItems to avoid loops, only when source data changes
 
+  // === 🎯 MULTI-SELECTION SYSTEM ===
+  
+  // Helper: Check if item is selected
+  const isSelected = (itemId) => selectedIds.has(itemId);
+  
+  // Helper: Get array of selected items from filteredContent
+  const getSelectedItems = () => {
+    const flattenItems = (items) => {
+      let result = [];
+      for (const item of items) {
+        result.push(item);
+        if (item.children) result = result.concat(flattenItems(item.children));
+      }
+      return result;
+    };
+    const allItems = flattenItems(filteredContent);
+    return allItems.filter(item => selectedIds.has(item.id));
+  };
+  
+  // Helper: Get flat array of visible items (respects current folder)
+  const getVisibleItems = () => {
+    // If inside a folder, use that folder's children
+    // Otherwise use root filteredContent (excluding nested children for selection purposes)
+    return filteredContent; // Top-level items only
+  };
+  
+  // Clear all selection
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setLastClickedIndex(null);
+  };
+  
+  // Handle item click with Shift/Ctrl modifiers
+  const handleItemClick = (e, item, index) => {
+    e.stopPropagation();
+    
+    const itemId = item.id;
+    const visibleItems = getVisibleItems();
+    
+    if (e.shiftKey && lastClickedIndex !== null) {
+      // === SHIFT+CLICK: Range Selection ===
+      const start = Math.min(lastClickedIndex, index);
+      const end = Math.max(lastClickedIndex, index);
+      
+      const newSelection = new Set(selectedIds);
+      for (let i = start; i <= end; i++) {
+        if (visibleItems[i]) {
+          newSelection.add(visibleItems[i].id);
+        }
+      }
+      setSelectedIds(newSelection);
+      
+    } else if (e.ctrlKey || e.metaKey) {
+      // === CTRL+CLICK: Toggle Single Item ===
+      const newSelection = new Set(selectedIds);
+      if (newSelection.has(itemId)) {
+        newSelection.delete(itemId);
+      } else {
+        newSelection.add(itemId);
+      }
+      setSelectedIds(newSelection);
+      setLastClickedIndex(index);
+      
+    } else {
+      // === NORMAL CLICK: Single Selection ===
+      setSelectedIds(new Set([itemId]));
+      setLastClickedIndex(index);
+    }
+    
+    // Also update single selectedId for preview panel
+    setSelectedId(item.type === 'folder' ? null : itemId);
+  };
+  
+  // Ghost Selection Prevention: Remove hidden items from selection when filter changes
+  useEffect(() => {
+    if (selectedIds.size === 0) return;
+    
+    const flattenIds = (items) => {
+      let ids = new Set();
+      for (const item of items) {
+        ids.add(item.id);
+        if (item.children) {
+          const childIds = flattenIds(item.children);
+          childIds.forEach(id => ids.add(id));
+        }
+      }
+      return ids;
+    };
+    
+    const visibleIds = flattenIds(filteredContent);
+    const newSelection = new Set();
+    
+    selectedIds.forEach(id => {
+      if (visibleIds.has(id)) {
+        newSelection.add(id);
+      }
+    });
+    
+    if (newSelection.size !== selectedIds.size) {
+      setSelectedIds(newSelection);
+    }
+  }, [filteredContent]); // When filter changes, clean up ghost selections
+  
   // === PREVIEW PANEL HANDLERS ===
   
   // Update item rating (with Optimistic UI)
@@ -601,37 +720,104 @@ const ResearchPage = () => {
     notifyVaultChange();
   };
 
-  // Handle File Import
-  const handleImportClick = () => {
-    fileInputRef.current?.click();
+  // Handle File Import - Using Electron Dialog + Intelligent Import Service
+  // This approach:
+  // 1. Sends file PATHS (not Base64) to main process - prevents RAM overflow
+  // 2. Uses partition-aware move/copy - preserves original timestamps
+  // 3. Extracts EXIF/IPTC tags automatically
+  const handleImportClick = async () => {
+    try {
+      // Use Electron dialog to get absolute file paths
+      const result = await ipcRenderer.invoke('dialog:openFiles');
+      if (!result || result.length === 0) return;
+
+      // Construct target folder path
+      const targetFolder = currentPath.map(f => f.name).join('/');
+      
+      // Call intelligent import service
+      const importResult = await ipcRenderer.invoke('vault:importFiles', {
+        sourcePaths: result,
+        targetFolder: targetFolder,
+        options: {
+          preserveOriginal: false, // Move files into vault (delete original)
+          useUUID: true // Rename files with UUID for privacy
+        }
+      });
+
+      if (importResult.success || importResult.imported?.length > 0) {
+        console.log(`✅ Imported ${importResult.summary?.success || 0} files`);
+        
+        // Sync extracted tags with vault tag database
+        const allExtractedTags = importResult.imported?.flatMap(f => f.extractedTags || []) || [];
+        if (allExtractedTags.length > 0) {
+          const uniqueTags = [...new Set(allExtractedTags)];
+          await ipcRenderer.invoke('vault:syncTags', { extractedTags: uniqueTags });
+          console.log(`📋 Synced ${uniqueTags.length} tags from EXIF metadata`);
+        }
+        
+        // Reload files
+        loadFiles();
+        notifyVaultChange();
+      }
+
+      if (importResult.failed?.length > 0) {
+        console.warn(`⚠️ Failed to import ${importResult.failed.length} files:`, importResult.failed);
+      }
+    } catch (err) {
+      console.error('Import error:', err);
+    }
   };
 
+  // Legacy handler for drag-drop (still uses file input as fallback)
+  // TODO: Convert drag-drop to also use file paths if possible
   const handleFileChange = async (e) => {
     const selectedFiles = Array.from(e.target.files || []);
     if (selectedFiles.length === 0) return;
 
-    // Construct relative path string for backend
-    const pathString = currentPath.map(f => f.name).join('/');
+    // In Electron, File objects have a 'path' property with the absolute file path
+    const filePaths = selectedFiles.map(f => f.path).filter(Boolean);
     
-    for (const file of selectedFiles) {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const content = event.target.result;
-        // ID should be relative path: "subfolder/image.png" or just "image.png"
-        const finalPath = pathString ? `${pathString}/${file.name}` : file.name;
-        
-        await ipcRenderer.invoke('vault:save', {
-           category: 'research',
-           id: finalPath, 
-           data: { content: content } 
-        });
-        
-        // Reload after last file
-        if (file === selectedFiles[selectedFiles.length - 1]) {
-           loadFiles();
+    if (filePaths.length > 0) {
+      // Use intelligent import (preferred)
+      const targetFolder = currentPath.map(f => f.name).join('/');
+      const importResult = await ipcRenderer.invoke('vault:importFiles', {
+        sourcePaths: filePaths,
+        targetFolder: targetFolder,
+        options: { preserveOriginal: false, useUUID: true }
+      });
+
+      if (importResult.imported?.length > 0) {
+        const allExtractedTags = importResult.imported.flatMap(f => f.extractedTags || []);
+        if (allExtractedTags.length > 0) {
+          await ipcRenderer.invoke('vault:syncTags', { extractedTags: [...new Set(allExtractedTags)] });
         }
-      };
-      reader.readAsDataURL(file);
+      }
+      
+      loadFiles();
+      notifyVaultChange();
+    } else {
+      // Fallback: If no path available (web context), use old Base64 method
+      console.warn('⚠️ No file paths available, falling back to Base64 import');
+      const pathString = currentPath.map(f => f.name).join('/');
+      
+      for (const file of selectedFiles) {
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+          const content = event.target.result;
+          const finalPath = pathString ? `${pathString}/${file.name}` : file.name;
+          
+          await ipcRenderer.invoke('vault:save', {
+             category: 'research',
+             id: finalPath, 
+             data: { content: content } 
+          });
+          
+          if (file === selectedFiles[selectedFiles.length - 1]) {
+             loadFiles();
+          }
+        };
+        reader.readAsDataURL(file);
+      }
     }
   };
 
@@ -760,7 +946,34 @@ const ResearchPage = () => {
       e.dataTransfer.dropEffect = 'move';
   };
 
-  // Drop on Folder
+  // Drag Start - Supports multi-selection
+  const handleDragStart = (e, item) => {
+      // If the dragged item is part of a multi-selection, drag all selected items
+      const itemsToMove = selectedIds.has(item.id) && selectedIds.size > 1
+          ? getSelectedItems()
+          : [item];
+      
+      // Store the items for drop handler (NEW: items array for bulk move)
+      const payload = {
+          items: itemsToMove.map(i => ({ id: i.id, name: i.name, type: i.type, path: i.path })),
+          // Legacy single-item support (for backward compatibility)
+          id: itemsToMove[0].id,
+          name: itemsToMove[0].name,
+          type: itemsToMove[0].type
+      };
+      
+      e.dataTransfer.setData('application/raven-research', JSON.stringify(payload));
+      e.dataTransfer.effectAllowed = 'move';
+      
+      // Canvas ImageNode support
+      if (itemsToMove[0].path) {
+          e.dataTransfer.setData('text/uri-list', itemsToMove[0].path);
+          e.dataTransfer.setData('application/raven-image-url', itemsToMove[0].path);
+      }
+      e.dataTransfer.setData('text/plain', itemsToMove.map(i => i.name).join(', '));
+  };
+
+  // Drop on Folder (Supports bulk move)
   const handleDropOnFolder = async (e, targetFolder) => {
       e.preventDefault();
       e.stopPropagation();
@@ -768,23 +981,33 @@ const ResearchPage = () => {
       try {
           const data = e.dataTransfer.getData('application/raven-research');
           if (data) {
-              const sourceItem = JSON.parse(data);
-              await moveItem(sourceItem.id, targetFolder.id); // targetFolder.id is relative path e.g. "root/sub"
+              const payload = JSON.parse(data);
+              
+              // Support both new multi-item and legacy single-item format
+              const itemsToMove = payload.items || [{ id: payload.id, name: payload.name }];
+              
+              // Move all items
+              for (const item of itemsToMove) {
+                  await moveItem(item.id, targetFolder.id);
+              }
+              
+              console.log(`📦 Moved ${itemsToMove.length} item(s) to ${targetFolder.name}`);
               loadFiles();
               notifyVaultChange();
+              clearSelection(); // Clear selection after move
           }
       } catch (err) {
           console.error("Drop Error:", err);
       }
   };
 
-  // Drop on Breadcrumb (Move Up)
+  // Drop on Breadcrumb (Move Up - Supports bulk move)
   const handleDropOnBreadcrumb = async (e, targetIndex) => {
       e.preventDefault();
       try {
           const data = e.dataTransfer.getData('application/raven-research');
           if (data) {
-              const sourceItem = JSON.parse(data);
+              const payload = JSON.parse(data);
               
               // Construct target path from breadcrumb index
               // breadcrumb: [FolderA, FolderB, FolderC]
@@ -795,9 +1018,18 @@ const ResearchPage = () => {
               // Special case: Root (navigateUp -1)
               const finalTarget = targetIndex === -1 ? '' : targetPath;
               
-              await moveItem(sourceItem.id, finalTarget);
+              // Support both new multi-item and legacy single-item format
+              const itemsToMove = payload.items || [{ id: payload.id, name: payload.name }];
+              
+              // Move all items
+              for (const item of itemsToMove) {
+                  await moveItem(item.id, finalTarget);
+              }
+              
+              console.log(`📦 Moved ${itemsToMove.length} item(s) to ${finalTarget || 'Root'}`);
               loadFiles();
               notifyVaultChange();
+              clearSelection(); // Clear selection after move
           }
       } catch (err) {
           console.error("Drop Breadcrumb Error:", err);
@@ -821,18 +1053,6 @@ const ResearchPage = () => {
          console.error('Failed to move to trash:', result.error);
        }
     }
-  };
-
-  // Handle Drag Start
-  const handleDragStart = (e, item) => {
-    e.dataTransfer.setData('application/raven-research', JSON.stringify(item));
-    // Provide a URL if possible for Canvas ImageNode
-    if (item.path) {
-        e.dataTransfer.setData('text/uri-list', item.path);
-        // Also custom type for direct canvas drop
-        e.dataTransfer.setData('application/raven-image-url', item.path);
-    }
-    e.dataTransfer.setData('text/plain', item.name);
   };
 
   // === 🌑 GHOST PREVIEW: External Drag & Drop Handlers ===
@@ -1184,6 +1404,12 @@ const ResearchPage = () => {
           return;
       }
       
+      // If clicked item is part of multi-selection, export all selected
+      if (selectedIds.has(contextMenu.target.id) && selectedIds.size > 1) {
+          handleExportSelected();
+          return;
+      }
+      
       setExportModal({
         visible: true,
         items: [contextMenu.target],
@@ -1191,8 +1417,24 @@ const ResearchPage = () => {
       });
       closeContextMenu();
   };
+  
+  // --- Export All Selected Items (Bulk Export) ---
+  const handleExportSelected = () => {
+      const items = getSelectedItems();
+      if (items.length === 0) return;
+      
+      // Determine type based on if any folders are included
+      const hasFolder = items.some(item => item.type === 'folder');
+      
+      setExportModal({
+        visible: true,
+        items: items,
+        type: hasFolder ? 'mixed' : 'file'
+      });
+      closeContextMenu();
+  };
 
-  // --- Perform Export with Tag Option ---
+  // --- Perform Export with Tag Option (Supports Bulk Export) ---
   const performExport = async (withTags) => {
       if (exportModal.items.length === 0) {
           setExportModal({ visible: false, items: [], type: 'file' });
@@ -1206,57 +1448,52 @@ const ResearchPage = () => {
           return; // User cancelled
       }
       
-      const item = exportModal.items[0]; // For now, single item export
-      const itemType = exportModal.type === 'folder' || item.type === 'folder' ? 'Folder' : 'File';
+      const itemsToExport = exportModal.items;
+      const exportedIds = []; // Track successful exports for optimistic removal
+      
+      // Close modal immediately (Optimistic UX)
+      setExportModal({ visible: false, items: [], type: 'file' });
       
       try {
-          let result;
-          
-          if (itemType === 'Folder') {
-              result = await ipcRenderer.invoke('vault:exportFolder', {
-                  category: 'research',
-                  folderPath: item.id,
-                  destination,
-                  withTags
-              });
-          } else {
-              result = await ipcRenderer.invoke('vault:exportFile', {
-                  category: 'research',
-                  filePath: item.id,
-                  destination,
-                  withTags
-              });
+          // Export all items
+          for (const item of itemsToExport) {
+              const isFolder = item.type === 'folder';
+              
+              let result;
+              if (isFolder) {
+                  result = await ipcRenderer.invoke('vault:exportFolder', {
+                      category: 'research',
+                      folderPath: item.id,
+                      destination,
+                      withTags
+                  });
+              } else {
+                  result = await ipcRenderer.invoke('vault:exportFile', {
+                      category: 'research',
+                      filePath: item.id,
+                      destination,
+                      withTags
+                  });
+              }
+              
+              if (result.success) {
+                  // Delete from vault after successful export
+                  await ipcRenderer.invoke('vault:delete', { 
+                    category: 'research', 
+                    id: item.id 
+                  });
+                  exportedIds.push(item.id);
+              }
           }
           
-          setExportModal({ visible: false, items: [], type: 'file' });
-          
-          if (result.success) {
-              // Export = Move out of app → Delete from vault automatically
-              // (user wants to move file out, so remove from app)
-              const deleteResult = await ipcRenderer.invoke('vault:delete', { 
-                category: 'research', 
-                id: item.id 
-              });
-              
-              if (deleteResult?.success !== false) {
-                console.log(`📤 Exported & removed from vault: ${item.id}`);
-                loadFiles();
-                notifyVaultChange();
-                
-                await ipcRenderer.invoke('dialog:confirm', { 
-                    message: `${itemType} exported successfully!\n\nFile has been removed from vault.`,
-                    title: 'Export Complete'
-                });
-              }
-          } else {
-              await ipcRenderer.invoke('dialog:confirm', { 
-                  message: `Export failed: ${result.error}`,
-                  title: 'Export Error'
-              });
+          if (exportedIds.length > 0) {
+              console.log(`📤 Exported ${exportedIds.length} items`);
+              loadFiles();
+              notifyVaultChange();
+              clearSelection(); // Clear selection after bulk export
           }
       } catch (err) {
-          console.error("Export error:", err);
-          setExportModal({ visible: false, items: [], type: 'file' });
+          console.error("Bulk export error:", err);
       }
   };
 
@@ -2189,9 +2426,9 @@ const ResearchPage = () => {
 
           {viewMode === 'grid' ? (
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {filteredContent.map((item) => {
+              {filteredContent.map((item, index) => {
                 const isCut = clipboard.action === 'cut' && clipboard.items.includes(item.id);
-                const isSelected = selectedId === item.id;
+                const itemIsSelected = selectedIds.has(item.id);
                 
                 return (
                 <div 
@@ -2227,12 +2464,12 @@ const ResearchPage = () => {
                   }}
                   onContextMenu={(e) => handleContextMenu(e, item)}
                   onClick={(e) => { 
-                      e.stopPropagation(); 
-                      // Single Click Nav: Only for Folders
-                      if (singleClickNav && item.type === 'folder') {
+                      // Multi-Select: Use handleItemClick with Shift/Ctrl support
+                      handleItemClick(e, item, index);
+                      
+                      // Single Click Nav: Only for Folders (if enabled)
+                      if (singleClickNav && item.type === 'folder' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
                           enterFolder(item);
-                      } else {
-                          setSelectedId(item.id); 
                       }
                   }}
                   onDoubleClick={(e) => {
@@ -2241,7 +2478,7 @@ const ResearchPage = () => {
                       
                       item.type === 'folder' ? enterFolder(item) : openPreview(item);
                   }}
-                  className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${isSelected ? 'border-indigo-500 ring-1 ring-indigo-500 bg-white/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105' : ''}`}
+                  className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${itemIsSelected ? 'border-indigo-500 ring-2 ring-indigo-500/70 bg-indigo-500/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105' : ''}`}
                 >
                   <div className="absolute top-2 right-2 z-20 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       {/* Delete Button */}
@@ -2321,8 +2558,8 @@ const ResearchPage = () => {
           ) : (
             <div className="flex flex-col gap-1">
                {/* List View */}
-               {filteredContent.map((item) => {
-                 const isSelected = selectedId === item.id;
+               {filteredContent.map((item, index) => {
+                 const itemIsSelected = selectedIds.has(item.id);
                  return (
                  <div 
                     key={item.id} 
@@ -2355,12 +2592,12 @@ const ResearchPage = () => {
                     }}
                     onContextMenu={(e) => handleContextMenu(e, item)}
                     onClick={(e) => { 
-                       e.stopPropagation(); 
-                       // Single Click Nav: Only for Folders
-                       if (singleClickNav && item.type === 'folder') {
+                       // Multi-Select: Use handleItemClick with Shift/Ctrl support
+                       handleItemClick(e, item, index);
+                       
+                       // Single Click Nav: Only for Folders (if enabled)
+                       if (singleClickNav && item.type === 'folder' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
                            enterFolder(item);
-                       } else {
-                           setSelectedId(item.id); 
                        }
                     }}
                     onDoubleClick={(e) => {
@@ -2369,14 +2606,14 @@ const ResearchPage = () => {
 
                        item.type === 'folder' ? enterFolder(item) : openPreview(item);
                     }}
-                    className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-all ${isSelected ? 'bg-white/10 border-indigo-500' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10' : ''}`}
+                    className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-all ${itemIsSelected ? 'bg-indigo-500/10 border-indigo-500 ring-1 ring-indigo-500/50' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10' : ''}`}
                  >
                     <div className="w-8 h-8 flex items-center justify-center bg-black/20 rounded">
                        {item.type === 'folder' 
                            ? <Folder size={16} style={{ color: item.color || '#eab308' }} /> 
                            : <File size={16} className="text-gray-400" />}
                     </div>
-                    <span className={`flex-1 text-sm transition-colors truncate ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`}>{item.name}</span>
+                    <span className={`flex-1 text-sm transition-colors truncate ${itemIsSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`}>{item.name}</span>
                     <span className="text-xs text-gray-500 w-20 text-right uppercase">{item.fileType || 'DIR'}</span>
                     
                     <button onClick={(e) => handleDelete(e, item)} className="p-1.5 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
