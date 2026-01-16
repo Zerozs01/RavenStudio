@@ -19,6 +19,7 @@ import { SettingsPage } from './components/pages';
 import CanvasPage from './components/pages/CanvasPage';
 import TimelineView from './components/writing/TimelineView';
 import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Alchemist's Library
+import ResearchBrowserModal from './components/ResearchBrowserModal'; // Research Browser for Writer
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
 import { NavItem, FormatBtn, NewFolderModal, NewTagModal } from './components/ui';
@@ -148,6 +149,12 @@ const App = () => {
   const [quickViewPlace, setQuickViewPlace] = useState(null); // Quick View for Places Sidebar
   const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
   
+  // === RESEARCH BROWSER MODAL (For /image slash command) ===
+  const [researchBrowserModal, setResearchBrowserModal] = useState({
+    isOpen: false,
+    insertCallback: null
+  });
+  
   // Reset quickViewPlace when currentDoc changes (switching projects)
   useEffect(() => {
     setQuickViewPlace(null);
@@ -230,6 +237,21 @@ const App = () => {
       setIconSubmenuOpen(false);
     }
   }, [contextMenu.visible]);
+
+  // === RESEARCH BROWSER EVENT LISTENER ===
+  // Listen for /image slash command to open Research Browser
+  useEffect(() => {
+    const handleOpenResearchBrowser = (e) => {
+      const { insertCallback } = e.detail || {};
+      setResearchBrowserModal({
+        isOpen: true,
+        insertCallback: insertCallback || null
+      });
+    };
+    
+    window.addEventListener('raven:open-research-browser', handleOpenResearchBrowser);
+    return () => window.removeEventListener('raven:open-research-browser', handleOpenResearchBrowser);
+  }, []);
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
@@ -3906,18 +3928,86 @@ const App = () => {
                       
                       {/* RESEARCH Section */}
                       <div className="px-2 mb-3">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-cyan-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-cyan-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
                           <FileSearch size={14}/>
-                          <span>Research</span>
+                          <span className="flex-1">Research</span>
+                          {/* Add from Research button */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              // Open Research Browser Modal
+                              setResearchBrowserModal({
+                                isOpen: true,
+                                insertCallback: async (imageUrl, imageName) => {
+                                  // 1. Insert into editor if we have one
+                                  if (editorRef) {
+                                    editorRef.chain().focus().setImage({ src: imageUrl }).run();
+                                    console.log('📸 Inserted image from Research:', imageUrl);
+                                  }
+                                  
+                                  // 2. Add to currentDoc.research (like Places/Characters)
+                                  if (currentDoc) {
+                                    const researchItem = {
+                                      id: 'res_' + Date.now(),
+                                      title: imageName || imageUrl.split('/').pop(),
+                                      path: imageUrl,
+                                      type: 'image',
+                                      addedAt: new Date().toISOString()
+                                    };
+                                    
+                                    const existingResearch = currentDoc.research || [];
+                                    // Don't add duplicates
+                                    if (!existingResearch.some(r => r.path === imageUrl)) {
+                                      const updatedDoc = {
+                                        ...currentDoc,
+                                        research: [...existingResearch, researchItem],
+                                        updatedAt: new Date().toISOString()
+                                      };
+                                      setCurrentDoc(updatedDoc);
+                                      await saveToVault('documents', updatedDoc);
+                                      console.log('📚 Added to Research references:', researchItem.title);
+                                    }
+                                  }
+                                }
+                              });
+                            }}
+                            className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-cyan-500/20 text-cyan-400 transition-all"
+                            title="แทรกรูปจาก Research"
+                          >
+                            <Plus size={12}/>
+                          </button>
                         </div>
                         <div className="ml-4 border-l border-[#1a1a1a]/50">
                           {(currentDoc.research || []).length === 0 ? (
                             <div className="text-[9px] text-gray-700 px-2 py-1 italic">No research yet</div>
                           ) : (
                             (currentDoc.research || []).map((res, idx) => (
-                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
-                                <span className="text-xs">🔗</span>
-                                <span className="text-[10px] truncate">{res.title}</span>
+                              <div 
+                                key={res.id || idx} 
+                                className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/item"
+                                onClick={() => {
+                                  // Click to insert into editor again
+                                  if (editorRef && res.path) {
+                                    editorRef.chain().focus().setImage({ src: res.path }).run();
+                                  }
+                                }}
+                              >
+                                <span className="text-xs">{res.type === 'image' ? '🖼️' : '🔗'}</span>
+                                <span className="text-[10px] truncate flex-1">{res.title}</span>
+                                {/* Delete button */}
+                                <button
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    const updatedResearch = (currentDoc.research || []).filter(r => r.id !== res.id);
+                                    const updatedDoc = { ...currentDoc, research: updatedResearch, updatedAt: new Date().toISOString() };
+                                    setCurrentDoc(updatedDoc);
+                                    await saveToVault('documents', updatedDoc);
+                                  }}
+                                  className="p-0.5 rounded opacity-0 group-hover/item:opacity-100 hover:bg-red-500/20 text-red-400 transition-all"
+                                  title="ลบ"
+                                >
+                                  <X size={10}/>
+                                </button>
                               </div>
                             ))
                           )}
@@ -6895,6 +6985,18 @@ const App = () => {
             </>
          );
       })()}
+      
+      {/* === RESEARCH BROWSER MODAL (For /image slash command) === */}
+      <ResearchBrowserModal
+        isOpen={researchBrowserModal.isOpen}
+        onClose={() => setResearchBrowserModal({ isOpen: false, insertCallback: null })}
+        onSelectImage={(imageUrl) => {
+          if (researchBrowserModal.insertCallback) {
+            researchBrowserModal.insertCallback(imageUrl);
+          }
+          setResearchBrowserModal({ isOpen: false, insertCallback: null });
+        }}
+      />
     </div>
   );
 };

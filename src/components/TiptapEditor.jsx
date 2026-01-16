@@ -7,6 +7,7 @@ import { Color } from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
 import Placeholder from '@tiptap/extension-placeholder';
 import Dropcursor from '@tiptap/extension-dropcursor';
+import { ResizableImage } from '../extensions/ResizableImage';
 import GlobalDragHandle from 'tiptap-extension-global-drag-handle';
 import { Callout } from '../extensions/Callout';
 import { CustomBlockquote } from '../extensions/CustomBlockquote';
@@ -111,6 +112,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       Color,
       Highlight.configure({ multicolor: true }),
       Callout,
+      // Resizable Image extension (from Research Page) - Google Docs style
+      ResizableImage.configure({
+        inline: false,
+        allowBase64: false, // Use vault:// protocol URLs
+      }),
       SlashCommands.configure({
         suggestion: getSuggestionConfig(),
       }),
@@ -135,7 +141,29 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
     editorProps: {
       attributes: {
         class: `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 font-serif leading-relaxed ${isIncognito ? 'blur-3xl opacity-5 select-none grayscale' : 'opacity-100'} ${isRawMode ? 'prose-red' : 'prose-indigo'}`,
-        // style: 'font-size: 1.15rem;', // Removed to allow dynamic sizing from wrapper
+      },
+      // Handle drop from Research Page
+      handleDrop: (view, event, slice, moved) => {
+        // Check for Research Page image drop
+        const ravenData = event.dataTransfer?.getData('application/raven-research');
+        const imageUrl = event.dataTransfer?.getData('application/raven-image-url');
+        
+        if (imageUrl) {
+          // Insert image at drop position
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (coordinates) {
+            const { schema } = view.state;
+            const node = schema.nodes.image?.create({ src: imageUrl });
+            if (node) {
+              const transaction = view.state.tr.insert(coordinates.pos, node);
+              view.dispatch(transaction);
+              console.log('📸 Inserted image from Research:', imageUrl);
+              return true; // Prevent default handling
+            }
+          }
+        }
+        
+        return false; // Let TipTap handle other drops
       },
     },
     onUpdate: ({ editor }) => {
@@ -463,6 +491,28 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
           background: none;
           color: inherit;
           padding: 0;
+        }
+
+        /* Inline Images from Research Page */
+        .ProseMirror img {
+          max-width: 100%;
+          height: auto;
+          border-radius: 0.75rem;
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+          margin: 1rem auto;
+          display: block;
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        
+        .ProseMirror img:hover {
+          transform: scale(1.01);
+          box-shadow: 0 8px 30px rgba(99, 102, 241, 0.2);
+        }
+        
+        .ProseMirror img.ProseMirror-selectednode {
+          outline: 3px solid #6366f1;
+          outline-offset: 3px;
         }
       `}</style>
           <EditorContent editor={editor} />

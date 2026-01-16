@@ -391,4 +391,32 @@ export const slashCommandItems = [
       );
     },
   },
+  // --- IMAGE FROM RESEARCH ---
+  {
+    title: "Image",
+    description: "🖼️ แทรกรูปภาพจาก Research",
+    icon: "🖼️",
+    aliases: ["image", "img", "picture", "photo", "research", "รูป", "ภาพ"],
+    category: "media",
+    command: ({ editor, range }) => {
+      // Delete the slash command text first
+      editor.chain().focus().deleteRange(range).run();
+
+      // Dispatch event to open Research Browser Modal
+      // Store editor reference for later insertion
+      window.dispatchEvent(
+        new CustomEvent("raven:open-research-browser", {
+          detail: {
+            editorId: editor.options.element?.id || "main-editor",
+            insertCallback: (imageUrl) => {
+              if (imageUrl && editor) {
+                editor.chain().focus().setImage({ src: imageUrl }).run();
+                console.log("📸 Inserted image from Research:", imageUrl);
+              }
+            },
+          },
+        })
+      );
+    },
+  },
 ];
