@@ -1120,10 +1120,22 @@ const ResearchPage = () => {
       e.dataTransfer.setData('application/raven-research', JSON.stringify(payload));
       e.dataTransfer.effectAllowed = 'move';
       
-      // Canvas ImageNode support
-      if (itemsToMove[0].path) {
-          e.dataTransfer.setData('text/uri-list', itemsToMove[0].path);
-          e.dataTransfer.setData('application/raven-image-url', itemsToMove[0].path);
+      // Canvas/TiptapEditor Image support
+      const firstItem = itemsToMove[0];
+      
+      // Check if it's a Link item with image URL
+      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+      const isLinkWithImageUrl = firstItem.type === 'link' && firstItem.url && 
+        imageExtensions.some(ext => firstItem.url.toLowerCase().includes(ext));
+      
+      if (isLinkWithImageUrl) {
+          // Link with image URL - send the remote URL
+          e.dataTransfer.setData('text/uri-list', firstItem.url);
+          e.dataTransfer.setData('application/raven-image-url', firstItem.url);
+      } else if (firstItem.path) {
+          // Regular file - send vault:// path
+          e.dataTransfer.setData('text/uri-list', firstItem.path);
+          e.dataTransfer.setData('application/raven-image-url', firstItem.path);
       }
       e.dataTransfer.setData('text/plain', itemsToMove.map(i => i.name).join(', '));
   };

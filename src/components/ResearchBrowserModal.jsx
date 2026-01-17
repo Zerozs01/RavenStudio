@@ -1,5 +1,6 @@
 /**
  * ResearchBrowserModal - Browse and insert images from Research Vault
+ * Supports both local images (vault://) and Link items with image URLs
  * 
  * Triggered by:
  * - Slash command /image
@@ -7,7 +8,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Search, Image as ImageIcon, Folder, ChevronRight, Check } from 'lucide-react';
+import { X, Search, Image as ImageIcon, Folder, ChevronRight, Check, Link, ExternalLink } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -109,15 +110,16 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
   // Handle confirm
   const handleConfirm = () => {
     if (selectedImage && onSelectImage) {
-      // Pass both path and name for reference
-      onSelectImage(selectedImage.path, selectedImage.name);
+      // Get the correct image source (URL for links, path for local files)
+      const imageSrc = getImageSrc(selectedImage);
+      onSelectImage(imageSrc, selectedImage.name || selectedImage.title);
       onClose();
     }
   };
 
-  // Check if item is an image
+  // Check if item is an image (local file)
   const isImageFile = (item) => {
-    if (!item || item.type === 'folder') return false;
+    if (!item || item.type === 'folder' || item.type === 'link') return false;
     
     // Check by extension
     const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.ico'];
@@ -131,11 +133,28 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
     
     return false;
   };
+  
+  // Check if item is a Link with image URL
+  const isLinkWithImageUrl = (item) => {
+    if (!item || item.type !== 'link' || !item.url) return false;
+    
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
+    return imageExtensions.some(ext => item.url.toLowerCase().includes(ext));
+  };
+  
+  // Get image source for display
+  const getImageSrc = (item) => {
+    if (item.type === 'link' && item.url) {
+      return item.url;
+    }
+    return item.path;
+  };
 
   if (!isOpen) return null;
 
   const filteredContent = getFilteredContent();
   const imageItems = filteredContent.filter(item => item.type !== 'folder' && isImageFile(item));
+  const linkImageItems = filteredContent.filter(item => isLinkWithImageUrl(item));
   const folderItems = filteredContent.filter(item => item.type === 'folder');
 
   return (
@@ -241,7 +260,7 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
                   }`}
                 >
                   <img
-                    src={item.path}
+                    src={getImageSrc(item)}
                     alt={item.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     loading="lazy"
@@ -261,6 +280,50 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
                     <span className="text-[9px] text-white truncate block">
                       {item.name}
                     </span>
+                  </div>
+                </div>
+              ))}
+              
+              {/* Link Items with Image URLs */}
+              {linkImageItems.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => handleSelectImage(item)}
+                  className={`aspect-square bg-black/30 border rounded-xl overflow-hidden cursor-pointer transition-all relative group ${
+                    selectedImage?.id === item.id 
+                      ? 'border-emerald-500 ring-2 ring-emerald-500/50' 
+                      : 'border-white/10 hover:border-emerald-500/50'
+                  }`}
+                >
+                  <img
+                    src={item.url}
+                    alt={item.title || item.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    loading="lazy"
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
+                  
+                  {/* Link Badge */}
+                  <div className="absolute top-2 right-2 p-1 bg-emerald-600/80 rounded backdrop-blur-sm">
+                    <ExternalLink size={10} className="text-white" />
+                  </div>
+                  
+                  {/* Selected Indicator */}
+                  {selectedImage?.id === item.id && (
+                    <div className="absolute inset-0 bg-emerald-500/20 flex items-center justify-center">
+                      <div className="p-2 bg-emerald-500 rounded-full">
+                        <Check size={16} className="text-white" />
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Name Overlay */}
+                  <div className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
+                    <span className="text-[9px] text-white truncate block">
+                      {item.title || item.url?.split('/').pop()?.split('?')[0] || 'Link'}
+                    </span>
+                    <span className="text-[8px] text-emerald-400">🔗 {item.siteName || 'Link'}</span>
                   </div>
                 </div>
               ))}
