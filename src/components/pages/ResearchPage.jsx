@@ -17,9 +17,17 @@ import { TagInputWithAutocomplete } from '../TagInput';
  * ResearchPage - The Alchemist's Library
  * Managing assets, references, and research materials
  */
-// === MEDIA PREVIEW MODAL (Image/Video/PDF) ===
+// === MEDIA PREVIEW MODAL (Image/Video/PDF + Link with Image URL) ===
 const MediaPreviewModal = ({ item, onClose }) => {
-    const isImage = ['jpg','jpeg','png','webp','gif'].includes(item.fileType);
+    // Check if item is an image file OR a link with image URL
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+    const isLinkWithImageUrl = item.type === 'link' && item.url && 
+      imageExtensions.some(ext => item.url.toLowerCase().includes(ext));
+    
+    const isImage = ['jpg','jpeg','png','webp','gif'].includes(item.fileType) || isLinkWithImageUrl;
+    
+    // Get image source - local vault:// or remote URL
+    const imageSrc = isLinkWithImageUrl ? item.url : item.path;
     
     // IMAGE LOGIC
     const imgRef = React.useRef(null);
@@ -163,7 +171,8 @@ const MediaPreviewModal = ({ item, onClose }) => {
                  {isImage ? (
                      <img 
                         ref={imgRef}
-                        src={item.path} 
+                        src={imageSrc} 
+                        referrerPolicy="no-referrer"
                         className="max-w-full max-h-full object-contain cursor-move will-change-transform shadow-2xl"
                         draggable={false}
                      />
@@ -2745,41 +2754,55 @@ const ResearchPage = () => {
                                   filter: item.color ? `drop-shadow(0 0 10px ${item.color}80)` : undefined
                               }}
                           />
-                      ) : item.type === 'link' ? (
+                      ) : item.type === 'link' ? (() => {
                           // === 🌐 LINK RENDERING ===
-                          <div className="w-full h-full flex flex-col items-center justify-center p-3 relative">
-                            {item.image ? (
-                              <img 
-                                src={item.image} 
-                                className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity absolute inset-0"
-                                loading="lazy"
-                                onError={(e) => { e.target.style.display = 'none'; }}
-                              />
-                            ) : null}
-                            <div className="relative flex flex-col items-center z-10">
-                              {item.favicon ? (
+                          // Check if the URL itself is an image (direct image URL like pinimg.com/.../xxx.jpg)
+                          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+                          const isDirectImageUrl = item.url && imageExtensions.some(ext => 
+                            item.url.toLowerCase().includes(ext)
+                          );
+                          
+                          // Use URL as preview if it's a direct image, else use OG image
+                          const previewImage = isDirectImageUrl ? item.url : item.image;
+                          
+                          return (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-3 relative">
+                              {previewImage ? (
                                 <img 
-                                  src={item.favicon} 
-                                  className="w-8 h-8 rounded-lg shadow-lg mb-2"
+                                  src={previewImage} 
+                                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity absolute inset-0"
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
                                   onError={(e) => { e.target.style.display = 'none'; }}
                                 />
-                              ) : (
-                                <ExternalLink size={32} className="text-emerald-400 mb-2" />
-                              )}
-                              <span className="text-[10px] text-gray-400 bg-black/60 px-2 py-0.5 rounded-full backdrop-blur-sm">
-                                {item.siteName || 'Link'}
-                              </span>
+                              ) : null}
+                              <div className="relative flex flex-col items-center z-10">
+                                {!previewImage && (item.favicon ? (
+                                  <img 
+                                    src={item.favicon} 
+                                    className="w-10 h-10 rounded-lg shadow-lg mb-2"
+                                    onError={(e) => { e.target.style.display = 'none'; }}
+                                  />
+                                ) : (
+                                  <ExternalLink size={36} className="text-emerald-400 mb-2" />
+                                ))}
+                                {!previewImage && (
+                                  <span className="text-[10px] text-gray-400 bg-black/60 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                                    {item.siteName || 'Link'}
+                                  </span>
+                                )}
+                              </div>
+                              {/* Open Link Button */}
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handleOpenLink(item.url); }}
+                                className="absolute top-2 left-2 p-1.5 bg-emerald-500/80 hover:bg-emerald-400 text-white rounded backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                                title="Open in Browser"
+                              >
+                                <ExternalLink size={12} />
+                              </button>
                             </div>
-                            {/* Open Link Button */}
-                            <button
-                              onClick={(e) => { e.stopPropagation(); handleOpenLink(item.url); }}
-                              className="absolute top-2 left-2 p-1.5 bg-emerald-500/80 hover:bg-emerald-400 text-white rounded backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                              title="Open in Browser"
-                            >
-                              <ExternalLink size={12} />
-                            </button>
-                          </div>
-                      ) : (
+                          );
+                        })() : (
                           item.fileType && ['jpg','jpeg','png','webp','gif'].includes(item.fileType) ? (
                               <img src={item.path} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" loading="lazy" />
                           ) : (
@@ -2989,6 +3012,7 @@ const ResearchPage = () => {
                           onRate={handleUpdateRating}
                           onOpenProperties={openPropertiesPopup}
                           onOpenTags={(it) => setTagEditorModal({ visible: true, file: it, tags: it.tags || [] })}
+                          onOpenLink={handleOpenLink}
                           dbTags={dbTags}
                        />
                     </div>
@@ -3041,6 +3065,7 @@ const FilePreviewPane = ({
   onRate, 
   onOpenProperties, 
   onOpenTags,
+  onOpenLink,
   dbTags 
 }) => {
   // Local state for zoom/pan
@@ -3137,28 +3162,70 @@ const FilePreviewPane = ({
            <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-indigo-400 ml-1 uppercase">R</button>
         </div>
 
-        {item.fileType && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(item.fileType.toLowerCase()) ? (
-          <div 
-            style={{ 
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              transition: isPanning ? 'none' : 'transform 0.1s ease-out'
-            }}
-            className="w-full h-full flex items-center justify-center"
-          >
-            <img 
-              src={`vault://research/${item.id}`}
-              alt={item.name}
-              draggable={false}
-              className="max-w-none object-contain shadow-2xl"
-              style={{ maxHeight: '95%', maxWidth: '95%' }}
-            />
-          </div>
-        ) : (
-           <div className="text-gray-600 flex flex-col items-center">
-              <File size={48} className="mb-2 opacity-20" />
-              <span className="text-xs uppercase font-bold opacity-50">{item.fileType || 'FILE'}</span>
-           </div>
-        )}
+        {/* Image Preview - supports both local files and remote image URLs (links) */}
+        {(() => {
+          // Check if item is an image file
+          const isImageFile = item.fileType && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(item.fileType.toLowerCase());
+          
+          // Check if item is a link with image URL
+          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+          const isLinkWithImageUrl = item.type === 'link' && item.url && 
+            imageExtensions.some(ext => item.url.toLowerCase().includes(ext));
+          
+          // Get image source - local vault:// or remote URL
+          const imageSrc = isImageFile 
+            ? `vault://research/${item.id}` 
+            : isLinkWithImageUrl 
+              ? item.url 
+              : null;
+          
+          if (imageSrc) {
+            return (
+              <div 
+                style={{ 
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                  transition: isPanning ? 'none' : 'transform 0.1s ease-out'
+                }}
+                className="w-full h-full flex items-center justify-center"
+              >
+                <img 
+                  src={imageSrc}
+                  alt={item.name}
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="max-w-none object-contain shadow-2xl"
+                  style={{ maxHeight: '95%', maxWidth: '95%' }}
+                />
+              </div>
+            );
+          } else if (item.type === 'link') {
+            // Link without direct image URL - show link info
+            return (
+              <div className="text-gray-400 flex flex-col items-center p-8 text-center">
+                <ExternalLink size={48} className="mb-4 text-emerald-400 opacity-60" />
+                <span className="text-sm font-medium mb-2">{item.title || item.siteName || 'Link'}</span>
+                {item.description && (
+                  <p className="text-xs text-gray-500 mb-4 max-w-sm">{item.description}</p>
+                )}
+                <button
+                  onClick={() => onOpenLink(item.url)}
+                  className="px-4 py-2 bg-emerald-500/80 hover:bg-emerald-400 text-white rounded-lg text-sm flex items-center gap-2"
+                >
+                  <ExternalLink size={14} /> Open in Browser
+                </button>
+                <span className="text-[10px] text-gray-600 mt-4 break-all max-w-sm">{item.url}</span>
+              </div>
+            );
+          } else {
+            // Other file types
+            return (
+              <div className="text-gray-600 flex flex-col items-center">
+                <File size={48} className="mb-2 opacity-20" />
+                <span className="text-xs uppercase font-bold opacity-50">{item.fileType || 'FILE'}</span>
+              </div>
+            );
+          }
+        })()}
       </div>
 
       {/* 3. Footer Tags */}

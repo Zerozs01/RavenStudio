@@ -7,6 +7,8 @@ const {
   shell,
   dialog,
   protocol,
+  net,
+  session,
 } = require("electron");
 const path = require("path");
 const vault = require("./services/vault.cjs");
@@ -510,6 +512,7 @@ ipcMain.handle("vault:openLink", async (_, { url }) => {
 });
 
 // Download image from URL and save to vault
+// Pinterest has strict hotlink protection - may not work for all URLs
 ipcMain.handle("vault:downloadImage", async (_, { url, targetFolder }) => {
   return await linkService.downloadImage(url, targetFolder);
 });
