@@ -34,19 +34,20 @@ const MediaPreviewModal = ({ item, onClose }) => {
     const containerRef = React.useRef(null);
     const [scale, setScale] = useState(1);
     const [flip, setFlip] = useState({ h: false, v: false });
+    const [imageLoaded, setImageLoaded] = useState(false);
     
     // Refs for Drag/Pan (No Re-renders)
     const position = React.useRef({ x: 0, y: 0 });
     const dragStart = React.useRef({ x: 0, y: 0 });
     const isDragging = React.useRef(false);
 
-    // Apply Transforms (Image Only)
+    // Apply Transforms (Image Only) - Use translate3d for GPU acceleration
     const updateTransform = () => {
         if (!imgRef.current) return;
         const { x, y } = position.current;
         const scaleX = flip.h ? -1 : 1;
         const scaleY = flip.v ? -1 : 1;
-        imgRef.current.style.transform = `translate(${x}px, ${y}px) scale(${scale}) scaleX(${scaleX}) scaleY(${scaleY})`;
+        imgRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) scaleX(${scaleX}) scaleY(${scaleY})`;
     };
 
     // Zoom Logic (Wheel) - Manual Listener for Non-Passive
@@ -80,28 +81,63 @@ const MediaPreviewModal = ({ item, onClose }) => {
         if(isImage) updateTransform();
     }, [scale, flip, isImage]);
 
-    // Pan Logic
-    const handleMouseDown = (e) => {
+    // Pan Logic - Using Pointer Events + Pointer Capture for smooth panning
+    const handlePointerDown = (e) => {
         if (!isImage) return;
         e.preventDefault();
+        e.stopPropagation();
+        
+        // Capture pointer to prevent losing events
+        e.target.setPointerCapture(e.pointerId);
+        
         isDragging.current = true;
         dragStart.current = { x: e.clientX - position.current.x, y: e.clientY - position.current.y };
+        
         if (imgRef.current) imgRef.current.style.transition = 'none';
+        document.body.style.userSelect = 'none';
     };
     
-    const handleMouseMove = (e) => {
+    const handlePointerMove = (e) => {
         if (!isDragging.current || !isImage) return;
-        e.preventDefault();
+        
+        // Direct DOM manipulation for maximum performance (no React re-render)
         position.current = {
             x: e.clientX - dragStart.current.x,
             y: e.clientY - dragStart.current.y
         };
-        requestAnimationFrame(updateTransform);
+        
+        // Immediate update without requestAnimationFrame for faster response
+        if (imgRef.current) {
+            const { x, y } = position.current;
+            const scaleX = flip.h ? -1 : 1;
+            const scaleY = flip.v ? -1 : 1;
+            imgRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) scaleX(${scaleX}) scaleY(${scaleY})`;
+        }
     };
     
-    const handleMouseUp = () => {
+    const handlePointerUp = (e) => {
+        if (!isDragging.current) return;
+        
+        // Release pointer capture
+        if (e.target.hasPointerCapture?.(e.pointerId)) {
+            e.target.releasePointerCapture(e.pointerId);
+        }
+        
         isDragging.current = false;
         if (imgRef.current) imgRef.current.style.transition = 'transform 0.1s ease-out';
+        document.body.style.userSelect = '';
+    };
+    
+    // Legacy mouse handlers (for compatibility, maps to pointer handlers)
+    const handleMouseDown = handlePointerDown;
+    const handleMouseMove = handlePointerMove;
+    const handleMouseUp = handlePointerUp;
+    
+    // Prevent context menu while dragging
+    const handleContextMenu = (e) => {
+        if (isDragging.current) {
+            e.preventDefault();
+        }
     };
 
     const handleReset = () => {
@@ -162,20 +198,33 @@ const MediaPreviewModal = ({ item, onClose }) => {
              {/* Content Area */}
              <div 
                 ref={containerRef}
-                className="flex-1 flex items-center justify-center overflow-hidden bg-black/20 select-none relative" // Changed bg to lighter/transparent to see if backdrop works
-                onMouseDown={handleMouseDown}
-                onMouseMove={handleMouseMove}
-                onMouseUp={handleMouseUp}
-                onMouseLeave={handleMouseUp}
+                className="flex-1 flex items-center justify-center overflow-hidden bg-black/20 select-none relative cursor-grab active:cursor-grabbing"
+                style={{ touchAction: 'none' }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerLeave={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                onContextMenu={handleContextMenu}
+                onDragStart={(e) => e.preventDefault()}
              >
                  {isImage ? (
-                     <img 
-                        ref={imgRef}
-                        src={imageSrc} 
-                        referrerPolicy="no-referrer"
-                        className="max-w-full max-h-full object-contain cursor-move will-change-transform shadow-2xl"
-                        draggable={false}
-                     />
+                     <>
+                       {!imageLoaded && (
+                         <div className="absolute inset-0 flex items-center justify-center">
+                           <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                         </div>
+                       )}
+                       <img 
+                          ref={imgRef}
+                          src={imageSrc} 
+                          referrerPolicy="no-referrer"
+                          className={`max-w-full max-h-full object-contain cursor-move shadow-2xl transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                          style={{ willChange: 'transform' }}
+                          draggable={false}
+                          onLoad={() => setImageLoaded(true)}
+                       />
+                     </>
                  ) : item.fileType === 'pdf' ? (
                      <iframe src={item.path} className="w-full h-full bg-white" />
                  ) : ['mp4','webm','ogg'].includes(item.fileType) ? (
@@ -2825,11 +2874,17 @@ const ResearchPage = () => {
                   
                   {/* Info Footer */}
                   <div className="h-1/3 p-3 flex flex-col justify-start bg-gradient-to-t from-black/80 to-transparent">
-                     <p className={`text-xs font-medium truncate w-full transition-colors ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`} title={item.name}>
-                        {item.name}
+                     <p className={`text-xs font-medium truncate w-full transition-colors ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`} title={item.type === 'link' ? (item.title || item.url) : item.name}>
+                        {item.type === 'link' 
+                          ? (item.title || item.url?.split('/').pop()?.split('?')[0] || item.name)
+                          : item.name}
                      </p>
                      <p className="text-[10px] text-gray-500 mt-1">
-                        {item.type === 'folder' ? `${item.children?.length || 0} items` : (item.size ? `${(item.size/1024).toFixed(0)} KB` : '')}
+                        {item.type === 'folder' 
+                          ? `${item.children?.length || 0} items` 
+                          : item.type === 'link'
+                            ? (item.siteName || 'Link')
+                            : (item.size ? `${(item.size/1024).toFixed(0)} KB` : '')}
                      </p>
                      {/* Tags Display */}
                      {item.tags && item.tags.length > 0 && (
