@@ -253,6 +253,7 @@ const ResearchPage = () => {
   // === CONTEXT MENU STATE ===
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null, targetType: null }); // targetType: 'folder' | 'file'
   const [renameModal, setRenameModal] = useState({ visible: false, folder: null, newName: '' });
+  const [fileRenameModal, setFileRenameModal] = useState({ visible: false, file: null, newName: '' }); // For file display name
   const [propertiesModal, setPropertiesModal] = useState({ visible: false, folder: null, stats: null });
   const [subFolderModal, setSubFolderModal] = useState({ visible: false, parentFolder: null, name: '' });
   
@@ -1573,6 +1574,48 @@ const ResearchPage = () => {
       notifyVaultChange();
   };
 
+  // --- File Rename (Display Name Only - saved in metadata) ---
+  const openFileRenameModal = async () => {
+      if (!contextMenu.target) return;
+      
+      // Load current display name from metadata
+      const meta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: contextMenu.target.id }) || {};
+      const currentName = meta.displayName || contextMenu.target.name;
+      
+      setFileRenameModal({ 
+          visible: true, 
+          file: contextMenu.target, 
+          newName: currentName 
+      });
+      closeContextMenu();
+  };
+  
+  const handleFileRename = async () => {
+      if (!fileRenameModal.file || !fileRenameModal.newName.trim()) return;
+      
+      const file = fileRenameModal.file;
+      
+      // Load existing meta to preserve other properties
+      const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: file.id }) || {};
+      
+      // Update displayName in metadata (preserve createdAt)
+      const newMeta = {
+          ...existingMeta,
+          displayName: fileRenameModal.newName.trim()
+          // NOTE: createdAt is NOT changed - preserved from original
+      };
+      
+      // Save to sidecar file
+      await ipcRenderer.invoke('vault:saveResearchMeta', {
+          itemPath: file.id,
+          meta: newMeta
+      });
+      
+      setFileRenameModal({ visible: false, file: null, newName: '' });
+      loadFiles();
+      notifyVaultChange();
+  };
+
   // --- New Sub-folder (Modal-based) ---
   const handleNewSubFolder = () => {
       if (!contextMenu.target) return;
@@ -2054,6 +2097,55 @@ const ResearchPage = () => {
         </div>
       )}
 
+      {/* === FILE RENAME MODAL === */}
+      {fileRenameModal.visible && (
+        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-indigo-500/20 rounded-lg">
+                <FileText size={18} className="text-indigo-400" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">Rename File</h3>
+                <p className="text-[10px] text-gray-500">Change display name (doesn't rename physical file)</p>
+              </div>
+            </div>
+            
+            <input
+              type="text"
+              value={fileRenameModal.newName}
+              onChange={(e) => setFileRenameModal(m => ({ ...m, newName: e.target.value }))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleFileRename();
+                if (e.key === 'Escape') setFileRenameModal({ visible: false, file: null, newName: '' });
+              }}
+              placeholder="New display name..."
+              className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500"
+              autoFocus
+            />
+            
+            <p className="text-[9px] text-gray-600 mt-2 mb-4">
+              💡 This changes the display name in RavenStudio and will be used when exporting.
+            </p>
+            
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setFileRenameModal({ visible: false, file: null, newName: '' })}
+                className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleFileRename}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold"
+              >
+                Rename
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* === EXPORT OPTIONS MODAL === */}
       {exportModal.visible && (
         <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
@@ -2347,6 +2439,9 @@ const ResearchPage = () => {
                       <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
                           <Hash size={14} className="text-indigo-400" /> Manage Tags
                       </button>
+                      <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">✏️</span> Rename
+                      </button>
                       <button onClick={() => { openPreview(contextMenu.target); closeContextMenu(); }} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
                           <span className="text-gray-400">👁️</span> Preview
                       </button>
@@ -2371,6 +2466,9 @@ const ResearchPage = () => {
                       </button>
                       <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
                           <Hash size={14} className="text-indigo-400" /> Manage Tags
+                      </button>
+                      <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">✏️</span> Rename
                       </button>
                       <div className="border-t border-white/10 my-1" />
                       <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">

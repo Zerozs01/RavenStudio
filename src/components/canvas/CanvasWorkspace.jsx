@@ -757,9 +757,6 @@ const CanvasWorkspace = ({
           <button onClick={() => setShowResearchBrowser(true)} className="flex items-center gap-2 p-2 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-900/30 rounded-lg text-cyan-500 text-[10px] font-bold transition-colors">
             <FolderSearch size={14} /> Research
           </button>
-          <button onClick={deleteSelectedNodes} className="col-span-2 flex items-center justify-center gap-2 p-2 bg-red-950/30 hover:bg-red-900/50 border border-red-900/30 rounded-lg text-red-500 text-[10px] font-bold transition-colors">
-            <Trash2 size={14} /> Delete Selected
-          </button>
         </div>
 
         {/* Characters Section */}

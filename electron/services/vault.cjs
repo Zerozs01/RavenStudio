@@ -514,7 +514,8 @@ class VaultService {
           const ext = path.extname(file).toLowerCase();
           results.push({
             id: relativePath.replace(/\\/g, "/"),
-            name: file,
+            name: meta.displayName || file, // Use displayName from metadata if available
+            originalName: file, // Keep original filename for reference
             type: "file",
             fileType: ext.substring(1), // remove dot
             size: stat.size,
@@ -522,6 +523,7 @@ class VaultService {
             color: meta.color || null,
             rating: meta.rating || 0, // FIX: Load rating
             urlNote: meta.urlNote || "", // FIX: Load urlNote
+            displayName: meta.displayName || null, // Explicit displayName field
             // This URL can be used by the frontend to load the image/file
             // protocol logic: vault://research/path/to/file.ext
             path: `vault://research/${relativePath.replace(/\\/g, "/")}`,
