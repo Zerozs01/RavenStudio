@@ -773,12 +773,15 @@ const ResearchPage = () => {
   };
 
   // === 🌐 QUICK SAVE LINK HANDLER ===
+  // Smart handler: tries to download as image first if URL looks like one
   const handleQuickSaveLink = async (url) => {
     if (!url?.trim()) return;
     
+    const trimmedUrl = url.trim();
+    
     // Validate URL
     try {
-      new URL(url.trim());
+      new URL(trimmedUrl);
     } catch {
       console.warn('Invalid URL:', url);
       return;
@@ -787,8 +790,53 @@ const ResearchPage = () => {
     setLinkSaving(true);
     try {
       const targetFolder = currentPath.map(f => f.name).join('/');
+      
+      // === Check if URL is likely an image ===
+      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+      const imageHosts = [
+        'static.wikia.nocookie.net',
+        'i.imgur.com',
+        'pbs.twimg.com',
+        'media.discordapp.net',
+        'cdn.discordapp.com',
+        'i.pinimg.com',
+        'images.unsplash.com',
+        'googleusercontent.com',
+        'ggpht.com',
+        'gstatic.com',
+        'pixiv.net',
+        'artstation.com',
+        'deviantart.com',
+        'pximg.net',
+      ];
+      
+      const isLikelyImage = 
+        imageExtensions.some(ext => trimmedUrl.toLowerCase().includes(ext)) ||
+        imageHosts.some(host => trimmedUrl.toLowerCase().includes(host));
+      
+      if (isLikelyImage) {
+        // Try to download as image first
+        console.log(`📥 URL looks like image, trying download: ${trimmedUrl}`);
+        const downloadResult = await ipcRenderer.invoke('vault:downloadImage', {
+          url: trimmedUrl,
+          targetFolder
+        });
+        
+        if (downloadResult?.success) {
+          console.log(`✅ Image downloaded: ${downloadResult.filename}`);
+          setQuickLinkInput('');
+          loadFiles();
+          notifyVaultChange();
+          return; // Success! Exit early
+        }
+        
+        // Download failed, fall through to save as link
+        console.warn('Image download failed, saving as link instead:', downloadResult?.error);
+      }
+      
+      // Save as link (either not an image, or download failed)
       const result = await ipcRenderer.invoke('vault:saveLink', {
-        url: url.trim(),
+        url: trimmedUrl,
         targetFolder,
         options: { autoFetch: true }
       });
@@ -1209,29 +1257,92 @@ const ResearchPage = () => {
     dragCounter.current = 0;
     setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
     
-    // === 🌐 URL DROP: Handle dragged links from browser ===
+    const targetPath = currentPath.map(f => f.name).join('/');
+    
+    // === PRIORITY 1: FILE DROP (actual files from drag) ===
+    // Check Files FIRST - if dragging from Google Images, it may have both Files AND uri-list
+    if (isExternalFileDrag(e)) {
+      const files = Array.from(e.dataTransfer.files);
+      if (files.length > 0) {
+        // Check if we have actual file paths (not just blob references)
+        const hasValidPaths = files.some(f => f.path);
+        if (hasValidPaths) {
+          await processExternalImport(files, targetPath);
+          return;
+        }
+      }
+    }
+    
+    // === PRIORITY 2: URL DROP (dragged links/images from browser) ===
     if (isExternalUrlDrag(e)) {
       const uriList = e.dataTransfer.getData('text/uri-list');
       const urls = uriList.split('\n').filter(u => u.startsWith('http'));
       
       if (urls.length > 0) {
-        // Save each URL as a link
         for (const url of urls) {
-          await handleQuickSaveLink(url.trim());
+          const trimmedUrl = url.trim();
+          
+          // Known image hosting domains / patterns that definitely contain images
+          const imageHosts = [
+            'static.wikia.nocookie.net',
+            'i.imgur.com',
+            'pbs.twimg.com',
+            'media.discordapp.net',
+            'cdn.discordapp.com',
+            'i.pinimg.com',
+            'images.unsplash.com',
+            'googleusercontent.com',
+            'ggpht.com',
+            'gstatic.com',
+            'pixiv.net/img',
+            'artstation.com/p/assets',
+          ];
+          
+          // Check if URL is likely an image
+          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+          const isLikelyImage = 
+            imageExtensions.some(ext => trimmedUrl.toLowerCase().includes(ext)) ||
+            trimmedUrl.toLowerCase().includes('image/') ||
+            imageHosts.some(host => trimmedUrl.toLowerCase().includes(host));
+          
+          if (isLikelyImage) {
+            // Try to download as image
+            console.log(`📥 Attempting to download image: ${trimmedUrl}`);
+            try {
+              const result = await ipcRenderer.invoke('vault:downloadImage', {
+                url: trimmedUrl,
+                targetFolder: targetPath
+              });
+              if (result?.success) {
+                console.log(`✅ Image downloaded: ${result.filename}`);
+              } else {
+                // Fallback to link if download fails (server returned non-image)
+                console.warn('Download failed or not an image, saving as link:', result?.error);
+                await handleQuickSaveLink(trimmedUrl);
+              }
+            } catch (err) {
+              console.error('Download error:', err);
+              await handleQuickSaveLink(trimmedUrl);
+            }
+          } else {
+            // Definitely not an image URL - save as link
+            await handleQuickSaveLink(trimmedUrl);
+          }
         }
+        
+        loadFiles();
+        notifyVaultChange();
         return;
       }
     }
     
-    // === FILE DROP ===
-    if (!isExternalFileDrag(e)) return;
-    
-    const files = Array.from(e.dataTransfer.files);
-    if (files.length === 0) return;
-    
-    // Determine target: current folder path or root
-    const targetPath = currentPath.map(f => f.name).join('/');
-    await processExternalImport(files, targetPath);
+    // === FALLBACK: Check text/plain for pasted URLs ===
+    const plainText = e.dataTransfer.getData('text/plain');
+    if (plainText && plainText.startsWith('http')) {
+      await handleQuickSaveLink(plainText.trim());
+      loadFiles();
+      notifyVaultChange();
+    }
   };
 
   // Process external file import with intelligent move and auto-tagging

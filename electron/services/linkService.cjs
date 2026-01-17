@@ -417,6 +417,230 @@ class LinkService {
       return { success: false, error: err.message };
     }
   }
+
+  /**
+   * 📥 Download image from URL and save to vault
+   * @param {string} url - Image URL
+   * @param {string} targetFolder - Relative path within research folder
+   * @returns {Promise<object>} - { success, filename, destPath, error? }
+   */
+  async downloadImage(url, targetFolder = "") {
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        resolve({ success: false, error: "Download timeout" });
+      }, 30000); // 30 second timeout for images
+
+      try {
+        // === 🔧 URL CLEANUP: Get full resolution instead of thumbnails ===
+        let cleanUrl = url;
+
+        // Fandom/Wikia: Remove scale-to-width and other resize parameters
+        // Example: .../revision/latest/scale-to-width/360?cb=... -> .../revision/latest?cb=...
+        if (
+          cleanUrl.includes("wikia.nocookie.net") ||
+          cleanUrl.includes("fandom.com")
+        ) {
+          // Remove /scale-to-width/XXX or /scale-to-height/XXX
+          cleanUrl = cleanUrl.replace(/\/scale-to-width\/\d+/gi, "");
+          cleanUrl = cleanUrl.replace(/\/scale-to-height\/\d+/gi, "");
+          cleanUrl = cleanUrl.replace(/\/scale-to-width-down\/\d+/gi, "");
+          // Remove /smart/width/XXX/height/XXX
+          cleanUrl = cleanUrl.replace(/\/smart\/width\/\d+\/height\/\d+/gi, "");
+          // Remove /window-crop/...
+          cleanUrl = cleanUrl.replace(/\/window-crop\/[^?]+/gi, "");
+          console.log(`🔧 Fandom URL cleaned: ${cleanUrl}`);
+        }
+
+        // Google Images proxy: Try to extract original URL or get larger size
+        // encrypted-tbn0.gstatic.com URLs are always thumbnails, can't get full res
+        // But for googleusercontent.com we can try removing size parameters
+        if (cleanUrl.includes("googleusercontent.com")) {
+          // Remove =sXXX or =wXXX-hXXX size parameters
+          cleanUrl = cleanUrl.replace(/=s\d+(-c)?$/gi, "=s0"); // s0 = original size
+          cleanUrl = cleanUrl.replace(/=w\d+-h\d+(-c)?$/gi, "=s0");
+          console.log(`🔧 Google URL cleaned: ${cleanUrl}`);
+        }
+
+        // Twitter/X: Get larger size
+        if (cleanUrl.includes("pbs.twimg.com")) {
+          // ?format=jpg&name=small -> ?format=jpg&name=orig
+          cleanUrl = cleanUrl.replace(
+            /name=(small|medium|large)/gi,
+            "name=orig",
+          );
+          if (!cleanUrl.includes("name=")) {
+            cleanUrl += (cleanUrl.includes("?") ? "&" : "?") + "name=orig";
+          }
+          console.log(`🔧 Twitter URL cleaned: ${cleanUrl}`);
+        }
+
+        // Discord CDN: Can't really improve, but ensure no width/height params
+        if (
+          cleanUrl.includes("discordapp.net") ||
+          cleanUrl.includes("discordapp.com")
+        ) {
+          // Remove width/height params
+          cleanUrl = cleanUrl.replace(/[?&]width=\d+/gi, "");
+          cleanUrl = cleanUrl.replace(/[?&]height=\d+/gi, "");
+        }
+
+        // Pinterest: Get original
+        if (cleanUrl.includes("pinimg.com")) {
+          // /236x/ or /474x/ -> /originals/
+          cleanUrl = cleanUrl.replace(/\/\d+x\//gi, "/originals/");
+        }
+
+        const parsedUrl = new URL(cleanUrl);
+        const protocol = parsedUrl.protocol === "https:" ? https : http;
+
+        // Extract filename from URL
+        let urlPath = parsedUrl.pathname;
+        let ext = path.extname(urlPath).toLowerCase();
+
+        // Handle URLs without extension (common for Google Images proxy)
+        if (
+          !ext ||
+          ![".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg"].includes(
+            ext,
+          )
+        ) {
+          ext = ".jpg"; // Default to jpg
+        }
+
+        // Generate UUID filename for privacy
+        const uuid = crypto.randomUUID();
+        const filename = `${uuid}${ext}`;
+
+        // Destination path
+        const destPath = path.join(this.researchPath, targetFolder, filename);
+        const destDir = path.dirname(destPath);
+
+        // Ensure directory exists
+        if (!fs.existsSync(destDir)) {
+          fs.mkdirSync(destDir, { recursive: true });
+        }
+
+        const options = {
+          hostname: parsedUrl.hostname,
+          path: parsedUrl.pathname + parsedUrl.search,
+          method: "GET",
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            Accept: "image/*,*/*;q=0.8",
+            Referer: parsedUrl.origin,
+          },
+          timeout: 25000,
+        };
+
+        const req = protocol.request(options, (res) => {
+          // Handle redirects
+          if (
+            res.statusCode >= 300 &&
+            res.statusCode < 400 &&
+            res.headers.location
+          ) {
+            clearTimeout(timeout);
+            this.downloadImage(res.headers.location, targetFolder).then(
+              resolve,
+            );
+            return;
+          }
+
+          if (res.statusCode !== 200) {
+            clearTimeout(timeout);
+            resolve({ success: false, error: `HTTP ${res.statusCode}` });
+            return;
+          }
+
+          // Check content type
+          const contentType = res.headers["content-type"] || "";
+          if (!contentType.includes("image")) {
+            clearTimeout(timeout);
+            resolve({ success: false, error: "Not an image" });
+            return;
+          }
+
+          // Get correct extension from content-type
+          if (contentType.includes("jpeg") || contentType.includes("jpg")) {
+            ext = ".jpg";
+          } else if (contentType.includes("png")) {
+            ext = ".png";
+          } else if (contentType.includes("gif")) {
+            ext = ".gif";
+          } else if (contentType.includes("webp")) {
+            ext = ".webp";
+          }
+
+          // Update filename with correct extension
+          const finalFilename = `${uuid}${ext}`;
+          const finalDestPath = path.join(
+            this.researchPath,
+            targetFolder,
+            finalFilename,
+          );
+
+          // Create write stream
+          const fileStream = fs.createWriteStream(finalDestPath);
+
+          res.pipe(fileStream);
+
+          fileStream.on("finish", () => {
+            clearTimeout(timeout);
+            fileStream.close();
+
+            // Create metadata sidecar
+            const metaPath = finalDestPath + ".meta.json";
+            const meta = {
+              originalUrl: url,
+              importedAt: new Date().toISOString(),
+              tags: [],
+              rating: 0,
+            };
+            fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2), "utf-8");
+
+            // Calculate relative ID
+            const relativeId = path
+              .relative(this.researchPath, finalDestPath)
+              .replace(/\\/g, "/");
+
+            console.log(`📥 Downloaded image: ${url} → ${relativeId}`);
+
+            resolve({
+              success: true,
+              id: relativeId,
+              filename: finalFilename,
+              destPath: finalDestPath,
+            });
+          });
+
+          fileStream.on("error", (err) => {
+            clearTimeout(timeout);
+            console.error("File write error:", err);
+            resolve({ success: false, error: err.message });
+          });
+        });
+
+        req.on("error", (err) => {
+          clearTimeout(timeout);
+          console.error("Download request error:", err);
+          resolve({ success: false, error: err.message });
+        });
+
+        req.on("timeout", () => {
+          req.destroy();
+          clearTimeout(timeout);
+          resolve({ success: false, error: "Request timeout" });
+        });
+
+        req.end();
+      } catch (err) {
+        clearTimeout(timeout);
+        console.error("Download error:", err);
+        resolve({ success: false, error: err.message });
+      }
+    });
+  }
 }
 
 module.exports = new LinkService();

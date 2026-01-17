@@ -509,6 +509,11 @@ ipcMain.handle("vault:openLink", async (_, { url }) => {
   return await shell.openExternal(url);
 });
 
+// Download image from URL and save to vault
+ipcMain.handle("vault:downloadImage", async (_, { url, targetFolder }) => {
+  return await linkService.downloadImage(url, targetFolder);
+});
+
 // --------------------
 
 function createWindow() {
