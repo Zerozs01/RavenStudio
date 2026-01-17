@@ -11,6 +11,7 @@ const {
 const path = require("path");
 const vault = require("./services/vault.cjs");
 const importService = require("./services/importService.cjs");
+const linkService = require("./services/linkService.cjs");
 
 // --- IPC HANDLERS ---
 ipcMain.handle("vault:save", async (event, { category, id, data }) => {
@@ -164,7 +165,7 @@ ipcMain.handle(
       console.error("Export File Error:", err);
       return { success: false, error: err.message };
     }
-  }
+  },
 );
 
 // Export folder with optional tag embedding
@@ -185,7 +186,7 @@ ipcMain.handle(
         sourcePath,
         destPath,
         folderPath,
-        withTags
+        withTags,
       );
 
       return { success: true, count: exportedFiles, destPath };
@@ -193,7 +194,7 @@ ipcMain.handle(
       console.error("Export Folder Error:", err);
       return { success: false, error: err.message };
     }
-  }
+  },
 );
 
 // Helper: Recursively export folder
@@ -201,7 +202,7 @@ async function exportFolderRecursive(
   sourcePath,
   destPath,
   relativeBase,
-  withTags
+  withTags,
 ) {
   const fs = require("fs");
   let count = 0;
@@ -222,7 +223,7 @@ async function exportFolderRecursive(
         srcItem,
         destItem,
         relPath,
-        withTags
+        withTags,
       );
     } else {
       // Get metadata and source timestamps
@@ -276,11 +277,11 @@ async function embedTagsToFile(filePath, tagIds) {
         Subject: tagNames,
         XPKeywords: tagNames.join("; "),
       },
-      ["-overwrite_original"]
+      ["-overwrite_original"],
     );
 
     console.log(
-      `📋 Embedded ${tagNames.length} tags to ${path.basename(filePath)}`
+      `📋 Embedded ${tagNames.length} tags to ${path.basename(filePath)}`,
     );
   } catch (err) {
     console.error("Embed tags error:", err);
@@ -304,7 +305,7 @@ async function stripTagsFromFile(filePath) {
         TagsList: null, // Other apps
         Categories: null, // Categories
       },
-      ["-overwrite_original"]
+      ["-overwrite_original"],
     );
 
     console.log(`🧹 Stripped tags from ${path.basename(filePath)}`);
@@ -334,7 +335,7 @@ async function restoreFileTimestamps(filePath, birthtime, mtime) {
       // PowerShell command to set CreationTime
       const psCommand = `(Get-Item -LiteralPath '${filePath.replace(
         /'/g,
-        "''"
+        "''",
       )}').CreationTime = [DateTime]::Parse('${isoDate}')`;
 
       try {
@@ -423,7 +424,7 @@ ipcMain.handle(
   "vault:importFiles",
   async (_, { sourcePaths, targetFolder, options }) => {
     return await importService.importFiles(sourcePaths, targetFolder, options);
-  }
+  },
 );
 
 // Import single file
@@ -431,7 +432,7 @@ ipcMain.handle(
   "vault:importFile",
   async (_, { sourcePath, targetFolder, options }) => {
     return await importService.importFile(sourcePath, targetFolder, options);
-  }
+  },
 );
 
 // Sync extracted tags with vault tag database
@@ -443,7 +444,7 @@ ipcMain.handle("vault:syncTags", async (_, { extractedTags }) => {
     // Load existing tags
     const existingTags = vault.listItems("tags");
     let existingTag = existingTags.find(
-      (t) => t.title?.toLowerCase() === tagName.toLowerCase()
+      (t) => t.title?.toLowerCase() === tagName.toLowerCase(),
     );
 
     if (!existingTag) {
@@ -486,6 +487,28 @@ function getRandomTagColor() {
   return colors[Math.floor(Math.random() * colors.length)];
 }
 
+// === 🌐 WEB ALCHEMIST: Link Management IPC Handlers ===
+
+// Save a web link with auto-fetched Open Graph metadata
+ipcMain.handle("vault:saveLink", async (_, { url, targetFolder, options }) => {
+  return await linkService.saveLink(url, targetFolder, options);
+});
+
+// Load link data from .link.json file
+ipcMain.handle("vault:loadLink", async (_, { linkPath }) => {
+  return linkService.loadLink(linkPath);
+});
+
+// Update link metadata (title, description, tags, rating)
+ipcMain.handle("vault:updateLink", async (_, { linkPath, updates }) => {
+  return linkService.updateLink(linkPath, updates);
+});
+
+// Open link in system browser
+ipcMain.handle("vault:openLink", async (_, { url }) => {
+  return await shell.openExternal(url);
+});
+
 // --------------------
 
 function createWindow() {
@@ -511,7 +534,7 @@ function createWindow() {
   // Can be toggled via Settings UI
   win.setContentProtection(!isDev);
   console.log(
-    `🛡️ Initial content protection: ${!isDev ? "ON" : "OFF (dev mode)"}`
+    `🛡️ Initial content protection: ${!isDev ? "ON" : "OFF (dev mode)"}`,
   );
 
   // === UI CLEANUP ===
@@ -581,7 +604,7 @@ app.whenReady().then(() => {
         // However, for Range requests (Video), we need to handle headers manually.
         return await require("./services/protocolHandler.cjs").handleFileRequest(
           request,
-          filePath
+          filePath,
         );
       } catch (err) {
         console.error("Protocol File Error:", err);

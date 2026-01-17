@@ -282,7 +282,7 @@ class VaultService {
           try {
             const base64Data = data.cover.replace(
               /^data:image\/\w+;base64,/,
-              ""
+              "",
             );
             const imagePath = path.join(placeDir, "image.png");
             fs.writeFileSync(imagePath, base64Data, "base64");
@@ -375,7 +375,7 @@ class VaultService {
         metadata._hasManuscript = true;
         metadata._sceneCount = metadata.manuscript.reduce(
           (acc, ch) => acc + (ch.scenes?.length || 0),
-          0
+          0,
         );
         // Keep structure but remove scene content
         metadata.manuscript = metadata.manuscript.map((ch) => ({
@@ -445,18 +445,47 @@ class VaultService {
 
   // Helper to scan directory recursively for 'research'
   // Now includes metadata loading from .meta.json sidecar files
+  // Also supports .link.json files as type: 'link'
   scanDirectory(dir, basePath = "") {
     let results = [];
     try {
       if (!fs.existsSync(dir)) return [];
       const list = fs.readdirSync(dir);
       list.forEach((file) => {
-        // Skip hidden files and meta files
+        // Skip hidden files and meta files (but NOT .link.json)
         if (file.startsWith(".") || file.endsWith(".meta.json")) return;
 
         const fullPath = path.join(dir, file);
         const relativePath = path.join(basePath, file);
         const stat = fs.statSync(fullPath);
+
+        // === 🌐 LINK FILE HANDLING (.link.json) ===
+        if (file.endsWith(".link.json")) {
+          try {
+            const linkData = JSON.parse(fs.readFileSync(fullPath, "utf-8"));
+            results.push({
+              id: relativePath.replace(/\\/g, "/"),
+              name: linkData.title || file.replace(".link.json", ""),
+              type: "link",
+              fileType: "link",
+              url: linkData.url,
+              description: linkData.description || "",
+              image: linkData.image,
+              favicon: linkData.favicon,
+              siteName: linkData.siteName,
+              tags: linkData.tags || [],
+              color: linkData.color || null,
+              rating: linkData.rating || 0,
+              size: stat.size,
+              path: `vault://research/${relativePath.replace(/\\/g, "/")}`,
+              createdAt: linkData.createdAt || stat.birthtime.toISOString(),
+              updatedAt: linkData.updatedAt || stat.mtime.toISOString(),
+            });
+          } catch (e) {
+            console.error("Failed to parse link file:", fullPath, e);
+          }
+          return;
+        }
 
         // Try to load sidecar metadata
         let meta = {};
@@ -628,7 +657,7 @@ class VaultService {
             metadata._hasManuscript = true;
             metadata._sceneCount = metadata.manuscript.reduce(
               (acc, ch) => acc + (ch.scenes?.length || 0),
-              0
+              0,
             );
             metadata.manuscript = metadata.manuscript.map((ch) => ({
               id: ch.id,
@@ -784,7 +813,7 @@ class VaultService {
       fs.writeFileSync(
         destPath + ".trash.json",
         JSON.stringify(trashMeta, null, 2),
-        "utf-8"
+        "utf-8",
       );
 
       console.log(`🗑️ Moved to trash: ${itemPath} → .trash/${trashName}`);
@@ -1080,7 +1109,7 @@ class VaultService {
         this.vaultPath,
         "versions",
         docId,
-        `${snapshotId}.snapshot`
+        `${snapshotId}.snapshot`,
       );
       if (!fs.existsSync(filePath)) return null;
 

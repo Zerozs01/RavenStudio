@@ -259,6 +259,10 @@ const ResearchPage = () => {
     type: 'file'    // 'file' | 'folder'
   });
   
+  // === 🌐 QUICK LINK SAVE ===
+  const [quickLinkInput, setQuickLinkInput] = useState('');
+  const [linkSaving, setLinkSaving] = useState(false);
+  
   // Hidden input ref
   const fileInputRef = React.useRef(null);
   const dragCounter = React.useRef(0); // Track nested drag events
@@ -768,6 +772,51 @@ const ResearchPage = () => {
     }
   };
 
+  // === 🌐 QUICK SAVE LINK HANDLER ===
+  const handleQuickSaveLink = async (url) => {
+    if (!url?.trim()) return;
+    
+    // Validate URL
+    try {
+      new URL(url.trim());
+    } catch {
+      console.warn('Invalid URL:', url);
+      return;
+    }
+    
+    setLinkSaving(true);
+    try {
+      const targetFolder = currentPath.map(f => f.name).join('/');
+      const result = await ipcRenderer.invoke('vault:saveLink', {
+        url: url.trim(),
+        targetFolder,
+        options: { autoFetch: true }
+      });
+      
+      if (result.success) {
+        console.log(`🔗 Saved link: ${result.metadata?.title || url}`);
+        setQuickLinkInput('');
+        loadFiles();
+        notifyVaultChange();
+      } else {
+        console.error('Failed to save link:', result.error);
+      }
+    } catch (err) {
+      console.error('Save link error:', err);
+    } finally {
+      setLinkSaving(false);
+    }
+  };
+
+  // === 🌐 OPEN LINK IN BROWSER ===
+  const handleOpenLink = async (url) => {
+    try {
+      await ipcRenderer.invoke('vault:openLink', { url });
+    } catch (err) {
+      console.error('Failed to open link:', err);
+    }
+  };
+
   // Legacy handler for drag-drop (still uses file input as fallback)
   // TODO: Convert drag-drop to also use file paths if possible
   const handleFileChange = async (e) => {
@@ -1064,35 +1113,56 @@ const ResearchPage = () => {
     // Check for file drag
     return e.dataTransfer.types.includes('Files');
   };
+  
+  // Check if drag event contains URL (text/uri-list or text/plain with http)
+  const isExternalUrlDrag = (e) => {
+    // If it has our custom type, it's internal
+    if (e.dataTransfer.types.includes('application/raven-research')) return false;
+    // Check for URI list (browser link drag)
+    return e.dataTransfer.types.includes('text/uri-list');
+  };
 
   // Handle external drag enter on page
   const handleExternalDragEnter = (e) => {
     e.preventDefault();
     e.stopPropagation();
     
-    if (!isExternalFileDrag(e)) return;
+    const isFileDrag = isExternalFileDrag(e);
+    const isUrlDrag = isExternalUrlDrag(e);
+    
+    if (!isFileDrag && !isUrlDrag) return;
     
     dragCounter.current++;
     
     if (dragCounter.current === 1) {
-      // First enter - show ghost preview
-      const files = e.dataTransfer.items;
-      const fileCount = files.length;
-      const fileTypes = [];
-      
-      for (let i = 0; i < files.length; i++) {
-        if (files[i].kind === 'file') {
-          const ext = files[i].type?.split('/')[1] || 'unknown';
-          if (!fileTypes.includes(ext)) fileTypes.push(ext);
+      if (isUrlDrag) {
+        // URL Drag - show link ghost preview
+        setGhostPreview({
+          active: true,
+          targetFolder: null,
+          fileCount: 1,
+          fileTypes: ['🔗 Link']
+        });
+      } else {
+        // File Drag - show file ghost preview
+        const files = e.dataTransfer.items;
+        const fileCount = files.length;
+        const fileTypes = [];
+        
+        for (let i = 0; i < files.length; i++) {
+          if (files[i].kind === 'file') {
+            const ext = files[i].type?.split('/')[1] || 'unknown';
+            if (!fileTypes.includes(ext)) fileTypes.push(ext);
+          }
         }
+        
+        setGhostPreview({
+          active: true,
+          targetFolder: null,
+          fileCount,
+          fileTypes
+        });
       }
-      
-      setGhostPreview({
-        active: true,
-        targetFolder: null,
-        fileCount,
-        fileTypes
-      });
     }
   };
 
@@ -1139,6 +1209,21 @@ const ResearchPage = () => {
     dragCounter.current = 0;
     setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
     
+    // === 🌐 URL DROP: Handle dragged links from browser ===
+    if (isExternalUrlDrag(e)) {
+      const uriList = e.dataTransfer.getData('text/uri-list');
+      const urls = uriList.split('\n').filter(u => u.startsWith('http'));
+      
+      if (urls.length > 0) {
+        // Save each URL as a link
+        for (const url of urls) {
+          await handleQuickSaveLink(url.trim());
+        }
+        return;
+      }
+    }
+    
+    // === FILE DROP ===
     if (!isExternalFileDrag(e)) return;
     
     const files = Array.from(e.dataTransfer.files);
@@ -2094,6 +2179,25 @@ const ResearchPage = () => {
                   </>
               )}
               
+              {/* === 🌐 LINK OPTIONS === */}
+              {contextMenu.targetType === 'link' && (
+                  <>
+                      <button 
+                        onClick={() => { handleOpenLink(contextMenu.target?.url); closeContextMenu(); }} 
+                        className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-emerald-400"
+                      >
+                          <ExternalLink size={14} /> Open in Browser
+                      </button>
+                      <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <Hash size={14} className="text-indigo-400" /> Manage Tags
+                      </button>
+                      <div className="border-t border-white/10 my-1" />
+                      <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
+                          <span>🗑️</span> Delete
+                      </button>
+                  </>
+              )}
+              
               {/* === FOLDER OPTIONS === */}
               {contextMenu.targetType === 'folder' && (
                   <>
@@ -2320,6 +2424,27 @@ const ResearchPage = () => {
              <Download size={14} /> Import Assets
           </button>
           
+          {/* 🌐 Quick Link Save Input */}
+          <div className="relative flex items-center">
+            <Link size={14} className="absolute left-3 text-gray-500 pointer-events-none" />
+            <input 
+              type="url"
+              placeholder="Paste URL & Enter..."
+              value={quickLinkInput}
+              onChange={(e) => setQuickLinkInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && quickLinkInput.trim()) {
+                  handleQuickSaveLink(quickLinkInput);
+                }
+              }}
+              disabled={linkSaving}
+              className={`w-44 pl-9 pr-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 transition-all ${linkSaving ? 'opacity-50' : ''}`}
+            />
+            {linkSaving && (
+              <div className="absolute right-2 w-3 h-3 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            )}
+          </div>
+          
           <div className="h-4 w-px bg-white/10 mx-2" />
           
           {/* Filter Button */}
@@ -2476,7 +2601,14 @@ const ResearchPage = () => {
                       // Prevent double-trigger for folders if single click is on
                       if (singleClickNav && item.type === 'folder') return;
                       
-                      item.type === 'folder' ? enterFolder(item) : openPreview(item);
+                      // Handle different item types
+                      if (item.type === 'folder') {
+                          enterFolder(item);
+                      } else if (item.type === 'link') {
+                          handleOpenLink(item.url);
+                      } else {
+                          openPreview(item);
+                      }
                   }}
                   className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${itemIsSelected ? 'border-indigo-500 ring-2 ring-indigo-500/70 bg-indigo-500/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105' : ''}`}
                 >
@@ -2502,6 +2634,40 @@ const ResearchPage = () => {
                                   filter: item.color ? `drop-shadow(0 0 10px ${item.color}80)` : undefined
                               }}
                           />
+                      ) : item.type === 'link' ? (
+                          // === 🌐 LINK RENDERING ===
+                          <div className="w-full h-full flex flex-col items-center justify-center p-3 relative">
+                            {item.image ? (
+                              <img 
+                                src={item.image} 
+                                className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-opacity absolute inset-0"
+                                loading="lazy"
+                                onError={(e) => { e.target.style.display = 'none'; }}
+                              />
+                            ) : null}
+                            <div className="relative flex flex-col items-center z-10">
+                              {item.favicon ? (
+                                <img 
+                                  src={item.favicon} 
+                                  className="w-8 h-8 rounded-lg shadow-lg mb-2"
+                                  onError={(e) => { e.target.style.display = 'none'; }}
+                                />
+                              ) : (
+                                <ExternalLink size={32} className="text-emerald-400 mb-2" />
+                              )}
+                              <span className="text-[10px] text-gray-400 bg-black/60 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                                {item.siteName || 'Link'}
+                              </span>
+                            </div>
+                            {/* Open Link Button */}
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleOpenLink(item.url); }}
+                              className="absolute top-2 left-2 p-1.5 bg-emerald-500/80 hover:bg-emerald-400 text-white rounded backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                              title="Open in Browser"
+                            >
+                              <ExternalLink size={12} />
+                            </button>
+                          </div>
                       ) : (
                           item.fileType && ['jpg','jpeg','png','webp','gif'].includes(item.fileType) ? (
                               <img src={item.path} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" loading="lazy" />
@@ -2511,9 +2677,14 @@ const ResearchPage = () => {
                       )}
                       
                       {/* File Type Badge */}
-                      {item.type !== 'folder' && (
+                      {item.type !== 'folder' && item.type !== 'link' && (
                          <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/60 rounded text-[9px] font-mono text-gray-300 uppercase backdrop-blur-md">
                             {item.fileType}
+                         </div>
+                      )}
+                      {item.type === 'link' && (
+                         <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-emerald-600/60 rounded text-[9px] font-bold text-white uppercase backdrop-blur-md">
+                            🔗 Link
                          </div>
                       )}
                   </div>
