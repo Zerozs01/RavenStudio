@@ -20,3 +20,26 @@ body {
   -ms-overflow-style: none; /* IE/Edge */
   scrollbar-width: none; /* Firefox */
 }
+
+/* Isolate images from ANY parent styling - FORCE OVERRIDE */
+.tiptap-container img,
+.tiptap-container .ProseMirror img,
+.tiptap-container .resizable-image-container,
+.tiptap-container .resizable-image-container img,
+div[class*="prose"] img,
+div[class*="ProseMirror"] img {
+  isolation: isolate !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+  mix-blend-mode: normal !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Container isolation */
+.resizable-image-container {
+  isolation: isolate !important;
+  position: relative;
+  z-index: 1;
+}

@@ -53,6 +53,7 @@ export const ResizableImage = Image.extend({
         display: inline-block;
         max-width: 100%;
         margin: 1rem auto;
+        isolation: isolate;
         ${
           node.attrs.align === "left"
             ? "margin-right: auto; margin-left: 0;"
