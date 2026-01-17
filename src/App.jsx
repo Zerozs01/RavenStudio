@@ -2015,16 +2015,11 @@ const App = () => {
       <style dangerouslySetInnerHTML={{ __html: css }} />
       
       {/* --- SIDEBAR LEFT (NAVIGATION) --- */}
-      <nav className={`${isSidebarOpen ? 'w-64' : 'w-16'} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}>
-        <div className={`p-5 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? 'justify-between' : 'justify-center'} transition-all`}>
+      <nav className={`${isSidebarOpen ? 'w-48' : 'w-16'} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}>
+        <div className={`p-4 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? 'justify-between' : 'justify-center'} transition-all`}>
           {isSidebarOpen ? (
             <>
-              <div className="flex items-center gap-3">
-                 <div className={`p-1.5 rounded bg-gradient-to-br ${isRawMode ? 'from-red-600 to-black' : 'from-purple-600 to-black'}`}>
-                    <Zap size={20} className="text-white" />
-                 </div>
-                 <span className="font-black tracking-widest text-sm text-white italic uppercase">RAVENSTUDIO</span>
-              </div>
+              <span className="font-black tracking-widest text-xs text-white italic uppercase">RAVENSTUDIO</span>
               <button onClick={() => setSidebarOpen(false)} className="bg-indigo-600 text-white p-1.5 rounded-lg hover:bg-indigo-500 shadow-[0_0_15px_rgba(79,70,229,0.5)] transition-all transform hover:scale-105">
                 <ChevronLeft size={14} />
               </button>
