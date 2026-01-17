@@ -1,7 +1,7 @@
 {
   "name": "raven-studio",
   "private": true,
-  "version": "9.6.0",
+  "version": "9.9.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -20,6 +20,7 @@
     "@tiptap/extension-color": "^3.14.0",
     "@tiptap/extension-dropcursor": "^3.14.0",
     "@tiptap/extension-highlight": "^3.14.0",
+    "@tiptap/extension-image": "^3.15.3",
     "@tiptap/extension-placeholder": "^3.14.0",
     "@tiptap/extension-text-align": "^3.14.0",
     "@tiptap/extension-text-style": "^3.14.0",
@@ -28,6 +29,7 @@
     "@tiptap/starter-kit": "^3.14.0",
     "@tiptap/suggestion": "^3.14.0",
     "clsx": "^2.1.1",
+    "exiftool-vendored": "^35.0.0",
     "lucide-react": "^0.292.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -37,6 +39,7 @@
     "tailwind-merge": "^3.4.0",
     "tippy.js": "^6.3.7",
     "tiptap-extension-global-drag-handle": "^0.1.18",
+    "uuid": "^13.0.0",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
@@ -68,7 +71,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -78,10 +83,14 @@
       "allowToChangeInstallationDirectory": true
     },
     "mac": {
-      "target": ["dmg"]
+      "target": [
+        "dmg"
+      ]
     },
     "linux": {
-      "target": ["AppImage"]
+      "target": [
+        "AppImage"
+      ]
     }
   }
 }

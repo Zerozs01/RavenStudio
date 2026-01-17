@@ -4,7 +4,8 @@ import {
   ChevronRight, ChevronDown, Search, Plus, Grid, List as ListIcon,
   Download, Trash2, ExternalLink, FolderPlus, Scissors, X,
   ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, Hash, Filter, Star, SlidersHorizontal,
-  Pin, Link, Bookmark, MessageSquare, Eye, PanelRightOpen, PanelRightClose
+  Pin, Link, Bookmark, MessageSquare, Eye, PanelRightOpen, PanelRightClose,
+  Upload, Inbox, Archive
 } from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
@@ -16,28 +17,37 @@ import { TagInputWithAutocomplete } from '../TagInput';
  * ResearchPage - The Alchemist's Library
  * Managing assets, references, and research materials
  */
-// === MEDIA PREVIEW MODAL (Image/Video/PDF) ===
+// === MEDIA PREVIEW MODAL (Image/Video/PDF + Link with Image URL) ===
 const MediaPreviewModal = ({ item, onClose }) => {
-    const isImage = ['jpg','jpeg','png','webp','gif'].includes(item.fileType);
+    // Check if item is an image file OR a link with image URL
+    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+    const isLinkWithImageUrl = item.type === 'link' && item.url && 
+      imageExtensions.some(ext => item.url.toLowerCase().includes(ext));
+    
+    const isImage = ['jpg','jpeg','png','webp','gif'].includes(item.fileType) || isLinkWithImageUrl;
+    
+    // Get image source - local vault:// or remote URL
+    const imageSrc = isLinkWithImageUrl ? item.url : item.path;
     
     // IMAGE LOGIC
     const imgRef = React.useRef(null);
     const containerRef = React.useRef(null);
     const [scale, setScale] = useState(1);
     const [flip, setFlip] = useState({ h: false, v: false });
+    const [imageLoaded, setImageLoaded] = useState(false);
     
     // Refs for Drag/Pan (No Re-renders)
     const position = React.useRef({ x: 0, y: 0 });
     const dragStart = React.useRef({ x: 0, y: 0 });
     const isDragging = React.useRef(false);
 
-    // Apply Transforms (Image Only)
+    // Apply Transforms (Image Only) - Use translate3d for GPU acceleration
     const updateTransform = () => {
         if (!imgRef.current) return;
         const { x, y } = position.current;
         const scaleX = flip.h ? -1 : 1;
         const scaleY = flip.v ? -1 : 1;
-        imgRef.current.style.transform = `translate(${x}px, ${y}px) scale(${scale}) scaleX(${scaleX}) scaleY(${scaleY})`;
+        imgRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) scaleX(${scaleX}) scaleY(${scaleY})`;
     };
 
     // Zoom Logic (Wheel) - Manual Listener for Non-Passive
@@ -71,28 +81,63 @@ const MediaPreviewModal = ({ item, onClose }) => {
         if(isImage) updateTransform();
     }, [scale, flip, isImage]);
 
-    // Pan Logic
-    const handleMouseDown = (e) => {
+    // Pan Logic - Using Pointer Events + Pointer Capture for smooth panning
+    const handlePointerDown = (e) => {
         if (!isImage) return;
         e.preventDefault();
+        e.stopPropagation();
+        
+        // Capture pointer to prevent losing events
+        e.target.setPointerCapture(e.pointerId);
+        
         isDragging.current = true;
         dragStart.current = { x: e.clientX - position.current.x, y: e.clientY - position.current.y };
+        
         if (imgRef.current) imgRef.current.style.transition = 'none';
+        document.body.style.userSelect = 'none';
     };
     
-    const handleMouseMove = (e) => {
+    const handlePointerMove = (e) => {
         if (!isDragging.current || !isImage) return;
-        e.preventDefault();
+        
+        // Direct DOM manipulation for maximum performance (no React re-render)
         position.current = {
             x: e.clientX - dragStart.current.x,
             y: e.clientY - dragStart.current.y
         };
-        requestAnimationFrame(updateTransform);
+        
+        // Immediate update without requestAnimationFrame for faster response
+        if (imgRef.current) {
+            const { x, y } = position.current;
+            const scaleX = flip.h ? -1 : 1;
+            const scaleY = flip.v ? -1 : 1;
+            imgRef.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale}) scaleX(${scaleX}) scaleY(${scaleY})`;
+        }
     };
     
-    const handleMouseUp = () => {
+    const handlePointerUp = (e) => {
+        if (!isDragging.current) return;
+        
+        // Release pointer capture
+        if (e.target.hasPointerCapture?.(e.pointerId)) {
+            e.target.releasePointerCapture(e.pointerId);
+        }
+        
         isDragging.current = false;
         if (imgRef.current) imgRef.current.style.transition = 'transform 0.1s ease-out';
+        document.body.style.userSelect = '';
+    };
+    
+    // Legacy mouse handlers (for compatibility, maps to pointer handlers)
+    const handleMouseDown = handlePointerDown;
+    const handleMouseMove = handlePointerMove;
+    const handleMouseUp = handlePointerUp;
+    
+    // Prevent context menu while dragging
+    const handleContextMenu = (e) => {
+        if (isDragging.current) {
+            e.preventDefault();
+        }
     };
 
     const handleReset = () => {
@@ -153,19 +198,33 @@ const MediaPreviewModal = ({ item, onClose }) => {
              {/* Content Area */}
              <div 
                 ref={containerRef}
-                className="flex-1 flex items-center justify-center overflow-hidden bg-black/20 select-none relative" // Changed bg to lighter/transparent to see if backdrop works
-                onMouseDown={handleMouseDown}
-                onMouseMove={handleMouseMove}
-                onMouseUp={handleMouseUp}
-                onMouseLeave={handleMouseUp}
+                className="flex-1 flex items-center justify-center overflow-hidden bg-black/20 select-none relative cursor-grab active:cursor-grabbing"
+                style={{ touchAction: 'none' }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerLeave={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                onContextMenu={handleContextMenu}
+                onDragStart={(e) => e.preventDefault()}
              >
                  {isImage ? (
-                     <img 
-                        ref={imgRef}
-                        src={item.path} 
-                        className="max-w-full max-h-full object-contain cursor-move will-change-transform shadow-2xl"
-                        draggable={false}
-                     />
+                     <>
+                       {!imageLoaded && (
+                         <div className="absolute inset-0 flex items-center justify-center">
+                           <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                         </div>
+                       )}
+                       <img 
+                          ref={imgRef}
+                          src={imageSrc} 
+                          referrerPolicy="no-referrer"
+                          className={`max-w-full max-h-full object-contain cursor-move shadow-2xl transition-opacity duration-200 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                          style={{ willChange: 'transform' }}
+                          draggable={false}
+                          onLoad={() => setImageLoaded(true)}
+                       />
+                     </>
                  ) : item.fileType === 'pdf' ? (
                      <iframe src={item.path} className="w-full h-full bg-white" />
                  ) : ['mp4','webm','ogg'].includes(item.fileType) ? (
@@ -194,6 +253,7 @@ const ResearchPage = () => {
   // === CONTEXT MENU STATE ===
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null, targetType: null }); // targetType: 'folder' | 'file'
   const [renameModal, setRenameModal] = useState({ visible: false, folder: null, newName: '' });
+  const [fileRenameModal, setFileRenameModal] = useState({ visible: false, file: null, newName: '' }); // For file display name
   const [propertiesModal, setPropertiesModal] = useState({ visible: false, folder: null, stats: null });
   const [subFolderModal, setSubFolderModal] = useState({ visible: false, parentFolder: null, name: '' });
   
@@ -231,12 +291,40 @@ const ResearchPage = () => {
   });
   
   // === SELECTION & DRAG STATE ===
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);  // For single preview focus
+  const [selectedIds, setSelectedIds] = useState(new Set()); // Multi-selection (Set for O(1) lookup)
+  const [lastClickedIndex, setLastClickedIndex] = useState(null); // For Shift+Click range
   const [dragOverTarget, setDragOverTarget] = useState(null); // 'root' | index (0,1,...)
   const [clipboard, setClipboard] = useState({ action: null, items: [] }); // { action: 'cut'|'copy', items: [path] }
   
+  // === 🌑 GHOST PREVIEW: External Drag & Drop Import ===
+  const [ghostPreview, setGhostPreview] = useState({
+    active: false,           // Is external file being dragged over?
+    targetFolder: null,      // Which folder is being hovered? null = root/uncategorized
+    fileCount: 0,            // Number of files being dragged
+    fileTypes: []            // Array of file extensions
+  });
+  const [importProgress, setImportProgress] = useState({
+    active: false,
+    current: 0,
+    total: 0,
+    currentFile: ''
+  });
+  
+  // === EXPORT OPTIONS MODAL ===
+  const [exportModal, setExportModal] = useState({
+    visible: false,
+    items: [],      // Array of items to export (files/folders)
+    type: 'file'    // 'file' | 'folder'
+  });
+  
+  // === 🌐 QUICK LINK SAVE ===
+  const [quickLinkInput, setQuickLinkInput] = useState('');
+  const [linkSaving, setLinkSaving] = useState(false);
+  
   // Hidden input ref
   const fileInputRef = React.useRef(null);
+  const dragCounter = React.useRef(0); // Track nested drag events
 
   // Notify App.jsx to refresh vault data (Tags Page sync)
   const notifyVaultChange = () => {
@@ -310,6 +398,20 @@ const ResearchPage = () => {
         clearInterval(interval);
     };
   }, []);
+
+  // ESC key to clear multi-selection
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (selectedIds.size > 0) {
+          clearSelection();
+        }
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedIds.size]);
 
   // Compute current directory contents based on currentPath
   const currentContent = useMemo(() => {
@@ -465,6 +567,109 @@ const ResearchPage = () => {
     }));
   }, [files]); // Intentionally not including pinnedItems to avoid loops, only when source data changes
 
+  // === 🎯 MULTI-SELECTION SYSTEM ===
+  
+  // Helper: Check if item is selected
+  const isSelected = (itemId) => selectedIds.has(itemId);
+  
+  // Helper: Get array of selected items from filteredContent
+  const getSelectedItems = () => {
+    const flattenItems = (items) => {
+      let result = [];
+      for (const item of items) {
+        result.push(item);
+        if (item.children) result = result.concat(flattenItems(item.children));
+      }
+      return result;
+    };
+    const allItems = flattenItems(filteredContent);
+    return allItems.filter(item => selectedIds.has(item.id));
+  };
+  
+  // Helper: Get flat array of visible items (respects current folder)
+  const getVisibleItems = () => {
+    // If inside a folder, use that folder's children
+    // Otherwise use root filteredContent (excluding nested children for selection purposes)
+    return filteredContent; // Top-level items only
+  };
+  
+  // Clear all selection
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setLastClickedIndex(null);
+  };
+  
+  // Handle item click with Shift/Ctrl modifiers
+  const handleItemClick = (e, item, index) => {
+    e.stopPropagation();
+    
+    const itemId = item.id;
+    const visibleItems = getVisibleItems();
+    
+    if (e.shiftKey && lastClickedIndex !== null) {
+      // === SHIFT+CLICK: Range Selection ===
+      const start = Math.min(lastClickedIndex, index);
+      const end = Math.max(lastClickedIndex, index);
+      
+      const newSelection = new Set(selectedIds);
+      for (let i = start; i <= end; i++) {
+        if (visibleItems[i]) {
+          newSelection.add(visibleItems[i].id);
+        }
+      }
+      setSelectedIds(newSelection);
+      
+    } else if (e.ctrlKey || e.metaKey) {
+      // === CTRL+CLICK: Toggle Single Item ===
+      const newSelection = new Set(selectedIds);
+      if (newSelection.has(itemId)) {
+        newSelection.delete(itemId);
+      } else {
+        newSelection.add(itemId);
+      }
+      setSelectedIds(newSelection);
+      setLastClickedIndex(index);
+      
+    } else {
+      // === NORMAL CLICK: Single Selection ===
+      setSelectedIds(new Set([itemId]));
+      setLastClickedIndex(index);
+    }
+    
+    // Also update single selectedId for preview panel
+    setSelectedId(item.type === 'folder' ? null : itemId);
+  };
+  
+  // Ghost Selection Prevention: Remove hidden items from selection when filter changes
+  useEffect(() => {
+    if (selectedIds.size === 0) return;
+    
+    const flattenIds = (items) => {
+      let ids = new Set();
+      for (const item of items) {
+        ids.add(item.id);
+        if (item.children) {
+          const childIds = flattenIds(item.children);
+          childIds.forEach(id => ids.add(id));
+        }
+      }
+      return ids;
+    };
+    
+    const visibleIds = flattenIds(filteredContent);
+    const newSelection = new Set();
+    
+    selectedIds.forEach(id => {
+      if (visibleIds.has(id)) {
+        newSelection.add(id);
+      }
+    });
+    
+    if (newSelection.size !== selectedIds.size) {
+      setSelectedIds(newSelection);
+    }
+  }, [filteredContent]); // When filter changes, clean up ghost selections
+  
   // === PREVIEW PANEL HANDLERS ===
   
   // Update item rating (with Optimistic UI)
@@ -578,37 +783,197 @@ const ResearchPage = () => {
     notifyVaultChange();
   };
 
-  // Handle File Import
-  const handleImportClick = () => {
-    fileInputRef.current?.click();
+  // Handle File Import - Using Electron Dialog + Intelligent Import Service
+  // This approach:
+  // 1. Sends file PATHS (not Base64) to main process - prevents RAM overflow
+  // 2. Uses partition-aware move/copy - preserves original timestamps
+  // 3. Extracts EXIF/IPTC tags automatically
+  const handleImportClick = async () => {
+    try {
+      // Use Electron dialog to get absolute file paths
+      const result = await ipcRenderer.invoke('dialog:openFiles');
+      if (!result || result.length === 0) return;
+
+      // Construct target folder path
+      const targetFolder = currentPath.map(f => f.name).join('/');
+      
+      // Call intelligent import service
+      const importResult = await ipcRenderer.invoke('vault:importFiles', {
+        sourcePaths: result,
+        targetFolder: targetFolder,
+        options: {
+          preserveOriginal: false, // Move files into vault (delete original)
+          useUUID: true // Rename files with UUID for privacy
+        }
+      });
+
+      if (importResult.success || importResult.imported?.length > 0) {
+        console.log(`✅ Imported ${importResult.summary?.success || 0} files`);
+        
+        // Sync extracted tags with vault tag database
+        const allExtractedTags = importResult.imported?.flatMap(f => f.extractedTags || []) || [];
+        if (allExtractedTags.length > 0) {
+          const uniqueTags = [...new Set(allExtractedTags)];
+          await ipcRenderer.invoke('vault:syncTags', { extractedTags: uniqueTags });
+          console.log(`📋 Synced ${uniqueTags.length} tags from EXIF metadata`);
+        }
+        
+        // Reload files
+        loadFiles();
+        notifyVaultChange();
+      }
+
+      if (importResult.failed?.length > 0) {
+        console.warn(`⚠️ Failed to import ${importResult.failed.length} files:`, importResult.failed);
+      }
+    } catch (err) {
+      console.error('Import error:', err);
+    }
   };
 
+  // === 🌐 QUICK SAVE LINK HANDLER ===
+  // Smart handler: tries to download as image first if URL looks like one
+  const handleQuickSaveLink = async (url) => {
+    if (!url?.trim()) return;
+    
+    const trimmedUrl = url.trim();
+    
+    // Validate URL
+    try {
+      new URL(trimmedUrl);
+    } catch {
+      console.warn('Invalid URL:', url);
+      return;
+    }
+    
+    setLinkSaving(true);
+    try {
+      const targetFolder = currentPath.map(f => f.name).join('/');
+      
+      // === Check if URL is likely an image ===
+      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+      const imageHosts = [
+        'static.wikia.nocookie.net',
+        'i.imgur.com',
+        'pbs.twimg.com',
+        'media.discordapp.net',
+        'cdn.discordapp.com',
+        'i.pinimg.com',
+        'images.unsplash.com',
+        'googleusercontent.com',
+        'ggpht.com',
+        'gstatic.com',
+        'pixiv.net',
+        'artstation.com',
+        'deviantart.com',
+        'pximg.net',
+      ];
+      
+      const isLikelyImage = 
+        imageExtensions.some(ext => trimmedUrl.toLowerCase().includes(ext)) ||
+        imageHosts.some(host => trimmedUrl.toLowerCase().includes(host));
+      
+      if (isLikelyImage) {
+        // Try to download as image first
+        console.log(`📥 URL looks like image, trying download: ${trimmedUrl}`);
+        const downloadResult = await ipcRenderer.invoke('vault:downloadImage', {
+          url: trimmedUrl,
+          targetFolder
+        });
+        
+        if (downloadResult?.success) {
+          console.log(`✅ Image downloaded: ${downloadResult.filename}`);
+          setQuickLinkInput('');
+          loadFiles();
+          notifyVaultChange();
+          return; // Success! Exit early
+        }
+        
+        // Download failed, fall through to save as link
+        console.warn('Image download failed, saving as link instead:', downloadResult?.error);
+      }
+      
+      // Save as link (either not an image, or download failed)
+      const result = await ipcRenderer.invoke('vault:saveLink', {
+        url: trimmedUrl,
+        targetFolder,
+        options: { autoFetch: true }
+      });
+      
+      if (result.success) {
+        console.log(`🔗 Saved link: ${result.metadata?.title || url}`);
+        setQuickLinkInput('');
+        loadFiles();
+        notifyVaultChange();
+      } else {
+        console.error('Failed to save link:', result.error);
+      }
+    } catch (err) {
+      console.error('Save link error:', err);
+    } finally {
+      setLinkSaving(false);
+    }
+  };
+
+  // === 🌐 OPEN LINK IN BROWSER ===
+  const handleOpenLink = async (url) => {
+    try {
+      await ipcRenderer.invoke('vault:openLink', { url });
+    } catch (err) {
+      console.error('Failed to open link:', err);
+    }
+  };
+
+  // Legacy handler for drag-drop (still uses file input as fallback)
+  // TODO: Convert drag-drop to also use file paths if possible
   const handleFileChange = async (e) => {
     const selectedFiles = Array.from(e.target.files || []);
     if (selectedFiles.length === 0) return;
 
-    // Construct relative path string for backend
-    const pathString = currentPath.map(f => f.name).join('/');
+    // In Electron, File objects have a 'path' property with the absolute file path
+    const filePaths = selectedFiles.map(f => f.path).filter(Boolean);
     
-    for (const file of selectedFiles) {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const content = event.target.result;
-        // ID should be relative path: "subfolder/image.png" or just "image.png"
-        const finalPath = pathString ? `${pathString}/${file.name}` : file.name;
-        
-        await ipcRenderer.invoke('vault:save', {
-           category: 'research',
-           id: finalPath, 
-           data: { content: content } 
-        });
-        
-        // Reload after last file
-        if (file === selectedFiles[selectedFiles.length - 1]) {
-           loadFiles();
+    if (filePaths.length > 0) {
+      // Use intelligent import (preferred)
+      const targetFolder = currentPath.map(f => f.name).join('/');
+      const importResult = await ipcRenderer.invoke('vault:importFiles', {
+        sourcePaths: filePaths,
+        targetFolder: targetFolder,
+        options: { preserveOriginal: false, useUUID: true }
+      });
+
+      if (importResult.imported?.length > 0) {
+        const allExtractedTags = importResult.imported.flatMap(f => f.extractedTags || []);
+        if (allExtractedTags.length > 0) {
+          await ipcRenderer.invoke('vault:syncTags', { extractedTags: [...new Set(allExtractedTags)] });
         }
-      };
-      reader.readAsDataURL(file);
+      }
+      
+      loadFiles();
+      notifyVaultChange();
+    } else {
+      // Fallback: If no path available (web context), use old Base64 method
+      console.warn('⚠️ No file paths available, falling back to Base64 import');
+      const pathString = currentPath.map(f => f.name).join('/');
+      
+      for (const file of selectedFiles) {
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+          const content = event.target.result;
+          const finalPath = pathString ? `${pathString}/${file.name}` : file.name;
+          
+          await ipcRenderer.invoke('vault:save', {
+             category: 'research',
+             id: finalPath, 
+             data: { content: content } 
+          });
+          
+          if (file === selectedFiles[selectedFiles.length - 1]) {
+             loadFiles();
+          }
+        };
+        reader.readAsDataURL(file);
+      }
     }
   };
 
@@ -737,7 +1102,46 @@ const ResearchPage = () => {
       e.dataTransfer.dropEffect = 'move';
   };
 
-  // Drop on Folder
+  // Drag Start - Supports multi-selection
+  const handleDragStart = (e, item) => {
+      // If the dragged item is part of a multi-selection, drag all selected items
+      const itemsToMove = selectedIds.has(item.id) && selectedIds.size > 1
+          ? getSelectedItems()
+          : [item];
+      
+      // Store the items for drop handler (NEW: items array for bulk move)
+      const payload = {
+          items: itemsToMove.map(i => ({ id: i.id, name: i.name, type: i.type, path: i.path })),
+          // Legacy single-item support (for backward compatibility)
+          id: itemsToMove[0].id,
+          name: itemsToMove[0].name,
+          type: itemsToMove[0].type
+      };
+      
+      e.dataTransfer.setData('application/raven-research', JSON.stringify(payload));
+      e.dataTransfer.effectAllowed = 'move';
+      
+      // Canvas/TiptapEditor Image support
+      const firstItem = itemsToMove[0];
+      
+      // Check if it's a Link item with image URL
+      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+      const isLinkWithImageUrl = firstItem.type === 'link' && firstItem.url && 
+        imageExtensions.some(ext => firstItem.url.toLowerCase().includes(ext));
+      
+      if (isLinkWithImageUrl) {
+          // Link with image URL - send the remote URL
+          e.dataTransfer.setData('text/uri-list', firstItem.url);
+          e.dataTransfer.setData('application/raven-image-url', firstItem.url);
+      } else if (firstItem.path) {
+          // Regular file - send vault:// path
+          e.dataTransfer.setData('text/uri-list', firstItem.path);
+          e.dataTransfer.setData('application/raven-image-url', firstItem.path);
+      }
+      e.dataTransfer.setData('text/plain', itemsToMove.map(i => i.name).join(', '));
+  };
+
+  // Drop on Folder (Supports bulk move)
   const handleDropOnFolder = async (e, targetFolder) => {
       e.preventDefault();
       e.stopPropagation();
@@ -745,23 +1149,33 @@ const ResearchPage = () => {
       try {
           const data = e.dataTransfer.getData('application/raven-research');
           if (data) {
-              const sourceItem = JSON.parse(data);
-              await moveItem(sourceItem.id, targetFolder.id); // targetFolder.id is relative path e.g. "root/sub"
+              const payload = JSON.parse(data);
+              
+              // Support both new multi-item and legacy single-item format
+              const itemsToMove = payload.items || [{ id: payload.id, name: payload.name }];
+              
+              // Move all items
+              for (const item of itemsToMove) {
+                  await moveItem(item.id, targetFolder.id);
+              }
+              
+              console.log(`📦 Moved ${itemsToMove.length} item(s) to ${targetFolder.name}`);
               loadFiles();
               notifyVaultChange();
+              clearSelection(); // Clear selection after move
           }
       } catch (err) {
           console.error("Drop Error:", err);
       }
   };
 
-  // Drop on Breadcrumb (Move Up)
+  // Drop on Breadcrumb (Move Up - Supports bulk move)
   const handleDropOnBreadcrumb = async (e, targetIndex) => {
       e.preventDefault();
       try {
           const data = e.dataTransfer.getData('application/raven-research');
           if (data) {
-              const sourceItem = JSON.parse(data);
+              const payload = JSON.parse(data);
               
               // Construct target path from breadcrumb index
               // breadcrumb: [FolderA, FolderB, FolderC]
@@ -772,9 +1186,18 @@ const ResearchPage = () => {
               // Special case: Root (navigateUp -1)
               const finalTarget = targetIndex === -1 ? '' : targetPath;
               
-              await moveItem(sourceItem.id, finalTarget);
+              // Support both new multi-item and legacy single-item format
+              const itemsToMove = payload.items || [{ id: payload.id, name: payload.name }];
+              
+              // Move all items
+              for (const item of itemsToMove) {
+                  await moveItem(item.id, finalTarget);
+              }
+              
+              console.log(`📦 Moved ${itemsToMove.length} item(s) to ${finalTarget || 'Root'}`);
               loadFiles();
               notifyVaultChange();
+              clearSelection(); // Clear selection after move
           }
       } catch (err) {
           console.error("Drop Breadcrumb Error:", err);
@@ -783,26 +1206,305 @@ const ResearchPage = () => {
   
   // Handle Delete
   const handleDelete = async (e, item) => {
-    e.stopPropagation();
-    const confirmed = await ipcRenderer.invoke('dialog:confirm', { message: `Delete '${item.name}'?` });
+    if (e) e.stopPropagation();
+    const confirmed = await ipcRenderer.invoke('dialog:confirm', { 
+      message: `Move '${item.name}' to Trash?\n\n(You can restore it later from Trash)` 
+    });
     if (confirmed) {
-       // item.id IS the full relative path e.g. "folder/img.png"
-       await ipcRenderer.invoke('vault:delete', { category: 'research', id: item.id });
-       loadFiles();
-       notifyVaultChange();
+       // Move to trash instead of permanent delete
+       const result = await ipcRenderer.invoke('vault:moveToTrash', { itemPath: item.id });
+       if (result.success) {
+         console.log(`🗑️ Moved to trash: ${item.id}`);
+         loadFiles();
+         notifyVaultChange();
+       } else {
+         console.error('Failed to move to trash:', result.error);
+       }
     }
   };
 
-  // Handle Drag Start
-  const handleDragStart = (e, item) => {
-    e.dataTransfer.setData('application/raven-research', JSON.stringify(item));
-    // Provide a URL if possible for Canvas ImageNode
-    if (item.path) {
-        e.dataTransfer.setData('text/uri-list', item.path);
-        // Also custom type for direct canvas drop
-        e.dataTransfer.setData('application/raven-image-url', item.path);
+  // === 🌑 GHOST PREVIEW: External Drag & Drop Handlers ===
+  
+  // Check if drag event contains external files (not internal vault items)
+  const isExternalFileDrag = (e) => {
+    // If it has our custom type, it's internal
+    if (e.dataTransfer.types.includes('application/raven-research')) return false;
+    // Check for file drag
+    return e.dataTransfer.types.includes('Files');
+  };
+  
+  // Check if drag event contains URL (text/uri-list or text/plain with http)
+  const isExternalUrlDrag = (e) => {
+    // If it has our custom type, it's internal
+    if (e.dataTransfer.types.includes('application/raven-research')) return false;
+    // Check for URI list (browser link drag)
+    return e.dataTransfer.types.includes('text/uri-list');
+  };
+
+  // Handle external drag enter on page
+  const handleExternalDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const isFileDrag = isExternalFileDrag(e);
+    const isUrlDrag = isExternalUrlDrag(e);
+    
+    if (!isFileDrag && !isUrlDrag) return;
+    
+    dragCounter.current++;
+    
+    if (dragCounter.current === 1) {
+      if (isUrlDrag) {
+        // URL Drag - show link ghost preview
+        setGhostPreview({
+          active: true,
+          targetFolder: null,
+          fileCount: 1,
+          fileTypes: ['🔗 Link']
+        });
+      } else {
+        // File Drag - show file ghost preview
+        const files = e.dataTransfer.items;
+        const fileCount = files.length;
+        const fileTypes = [];
+        
+        for (let i = 0; i < files.length; i++) {
+          if (files[i].kind === 'file') {
+            const ext = files[i].type?.split('/')[1] || 'unknown';
+            if (!fileTypes.includes(ext)) fileTypes.push(ext);
+          }
+        }
+        
+        setGhostPreview({
+          active: true,
+          targetFolder: null,
+          fileCount,
+          fileTypes
+        });
+      }
     }
-    e.dataTransfer.setData('text/plain', item.name);
+  };
+
+  // Handle external drag leave on page
+  const handleExternalDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    dragCounter.current--;
+    
+    if (dragCounter.current === 0) {
+      setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
+    }
+  };
+
+  // Handle drag over for external files
+  const handleExternalDragOver = (e) => {
+    if (!isExternalFileDrag(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  // Handle external file drop on folder
+  const handleExternalDropOnFolder = async (e, folder) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current = 0;
+    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
+    
+    if (!isExternalFileDrag(e)) return;
+    
+    // Get files from drop
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
+    
+    await processExternalImport(files, folder?.id || '');
+  };
+
+  // Handle external file drop on empty area (uncategorized)
+  const handleExternalDropOnPage = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounter.current = 0;
+    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
+    
+    const targetPath = currentPath.map(f => f.name).join('/');
+    
+    // === PRIORITY 1: FILE DROP (actual files from drag) ===
+    // Check Files FIRST - if dragging from Google Images, it may have both Files AND uri-list
+    if (isExternalFileDrag(e)) {
+      const files = Array.from(e.dataTransfer.files);
+      if (files.length > 0) {
+        // Check if we have actual file paths (not just blob references)
+        const hasValidPaths = files.some(f => f.path);
+        if (hasValidPaths) {
+          await processExternalImport(files, targetPath);
+          return;
+        }
+      }
+    }
+    
+    // === PRIORITY 2: URL DROP (dragged links/images from browser) ===
+    if (isExternalUrlDrag(e)) {
+      const uriList = e.dataTransfer.getData('text/uri-list');
+      const urls = uriList.split('\n').filter(u => u.startsWith('http'));
+      
+      if (urls.length > 0) {
+        for (const url of urls) {
+          const trimmedUrl = url.trim();
+          
+          // Known image hosting domains / patterns that definitely contain images
+          const imageHosts = [
+            'static.wikia.nocookie.net',
+            'i.imgur.com',
+            'pbs.twimg.com',
+            'media.discordapp.net',
+            'cdn.discordapp.com',
+            'i.pinimg.com',
+            'images.unsplash.com',
+            'googleusercontent.com',
+            'ggpht.com',
+            'gstatic.com',
+            'pixiv.net/img',
+            'artstation.com/p/assets',
+          ];
+          
+          // Check if URL is likely an image
+          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+          const isLikelyImage = 
+            imageExtensions.some(ext => trimmedUrl.toLowerCase().includes(ext)) ||
+            trimmedUrl.toLowerCase().includes('image/') ||
+            imageHosts.some(host => trimmedUrl.toLowerCase().includes(host));
+          
+          if (isLikelyImage) {
+            // Try to download as image
+            console.log(`📥 Attempting to download image: ${trimmedUrl}`);
+            try {
+              const result = await ipcRenderer.invoke('vault:downloadImage', {
+                url: trimmedUrl,
+                targetFolder: targetPath
+              });
+              if (result?.success) {
+                console.log(`✅ Image downloaded: ${result.filename}`);
+              } else {
+                // Fallback to link if download fails (server returned non-image)
+                console.warn('Download failed or not an image, saving as link:', result?.error);
+                await handleQuickSaveLink(trimmedUrl);
+              }
+            } catch (err) {
+              console.error('Download error:', err);
+              await handleQuickSaveLink(trimmedUrl);
+            }
+          } else {
+            // Definitely not an image URL - save as link
+            await handleQuickSaveLink(trimmedUrl);
+          }
+        }
+        
+        loadFiles();
+        notifyVaultChange();
+        return;
+      }
+    }
+    
+    // === FALLBACK: Check text/plain for pasted URLs ===
+    const plainText = e.dataTransfer.getData('text/plain');
+    if (plainText && plainText.startsWith('http')) {
+      await handleQuickSaveLink(plainText.trim());
+      loadFiles();
+      notifyVaultChange();
+    }
+  };
+
+  // Process external file import with intelligent move and auto-tagging
+  const processExternalImport = async (files, targetFolder) => {
+    setImportProgress({
+      active: true,
+      current: 0,
+      total: files.length,
+      currentFile: ''
+    });
+    
+    try {
+      // Get file paths (Electron gives us full paths!)
+      const sourcePaths = files.map(f => f.path).filter(p => p);
+      
+      if (sourcePaths.length === 0) {
+        console.error('No file paths available - might be browser security restriction');
+        setImportProgress({ active: false, current: 0, total: 0, currentFile: '' });
+        return;
+      }
+      
+      // Call intelligent import
+      const result = await ipcRenderer.invoke('vault:importFiles', {
+        sourcePaths,
+        targetFolder,
+        options: { preserveOriginal: false, useUUID: true }
+      });
+      
+      if (result.success || result.imported?.length > 0) {
+        console.log(`✅ Imported ${result.imported?.length || 0} files`);
+        
+        // Sync extracted tags with vault tag database
+        const allExtractedTags = [];
+        result.imported?.forEach(item => {
+          item.extractedTags?.forEach(tag => {
+            if (!allExtractedTags.includes(tag)) allExtractedTags.push(tag);
+          });
+        });
+        
+        if (allExtractedTags.length > 0) {
+          console.log(`📋 Syncing ${allExtractedTags.length} extracted tags...`);
+          const tagMapping = await ipcRenderer.invoke('vault:syncTags', { extractedTags: allExtractedTags });
+          
+          // Update imported items' metadata with tag IDs
+          for (const imported of result.imported || []) {
+            if (imported.extractedTags?.length > 0) {
+              const tagIds = imported.extractedTags
+                .map(tagName => tagMapping.find(t => t.name === tagName)?.id)
+                .filter(Boolean);
+              
+              // Save tags to item metadata
+              const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: imported.id }) || {};
+              await ipcRenderer.invoke('vault:saveResearchMeta', {
+                itemPath: imported.id,
+                meta: { ...existingMeta, tags: tagIds }
+              });
+            }
+          }
+          
+          // ✅ FIX: Reload vault to sync new tags immediately
+          await loadVault();
+        }
+        
+        // Refresh file list
+        loadFiles();
+        notifyVaultChange();
+      }
+      
+      if (result.failed?.length > 0) {
+        console.warn(`⚠️ Failed to import ${result.failed.length} files:`, result.failed);
+      }
+    } catch (err) {
+      console.error('Import error:', err);
+    } finally {
+      setImportProgress({ active: false, current: 0, total: 0, currentFile: '' });
+    }
+  };
+
+  // Update ghost preview target when hovering over folders
+  const handleFolderDragEnterForGhost = (e, folder) => {
+    if (!ghostPreview.active) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setGhostPreview(prev => ({ ...prev, targetFolder: folder }));
+  };
+
+  const handleFolderDragLeaveForGhost = (e) => {
+    if (!ghostPreview.active) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // Don't reset target here as we might be entering a child element
   };
   
   // Navigate
@@ -872,6 +1574,48 @@ const ResearchPage = () => {
       notifyVaultChange();
   };
 
+  // --- File Rename (Display Name Only - saved in metadata) ---
+  const openFileRenameModal = async () => {
+      if (!contextMenu.target) return;
+      
+      // Load current display name from metadata
+      const meta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: contextMenu.target.id }) || {};
+      const currentName = meta.displayName || contextMenu.target.name;
+      
+      setFileRenameModal({ 
+          visible: true, 
+          file: contextMenu.target, 
+          newName: currentName 
+      });
+      closeContextMenu();
+  };
+  
+  const handleFileRename = async () => {
+      if (!fileRenameModal.file || !fileRenameModal.newName.trim()) return;
+      
+      const file = fileRenameModal.file;
+      
+      // Load existing meta to preserve other properties
+      const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: file.id }) || {};
+      
+      // Update displayName in metadata (preserve createdAt)
+      const newMeta = {
+          ...existingMeta,
+          displayName: fileRenameModal.newName.trim()
+          // NOTE: createdAt is NOT changed - preserved from original
+      };
+      
+      // Save to sidecar file
+      await ipcRenderer.invoke('vault:saveResearchMeta', {
+          itemPath: file.id,
+          meta: newMeta
+      });
+      
+      setFileRenameModal({ visible: false, file: null, newName: '' });
+      loadFiles();
+      notifyVaultChange();
+  };
+
   // --- New Sub-folder (Modal-based) ---
   const handleNewSubFolder = () => {
       if (!contextMenu.target) return;
@@ -929,48 +1673,136 @@ const ResearchPage = () => {
       if (!contextMenu.target) return;
       
       const confirmed = await ipcRenderer.invoke('dialog:confirm', { 
-          message: `Delete folder "${contextMenu.target.name}" and all its contents?` 
+          message: `Move folder "${contextMenu.target.name}" to Trash?\n\n(All contents will be moved. You can restore it later.)` 
       });
       
       if (confirmed) {
-          await ipcRenderer.invoke('vault:delete', { category: 'research', id: contextMenu.target.id });
-          loadFiles();
-          notifyVaultChange();
+          const result = await ipcRenderer.invoke('vault:moveToTrash', { 
+            itemPath: contextMenu.target.id 
+          });
+          if (result.success) {
+            console.log(`🗑️ Folder moved to trash: ${contextMenu.target.id}`);
+            loadFiles();
+            notifyVaultChange();
+          } else {
+            console.error('Failed to move folder to trash:', result.error);
+          }
       }
       closeContextMenu();
   };
 
-  // --- Export Folder ---
-  const handleExportFolder = async () => {
+  // --- Export Folder (Open Modal) ---
+  const handleExportFolder = () => {
       if (!contextMenu.target) {
           closeContextMenu();
           return;
       }
       
-      const folderPath = contextMenu.target.id;
+      setExportModal({
+        visible: true,
+        items: [contextMenu.target],
+        type: 'folder'
+      });
       closeContextMenu();
+  };
+
+  // --- Export File (from context menu) ---
+  const handleExportFile = () => {
+      if (!contextMenu.target) {
+          closeContextMenu();
+          return;
+      }
+      
+      // If clicked item is part of multi-selection, export all selected
+      if (selectedIds.has(contextMenu.target.id) && selectedIds.size > 1) {
+          handleExportSelected();
+          return;
+      }
+      
+      setExportModal({
+        visible: true,
+        items: [contextMenu.target],
+        type: 'file'
+      });
+      closeContextMenu();
+  };
+  
+  // --- Export All Selected Items (Bulk Export) ---
+  const handleExportSelected = () => {
+      const items = getSelectedItems();
+      if (items.length === 0) return;
+      
+      // Determine type based on if any folders are included
+      const hasFolder = items.some(item => item.type === 'folder');
+      
+      setExportModal({
+        visible: true,
+        items: items,
+        type: hasFolder ? 'mixed' : 'file'
+      });
+      closeContextMenu();
+  };
+
+  // --- Perform Export with Tag Option (Supports Bulk Export) ---
+  const performExport = async (withTags) => {
+      if (exportModal.items.length === 0) {
+          setExportModal({ visible: false, items: [], type: 'file' });
+          return;
+      }
       
       // Open directory picker
       const destination = await ipcRenderer.invoke('dialog:openDirectory');
-      if (!destination) return; // User cancelled
+      if (!destination) {
+          setExportModal({ visible: false, items: [], type: 'file' });
+          return; // User cancelled
+      }
       
-      // Perform export
-      const result = await ipcRenderer.invoke('vault:exportFolder', {
-          category: 'research',
-          folderPath,
-          destination
-      });
+      const itemsToExport = exportModal.items;
+      const exportedIds = []; // Track successful exports for optimistic removal
       
-      if (result.success) {
-          await ipcRenderer.invoke('dialog:confirm', { 
-              message: `Folder "${contextMenu.target?.name || 'Folder'}" exported successfully!`,
-              title: 'Export Complete'
-          });
-      } else {
-          await ipcRenderer.invoke('dialog:confirm', { 
-              message: `Export failed: ${result.error}`,
-              title: 'Export Error'
-          });
+      // Close modal immediately (Optimistic UX)
+      setExportModal({ visible: false, items: [], type: 'file' });
+      
+      try {
+          // Export all items
+          for (const item of itemsToExport) {
+              const isFolder = item.type === 'folder';
+              
+              let result;
+              if (isFolder) {
+                  result = await ipcRenderer.invoke('vault:exportFolder', {
+                      category: 'research',
+                      folderPath: item.id,
+                      destination,
+                      withTags
+                  });
+              } else {
+                  result = await ipcRenderer.invoke('vault:exportFile', {
+                      category: 'research',
+                      filePath: item.id,
+                      destination,
+                      withTags
+                  });
+              }
+              
+              if (result.success) {
+                  // Delete from vault after successful export
+                  await ipcRenderer.invoke('vault:delete', { 
+                    category: 'research', 
+                    id: item.id 
+                  });
+                  exportedIds.push(item.id);
+              }
+          }
+          
+          if (exportedIds.length > 0) {
+              console.log(`📤 Exported ${exportedIds.length} items`);
+              loadFiles();
+              notifyVaultChange();
+              clearSelection(); // Clear selection after bulk export
+          }
+      } catch (err) {
+          console.error("Bulk export error:", err);
       }
   };
 
@@ -1077,7 +1909,112 @@ const ResearchPage = () => {
   ];
 
   return (
-    <div className="h-full flex flex-col bg-[#050505] text-white relative">
+    <div 
+      className="h-full flex flex-col bg-[#050505] text-white relative"
+      onDragEnter={handleExternalDragEnter}
+      onDragLeave={handleExternalDragLeave}
+      onDragOver={handleExternalDragOver}
+      onDrop={handleExternalDropOnPage}
+    >
+      
+      {/* === 🌑 GHOST PREVIEW OVERLAY === */}
+      {ghostPreview.active && (
+        <div className="absolute inset-0 z-[300] pointer-events-none animate-in fade-in duration-150">
+          {/* Background blur overlay */}
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+          
+          {/* Center content */}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="flex flex-col items-center gap-4 text-center">
+              {/* Icon */}
+              <div className={`
+                p-6 rounded-3xl 
+                ${ghostPreview.targetFolder 
+                  ? 'bg-gradient-to-br from-emerald-500/30 to-teal-600/30 border-2 border-emerald-400/50' 
+                  : 'bg-gradient-to-br from-indigo-500/30 to-purple-600/30 border-2 border-indigo-400/50'
+                }
+                shadow-2xl shadow-indigo-500/20
+                animate-pulse
+              `}>
+                {ghostPreview.targetFolder ? (
+                  <Folder size={48} className="text-emerald-300" />
+                ) : (
+                  <Upload size={48} className="text-indigo-300" />
+                )}
+              </div>
+              
+              {/* Target text */}
+              <div>
+                <h2 className={`text-2xl font-bold mb-2 ${ghostPreview.targetFolder ? 'text-emerald-300' : 'text-indigo-300'}`}>
+                  {ghostPreview.targetFolder 
+                    ? `Drop to "${ghostPreview.targetFolder.name}"` 
+                    : currentPath.length > 0 
+                      ? `Import to "${currentPath[currentPath.length - 1].name}"`
+                      : 'Import to Uncategorized Evidence'
+                  }
+                </h2>
+                <p className="text-gray-400 text-sm">
+                  {ghostPreview.fileCount} file{ghostPreview.fileCount > 1 ? 's' : ''} ready to import
+                  {ghostPreview.fileTypes.length > 0 && (
+                    <span className="text-gray-500 ml-1">
+                      ({ghostPreview.fileTypes.slice(0, 3).join(', ')}{ghostPreview.fileTypes.length > 3 ? '...' : ''})
+                    </span>
+                  )}
+                </p>
+              </div>
+              
+              {/* Features info */}
+              <div className="flex gap-4 mt-4 text-xs text-gray-500">
+                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
+                  <Archive size={12} className="text-purple-400" />
+                  <span>UUID Obfuscation</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
+                  <Hash size={12} className="text-cyan-400" />
+                  <span>Auto-Tag from EXIF</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
+                  <Star size={12} className="text-amber-400" />
+                  <span>Preserve Timestamps</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === IMPORT PROGRESS OVERLAY === */}
+      {importProgress.active && (
+        <div className="absolute inset-0 z-[310] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+          <div className="bg-[#111] border border-white/10 rounded-2xl p-8 shadow-2xl min-w-[320px]">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="animate-spin">
+                <Upload size={24} className="text-indigo-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">Importing Files...</h3>
+                <p className="text-sm text-gray-500">
+                  {importProgress.current} / {importProgress.total} complete
+                </p>
+              </div>
+            </div>
+            
+            {/* Progress bar */}
+            <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300"
+                style={{ width: `${importProgress.total > 0 ? (importProgress.current / importProgress.total) * 100 : 0}%` }}
+              />
+            </div>
+            
+            {importProgress.currentFile && (
+              <p className="text-xs text-gray-600 mt-2 truncate">
+                {importProgress.currentFile}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       
       {/* Preview Modal */}
       {/* Preview Modal */}
@@ -1159,6 +2096,132 @@ const ResearchPage = () => {
           </div>
         </div>
       )}
+
+      {/* === FILE RENAME MODAL === */}
+      {fileRenameModal.visible && (
+        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 bg-indigo-500/20 rounded-lg">
+                <FileText size={18} className="text-indigo-400" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">Rename File</h3>
+                <p className="text-[10px] text-gray-500">Change display name (doesn't rename physical file)</p>
+              </div>
+            </div>
+            
+            <input
+              type="text"
+              value={fileRenameModal.newName}
+              onChange={(e) => setFileRenameModal(m => ({ ...m, newName: e.target.value }))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleFileRename();
+                if (e.key === 'Escape') setFileRenameModal({ visible: false, file: null, newName: '' });
+              }}
+              placeholder="New display name..."
+              className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500"
+              autoFocus
+            />
+            
+            <p className="text-[9px] text-gray-600 mt-2 mb-4">
+              💡 This changes the display name in RavenStudio and will be used when exporting.
+            </p>
+            
+            <div className="flex gap-2 justify-end">
+              <button
+                onClick={() => setFileRenameModal({ visible: false, file: null, newName: '' })}
+                className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleFileRename}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold"
+              >
+                Rename
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* === EXPORT OPTIONS MODAL === */}
+      {exportModal.visible && (
+        <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#0a0a12] border border-white/10 rounded-2xl shadow-2xl w-[420px] overflow-hidden">
+            {/* Header */}
+            <div className="p-6 pb-4 flex items-center gap-4">
+              <div className="p-3 bg-gradient-to-br from-indigo-500/30 to-purple-500/30 rounded-xl">
+                <Download size={28} className="text-indigo-400" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-white">Export Options</h2>
+                <p className="text-sm text-gray-500">
+                  {exportModal.items.length} {exportModal.type === 'folder' ? 'folder' : 'file'}{exportModal.items.length > 1 ? 's' : ''} selected
+                </p>
+              </div>
+            </div>
+            
+            {/* Content */}
+            <div className="px-6 py-4 border-t border-b border-white/5 bg-white/[0.02]">
+              <p className="text-sm text-gray-300 mb-1">
+                Do you want to include tags in the exported files?
+              </p>
+              <p className="text-xs text-gray-500">
+                Tags will be embedded as IPTC/XMP metadata (Keywords), readable by Windows Explorer, Lightroom, etc.
+              </p>
+            </div>
+            
+            {/* Ghost Mode Notice */}
+            <div className="mx-6 my-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+              <div className="flex items-start gap-3">
+                <div className="p-1 bg-amber-500/20 rounded">
+                  <Eye size={14} className="text-amber-400" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-amber-300">Ghost Mode Notice</p>
+                  <p className="text-xs text-amber-400/70 mt-0.5">
+                    "No Tags" keeps files clean with no trace of your organization system.
+                  </p>
+                </div>
+              </div>
+            </div>
+            
+            {/* Buttons */}
+            <div className="p-6 pt-2 space-y-3">
+              {/* No Tags Button */}
+              <button
+                onClick={() => performExport(false)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-gray-300 hover:text-white transition-all group"
+              >
+                <X size={18} className="text-red-400 group-hover:scale-110 transition-transform" />
+                <span className="font-medium">No Tags</span>
+                <span className="text-xs text-gray-500 ml-1">(Clean Export)</span>
+              </button>
+              
+              {/* With Tags Button */}
+              <button
+                onClick={() => performExport(true)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-gradient-to-r from-indigo-600 to-blue-500 hover:from-indigo-500 hover:to-blue-400 rounded-xl text-white font-medium transition-all shadow-lg shadow-indigo-500/20 group"
+              >
+                <Hash size={18} className="group-hover:rotate-12 transition-transform" />
+                <span>With Tags</span>
+                <span className="text-xs text-indigo-200 ml-1">(Embed Metadata)</span>
+              </button>
+              
+              {/* Cancel */}
+              <button
+                onClick={() => setExportModal({ visible: false, items: [], type: 'file' })}
+                className="w-full py-2 text-sm text-gray-500 hover:text-gray-300 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {/* === FILTER PANEL === */}
       {filterPanelOpen && (
@@ -1376,8 +2439,36 @@ const ResearchPage = () => {
                       <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
                           <Hash size={14} className="text-indigo-400" /> Manage Tags
                       </button>
+                      <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">✏️</span> Rename
+                      </button>
                       <button onClick={() => { openPreview(contextMenu.target); closeContextMenu(); }} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
                           <span className="text-gray-400">👁️</span> Preview
+                      </button>
+                      <div className="border-t border-white/10 my-1" />
+                      <button onClick={handleExportFile} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-blue-400">
+                          <span>📤</span> Export
+                      </button>
+                      <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
+                          <span>🗑️</span> Delete
+                      </button>
+                  </>
+              )}
+              
+              {/* === 🌐 LINK OPTIONS === */}
+              {contextMenu.targetType === 'link' && (
+                  <>
+                      <button 
+                        onClick={() => { handleOpenLink(contextMenu.target?.url); closeContextMenu(); }} 
+                        className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-emerald-400"
+                      >
+                          <ExternalLink size={14} /> Open in Browser
+                      </button>
+                      <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <Hash size={14} className="text-indigo-400" /> Manage Tags
+                      </button>
+                      <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
+                          <span className="text-gray-400">✏️</span> Rename
                       </button>
                       <div className="border-t border-white/10 my-1" />
                       <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
@@ -1612,6 +2703,27 @@ const ResearchPage = () => {
              <Download size={14} /> Import Assets
           </button>
           
+          {/* 🌐 Quick Link Save Input */}
+          <div className="relative flex items-center">
+            <Link size={14} className="absolute left-3 text-gray-500 pointer-events-none" />
+            <input 
+              type="url"
+              placeholder="Paste URL & Enter..."
+              value={quickLinkInput}
+              onChange={(e) => setQuickLinkInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && quickLinkInput.trim()) {
+                  handleQuickSaveLink(quickLinkInput);
+                }
+              }}
+              disabled={linkSaving}
+              className={`w-44 pl-9 pr-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 transition-all ${linkSaving ? 'opacity-50' : ''}`}
+            />
+            {linkSaving && (
+              <div className="absolute right-2 w-3 h-3 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            )}
+          </div>
+          
           <div className="h-4 w-px bg-white/10 mx-2" />
           
           {/* Filter Button */}
@@ -1718,9 +2830,9 @@ const ResearchPage = () => {
 
           {viewMode === 'grid' ? (
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {filteredContent.map((item) => {
+              {filteredContent.map((item, index) => {
                 const isCut = clipboard.action === 'cut' && clipboard.items.includes(item.id);
-                const isSelected = selectedId === item.id;
+                const itemIsSelected = selectedIds.has(item.id);
                 
                 return (
                 <div 
@@ -1728,25 +2840,56 @@ const ResearchPage = () => {
                   data-item-id={item.id}
                   draggable
                   onDragStart={(e) => handleDragStart(e, item)}
-                  onDragOver={(e) => item.type === 'folder' ? handleDragOver(e) : null}
-                  onDrop={(e) => item.type === 'folder' ? handleDropOnFolder(e, item) : null}
+                  onDragOver={(e) => {
+                    if (item.type === 'folder') {
+                      handleDragOver(e);
+                      handleExternalDragOver(e);
+                    }
+                  }}
+                  onDragEnter={(e) => {
+                    if (item.type === 'folder' && ghostPreview.active) {
+                      handleFolderDragEnterForGhost(e, item);
+                    }
+                  }}
+                  onDragLeave={(e) => {
+                    if (item.type === 'folder') {
+                      handleFolderDragLeaveForGhost(e);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    if (item.type === 'folder') {
+                      // Check if external first
+                      if (e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('application/raven-research')) {
+                        handleExternalDropOnFolder(e, item);
+                      } else {
+                        handleDropOnFolder(e, item);
+                      }
+                    }
+                  }}
                   onContextMenu={(e) => handleContextMenu(e, item)}
                   onClick={(e) => { 
-                      e.stopPropagation(); 
-                      // Single Click Nav: Only for Folders
-                      if (singleClickNav && item.type === 'folder') {
+                      // Multi-Select: Use handleItemClick with Shift/Ctrl support
+                      handleItemClick(e, item, index);
+                      
+                      // Single Click Nav: Only for Folders (if enabled)
+                      if (singleClickNav && item.type === 'folder' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
                           enterFolder(item);
-                      } else {
-                          setSelectedId(item.id); 
                       }
                   }}
                   onDoubleClick={(e) => {
                       // Prevent double-trigger for folders if single click is on
                       if (singleClickNav && item.type === 'folder') return;
                       
-                      item.type === 'folder' ? enterFolder(item) : openPreview(item);
+                      // Handle different item types
+                      if (item.type === 'folder') {
+                          enterFolder(item);
+                      } else if (item.type === 'link') {
+                          handleOpenLink(item.url);
+                      } else {
+                          openPreview(item);
+                      }
                   }}
-                  className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${isSelected ? 'border-indigo-500 ring-1 ring-indigo-500 bg-white/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''}`}
+                  className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${itemIsSelected ? 'border-indigo-500 ring-2 ring-indigo-500/70 bg-indigo-500/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105' : ''}`}
                 >
                   <div className="absolute top-2 right-2 z-20 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       {/* Delete Button */}
@@ -1770,7 +2913,55 @@ const ResearchPage = () => {
                                   filter: item.color ? `drop-shadow(0 0 10px ${item.color}80)` : undefined
                               }}
                           />
-                      ) : (
+                      ) : item.type === 'link' ? (() => {
+                          // === 🌐 LINK RENDERING ===
+                          // Check if the URL itself is an image (direct image URL like pinimg.com/.../xxx.jpg)
+                          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+                          const isDirectImageUrl = item.url && imageExtensions.some(ext => 
+                            item.url.toLowerCase().includes(ext)
+                          );
+                          
+                          // Use URL as preview if it's a direct image, else use OG image
+                          const previewImage = isDirectImageUrl ? item.url : item.image;
+                          
+                          return (
+                            <div className="w-full h-full flex flex-col items-center justify-center p-3 relative">
+                              {previewImage ? (
+                                <img 
+                                  src={previewImage} 
+                                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity absolute inset-0"
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => { e.target.style.display = 'none'; }}
+                                />
+                              ) : null}
+                              <div className="relative flex flex-col items-center z-10">
+                                {!previewImage && (item.favicon ? (
+                                  <img 
+                                    src={item.favicon} 
+                                    className="w-10 h-10 rounded-lg shadow-lg mb-2"
+                                    onError={(e) => { e.target.style.display = 'none'; }}
+                                  />
+                                ) : (
+                                  <ExternalLink size={36} className="text-emerald-400 mb-2" />
+                                ))}
+                                {!previewImage && (
+                                  <span className="text-[10px] text-gray-400 bg-black/60 px-2 py-0.5 rounded-full backdrop-blur-sm">
+                                    {item.siteName || 'Link'}
+                                  </span>
+                                )}
+                              </div>
+                              {/* Open Link Button */}
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handleOpenLink(item.url); }}
+                                className="absolute top-2 left-2 p-1.5 bg-emerald-500/80 hover:bg-emerald-400 text-white rounded backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                                title="Open in Browser"
+                              >
+                                <ExternalLink size={12} />
+                              </button>
+                            </div>
+                          );
+                        })() : (
                           item.fileType && ['jpg','jpeg','png','webp','gif'].includes(item.fileType) ? (
                               <img src={item.path} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" loading="lazy" />
                           ) : (
@@ -1779,20 +2970,31 @@ const ResearchPage = () => {
                       )}
                       
                       {/* File Type Badge */}
-                      {item.type !== 'folder' && (
+                      {item.type !== 'folder' && item.type !== 'link' && (
                          <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/60 rounded text-[9px] font-mono text-gray-300 uppercase backdrop-blur-md">
                             {item.fileType}
+                         </div>
+                      )}
+                      {item.type === 'link' && (
+                         <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-emerald-600/60 rounded text-[9px] font-bold text-white uppercase backdrop-blur-md">
+                            🔗 Link
                          </div>
                       )}
                   </div>
                   
                   {/* Info Footer */}
                   <div className="h-1/3 p-3 flex flex-col justify-start bg-gradient-to-t from-black/80 to-transparent">
-                     <p className={`text-xs font-medium truncate w-full transition-colors ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`} title={item.name}>
-                        {item.name}
+                     <p className={`text-xs font-medium truncate w-full transition-colors ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`} title={item.type === 'link' ? (item.title || item.url) : item.name}>
+                        {item.type === 'link' 
+                          ? (item.title || item.url?.split('/').pop()?.split('?')[0] || item.name)
+                          : item.name}
                      </p>
                      <p className="text-[10px] text-gray-500 mt-1">
-                        {item.type === 'folder' ? `${item.children?.length || 0} items` : (item.size ? `${(item.size/1024).toFixed(0)} KB` : '')}
+                        {item.type === 'folder' 
+                          ? `${item.children?.length || 0} items` 
+                          : item.type === 'link'
+                            ? (item.siteName || 'Link')
+                            : (item.size ? `${(item.size/1024).toFixed(0)} KB` : '')}
                      </p>
                      {/* Tags Display */}
                      {item.tags && item.tags.length > 0 && (
@@ -1826,19 +3028,46 @@ const ResearchPage = () => {
           ) : (
             <div className="flex flex-col gap-1">
                {/* List View */}
-               {filteredContent.map((item) => {
-                 const isSelected = selectedId === item.id;
+               {filteredContent.map((item, index) => {
+                 const itemIsSelected = selectedIds.has(item.id);
                  return (
                  <div 
                     key={item.id} 
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, item)}
+                    onDragOver={(e) => {
+                      if (item.type === 'folder') {
+                        handleDragOver(e);
+                        handleExternalDragOver(e);
+                      }
+                    }}
+                    onDragEnter={(e) => {
+                      if (item.type === 'folder' && ghostPreview.active) {
+                        handleFolderDragEnterForGhost(e, item);
+                      }
+                    }}
+                    onDragLeave={(e) => {
+                      if (item.type === 'folder') {
+                        handleFolderDragLeaveForGhost(e);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      if (item.type === 'folder') {
+                        if (e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('application/raven-research')) {
+                          handleExternalDropOnFolder(e, item);
+                        } else {
+                          handleDropOnFolder(e, item);
+                        }
+                      }
+                    }}
                     onContextMenu={(e) => handleContextMenu(e, item)}
                     onClick={(e) => { 
-                       e.stopPropagation(); 
-                       // Single Click Nav: Only for Folders
-                       if (singleClickNav && item.type === 'folder') {
+                       // Multi-Select: Use handleItemClick with Shift/Ctrl support
+                       handleItemClick(e, item, index);
+                       
+                       // Single Click Nav: Only for Folders (if enabled)
+                       if (singleClickNav && item.type === 'folder' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
                            enterFolder(item);
-                       } else {
-                           setSelectedId(item.id); 
                        }
                     }}
                     onDoubleClick={(e) => {
@@ -1847,14 +3076,14 @@ const ResearchPage = () => {
 
                        item.type === 'folder' ? enterFolder(item) : openPreview(item);
                     }}
-                    className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-colors ${isSelected ? 'bg-white/10 border-indigo-500' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'}`}
+                    className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-all ${itemIsSelected ? 'bg-indigo-500/10 border-indigo-500 ring-1 ring-indigo-500/50' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10' : ''}`}
                  >
                     <div className="w-8 h-8 flex items-center justify-center bg-black/20 rounded">
                        {item.type === 'folder' 
                            ? <Folder size={16} style={{ color: item.color || '#eab308' }} /> 
                            : <File size={16} className="text-gray-400" />}
                     </div>
-                    <span className={`flex-1 text-sm transition-colors truncate ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`}>{item.name}</span>
+                    <span className={`flex-1 text-sm transition-colors truncate ${itemIsSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`}>{item.name}</span>
                     <span className="text-xs text-gray-500 w-20 text-right uppercase">{item.fileType || 'DIR'}</span>
                     
                     <button onClick={(e) => handleDelete(e, item)} className="p-1.5 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -1948,6 +3177,7 @@ const ResearchPage = () => {
                           onRate={handleUpdateRating}
                           onOpenProperties={openPropertiesPopup}
                           onOpenTags={(it) => setTagEditorModal({ visible: true, file: it, tags: it.tags || [] })}
+                          onOpenLink={handleOpenLink}
                           dbTags={dbTags}
                        />
                     </div>
@@ -2000,6 +3230,7 @@ const FilePreviewPane = ({
   onRate, 
   onOpenProperties, 
   onOpenTags,
+  onOpenLink,
   dbTags 
 }) => {
   // Local state for zoom/pan
@@ -2096,28 +3327,70 @@ const FilePreviewPane = ({
            <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-indigo-400 ml-1 uppercase">R</button>
         </div>
 
-        {item.fileType && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(item.fileType.toLowerCase()) ? (
-          <div 
-            style={{ 
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              transition: isPanning ? 'none' : 'transform 0.1s ease-out'
-            }}
-            className="w-full h-full flex items-center justify-center"
-          >
-            <img 
-              src={`vault://research/${item.id}`}
-              alt={item.name}
-              draggable={false}
-              className="max-w-none object-contain shadow-2xl"
-              style={{ maxHeight: '95%', maxWidth: '95%' }}
-            />
-          </div>
-        ) : (
-           <div className="text-gray-600 flex flex-col items-center">
-              <File size={48} className="mb-2 opacity-20" />
-              <span className="text-xs uppercase font-bold opacity-50">{item.fileType || 'FILE'}</span>
-           </div>
-        )}
+        {/* Image Preview - supports both local files and remote image URLs (links) */}
+        {(() => {
+          // Check if item is an image file
+          const isImageFile = item.fileType && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(item.fileType.toLowerCase());
+          
+          // Check if item is a link with image URL
+          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+          const isLinkWithImageUrl = item.type === 'link' && item.url && 
+            imageExtensions.some(ext => item.url.toLowerCase().includes(ext));
+          
+          // Get image source - local vault:// or remote URL
+          const imageSrc = isImageFile 
+            ? `vault://research/${item.id}` 
+            : isLinkWithImageUrl 
+              ? item.url 
+              : null;
+          
+          if (imageSrc) {
+            return (
+              <div 
+                style={{ 
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                  transition: isPanning ? 'none' : 'transform 0.1s ease-out'
+                }}
+                className="w-full h-full flex items-center justify-center"
+              >
+                <img 
+                  src={imageSrc}
+                  alt={item.name}
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="max-w-none object-contain shadow-2xl"
+                  style={{ maxHeight: '95%', maxWidth: '95%' }}
+                />
+              </div>
+            );
+          } else if (item.type === 'link') {
+            // Link without direct image URL - show link info
+            return (
+              <div className="text-gray-400 flex flex-col items-center p-8 text-center">
+                <ExternalLink size={48} className="mb-4 text-emerald-400 opacity-60" />
+                <span className="text-sm font-medium mb-2">{item.title || item.siteName || 'Link'}</span>
+                {item.description && (
+                  <p className="text-xs text-gray-500 mb-4 max-w-sm">{item.description}</p>
+                )}
+                <button
+                  onClick={() => onOpenLink(item.url)}
+                  className="px-4 py-2 bg-emerald-500/80 hover:bg-emerald-400 text-white rounded-lg text-sm flex items-center gap-2"
+                >
+                  <ExternalLink size={14} /> Open in Browser
+                </button>
+                <span className="text-[10px] text-gray-600 mt-4 break-all max-w-sm">{item.url}</span>
+              </div>
+            );
+          } else {
+            // Other file types
+            return (
+              <div className="text-gray-600 flex flex-col items-center">
+                <File size={48} className="mb-2 opacity-20" />
+                <span className="text-xs uppercase font-bold opacity-50">{item.fileType || 'FILE'}</span>
+              </div>
+            );
+          }
+        })()}
       </div>
 
       {/* 3. Footer Tags */}

@@ -19,6 +19,7 @@ import { SettingsPage } from './components/pages';
 import CanvasPage from './components/pages/CanvasPage';
 import TimelineView from './components/writing/TimelineView';
 import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Alchemist's Library
+import ResearchBrowserModal from './components/ResearchBrowserModal'; // Research Browser for Writer
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
 import { NavItem, FormatBtn, NewFolderModal, NewTagModal } from './components/ui';
@@ -148,6 +149,12 @@ const App = () => {
   const [quickViewPlace, setQuickViewPlace] = useState(null); // Quick View for Places Sidebar
   const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
   
+  // === RESEARCH BROWSER MODAL (For /image slash command) ===
+  const [researchBrowserModal, setResearchBrowserModal] = useState({
+    isOpen: false,
+    insertCallback: null
+  });
+  
   // Reset quickViewPlace when currentDoc changes (switching projects)
   useEffect(() => {
     setQuickViewPlace(null);
@@ -230,6 +237,21 @@ const App = () => {
       setIconSubmenuOpen(false);
     }
   }, [contextMenu.visible]);
+
+  // === RESEARCH BROWSER EVENT LISTENER ===
+  // Listen for /image slash command to open Research Browser
+  useEffect(() => {
+    const handleOpenResearchBrowser = (e) => {
+      const { insertCallback } = e.detail || {};
+      setResearchBrowserModal({
+        isOpen: true,
+        insertCallback: insertCallback || null
+      });
+    };
+    
+    window.addEventListener('raven:open-research-browser', handleOpenResearchBrowser);
+    return () => window.removeEventListener('raven:open-research-browser', handleOpenResearchBrowser);
+  }, []);
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
@@ -1993,16 +2015,11 @@ const App = () => {
       <style dangerouslySetInnerHTML={{ __html: css }} />
       
       {/* --- SIDEBAR LEFT (NAVIGATION) --- */}
-      <nav className={`${isSidebarOpen ? 'w-64' : 'w-16'} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}>
-        <div className={`p-5 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? 'justify-between' : 'justify-center'} transition-all`}>
+      <nav className={`${isSidebarOpen ? 'w-48' : 'w-16'} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}>
+        <div className={`p-4 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? 'justify-between' : 'justify-center'} transition-all`}>
           {isSidebarOpen ? (
             <>
-              <div className="flex items-center gap-3">
-                 <div className={`p-1.5 rounded bg-gradient-to-br ${isRawMode ? 'from-red-600 to-black' : 'from-purple-600 to-black'}`}>
-                    <Zap size={20} className="text-white" />
-                 </div>
-                 <span className="font-black tracking-widest text-sm text-white italic uppercase">RAVENSTUDIO</span>
-              </div>
+              <span className="font-black tracking-widest text-xs text-white italic uppercase">RAVENSTUDIO</span>
               <button onClick={() => setSidebarOpen(false)} className="bg-indigo-600 text-white p-1.5 rounded-lg hover:bg-indigo-500 shadow-[0_0_15px_rgba(79,70,229,0.5)] transition-all transform hover:scale-105">
                 <ChevronLeft size={14} />
               </button>
@@ -2163,7 +2180,7 @@ const App = () => {
 
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
-          <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' || activeTab === 'research' ? 'p-0' : 'p-12'}`}>
+          <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' || activeTab === 'research' || activeTab === 'canvas' ? 'p-0' : 'p-12'}`}>
                         {/* --- HOME PAGE --- */}
             {activeTab === 'home' && (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
@@ -3906,18 +3923,86 @@ const App = () => {
                       
                       {/* RESEARCH Section */}
                       <div className="px-2 mb-3">
-                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-cyan-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded">
+                        <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-cyan-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
                           <FileSearch size={14}/>
-                          <span>Research</span>
+                          <span className="flex-1">Research</span>
+                          {/* Add from Research button */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              // Open Research Browser Modal
+                              setResearchBrowserModal({
+                                isOpen: true,
+                                insertCallback: async (imageUrl, imageName) => {
+                                  // 1. Insert into editor if we have one
+                                  if (editorRef) {
+                                    editorRef.chain().focus().setImage({ src: imageUrl }).run();
+                                    console.log('📸 Inserted image from Research:', imageUrl);
+                                  }
+                                  
+                                  // 2. Add to currentDoc.research (like Places/Characters)
+                                  if (currentDoc) {
+                                    const researchItem = {
+                                      id: 'res_' + Date.now(),
+                                      title: imageName || imageUrl.split('/').pop(),
+                                      path: imageUrl,
+                                      type: 'image',
+                                      addedAt: new Date().toISOString()
+                                    };
+                                    
+                                    const existingResearch = currentDoc.research || [];
+                                    // Don't add duplicates
+                                    if (!existingResearch.some(r => r.path === imageUrl)) {
+                                      const updatedDoc = {
+                                        ...currentDoc,
+                                        research: [...existingResearch, researchItem],
+                                        updatedAt: new Date().toISOString()
+                                      };
+                                      setCurrentDoc(updatedDoc);
+                                      await saveToVault('documents', updatedDoc);
+                                      console.log('📚 Added to Research references:', researchItem.title);
+                                    }
+                                  }
+                                }
+                              });
+                            }}
+                            className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-cyan-500/20 text-cyan-400 transition-all"
+                            title="แทรกรูปจาก Research"
+                          >
+                            <Plus size={12}/>
+                          </button>
                         </div>
                         <div className="ml-4 border-l border-[#1a1a1a]/50">
                           {(currentDoc.research || []).length === 0 ? (
                             <div className="text-[9px] text-gray-700 px-2 py-1 italic">No research yet</div>
                           ) : (
                             (currentDoc.research || []).map((res, idx) => (
-                              <div key={idx} className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white">
-                                <span className="text-xs">🔗</span>
-                                <span className="text-[10px] truncate">{res.title}</span>
+                              <div 
+                                key={res.id || idx} 
+                                className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/item"
+                                onClick={() => {
+                                  // Click to insert into editor again
+                                  if (editorRef && res.path) {
+                                    editorRef.chain().focus().setImage({ src: res.path }).run();
+                                  }
+                                }}
+                              >
+                                <span className="text-xs">{res.type === 'image' ? '🖼️' : '🔗'}</span>
+                                <span className="text-[10px] truncate flex-1">{res.title}</span>
+                                {/* Delete button */}
+                                <button
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    const updatedResearch = (currentDoc.research || []).filter(r => r.id !== res.id);
+                                    const updatedDoc = { ...currentDoc, research: updatedResearch, updatedAt: new Date().toISOString() };
+                                    setCurrentDoc(updatedDoc);
+                                    await saveToVault('documents', updatedDoc);
+                                  }}
+                                  className="p-0.5 rounded opacity-0 group-hover/item:opacity-100 hover:bg-red-500/20 text-red-400 transition-all"
+                                  title="ลบ"
+                                >
+                                  <X size={10}/>
+                                </button>
                               </div>
                             ))
                           )}
@@ -6895,6 +6980,18 @@ const App = () => {
             </>
          );
       })()}
+      
+      {/* === RESEARCH BROWSER MODAL (For /image slash command) === */}
+      <ResearchBrowserModal
+        isOpen={researchBrowserModal.isOpen}
+        onClose={() => setResearchBrowserModal({ isOpen: false, insertCallback: null })}
+        onSelectImage={(imageUrl) => {
+          if (researchBrowserModal.insertCallback) {
+            researchBrowserModal.insertCallback(imageUrl);
+          }
+          setResearchBrowserModal({ isOpen: false, insertCallback: null });
+        }}
+      />
     </div>
   );
 };

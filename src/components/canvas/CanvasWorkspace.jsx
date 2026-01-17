@@ -20,8 +20,10 @@ import ImageNode from './ImageNode';
 
 import { 
   Plus, Save, Trash2, Users, MapPin, StickyNote, Film, Image as ImageIcon,
-  Maximize2, RotateCcw, Link2, X, Edit3, UserPlus, FolderOpen, Check, Loader2
+  Maximize2, RotateCcw, Link2, X, Edit3, UserPlus, FolderOpen, Check, Loader2, FolderSearch
 } from 'lucide-react';
+
+import ResearchBrowserModal from '../ResearchBrowserModal';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -179,6 +181,9 @@ const CanvasWorkspace = ({
   
   // Scene picker state
   const [scenePicker, setScenePicker] = useState(null); // { nodeId, onSelect }
+  
+  // Research Browser Modal state
+  const [showResearchBrowser, setShowResearchBrowser] = useState(false);
 
 
   // === UNDO/REDO SYSTEM ===
@@ -503,6 +508,48 @@ const CanvasWorkspace = ({
     markAsChanged();
   }, [setNodes, updateNodeData, markAsChanged]);
 
+  // Add ImageNode from Research Browser
+  const addImageNodeFromResearch = useCallback((imageSrc, imageName) => {
+    // Create image to get natural dimensions
+    const img = new window.Image();
+    img.onload = () => {
+      const maxInitialSize = 300;
+      const scale = Math.min(1, maxInitialSize / Math.max(img.naturalWidth, img.naturalHeight));
+      
+      const newNode = {
+        id: generateId(),
+        type: 'imageNode',
+        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+        data: { 
+          src: imageSrc, 
+          label: imageName || '', 
+          width: Math.round(img.naturalWidth * scale),
+          height: Math.round(img.naturalHeight * scale),
+          originalWidth: img.naturalWidth,
+          originalHeight: img.naturalHeight,
+          updateNodeData 
+        },
+      };
+      setNodes((nds) => [...nds, newNode]);
+      markAsChanged();
+    };
+    img.onerror = () => {
+      // If image fails to load, still create node with default size
+      const newNode = {
+        id: generateId(),
+        type: 'imageNode',
+        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+        data: { src: imageSrc, label: imageName || '', updateNodeData },
+      };
+      setNodes((nds) => [...nds, newNode]);
+      markAsChanged();
+    };
+    img.src = imageSrc;
+    
+    // Close the modal
+    setShowResearchBrowser(false);
+  }, [setNodes, updateNodeData, markAsChanged]);
+
   const addCharacterNode = useCallback((character) => {
     const newNode = {
       id: generateId(),
@@ -707,8 +754,8 @@ const CanvasWorkspace = ({
           <button onClick={addImageNode} className="flex items-center gap-2 p-2 bg-pink-950/30 hover:bg-pink-900/50 border border-pink-900/30 rounded-lg text-pink-500 text-[10px] font-bold transition-colors">
             <ImageIcon size={14} /> Image
           </button>
-          <button onClick={deleteSelectedNodes} className="flex items-center gap-2 p-2 bg-red-950/30 hover:bg-red-900/50 border border-red-900/30 rounded-lg text-red-500 text-[10px] font-bold transition-colors">
-            <Trash2 size={14} /> Delete
+          <button onClick={() => setShowResearchBrowser(true)} className="flex items-center gap-2 p-2 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-900/30 rounded-lg text-cyan-500 text-[10px] font-bold transition-colors">
+            <FolderSearch size={14} /> Research
           </button>
         </div>
 
@@ -1128,6 +1175,13 @@ const CanvasWorkspace = ({
           </>
         )}
       </div>
+      
+      {/* Research Browser Modal */}
+      <ResearchBrowserModal
+        isOpen={showResearchBrowser}
+        onClose={() => setShowResearchBrowser(false)}
+        onSelectImage={addImageNodeFromResearch}
+      />
     </div>
   );
 };
