@@ -10,6 +10,7 @@ import VocabularyManager from './components/VocabularyManager';
 import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
 import ExportOptionsModal from './components/ExportOptionsModal'; // New Import
 import PlaceProfileModal from './components/PlaceProfileModal'; // New Import
+import SceneAlchemyModal from './components/SceneAlchemyModal'; // Scene AI Settings
 
 // === UTILS ===
 import { convertHtmlToMarkdown } from './utils/markdownConverter';
@@ -33,7 +34,7 @@ import {
   MoreHorizontal, MousePointer2, ListOrdered, AlignCenter, AlignRight,
   Search, ExternalLink, RefreshCw, Download, FileText, Share2, LayoutGrid, LayoutList,
   Target, Lightbulb, StickyNote, FileSearch, MapPin, Link2, PanelLeft, ArrowLeft,
-  FilePlus, FolderPlus, Sun, Network, GanttChart, X, RotateCcw, Folder
+  FilePlus, FolderPlus, Sun, Network, GanttChart, X, RotateCcw, Folder, FlaskConical
 } from 'lucide-react';
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
@@ -121,6 +122,7 @@ const App = () => {
   // NOTE: isBinderOpen is now managed by useUIStore
   const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
   const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
+  const [alchemyModal, setAlchemyModal] = useState({ visible: false, scene: null, chapterIdx: null, sceneIdx: null }); // Scene Alchemy Settings
 
 
   // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
@@ -1651,6 +1653,127 @@ const App = () => {
 
   // === EXPORT DOSSIER LOGIC (Raven Dossier Protocol) ===
   
+  // Helper: Generate Atmosphere Dossier from Places data
+  const generateAtmosphereDossier = (projectDoc) => {
+    if (!projectDoc?.places || projectDoc.places.length === 0) return '';
+    
+    let dossier = `# 🌫️ ATMOSPHERE INJECTION\n\n`;
+    
+    projectDoc.places.forEach(place => {
+      // Get atmosphere data (handle both flat and nested structure)
+      const lighting = place.lighting || place.atmosphere?.lighting;
+      const scent = place.scent || place.atmosphere?.scent;
+      const sound = place.sound || place.atmosphere?.soundscape || place.atmosphere?.sound;
+      const temperature = place.temperature || place.atmosphere?.temperature;
+      const type = place.type;
+      const layout = place.layout || place.layoutNote;
+      const accessibility = place.accessibility;
+      
+      // Hidden features
+      const privacy = place.privacy || place.hiddenFeatures?.privacyScore;
+      const risk = place.risk || place.hiddenFeatures?.riskFactor;
+      const props = place.props || place.hiddenFeatures?.props;
+      const history = place.history || place.hiddenFeatures?.history;
+      
+      dossier += `## 📍 ${place.name}\n`;
+      
+      // Basic Info
+      if (type) dossier += `- **Type:** ${type}\n`;
+      if (accessibility) dossier += `- **Access:** ${accessibility}\n`;
+      
+      // Atmosphere Section
+      dossier += `\n### Sensory Details\n`;
+      if (lighting) dossier += `- **🔦 Lighting:** ${lighting}\n`;
+      if (scent) dossier += `- **👃 Scent:** ${scent}\n`;
+      if (sound) dossier += `- **🔊 Sound:** ${sound}\n`;
+      if (temperature) dossier += `- **🌡️ Temperature:** ${temperature}\n`;
+      
+      // Layout
+      if (layout) {
+        dossier += `\n### Physical Layout\n`;
+        dossier += `${layout}\n`;
+      }
+      
+      // Hidden Features (for mature content)
+      const hasHiddenFeatures = privacy || risk || (props && props.length > 0) || history;
+      if (hasHiddenFeatures) {
+        dossier += `\n### Hidden Features\n`;
+        if (privacy) dossier += `- **Privacy Score:** ${privacy}/5\n`;
+        if (risk && risk !== 'None') dossier += `- **Risk Factor:** ${risk}\n`;
+        if (props && props.length > 0) {
+          const propsArr = Array.isArray(props) ? props : props.split(',').map(s => s.trim());
+          dossier += `- **Props Available:** ${propsArr.join(', ')}\n`;
+        }
+        if (history) dossier += `- **Memory/History:** ${history}\n`;
+      }
+      
+      dossier += '\n';
+    });
+    
+    return dossier;
+  };
+
+  // Helper: Generate Alchemy Settings for current scene (AI Prompt Engineering)
+  const generateAlchemyDossier = (sceneData, projectDoc) => {
+    if (!sceneData) return '';
+    
+    // Default values if not set
+    const tone = sceneData.toneMode || 'hybrid';
+    const intensity = sceneData.intensity || 3;
+    const pov = sceneData.pov || 'third';
+    const povCharId = sceneData.povCharacter;
+    const focus = sceneData.narrativeFocus || 'sensory';
+    const monologue = sceneData.internalMonologue || 'medium';
+    
+    // Find POV character name
+    let povCharName = '';
+    if (pov === 'first' && povCharId && projectDoc?.characters) {
+      const char = projectDoc.characters.find(c => c.id === povCharId);
+      povCharName = char?.name || 'Unknown';
+    }
+    
+    let dossier = `# 🧪 ALCHEMY SETTINGS (AI Instructions)\n\n`;
+    
+    // Tone Mode
+    const toneLabels = {
+      gold: 'GOLD (Poetic, Romantic, Elegant)',
+      iron: 'IRON (Raw, Explicit, Visceral)',
+      hybrid: 'HYBRID (Balanced Mix)'
+    };
+    dossier += `- **Tone Mode:** ${toneLabels[tone] || tone}\n`;
+    
+    // Intensity
+    const intensityLabels = ['', 'Mild', 'Moderate', 'Intense', 'Extreme', 'Brutal'];
+    dossier += `- **Intensity:** ${intensity}/5 (${intensityLabels[intensity] || 'Moderate'})\n`;
+    
+    // POV
+    const povLabels = {
+      first: `First Person${povCharName ? ` (${povCharName}'s View)` : ''}`,
+      third: 'Third Person Limited',
+      omniscient: 'Third Person Omniscient'
+    };
+    dossier += `- **POV:** ${povLabels[pov] || pov}\n`;
+    
+    // Narrative Focus
+    const focusLabels = {
+      sensory: 'Sensory (Sight, Sound, Smell, Touch, Taste)',
+      psychological: 'Psychological (Thoughts, Emotions, Internal Conflict)',
+      action: 'Action (Movement, Speed, Intensity)'
+    };
+    dossier += `- **Focus:** ${focusLabels[focus] || focus}\n`;
+    
+    // Internal Monologue
+    const monoLabels = {
+      low: 'LOW (Minimal internal thoughts, action-focused)',
+      medium: 'MEDIUM (Balanced thoughts and action)',
+      high: 'HIGH (Heavy internal monologue, stream of consciousness)'
+    };
+    dossier += `- **Internal Voice:** ${monoLabels[monologue] || monologue}\n`;
+    
+    dossier += '\n';
+    return dossier;
+  };
+
   // Helper: Cleanly format character data (No ghost fields)
   const generateCharacterDossier = (projectDoc) => {
     if (!projectDoc?.characters || projectDoc.characters.length === 0) return '';
@@ -1748,6 +1871,15 @@ const App = () => {
        // Cast Dossier (Specific to this project)
        bundle += generateCharacterDossier(currentDoc);
        
+       // Atmosphere Dossier (Places with sensory details)
+       bundle += generateAtmosphereDossier(currentDoc);
+       
+       // Alchemy Settings (Scene-specific AI instructions)
+       const currentSceneData = selectedScene 
+         ? currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]
+         : null;
+       bundle += generateAlchemyDossier(currentSceneData, currentDoc);
+       
        bundle += `---\n\n`;
        
        bundle += `# 📄 SCENE CONTENT\n\n`;
@@ -1771,6 +1903,9 @@ const App = () => {
        
        // Master Cast List
        bundle += generateCharacterDossier(currentDoc);
+       
+       // World Setting (Atmosphere from Places)
+       bundle += generateAtmosphereDossier(currentDoc);
        
        bundle += `---\n\n`;
        bundle += `# 📖 STORY CONTENT\n\n`;
@@ -2149,6 +2284,25 @@ const App = () => {
           {/* Right: Actions */}
           <div className="flex items-center gap-2">
              <button onClick={() => toggleIncognito()} className={`p-1.5 rounded transition-all ${isIncognito ? 'bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]' : 'text-gray-600 hover:text-white'}`} title="Incognito Mode"><EyeOff size={14}/></button>
+             {/* Scene Alchemy Settings */}
+             <button 
+               onClick={() => {
+                 if (selectedScene && currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]) {
+                   const scene = currentDoc.manuscript[selectedScene.chapterIdx].scenes[selectedScene.sceneIdx];
+                   setAlchemyModal({ 
+                     visible: true, 
+                     scene, 
+                     chapterIdx: selectedScene.chapterIdx, 
+                     sceneIdx: selectedScene.sceneIdx 
+                   });
+                 }
+               }}
+               disabled={!selectedScene}
+               className={`p-1.5 rounded transition-all ${selectedScene ? 'text-indigo-400 hover:text-indigo-300 hover:bg-indigo-900/30' : 'text-gray-700 cursor-not-allowed'}`} 
+               title={selectedScene ? "Scene Alchemy Settings" : "Select a scene first"}
+             >
+               <FlaskConical size={14}/>
+             </button>
              <button onClick={() => setModals({active: 'export', data: null})} className="p-1.5 text-gray-600 hover:text-white transition-all" title="Export"><Download size={14}/></button>
              <button 
                onClick={saveCurrentDoc} 
@@ -6990,6 +7144,41 @@ const App = () => {
             researchBrowserModal.insertCallback(imageUrl);
           }
           setResearchBrowserModal({ isOpen: false, insertCallback: null });
+        }}
+      />
+      
+      {/* === SCENE ALCHEMY MODAL === */}
+      <SceneAlchemyModal
+        isOpen={alchemyModal.visible}
+        onClose={() => setAlchemyModal({ visible: false, scene: null, chapterIdx: null, sceneIdx: null })}
+        sceneData={alchemyModal.scene}
+        characters={currentDoc?.characters || []}
+        onSave={async (alchemySettings) => {
+          // Save alchemy settings back to the scene
+          if (currentDoc && alchemyModal.chapterIdx !== null && alchemyModal.sceneIdx !== null) {
+            const updatedManuscript = [...(currentDoc.manuscript || [])];
+            const chapter = updatedManuscript[alchemyModal.chapterIdx];
+            if (chapter?.scenes?.[alchemyModal.sceneIdx]) {
+              chapter.scenes[alchemyModal.sceneIdx] = {
+                ...chapter.scenes[alchemyModal.sceneIdx],
+                ...alchemySettings
+              };
+              
+              const updatedDoc = {
+                ...currentDoc,
+                manuscript: updatedManuscript,
+                updatedAt: new Date().toISOString()
+              };
+              
+              await ipcRenderer.invoke('vault:save', { 
+                category: 'documents', 
+                id: currentDoc.id, 
+                data: updatedDoc 
+              });
+              
+              setCurrentDoc(updatedDoc);
+            }
+          }
         }}
       />
     </div>
