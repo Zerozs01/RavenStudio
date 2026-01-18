@@ -15,6 +15,22 @@ const vault = require("./services/vault.cjs");
 const importService = require("./services/importService.cjs");
 const linkService = require("./services/linkService.cjs");
 
+// === CRITICAL: Register custom protocol BEFORE app is ready ===
+// This is required for vault:// protocol to work in production builds
+// Must be called before app.whenReady() according to Electron docs
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "vault",
+    privileges: {
+      secure: true,
+      standard: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true, // Required for video streaming
+    },
+  },
+]);
+
 // --- IPC HANDLERS ---
 ipcMain.handle("vault:save", async (event, { category, id, data }) => {
   return vault.saveData(category, id, data);
@@ -581,45 +597,48 @@ app.whenReady().then(() => {
   // 2. HTTP Range Headers (Video seeking / lazy loading)
   // 3. Security Headers
   protocol.handle("vault", async (request) => {
+    const fs = require("fs");
+
     try {
       // Parse URL: vault://category/path/to/file
       // Note: request.url is the full URL
       const url = request.url.replace(/^vault:\/\//, "");
       const decodedUrl = decodeURI(url); // e.g., "research/myfolder/image.png"
 
-      // Determine absolute path
-      // Logic: If path starts with category name that maps to a folder, use it.
-      // Current vault structure: RavenVault/{category}/{id}
-      // But decodedUrl already contains "category/..." usually?
-      // Let's check how frontend calls it.
-      // Frontend: `vault://${item.path}` ???
-      // Wait, item.path in vault.cjs scanDirectory returns: `vault://research/relative/path`
-      // So decodedUrl is "research/relative/path"
+      // DEBUG: Log what's being requested
+      console.log(`🔍 [vault://] Request: ${request.url}`);
+      console.log(`🔍 [vault://] Decoded URL: ${decodedUrl}`);
+      console.log(`🔍 [vault://] Vault Path: ${vault.vaultPath}`);
 
       const filePath = path.join(vault.vaultPath, decodedUrl);
+      console.log(`🔍 [vault://] Resolved Path: ${filePath}`);
 
       // Security Check: Prevent Path Traversal
       if (!filePath.startsWith(vault.vaultPath)) {
+        console.error("❌ [vault://] Access Denied - Path Traversal Attempt");
         return new Response("Access Denied", { status: 403 });
       }
 
-      // Check if file exists
-      // We can use fs.promises.stat to check existence/type
-      try {
-        // Use Node's built-in fetch/Response if available, or construct Response manually.
-        // Electron protocol.handle expects a standard Request/Response object (Fetch API)
+      // Check if file exists BEFORE trying to serve
+      if (!fs.existsSync(filePath)) {
+        console.error(`❌ [vault://] File NOT FOUND: ${filePath}`);
+        return new Response("File not found", { status: 404 });
+      }
 
-        // However, for Range requests (Video), we need to handle headers manually.
+      console.log(`✅ [vault://] File EXISTS, serving: ${filePath}`);
+
+      // Serve the file
+      try {
         return await require("./services/protocolHandler.cjs").handleFileRequest(
           request,
           filePath,
         );
       } catch (err) {
-        console.error("Protocol File Error:", err);
-        return new Response("File not found", { status: 404 });
+        console.error("❌ [vault://] Protocol Handler Error:", err);
+        return new Response("File read error", { status: 500 });
       }
     } catch (error) {
-      console.error("Vault Protocol Fatal Error:", error);
+      console.error("❌ [vault://] Fatal Error:", error);
       return new Response("Internal Server Error", { status: 500 });
     }
   });

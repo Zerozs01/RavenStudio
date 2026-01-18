@@ -2,9 +2,8 @@
 
 const fs = require("fs");
 const path = require("path");
-const mime = require("mime-types"); // You might need to install this or use a simple map
 
-// Simple mime map if package not available
+// Simple mime map
 const getMimeType = (filename) => {
   const ext = path.extname(filename).toLowerCase();
   const map = {
@@ -26,15 +25,23 @@ const getMimeType = (filename) => {
     ".pdf": "application/pdf",
     ".txt": "text/plain",
     ".md": "text/markdown",
+    ".bmp": "image/bmp",
+    ".ico": "image/x-icon",
+    ".avif": "image/avif",
   };
   return map[ext] || "application/octet-stream";
 };
 
+/**
+ * Handle file request for vault:// protocol
+ * Uses simpler Buffer approach instead of ReadableStream for better compatibility
+ */
 async function handleFileRequest(request, filePath) {
   try {
     const stats = await fs.promises.stat(filePath);
 
     if (!stats.isFile()) {
+      console.error(`[protocolHandler] Not a file: ${filePath}`);
       return new Response("Not a file", { status: 404 });
     }
 
@@ -45,55 +52,45 @@ async function handleFileRequest(request, filePath) {
     const rangeHeader = request.headers.get("Range");
 
     if (rangeHeader) {
+      // Partial content for video seeking
       const parts = rangeHeader.replace(/bytes=/, "").split("-");
       const start = parseInt(parts[0], 10);
       const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
       const chunksize = end - start + 1;
 
-      const stream = fs.createReadStream(filePath, { start, end });
+      // Read the specific chunk
+      const buffer = Buffer.alloc(chunksize);
+      const fd = await fs.promises.open(filePath, "r");
+      await fd.read(buffer, 0, chunksize, start);
+      await fd.close();
 
-      // Allow stream to be converted to Web ReadableStream
-      const readable = new ReadableStream({
-        start(controller) {
-          stream.on("data", (chunk) => controller.enqueue(chunk));
-          stream.on("end", () => controller.close());
-          stream.on("error", (err) => controller.error(err));
-        },
-      });
-
-      return new Response(readable, {
+      return new Response(buffer, {
         status: 206,
         headers: {
           "Content-Range": `bytes ${start}-${end}/${fileSize}`,
           "Accept-Ranges": "bytes",
-          "Content-Length": chunksize,
+          "Content-Length": String(chunksize),
           "Content-Type": mimeType,
-          "Access-Control-Allow-Origin": "*", // Optional, for canvas taint
+          "Access-Control-Allow-Origin": "*",
         },
       });
     } else {
-      // Full Content Response
-      const stream = fs.createReadStream(filePath);
-      const readable = new ReadableStream({
-        start(controller) {
-          stream.on("data", (chunk) => controller.enqueue(chunk));
-          stream.on("end", () => controller.close());
-          stream.on("error", (err) => controller.error(err));
-        },
-      });
+      // Full Content Response - Read entire file into buffer
+      const buffer = await fs.promises.readFile(filePath);
 
-      return new Response(readable, {
+      return new Response(buffer, {
         status: 200,
         headers: {
-          "Content-Length": fileSize,
+          "Content-Length": String(fileSize),
           "Content-Type": mimeType,
           "Access-Control-Allow-Origin": "*",
         },
       });
     }
   } catch (error) {
-    console.error("Protocol Handler Error:", error);
-    return new Response("Internal Server Error", { status: 500 });
+    console.error("[protocolHandler] Error:", error.message);
+    console.error("[protocolHandler] Stack:", error.stack);
+    return new Response(`Error: ${error.message}`, { status: 500 });
   }
 }
 
