@@ -28,6 +28,9 @@
 - `src/utils/database.js`: NEW - Frontend API for SQLite
 - `src/utils/storageAdapter.js`: NEW - Auto-switch between SQLite/JSON
 - `src/components/ui/GlobalSearchModal.jsx`: NEW - Full-text search UI
+ - `database.cjs`: FTS5 expanded to Characters/Places + schema upgrade to 1.1.1
+ - `storageAdapter.js`: Research search fallback (JSON tree scan)
+ - `App.jsx`: Global search opens Character/Place modals + opens research file path
 
 ---
 

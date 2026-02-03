@@ -47,6 +47,9 @@ class DatabaseService {
     // Create schema if needed
     this._createSchema();
     
+    // Upgrade schema if needed (for existing databases)
+    this._upgradeSchema();
+    
     // Prepare frequently used statements
     this._prepareStatements();
 
@@ -209,6 +212,7 @@ class DatabaseService {
     // === FULL-TEXT SEARCH (FTS5) ===
     
     this.db.exec(`
+      -- Documents FTS
       CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
         title, 
         content,
@@ -216,7 +220,27 @@ class DatabaseService {
         content_rowid='rowid'
       );
 
-      -- Triggers to keep FTS in sync
+      -- Characters FTS
+      CREATE VIRTUAL TABLE IF NOT EXISTS characters_fts USING fts5(
+        name,
+        desc,
+        role,
+        relationship,
+        content='characters',
+        content_rowid='rowid'
+      );
+
+      -- Places FTS
+      CREATE VIRTUAL TABLE IF NOT EXISTS places_fts USING fts5(
+        name,
+        type,
+        sensory,
+        hidden_features,
+        content='places',
+        content_rowid='rowid'
+      );
+
+      -- Triggers to keep Documents FTS in sync
       CREATE TRIGGER IF NOT EXISTS documents_ai AFTER INSERT ON documents BEGIN
         INSERT INTO documents_fts(rowid, title, content) 
         VALUES (NEW.rowid, NEW.title, NEW.content);
@@ -233,15 +257,187 @@ class DatabaseService {
         INSERT INTO documents_fts(rowid, title, content) 
         VALUES (NEW.rowid, NEW.title, NEW.content);
       END;
+
+      -- Triggers to keep Characters FTS in sync
+      CREATE TRIGGER IF NOT EXISTS characters_ai AFTER INSERT ON characters BEGIN
+        INSERT INTO characters_fts(rowid, name, desc, role, relationship) 
+        VALUES (NEW.rowid, NEW.name, NEW.desc, NEW.role, NEW.relationship);
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS characters_ad AFTER DELETE ON characters BEGIN
+        INSERT INTO characters_fts(characters_fts, rowid, name, desc, role, relationship) 
+        VALUES('delete', OLD.rowid, OLD.name, OLD.desc, OLD.role, OLD.relationship);
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS characters_au AFTER UPDATE ON characters BEGIN
+        INSERT INTO characters_fts(characters_fts, rowid, name, desc, role, relationship) 
+        VALUES('delete', OLD.rowid, OLD.name, OLD.desc, OLD.role, OLD.relationship);
+        INSERT INTO characters_fts(rowid, name, desc, role, relationship) 
+        VALUES (NEW.rowid, NEW.name, NEW.desc, NEW.role, NEW.relationship);
+      END;
+
+      -- Triggers to keep Places FTS in sync
+      CREATE TRIGGER IF NOT EXISTS places_ai AFTER INSERT ON places BEGIN
+        INSERT INTO places_fts(rowid, name, type, sensory, hidden_features) 
+        VALUES (NEW.rowid, NEW.name, NEW.type, NEW.sensory, NEW.hidden_features);
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS places_ad AFTER DELETE ON places BEGIN
+        INSERT INTO places_fts(places_fts, rowid, name, type, sensory, hidden_features) 
+        VALUES('delete', OLD.rowid, OLD.name, OLD.type, OLD.sensory, OLD.hidden_features);
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS places_au AFTER UPDATE ON places BEGIN
+        INSERT INTO places_fts(places_fts, rowid, name, type, sensory, hidden_features) 
+        VALUES('delete', OLD.rowid, OLD.name, OLD.type, OLD.sensory, OLD.hidden_features);
+        INSERT INTO places_fts(rowid, name, type, sensory, hidden_features) 
+        VALUES (NEW.rowid, NEW.name, NEW.type, NEW.sensory, NEW.hidden_features);
+      END;
     `);
 
     // Set version
     this.db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)").run(
       "schema_version",
-      "1.0.0"
+      "1.1.1"
     );
 
     console.log("✅ SQLite: Schema created with FTS5 support");
+  }
+
+  /**
+   * Upgrade existing database schema (for migration from older versions)
+   * @private
+   */
+  _upgradeSchema() {
+    // Check current version
+    const versionRow = this.db.prepare(
+      "SELECT value FROM _meta WHERE key = 'schema_version'"
+    ).get();
+    
+    const currentVersion = versionRow?.value || "1.0.0";
+    const targetVersion = "1.1.1";
+    
+    if (currentVersion !== targetVersion) {
+      console.log(`🔄 SQLite: Upgrading schema from ${currentVersion} to ${targetVersion}...`);
+    }
+    
+    try {
+      const getColumns = (table) => {
+        const rows = this.db.prepare(`PRAGMA table_info('${table}')`).all();
+        return rows.map(r => r.name);
+      };
+
+      const hasAll = (columns, expected) => expected.every(col => columns.includes(col));
+
+      const expectedCharacterCols = ["name", "desc", "role", "relationship"];
+      const expectedPlaceCols = ["name", "type", "sensory", "hidden_features"];
+
+      const charFtsExists = this.db.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='characters_fts'"
+      ).get();
+      const placesFtsExists = this.db.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='places_fts'"
+      ).get();
+
+      const charCols = charFtsExists ? getColumns("characters_fts") : [];
+      const placeCols = placesFtsExists ? getColumns("places_fts") : [];
+
+      const rebuildCharacters = !charFtsExists || !hasAll(charCols, expectedCharacterCols);
+      const rebuildPlaces = !placesFtsExists || !hasAll(placeCols, expectedPlaceCols);
+
+      if (rebuildCharacters) {
+        console.log("🔨 Rebuilding characters_fts table...");
+        this.db.exec(`
+          DROP TRIGGER IF EXISTS characters_ai;
+          DROP TRIGGER IF EXISTS characters_ad;
+          DROP TRIGGER IF EXISTS characters_au;
+          DROP TABLE IF EXISTS characters_fts;
+
+          CREATE VIRTUAL TABLE characters_fts USING fts5(
+            name,
+            desc,
+            role,
+            relationship,
+            content='characters',
+            content_rowid='rowid'
+          );
+
+          CREATE TRIGGER characters_ai AFTER INSERT ON characters BEGIN
+            INSERT INTO characters_fts(rowid, name, desc, role, relationship) 
+            VALUES (NEW.rowid, NEW.name, NEW.desc, NEW.role, NEW.relationship);
+          END;
+
+          CREATE TRIGGER characters_ad AFTER DELETE ON characters BEGIN
+            INSERT INTO characters_fts(characters_fts, rowid, name, desc, role, relationship) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.desc, OLD.role, OLD.relationship);
+          END;
+
+          CREATE TRIGGER characters_au AFTER UPDATE ON characters BEGIN
+            INSERT INTO characters_fts(characters_fts, rowid, name, desc, role, relationship) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.desc, OLD.role, OLD.relationship);
+            INSERT INTO characters_fts(rowid, name, desc, role, relationship) 
+            VALUES (NEW.rowid, NEW.name, NEW.desc, NEW.role, NEW.relationship);
+          END;
+        `);
+
+        this.db.exec(`
+          INSERT INTO characters_fts(rowid, name, desc, role, relationship)
+          SELECT rowid, name, desc, role, relationship FROM characters
+        `);
+      }
+
+      if (rebuildPlaces) {
+        console.log("🔨 Rebuilding places_fts table...");
+        this.db.exec(`
+          DROP TRIGGER IF EXISTS places_ai;
+          DROP TRIGGER IF EXISTS places_ad;
+          DROP TRIGGER IF EXISTS places_au;
+          DROP TABLE IF EXISTS places_fts;
+
+          CREATE VIRTUAL TABLE places_fts USING fts5(
+            name,
+            type,
+            sensory,
+            hidden_features,
+            content='places',
+            content_rowid='rowid'
+          );
+
+          CREATE TRIGGER places_ai AFTER INSERT ON places BEGIN
+            INSERT INTO places_fts(rowid, name, type, sensory, hidden_features) 
+            VALUES (NEW.rowid, NEW.name, NEW.type, NEW.sensory, NEW.hidden_features);
+          END;
+
+          CREATE TRIGGER places_ad AFTER DELETE ON places BEGIN
+            INSERT INTO places_fts(places_fts, rowid, name, type, sensory, hidden_features) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.type, OLD.sensory, OLD.hidden_features);
+          END;
+
+          CREATE TRIGGER places_au AFTER UPDATE ON places BEGIN
+            INSERT INTO places_fts(places_fts, rowid, name, type, sensory, hidden_features) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.type, OLD.sensory, OLD.hidden_features);
+            INSERT INTO places_fts(rowid, name, type, sensory, hidden_features) 
+            VALUES (NEW.rowid, NEW.name, NEW.type, NEW.sensory, NEW.hidden_features);
+          END;
+        `);
+
+        this.db.exec(`
+          INSERT INTO places_fts(rowid, name, type, sensory, hidden_features)
+          SELECT rowid, name, type, sensory, hidden_features FROM places
+        `);
+      }
+
+      this.db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)").run(
+        "schema_version",
+        targetVersion
+      );
+
+      if (currentVersion !== targetVersion || rebuildCharacters || rebuildPlaces) {
+        console.log(`✅ SQLite: Schema upgraded to ${targetVersion}`);
+      }
+    } catch (error) {
+      console.error("❌ SQLite: Schema upgrade failed:", error);
+    }
   }
 
   /**
@@ -412,6 +608,22 @@ class DatabaseService {
       LIMIT 50
     `);
 
+    this.statements.searchCharacters = this.db.prepare(`
+      SELECT c.* FROM characters c
+      JOIN characters_fts f ON c.rowid = f.rowid
+      WHERE characters_fts MATCH ?
+      ORDER BY rank
+      LIMIT 50
+    `);
+
+    this.statements.searchPlaces = this.db.prepare(`
+      SELECT p.* FROM places p
+      JOIN places_fts f ON p.rowid = f.rowid
+      WHERE places_fts MATCH ?
+      ORDER BY rank
+      LIMIT 50
+    `);
+
     console.log("📋 SQLite: Prepared statements ready");
   }
 
@@ -520,8 +732,43 @@ class DatabaseService {
       const safeQuery = query.replace(/['"]/g, '').trim();
       if (!safeQuery) return [];
       
-      const rows = this.statements.searchDocuments.all(`"${safeQuery}"*`);
-      return rows.map(row => this._parseJsonFields('documents', row));
+      const ftsQuery = `"${safeQuery}"*`;
+      const results = [];
+
+      // Search documents
+      try {
+        const docs = this.statements.searchDocuments.all(ftsQuery);
+        docs.forEach(row => {
+          const parsed = this._parseJsonFields('documents', row);
+          results.push({ ...parsed, _category: 'documents' });
+        });
+      } catch (e) {
+        console.warn('FTS search documents failed:', e.message);
+      }
+
+      // Search characters
+      try {
+        const chars = this.statements.searchCharacters.all(ftsQuery);
+        chars.forEach(row => {
+          const parsed = this._parseJsonFields('characters', row);
+          results.push({ ...parsed, _category: 'characters', title: parsed.name });
+        });
+      } catch (e) {
+        console.warn('FTS search characters failed:', e.message);
+      }
+
+      // Search places
+      try {
+        const places = this.statements.searchPlaces.all(ftsQuery);
+        places.forEach(row => {
+          const parsed = this._parseJsonFields('places', row);
+          results.push({ ...parsed, _category: 'places', title: parsed.name });
+        });
+      } catch (e) {
+        console.warn('FTS search places failed:', e.message);
+      }
+
+      return results.slice(0, 50); // Limit total results
     } catch (error) {
       console.error("SQLite Search Error:", error);
       return [];
@@ -604,6 +851,40 @@ class DatabaseService {
     }
     
     return stats;
+  }
+
+  /**
+   * Rebuild FTS indexes (for existing data or after schema change)
+   */
+  rebuildFTSIndex() {
+    try {
+      console.log("🔨 SQLite: Rebuilding FTS indexes...");
+      
+      // Clear and rebuild documents FTS
+      this.db.exec(`DELETE FROM documents_fts`);
+      this.db.exec(`
+        INSERT INTO documents_fts(rowid, title, content)
+        SELECT rowid, title, content FROM documents
+      `);
+      
+      // Clear and rebuild characters FTS
+      this.db.exec(`DELETE FROM characters_fts`);
+      this.db.exec(`
+        INSERT INTO characters_fts(rowid, name, desc, role, relationship)
+        SELECT rowid, name, desc, role, relationship FROM characters
+      `);
+      
+      // Clear and rebuild places FTS
+      this.db.exec(`DELETE FROM places_fts`);
+      this.db.exec(`
+        INSERT INTO places_fts(rowid, name, type, sensory, hidden_features)
+        SELECT rowid, name, type, sensory, hidden_features FROM places
+      `);
+      
+      console.log("✅ SQLite: FTS indexes rebuilt");
+    } catch (error) {
+      console.error("❌ SQLite: FTS rebuild failed:", error);
+    }
   }
 
   /**

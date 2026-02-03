@@ -48,7 +48,7 @@ const GlobalSearchModal = ({ isOpen, onClose, onSelectResult }) => {
       // Group and limit results
       const grouped = searchResults.slice(0, 50).map(item => ({
         ...item,
-        _category: item._source || item.type || 'documents'
+        _category: item._category || item._source || item.type || 'documents'
       }));
       
       setResults(grouped);

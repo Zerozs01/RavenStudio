@@ -4588,10 +4588,15 @@ const App = () => {
             setActiveTab('writing');
           } else if (cat === 'characters') {
             setActiveTab('characters');
+            setModals({ active: 'editChar', data: result });
           } else if (cat === 'places') {
             setActiveTab('places');
+            setModals({ active: 'editPlace', data: result });
           } else if (cat === 'research') {
             setActiveTab('research');
+            if (result.path) {
+              ipcRenderer.invoke('shell:open', result.path);
+            }
           }
         }}
       />

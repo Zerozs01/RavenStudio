@@ -6,6 +6,24 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [11.0.0] - 2026-02-04 (SQLite + Global Search Stabilization)
+
+### ✅ Fixed
+- Global Search now returns **Characters** and **Places** via FTS5 (SQLite)
+- Schema upgrade path added for existing SQLite databases (v1.1.1)
+- Search result routing opens Character/Place edit modals correctly
+- Research files searchable via fallback scan when SQLite is enabled
+
+### ✨ Added
+- FTS5 tables for `characters_fts` and `places_fts`
+- FTS rebuild/upgrade logic to support older DBs
+
+### 🔧 Changed
+- Global Search category mapping preserves `_category`
+- Research search uses vault tree scan when SQLite is active
+
+---
+
 ## [10.1.0] - 2026-02-04 (Phase 2 Component Extraction)
 
 ### 🏗️ Continued Component Extraction

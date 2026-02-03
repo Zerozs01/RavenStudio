@@ -104,7 +104,54 @@ export const searchItems = async (query, category = null) => {
   const useSQLite = await getSQLiteEnabled();
   
   if (useSQLite) {
-    return await ipcRenderer.invoke('db:search', { query });
+    const results = await ipcRenderer.invoke('db:search', { query });
+    const filtered = category ? results.filter(r => r._category === category) : results;
+
+    // Include research results (file system) when requested or for all
+    if (!category || category === 'research') {
+      try {
+        const researchTree = await ipcRenderer.invoke('vault:list', { category: 'research' });
+        const flatResearch = [];
+        const flatten = (items = []) => {
+          items.forEach(item => {
+            const entry = {
+              ...item,
+              _category: 'research',
+              title: item.name || item.displayName || item.originalName || item.id,
+            };
+            flatResearch.push(entry);
+            if (item.children && item.children.length > 0) {
+              flatten(item.children);
+            }
+          });
+        };
+        flatten(researchTree);
+
+        const q = query.toLowerCase();
+        const researchMatches = flatResearch.filter(item => {
+          const tags = Array.isArray(item.tags) ? item.tags.join(' ') : '';
+          const haystack = [
+            item.name,
+            item.displayName,
+            item.originalName,
+            item.title,
+            item.description,
+            item.urlNote,
+            item.id,
+            tags,
+          ].filter(Boolean).join(' ').toLowerCase();
+          return haystack.includes(q);
+        });
+
+        return category === 'research'
+          ? researchMatches.slice(0, 50)
+          : [...filtered, ...researchMatches].slice(0, 50);
+      } catch (error) {
+        console.warn('Research search fallback failed:', error);
+      }
+    }
+
+    return filtered;
   } else {
     // Fallback: Basic search for JSON backend
     // Load all items and filter client-side

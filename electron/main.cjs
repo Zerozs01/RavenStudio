@@ -147,6 +147,9 @@ ipcMain.handle("db:migrate", async () => {
       }
     }
     
+    // Rebuild FTS indexes for all migrated data
+    db.rebuildFTSIndex();
+    
     return { success: true, results };
   } catch (error) {
     console.error("Migration Error:", error);
