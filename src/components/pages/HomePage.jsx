@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { 
-    Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus 
+    Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus, List
 } from 'lucide-react';
 
 const HomePage = ({
@@ -168,6 +168,7 @@ const HomePage = ({
                         className={`p-2 rounded-lg transition-colors ${homeViewMode === 'list' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
                         title="Outliner View"
                       >
+                        <List size={14}/>
                       </button>
                     </div>
                   </div>
@@ -285,17 +286,40 @@ const HomePage = ({
                               e.stopPropagation();
                               showContextMenu(e.clientX, e.clientY, doc);
                           }}
-                          className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px]
+                          className={`bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px] overflow-hidden
                             ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]' : 'border-[#1a1a1a] hover:border-indigo-500/50'}
                             ${isCut ? 'opacity-40 grayscale border-dashed border-gray-600' : ''}
                           `}
                         >
+                          {/* Label Color Bar - Top */}
+                          <div className={`h-1 w-full ${
+                            doc.label === 'red' ? 'bg-red-500' : 
+                            doc.label === 'yellow' ? 'bg-yellow-500' : 
+                            doc.label === 'green' ? 'bg-green-500' : 
+                            doc.label === 'blue' ? 'bg-blue-500' : 
+                            doc.label === 'purple' ? 'bg-purple-500' : 
+                            'bg-transparent'
+                          }`}></div>
+                          
                           {/* Content Area */}
-                          <div className="flex-1 flex flex-col items-center justify-center">
+                          <div className="flex-1 flex flex-col items-center justify-center p-4">
                             <span className="text-3xl mb-2 drop-shadow-lg" style={doc.folderColor ? {filter: `drop-shadow(0 0 8px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
                             <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none">{doc.title}</h4>
                             {doc.type === 'folder' && (
                               <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
+                            )}
+                            
+                            {/* Status Badge */}
+                            {doc.status && (
+                              <span className={`mt-2 px-2 py-0.5 rounded text-[8px] font-bold uppercase ${
+                                doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                doc.status === 'revised_draft' ? 'bg-blue-900/30 text-blue-400' :
+                                doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                'bg-gray-800 text-gray-500'
+                              }`}>
+                                {doc.status.replace('_', ' ')}
+                              </span>
                             )}
                           </div>
                           
@@ -304,7 +328,7 @@ const HomePage = ({
                             const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
                             if (validTags.length === 0) return null;
                             return (
-                              <div className="mt-2 pt-2 border-t border-white/5 flex flex-wrap gap-1 pointer-events-none">
+                              <div className="mt-2 mb-3 pt-2 border-t border-white/5 flex flex-wrap gap-1 justify-center pointer-events-none">
                                 {validTags.slice(0, 2).map(tagId => {
                                   const tag = dbTags.find(t => t.id === tagId);
                                   return (

@@ -1,4 +1,4 @@
-# 🎯 Features Overview - RavenStudio v9.1.0
+# 🎯 Features Overview - RavenStudio v10.0.0
 
 > A comprehensive guide to all features available in RavenStudio - The Local-First Novel Writing Tool
 
@@ -20,6 +20,31 @@ RavenStudio is a **local-first, privacy-focused** writing application designed f
 | **Privacy First** | AES-256 encryption for local storage |
 | **Context Awareness** | Structured data that AI can understand |
 | **Flexible Lexicon** | Switch between Poetic and Explicit modes |
+
+---
+
+## 🏗️ Application Architecture
+
+### Component Structure (v10.0)
+```
+src/
+├── App.jsx                    # Main app shell & routing
+├── components/
+│   ├── pages/
+│   │   ├── WriterPage.jsx     # Writing interface (~1,900 lines)
+│   │   ├── HomePage.jsx       # Document browser (~623 lines)
+│   │   ├── TagsPage.jsx       # Tag management (~232 lines)
+│   │   ├── TrashPage.jsx      # Trash management (~422 lines)
+│   │   ├── CanvasPage.jsx     # Visual canvas
+│   │   └── ResearchPage.jsx   # Research management
+│   ├── writing/
+│   │   └── TimelineView.jsx   # Timeline component
+│   ├── canvas/
+│   │   └── CanvasWorkspace.jsx
+│   └── ui/                    # Reusable UI components
+├── stores/                    # Zustand state management
+└── extensions/                # TipTap editor extensions
+```
 
 ---
 
@@ -59,11 +84,12 @@ RavenStudio is a **local-first, privacy-focused** writing application designed f
 
 ### 2. View Modes
 
-| Mode | Description |
-|------|-------------|
-| **Document** | Rich text editor with formatting |
-| **Corkboard** | Visual scene cards grouped by chapter |
-| **Outliner** | Table view with status/progress bars |
+| Mode | Icon | Description |
+|------|------|-------------|
+| **Document** | 📄 | Rich text editor with formatting |
+| **Outline** | ☰ | Table view with status/progress/chapter columns |
+| **Corkboard** | ▦ | Visual scene cards grouped by chapter |
+| **Timeline** | ⊷ | Timeline visualization |
 
 ### 3. Binder Sidebar
 The left sidebar contains:
@@ -78,9 +104,10 @@ The left sidebar contains:
 ### 4. Scene Metadata
 Each scene has:
 - 📝 **Synopsis**: Brief summary
-- 🔴 **Label**: Color coding (Red/Yellow/Green/Blue/None)
+- 🔴 **Label**: Color coding (Red/Yellow/Green/Blue/Purple)
 - 📊 **Status**: TODO → IN_PROGRESS → FIRST_DRAFT → REVISED_DRAFT → FINAL_DRAFT → DONE
 - 📈 **Word Count**: Live tracking with progress bar
+- 🎯 **Target Words**: Configurable word count goal
 
 ### 5. Editor Features
 - **Rich Text Formatting**: Bold, Italic, Underline, Strikethrough

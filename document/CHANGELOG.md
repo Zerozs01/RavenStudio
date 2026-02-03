@@ -6,6 +6,75 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [10.0.0] - 2026-02-03 (Major Refactor & Architecture Improvements)
+
+### 🏗️ Code Architecture Refactoring
+
+Major restructuring to improve maintainability and prepare for component library.
+
+#### ✨ Component Extraction (Phase 1)
+
+**Extracted Page Components from App.jsx**
+- **WriterPage.jsx** (~1,900 lines) - Main writing interface with Binder, Editor, Inspector
+- **HomePage.jsx** (~623 lines) - Document browser with grid/corkboard/list views
+- **TagsPage.jsx** (~232 lines) - Tag management interface
+- **TrashPage.jsx** (~422 lines) - Trash management with restore/delete functions
+
+**App.jsx Reduction**
+- Reduced from **7,219 lines → 4,632 lines** (36% reduction)
+- Improved code organization and separation of concerns
+
+#### 🎨 UI/UX Improvements
+
+**View Mode Tabs (Writer Page)**
+- Simplified to icon-only buttons (Document/Outline/Corkboard/Timeline)
+- Saves horizontal space, cleaner appearance
+
+**OutlineView Enhancements**
+- Added **Chapter column** showing folder name for each scene
+- Fixed **status color mapping** for all statuses:
+  - `todo` → gray
+  - `in_progress` → purple  
+  - `first_draft` → yellow
+  - `revised_draft` → blue
+  - `final_draft`/`done` → emerald/green
+- Table layout with columns: Title, Label, Status, Chapter, Target, Words, Progress
+
+**CorkboardView Improvements**
+- Grouped by chapter with collapsible sections
+- Scene cards show: label color bar, title, synopsis, progress, status
+- Corrected status badge colors to match OutlineView
+
+**HomePage Grid View Fixes**
+- Added **label color bar** at top of cards
+- Added **status badge** display
+- Added **margin-bottom** to tags section
+- Fixed outliner view button icon (List)
+- Centered tags in grid view
+
+#### 🔧 Technical Changes
+
+**Removed Duplicate UI Elements**
+- Removed duplicate View Mode Switcher from App.jsx header
+- Removed redundant Info button (WriterPage has PanelRight toggle)
+
+**New State Management**
+- `expandedOutlineChapters` state for OutlineView
+- `viewExpandedChapters` state for CorkboardView
+
+#### 📦 Development Tools
+
+**Storybook Integration**
+- Initialized Storybook 10.2.4 for React/Vite
+- Added story templates in `.storybook/` folder
+- Ready for component documentation and testing
+
+**Updated .gitignore**
+- Added `storybook-static/` build output
+- Added `*storybook.log` log files
+
+---
+
 ## [9.9.0] - 2026-01-18 (Research Import & File Rename)
 
 ### 🎯 Canvas Integration with Research
