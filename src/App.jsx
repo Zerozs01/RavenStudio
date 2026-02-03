@@ -30,7 +30,7 @@ import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Al
 import ResearchBrowserModal from './components/ResearchBrowserModal'; // Research Browser for Writer
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
-import { NavItem, FormatBtn, NewFolderModal, NewTagModal } from './components/ui';
+import { NavItem, FormatBtn, NewFolderModal, NewTagModal, GlobalSearchModal } from './components/ui';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -112,6 +112,9 @@ const App = () => {
   const [docNotes, setDocNotes] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitleValue, setEditingTitleValue] = useState('');
+  
+  // Global Search Modal State (v11 - FTS5)
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   
   // Binder States (Project-specific manuscript structure)
   const [selectedScene, setSelectedScene] = useState(null); // { chapterIdx, sceneIdx }
@@ -342,6 +345,13 @@ const App = () => {
   // Keyboard shortcuts for saving (Ctrl+S)
   useEffect(() => {
     const handleKeyDown = async (e) => {
+      // Ctrl+K - Global Search (v11 FTS5)
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        setIsSearchOpen(true);
+        return;
+      }
+      
       // Ctrl+S - Save
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
@@ -4562,6 +4572,26 @@ const App = () => {
               
               setCurrentDoc(updatedDoc);
             }
+          }
+        }}
+      />
+      
+      {/* === GLOBAL SEARCH MODAL (v11 - FTS5) === */}
+      <GlobalSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectResult={(result) => {
+          // Navigate to the selected item
+          const cat = result._category || result._source || result.type;
+          if (cat === 'documents' || result.manuscript) {
+            setCurrentDoc(result);
+            setActiveTab('writing');
+          } else if (cat === 'characters') {
+            setActiveTab('characters');
+          } else if (cat === 'places') {
+            setActiveTab('places');
+          } else if (cat === 'research') {
+            setActiveTab('research');
           }
         }}
       />

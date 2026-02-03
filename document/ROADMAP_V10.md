@@ -14,29 +14,24 @@
 | Metadata Cache (vault.cjs) | ✅ | Smart TTL cache, invalidation on save/delete |
 | Protocol Caching | ✅ | In-memory cache for images (50MB, 10min TTL) |
 | SQLite Foundation | ✅ | better-sqlite3 + WAL Mode + FTS5 |
+| Debounced Auto-Save | ✅ | 2-second debounce + Snapshot ทุก 10 นาที |
+| Storage Adapter | ✅ | `storageAdapter.js` auto-switch SQLite/JSON |
+| Global Search UI | ✅ | `GlobalSearchModal` + Ctrl+K shortcut + FTS5 |
 
 ### Key Changes (v10.1 → v11.0):
 - `App.jsx`: `loadVaultFast()` แทน `loadVault()` - Fire-and-Forget pattern
+- `App.jsx`: `autoSaveTimerRef` with 2s debounce + snapshot every 10 min
+- `App.jsx`: `Ctrl+K` opens Global Search modal
 - `vault.cjs`: `cacheTimestamps`, `CACHE_TTL`, `invalidateCache()` helpers
 - `protocolHandler.cjs`: Image caching (2MB limit, LRU eviction)
 - `database.cjs`: NEW - SQLite service with prepared statements
 - `src/utils/database.js`: NEW - Frontend API for SQLite
+- `src/utils/storageAdapter.js`: NEW - Auto-switch between SQLite/JSON
+- `src/components/ui/GlobalSearchModal.jsx`: NEW - Full-text search UI
 
 ---
 
-## 📊 Priority Matrix
-
-| Priority | Task | Impact | Effort | Phase |
-|----------|------|--------|--------|-------|
-| 🔴 P0 | Debounced Auto-Save | **สูงมาก** (ป้องกันข้อมูลหาย) | ต่ำ (2-3 ชม.) | 1 |
-| 🔴 P0 | Metadata-Only Listing | **สูงมาก** (โหลดเร็ว 10x) | ปานกลาง (4-6 ชม.) | 1 |
-| 🟠 P1 | Zustand State Management | สูง (ลด Re-render) | สูง (1-2 วัน) | 2 |
-| 🟡 P2 | Local Version History | ปานกลาง (Time Machine) | ปานกลาง (4-6 ชม.) | 3 |
-| 🟢 P3 | Component Splitting | ปานกลาง (Maintainability) | สูง (2-3 วัน) | 4 |
-
----
-
-## 🎯 Phase 1: Critical Stability (ต้องทำก่อน!)
+## ✅ Phase 1: Critical Stability (COMPLETED)
 
 ### 1.1 Debounced Auto-Save
 **เป้าหมาย:** บันทึกอัตโนมัติทุก 2 วินาทีหลังหยุดพิมพ์ (ไม่ใช่เมื่อสลับ Tab เท่านั้น)
