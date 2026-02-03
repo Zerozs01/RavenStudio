@@ -397,33 +397,63 @@ const App = () => {
   }, [activeTab]);
 
   // --- VAULT LINK ---
-  // --- VAULT LINK ---
-  const loadVault = async () => {
-    const chars = await ipcRenderer.invoke('vault:list', { category: 'characters' });
-    const library = await ipcRenderer.invoke('vault:list', { category: 'archive' });
-    const atlasItems = await ipcRenderer.invoke('vault:list', { category: 'atlas' });
-    const ideas = await ipcRenderer.invoke('vault:list', { category: 'ideas' });
-    const places = await ipcRenderer.invoke('vault:list', { category: 'places' });
-    const research = await ipcRenderer.invoke('vault:list', { category: 'research' });
-    const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
-    const tags = await ipcRenderer.invoke('vault:list', { category: 'tags' });
-    const canvases = await ipcRenderer.invoke('vault:list', { category: 'canvases' });
+  // === OPTIMIZED VAULT LOADING (Phase 6: Fire-and-Forget Pattern) ===
+  
+  // Critical data for UI - loaded first with Promise.all (parallel)
+  const loadVaultCritical = async () => {
+    const [docs, chars, tags] = await Promise.all([
+      ipcRenderer.invoke('vault:list', { category: 'documents' }),
+      ipcRenderer.invoke('vault:list', { category: 'characters' }),
+      ipcRenderer.invoke('vault:list', { category: 'tags' }),
+    ]);
+    
+    setDbDocuments(docs);
+    setDbCharacters(chars);
+    setDbTags(tags || []);
+    
+    return { docs, chars, tags };
+  };
+  
+  // Non-critical data - loaded in background (fire-and-forget)
+  const loadVaultSecondary = async () => {
+    const [library, atlasItems, ideas, places, research, canvases] = await Promise.all([
+      ipcRenderer.invoke('vault:list', { category: 'archive' }),
+      ipcRenderer.invoke('vault:list', { category: 'atlas' }),
+      ipcRenderer.invoke('vault:list', { category: 'ideas' }),
+      ipcRenderer.invoke('vault:list', { category: 'places' }),
+      ipcRenderer.invoke('vault:list', { category: 'research' }),
+      ipcRenderer.invoke('vault:list', { category: 'canvases' }),
+    ]);
     
     // Process Atlas into categories
     const processedAtlas = { standing: [], sitting: [], laying_down: [] };
     atlasItems.forEach(item => {
-        if(processedAtlas[item.category]) processedAtlas[item.category].push(item);
+      if(processedAtlas[item.category]) processedAtlas[item.category].push(item);
     });
 
-    setDbCharacters(chars);
     setDbLibrary(library);
     setDbIdeas(ideas || []);
     setDbPlaces(places || []);
     setDbResearch(research || []);
     setDbAtlas(processedAtlas);
-    setDbDocuments(docs);
-    setDbTags(tags || []);
     setDbCanvases(canvases || []);
+  };
+  
+  // Full load (backward compatible) - now uses parallel loading
+  const loadVault = async () => {
+    await loadVaultCritical();
+    await loadVaultSecondary();
+  };
+  
+  // Fast startup load - UI shows immediately, secondary data loads in background
+  const loadVaultFast = () => {
+    // Load critical data first (await)
+    loadVaultCritical().then(() => {
+      // Fire-and-forget for secondary data (no await)
+      loadVaultSecondary().catch(err => {
+        console.warn('⚠️ Secondary vault data load failed:', err);
+      });
+    });
   };
 
   // Listen for vault refresh requests from other components
@@ -647,8 +677,11 @@ const App = () => {
     alert(`Maintenance complete! Cleaned ${cleanedCount} items.`);
   };
 
+  // === INITIAL LOAD: Use Fast Pattern for Quick UI ===
   useEffect(() => {
-    loadVault();
+    console.time('⚡ Vault Initial Load');
+    loadVaultFast();
+    console.timeEnd('⚡ Vault Initial Load');
   }, []);
 
 

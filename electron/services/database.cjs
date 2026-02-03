@@ -1,0 +1,806 @@
+/** @format */
+
+/**
+ * Database Service for Raven Studio v11
+ * Uses better-sqlite3 with WAL mode for optimal performance
+ * Based on Crow Value architecture pattern
+ */
+
+const Database = require("better-sqlite3");
+const path = require("path");
+const fs = require("fs");
+const { app } = require("electron");
+
+class DatabaseService {
+  constructor() {
+    this.db = null;
+    this.statements = {};
+    this.dbPath = null;
+  }
+
+  /**
+   * Initialize database connection with optimal settings
+   * @param {string} vaultPath - Path to RavenVault folder
+   */
+  init(vaultPath) {
+    this.dbPath = path.join(vaultPath, "raven.db");
+    
+    // Create backup folder
+    const backupDir = path.join(vaultPath, ".backup");
+    if (!fs.existsSync(backupDir)) {
+      fs.mkdirSync(backupDir, { recursive: true });
+    }
+
+    console.log(`📦 SQLite: Opening database at ${this.dbPath}`);
+    
+    this.db = new Database(this.dbPath);
+
+    // === PERFORMANCE OPTIMIZATIONS (From Crow Value) ===
+    this.db.pragma("journal_mode = WAL");      // Write-Ahead Logging
+    this.db.pragma("synchronous = NORMAL");    // Balanced durability/speed
+    this.db.pragma("cache_size = -64000");     // 64MB cache
+    this.db.pragma("foreign_keys = ON");       // Referential integrity
+    this.db.pragma("temp_store = MEMORY");     // Temp tables in RAM
+    
+    console.log("⚡ SQLite: WAL mode enabled, 64MB cache");
+
+    // Create schema if needed
+    this._createSchema();
+    
+    // Prepare frequently used statements
+    this._prepareStatements();
+
+    console.log("✅ SQLite: Database initialized");
+    
+    return this;
+  }
+
+  /**
+   * Create database schema
+   * @private
+   */
+  _createSchema() {
+    // Check if tables exist
+    const tableCheck = this.db.prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='documents'"
+    ).get();
+    
+    if (tableCheck) {
+      console.log("📋 SQLite: Schema already exists");
+      return;
+    }
+
+    console.log("🔨 SQLite: Creating schema...");
+
+    // === CORE TABLES ===
+    
+    this.db.exec(`
+      -- Documents (manuscripts, notes, etc.)
+      CREATE TABLE IF NOT EXISTS documents (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL DEFAULT 'Untitled',
+        content TEXT,
+        type TEXT DEFAULT 'document',
+        icon TEXT,
+        pinned INTEGER DEFAULT 0,
+        manuscript TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Characters
+      CREATE TABLE IF NOT EXISTS characters (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        role TEXT,
+        desc TEXT,
+        stamina INTEGER DEFAULT 100,
+        kinks TEXT,
+        relationship TEXT,
+        avatar TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Atlas (Worldbuilding)
+      CREATE TABLE IF NOT EXISTS atlas (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        type TEXT,
+        desc TEXT,
+        tags TEXT,
+        linked_to TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Places
+      CREATE TABLE IF NOT EXISTS places (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        type TEXT,
+        cover TEXT,
+        sensory TEXT,
+        hidden_features TEXT,
+        project_id TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Archive (Library items)
+      CREATE TABLE IF NOT EXISTS archive (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        author TEXT,
+        link TEXT,
+        type TEXT,
+        notes TEXT,
+        rating INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Ideas
+      CREATE TABLE IF NOT EXISTS ideas (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        desc TEXT,
+        heat INTEGER DEFAULT 50,
+        tags TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Tags
+      CREATE TABLE IF NOT EXISTS tags (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        color TEXT,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Canvases (Graph System)
+      CREATE TABLE IF NOT EXISTS canvases (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        nodes TEXT,
+        edges TEXT,
+        viewport TEXT,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+
+      -- Research Metadata (files stay on disk)
+      CREATE TABLE IF NOT EXISTS research_meta (
+        path TEXT PRIMARY KEY,
+        display_name TEXT,
+        tags TEXT,
+        color TEXT,
+        rating INTEGER DEFAULT 0,
+        url_note TEXT,
+        created_at TEXT,
+        updated_at TEXT
+      );
+
+      -- Version tracking
+      CREATE TABLE IF NOT EXISTS _meta (
+        key TEXT PRIMARY KEY,
+        value TEXT
+      );
+    `);
+
+    // === PERFORMANCE INDEXES ===
+    
+    this.db.exec(`
+      -- Single column indexes
+      CREATE INDEX IF NOT EXISTS idx_documents_updated ON documents(updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(type);
+      CREATE INDEX IF NOT EXISTS idx_documents_pinned ON documents(pinned DESC);
+      CREATE INDEX IF NOT EXISTS idx_characters_name ON characters(name);
+      CREATE INDEX IF NOT EXISTS idx_places_project ON places(project_id);
+      CREATE INDEX IF NOT EXISTS idx_tags_name ON tags(name);
+      CREATE INDEX IF NOT EXISTS idx_ideas_heat ON ideas(heat DESC);
+
+      -- Composite indexes for common queries
+      CREATE INDEX IF NOT EXISTS idx_documents_type_updated ON documents(type, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_documents_pinned_updated ON documents(pinned DESC, updated_at DESC);
+    `);
+
+    // === FULL-TEXT SEARCH (FTS5) ===
+    
+    this.db.exec(`
+      CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
+        title, 
+        content,
+        content='documents',
+        content_rowid='rowid'
+      );
+
+      -- Triggers to keep FTS in sync
+      CREATE TRIGGER IF NOT EXISTS documents_ai AFTER INSERT ON documents BEGIN
+        INSERT INTO documents_fts(rowid, title, content) 
+        VALUES (NEW.rowid, NEW.title, NEW.content);
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS documents_ad AFTER DELETE ON documents BEGIN
+        INSERT INTO documents_fts(documents_fts, rowid, title, content) 
+        VALUES('delete', OLD.rowid, OLD.title, OLD.content);
+      END;
+
+      CREATE TRIGGER IF NOT EXISTS documents_au AFTER UPDATE ON documents BEGIN
+        INSERT INTO documents_fts(documents_fts, rowid, title, content) 
+        VALUES('delete', OLD.rowid, OLD.title, OLD.content);
+        INSERT INTO documents_fts(rowid, title, content) 
+        VALUES (NEW.rowid, NEW.title, NEW.content);
+      END;
+    `);
+
+    // Set version
+    this.db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)").run(
+      "schema_version",
+      "1.0.0"
+    );
+
+    console.log("✅ SQLite: Schema created with FTS5 support");
+  }
+
+  /**
+   * Prepare frequently used statements for better performance
+   * @private
+   */
+  _prepareStatements() {
+    // === DOCUMENTS ===
+    this.statements.listDocuments = this.db.prepare(`
+      SELECT id, title, type, icon, pinned, manuscript, created_at, updated_at
+      FROM documents 
+      ORDER BY pinned DESC, updated_at DESC
+    `);
+    
+    this.statements.getDocument = this.db.prepare(
+      "SELECT * FROM documents WHERE id = ?"
+    );
+    
+    this.statements.saveDocument = this.db.prepare(`
+      INSERT OR REPLACE INTO documents 
+      (id, title, content, type, icon, pinned, manuscript, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+    
+    this.statements.deleteDocument = this.db.prepare(
+      "DELETE FROM documents WHERE id = ?"
+    );
+
+    // === CHARACTERS ===
+    this.statements.listCharacters = this.db.prepare(`
+      SELECT * FROM characters ORDER BY name ASC
+    `);
+    
+    this.statements.getCharacter = this.db.prepare(
+      "SELECT * FROM characters WHERE id = ?"
+    );
+    
+    this.statements.saveCharacter = this.db.prepare(`
+      INSERT OR REPLACE INTO characters 
+      (id, name, role, desc, stamina, kinks, relationship, avatar, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+    
+    this.statements.deleteCharacter = this.db.prepare(
+      "DELETE FROM characters WHERE id = ?"
+    );
+
+    // === ATLAS ===
+    this.statements.listAtlas = this.db.prepare(`
+      SELECT * FROM atlas ORDER BY updated_at DESC
+    `);
+    
+    this.statements.getAtlas = this.db.prepare(
+      "SELECT * FROM atlas WHERE id = ?"
+    );
+    
+    this.statements.saveAtlas = this.db.prepare(`
+      INSERT OR REPLACE INTO atlas 
+      (id, name, type, desc, tags, linked_to, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+    
+    this.statements.deleteAtlas = this.db.prepare(
+      "DELETE FROM atlas WHERE id = ?"
+    );
+
+    // === PLACES ===
+    this.statements.listPlaces = this.db.prepare(`
+      SELECT * FROM places ORDER BY updated_at DESC
+    `);
+    
+    this.statements.getPlace = this.db.prepare(
+      "SELECT * FROM places WHERE id = ?"
+    );
+    
+    this.statements.savePlace = this.db.prepare(`
+      INSERT OR REPLACE INTO places 
+      (id, name, type, cover, sensory, hidden_features, project_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+    
+    this.statements.deletePlace = this.db.prepare(
+      "DELETE FROM places WHERE id = ?"
+    );
+
+    // === ARCHIVE ===
+    this.statements.listArchive = this.db.prepare(`
+      SELECT * FROM archive ORDER BY updated_at DESC
+    `);
+    
+    this.statements.getArchive = this.db.prepare(
+      "SELECT * FROM archive WHERE id = ?"
+    );
+    
+    this.statements.saveArchive = this.db.prepare(`
+      INSERT OR REPLACE INTO archive 
+      (id, title, author, link, type, notes, rating, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+    
+    this.statements.deleteArchive = this.db.prepare(
+      "DELETE FROM archive WHERE id = ?"
+    );
+
+    // === IDEAS ===
+    this.statements.listIdeas = this.db.prepare(`
+      SELECT * FROM ideas ORDER BY heat DESC, updated_at DESC
+    `);
+    
+    this.statements.getIdea = this.db.prepare(
+      "SELECT * FROM ideas WHERE id = ?"
+    );
+    
+    this.statements.saveIdea = this.db.prepare(`
+      INSERT OR REPLACE INTO ideas 
+      (id, title, desc, heat, tags, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+    
+    this.statements.deleteIdea = this.db.prepare(
+      "DELETE FROM ideas WHERE id = ?"
+    );
+
+    // === TAGS ===
+    this.statements.listTags = this.db.prepare(`
+      SELECT * FROM tags ORDER BY name ASC
+    `);
+    
+    this.statements.getTag = this.db.prepare(
+      "SELECT * FROM tags WHERE id = ?"
+    );
+    
+    this.statements.saveTag = this.db.prepare(`
+      INSERT OR REPLACE INTO tags (id, name, color, created_at)
+      VALUES (?, ?, ?, COALESCE(?, datetime('now')))
+    `);
+    
+    this.statements.deleteTag = this.db.prepare(
+      "DELETE FROM tags WHERE id = ?"
+    );
+
+    // === CANVASES ===
+    this.statements.listCanvases = this.db.prepare(`
+      SELECT id, name, viewport, created_at, updated_at FROM canvases 
+      ORDER BY updated_at DESC
+    `);
+    
+    this.statements.getCanvas = this.db.prepare(
+      "SELECT * FROM canvases WHERE id = ?"
+    );
+    
+    this.statements.saveCanvas = this.db.prepare(`
+      INSERT OR REPLACE INTO canvases 
+      (id, name, nodes, edges, viewport, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+    
+    this.statements.deleteCanvas = this.db.prepare(
+      "DELETE FROM canvases WHERE id = ?"
+    );
+
+    // === SEARCH ===
+    this.statements.searchDocuments = this.db.prepare(`
+      SELECT d.* FROM documents d
+      JOIN documents_fts f ON d.rowid = f.rowid
+      WHERE documents_fts MATCH ?
+      ORDER BY rank
+      LIMIT 50
+    `);
+
+    console.log("📋 SQLite: Prepared statements ready");
+  }
+
+  // ============================================
+  // PUBLIC API - Generic CRUD Operations
+  // ============================================
+
+  /**
+   * List all items in a category
+   * @param {string} category - Table name (documents, characters, etc.)
+   * @returns {Array} Array of items
+   */
+  list(category) {
+    const stmtKey = `list${this._capitalize(category)}`;
+    const stmt = this.statements[stmtKey];
+    
+    if (!stmt) {
+      console.warn(`SQLite: No list statement for ${category}`);
+      return [];
+    }
+
+    const rows = stmt.all();
+    
+    // Parse JSON fields
+    return rows.map(row => this._parseJsonFields(category, row));
+  }
+
+  /**
+   * Get a single item by ID
+   * @param {string} category - Table name
+   * @param {string} id - Item ID
+   * @returns {Object|null} Item or null
+   */
+  get(category, id) {
+    const stmtKey = `get${this._capitalize(this._singularize(category))}`;
+    const stmt = this.statements[stmtKey];
+    
+    if (!stmt) {
+      console.warn(`SQLite: No get statement for ${category}`);
+      return null;
+    }
+
+    const row = stmt.get(id);
+    return row ? this._parseJsonFields(category, row) : null;
+  }
+
+  /**
+   * Save an item (insert or update)
+   * @param {string} category - Table name
+   * @param {string} id - Item ID
+   * @param {Object} data - Item data
+   * @returns {Object} Result with success status
+   */
+  save(category, id, data) {
+    try {
+      const stmtKey = `save${this._capitalize(this._singularize(category))}`;
+      const stmt = this.statements[stmtKey];
+      
+      if (!stmt) {
+        return { success: false, error: `No save statement for ${category}` };
+      }
+
+      // Build params based on category
+      const params = this._buildSaveParams(category, id, data);
+      stmt.run(...params);
+
+      return { success: true, id };
+    } catch (error) {
+      console.error(`SQLite Save Error (${category}/${id}):`, error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Delete an item
+   * @param {string} category - Table name
+   * @param {string} id - Item ID
+   * @returns {boolean} Success status
+   */
+  delete(category, id) {
+    try {
+      const stmtKey = `delete${this._capitalize(this._singularize(category))}`;
+      const stmt = this.statements[stmtKey];
+      
+      if (!stmt) {
+        console.warn(`SQLite: No delete statement for ${category}`);
+        return false;
+      }
+
+      const result = stmt.run(id);
+      return result.changes > 0;
+    } catch (error) {
+      console.error(`SQLite Delete Error (${category}/${id}):`, error);
+      return false;
+    }
+  }
+
+  /**
+   * Search documents using FTS5
+   * @param {string} query - Search query
+   * @returns {Array} Matching documents
+   */
+  search(query) {
+    try {
+      // Escape special FTS5 characters
+      const safeQuery = query.replace(/['"]/g, '').trim();
+      if (!safeQuery) return [];
+      
+      const rows = this.statements.searchDocuments.all(`"${safeQuery}"*`);
+      return rows.map(row => this._parseJsonFields('documents', row));
+    } catch (error) {
+      console.error("SQLite Search Error:", error);
+      return [];
+    }
+  }
+
+  /**
+   * Execute a transaction with multiple operations
+   * @param {Function} fn - Function containing operations
+   * @returns {*} Result of transaction
+   */
+  transaction(fn) {
+    return this.db.transaction(fn)();
+  }
+
+  /**
+   * Bulk insert items
+   * @param {string} category - Table name
+   * @param {Array} items - Array of items to insert
+   * @returns {Object} Result with count
+   */
+  bulkInsert(category, items) {
+    const insert = this.db.transaction((items) => {
+      let count = 0;
+      for (const item of items) {
+        const result = this.save(category, item.id, item);
+        if (result.success) count++;
+      }
+      return count;
+    });
+
+    const count = insert(items);
+    return { success: true, count };
+  }
+
+  // ============================================
+  // UTILITY METHODS
+  // ============================================
+
+  /**
+   * Checkpoint WAL to main database
+   */
+  checkpoint() {
+    this.db.pragma("wal_checkpoint(TRUNCATE)");
+    console.log("📦 SQLite: WAL checkpoint complete");
+  }
+
+  /**
+   * Create backup of database
+   * @param {string} backupDir - Backup directory path
+   * @returns {string} Backup file path
+   */
+  backup(backupDir) {
+    const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const backupPath = path.join(backupDir, `raven_${timestamp}.db`);
+    
+    this.db.backup(backupPath);
+    console.log(`💾 SQLite: Backup created at ${backupPath}`);
+    
+    return backupPath;
+  }
+
+  /**
+   * Get database statistics
+   * @returns {Object} Stats object
+   */
+  getStats() {
+    const tables = ["documents", "characters", "atlas", "places", "archive", "ideas", "tags", "canvases"];
+    const stats = {};
+    
+    for (const table of tables) {
+      const row = this.db.prepare(`SELECT COUNT(*) as count FROM ${table}`).get();
+      stats[table] = row.count;
+    }
+    
+    // Get file size
+    if (fs.existsSync(this.dbPath)) {
+      const stat = fs.statSync(this.dbPath);
+      stats.fileSizeMB = (stat.size / 1024 / 1024).toFixed(2);
+    }
+    
+    return stats;
+  }
+
+  /**
+   * Close database connection
+   */
+  close() {
+    if (this.db) {
+      this.checkpoint();
+      this.db.close();
+      this.db = null;
+      console.log("📦 SQLite: Database closed");
+    }
+  }
+
+  // ============================================
+  // PRIVATE HELPERS
+  // ============================================
+
+  _capitalize(str) {
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
+
+  _singularize(str) {
+    // Simple singularization
+    const map = {
+      documents: "Document",
+      characters: "Character",
+      atlas: "Atlas",
+      places: "Place",
+      archive: "Archive",
+      ideas: "Idea",
+      tags: "Tag",
+      canvases: "Canvas"
+    };
+    return map[str] || str;
+  }
+
+  /**
+   * Parse JSON fields in a row
+   * @private
+   */
+  _parseJsonFields(category, row) {
+    if (!row) return null;
+    
+    const result = { ...row };
+    
+    // Fields that are stored as JSON strings
+    const jsonFields = {
+      documents: ["manuscript"],
+      characters: ["kinks"],
+      atlas: ["tags", "linked_to"],
+      places: ["sensory", "hidden_features"],
+      ideas: ["tags"],
+      canvases: ["nodes", "edges", "viewport"],
+      research_meta: ["tags"]
+    };
+    
+    const fields = jsonFields[category] || [];
+    for (const field of fields) {
+      if (result[field] && typeof result[field] === "string") {
+        try {
+          result[field] = JSON.parse(result[field]);
+        } catch (e) {
+          // Keep as string if not valid JSON
+        }
+      }
+    }
+    
+    return result;
+  }
+
+  /**
+   * Build parameters array for save statement
+   * @private
+   */
+  _buildSaveParams(category, id, data) {
+    const stringify = (val) => 
+      val && typeof val === "object" ? JSON.stringify(val) : val;
+
+    switch (category) {
+      case "documents":
+        return [
+          id,
+          data.title || "Untitled",
+          data.content || null,
+          data.type || "document",
+          data.icon || null,
+          data.pinned ? 1 : 0,
+          stringify(data.manuscript),
+          data.created_at || null
+        ];
+      
+      case "characters":
+        return [
+          id,
+          data.name || "Unknown",
+          data.role || null,
+          data.desc || null,
+          data.stamina || 100,
+          stringify(data.kinks),
+          data.relationship || null,
+          data.avatar || null,
+          data.created_at || null
+        ];
+      
+      case "atlas":
+        return [
+          id,
+          data.name || "Unknown",
+          data.type || null,
+          data.desc || null,
+          stringify(data.tags),
+          stringify(data.linkedTo || data.linked_to),
+          data.created_at || null
+        ];
+      
+      case "places":
+        return [
+          id,
+          data.name || "Unknown",
+          data.type || null,
+          data.cover || null,
+          stringify(data.sensory),
+          stringify(data.hiddenFeatures || data.hidden_features),
+          data.projectId || data.project_id || null,
+          data.created_at || null
+        ];
+      
+      case "archive":
+        return [
+          id,
+          data.title || "Untitled",
+          data.author || null,
+          data.link || null,
+          data.type || null,
+          data.notes || null,
+          data.rating || 0,
+          data.created_at || null
+        ];
+      
+      case "ideas":
+        return [
+          id,
+          data.title || "Untitled",
+          data.desc || null,
+          data.heat || 50,
+          stringify(data.tags),
+          data.created_at || null
+        ];
+      
+      case "tags":
+        return [
+          id,
+          data.name || id,
+          data.color || null,
+          data.created_at || null
+        ];
+      
+      case "canvases":
+        return [
+          id,
+          data.name || "Untitled Canvas",
+          stringify(data.nodes),
+          stringify(data.edges),
+          stringify(data.viewport),
+          data.created_at || null
+        ];
+      
+      default:
+        throw new Error(`Unknown category: ${category}`);
+    }
+  }
+}
+
+// Singleton instance
+let instance = null;
+
+module.exports = {
+  /**
+   * Get or create database instance
+   * @param {string} vaultPath - Path to vault (required on first call)
+   * @returns {DatabaseService}
+   */
+  getDatabase: (vaultPath) => {
+    if (!instance && vaultPath) {
+      instance = new DatabaseService().init(vaultPath);
+    }
+    return instance;
+  },
+  
+  /**
+   * Close database connection
+   */
+  closeDatabase: () => {
+    if (instance) {
+      instance.close();
+      instance = null;
+    }
+  }
+};

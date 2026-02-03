@@ -11,12 +11,53 @@ class VaultService {
     // For Prototype v9, we put it in the user's documents folder for easy access
     this.vaultPath = path.join(app.getPath("documents"), "RavenVault");
 
-    // === METADATA CACHE (Phase 1.2) ===
+    // === METADATA CACHE (Phase 1.2 + Phase 10 Optimization) ===
     // In-memory cache to avoid decrypting full content on every list
     // Structure: { category: { id: { title, icon, updatedAt, ... } } }
     this.metadataCache = {};
+    
+    // === CACHE TIMESTAMPS (Phase 10: Performance Optimization) ===
+    // Track when each category was last loaded for smart cache invalidation
+    // Structure: { category: timestamp }
+    this.cacheTimestamps = {};
+    
+    // === RESEARCH CACHE (Phase 10) ===
+    // Separate cache for research directory tree (expensive recursive scan)
+    this.researchCache = null;
+    this.researchCacheTime = 0;
+    
+    // Cache TTL in milliseconds (5 seconds for dev, consider longer for production)
+    this.CACHE_TTL = 5000;
 
     this.initVault();
+  }
+  
+  // === NEW: Cache Validation Helper (Phase 10) ===
+  isCacheValid(category) {
+    const timestamp = this.cacheTimestamps[category];
+    if (!timestamp) return false;
+    return (Date.now() - timestamp) < this.CACHE_TTL;
+  }
+  
+  // === NEW: Invalidate Cache for Category ===
+  invalidateCache(category) {
+    this.cacheTimestamps[category] = 0;
+    if (category === 'research') {
+      this.researchCache = null;
+      this.researchCacheTime = 0;
+    }
+  }
+  
+  // === NEW: Get Cached List (Fast Path) ===
+  getCachedList(category) {
+    if (!this.isCacheValid(category)) return null;
+    if (!this.metadataCache[category]) return null;
+    
+    // Return array of cached items
+    return Object.entries(this.metadataCache[category]).map(([id, data]) => ({
+      id,
+      ...data
+    }));
   }
 
   initVault() {
@@ -570,8 +611,8 @@ class VaultService {
   }
 
   // List all items in a category
-  // === OPTIMIZED (Phase 1.2) ===
-  // Uses metadata cache for fast listing, avoids full decryption
+  // === OPTIMIZED (Phase 1.2 + Phase 10: Smart Cache) ===
+  // Uses metadata cache with TTL for fast listing, avoids full decryption
   listItems(category) {
     try {
       const dirPath = path.join(this.vaultPath, category);
@@ -584,10 +625,28 @@ class VaultService {
 
       // === RESEARCH HANDLING (File System Explorer) ===
       if (category === "research") {
-        // Just return the full tree of the research directory
-        // Frontend will handle the navigation/viewing
-        return this.scanDirectory(dirPath);
+        // Phase 10: Use cached research tree if valid
+        if (this.researchCache && (Date.now() - this.researchCacheTime) < this.CACHE_TTL) {
+          console.log('📦 Research: Using cached tree');
+          return this.researchCache;
+        }
+        
+        // Cache miss - scan directory
+        console.log('🔍 Research: Scanning directory...');
+        const result = this.scanDirectory(dirPath);
+        this.researchCache = result;
+        this.researchCacheTime = Date.now();
+        return result;
       }
+
+      // === PHASE 10: FAST PATH - Return cached list if valid ===
+      const cachedList = this.getCachedList(category);
+      if (cachedList && cachedList.length > 0) {
+        console.log(`📦 ${category}: Using cached list (${cachedList.length} items)`);
+        return cachedList;
+      }
+      
+      console.log(`🔍 ${category}: Loading from disk...`);
 
       // === PLACES HANDLING (Folder Structure) ===
       if (category === "places") {
@@ -596,7 +655,7 @@ class VaultService {
           .filter((d) => d.isDirectory())
           .map((d) => d.name);
 
-        return dirs
+        const result = dirs
           .map((id) => {
             // Check Cache
             if (this.metadataCache[category][id]) {
@@ -611,11 +670,6 @@ class VaultService {
                 // Fix Image Path for Frontend
                 const imagePath = path.join(dirPath, id, "image.png");
                 if (fs.existsSync(imagePath)) {
-                  // We can't serve local files easily without a custom protocol in Electron,
-                  // but assuming we have one or using base64.
-                  // For now, let's try to read it as base64 if it's small, OR rely on a protocol.
-                  // The best way for Electron local images is usually `file://` protocol allowed in main.
-                  // But let's check if the frontend can handle `vault://`
                   data.cover = `vault://places/${id}/image.png`;
                 }
 
@@ -628,12 +682,16 @@ class VaultService {
             return null;
           })
           .filter(Boolean);
+        
+        // Mark cache as valid
+        this.cacheTimestamps[category] = Date.now();
+        return result;
       }
 
       // === STANDARD HANDLING (.raven files) ===
       const files = fs.readdirSync(dirPath).filter((f) => f.endsWith(".raven"));
 
-      return files.map((file) => {
+      const result = files.map((file) => {
         const id = file.replace(".raven", "");
 
         // CHECK CACHE FIRST (Fast path)
@@ -678,6 +736,10 @@ class VaultService {
 
         return { id, ...data };
       });
+      
+      // Phase 10: Mark cache as valid after loading
+      this.cacheTimestamps[category] = Date.now();
+      return result;
     } catch (error) {
       console.error("Vault List Error:", error);
       return [];
@@ -706,6 +768,8 @@ class VaultService {
           } else {
             fs.unlinkSync(itemPath);
           }
+          // Phase 10: Invalidate research cache
+          this.invalidateCache('research');
           return true;
         }
         return false;
@@ -722,6 +786,8 @@ class VaultService {
           ) {
             delete this.metadataCache[category][id];
           }
+          // Phase 10: Invalidate cache timestamp
+          this.invalidateCache(category);
           return true;
         }
         return false;
@@ -736,6 +802,8 @@ class VaultService {
         if (this.metadataCache[category] && this.metadataCache[category][id]) {
           delete this.metadataCache[category][id];
         }
+        // Phase 10: Invalidate cache timestamp
+        this.invalidateCache(category);
 
         return true;
       }
@@ -760,6 +828,8 @@ class VaultService {
           if (!fs.existsSync(newDir)) fs.mkdirSync(newDir, { recursive: true });
 
           fs.renameSync(oldPath, newPath);
+          // Phase 10: Invalidate research cache
+          this.invalidateCache('research');
           return { success: true };
         }
         return { success: false, error: "Source not found" };
@@ -818,6 +888,9 @@ class VaultService {
         "utf-8",
       );
 
+      // Phase 10: Invalidate research cache
+      this.invalidateCache('research');
+      
       console.log(`🗑️ Moved to trash: ${itemPath} → .trash/${trashName}`);
       return { success: true, trashPath: `.trash/${trashName}` };
     } catch (error) {
@@ -886,6 +959,9 @@ class VaultService {
         fs.unlinkSync(trashMetaPath);
       }
 
+      // Phase 10: Invalidate research cache
+      this.invalidateCache('research');
+      
       console.log(`♻️ Restored from trash: ${trashName} → ${originalPath}`);
       return { success: true, restoredPath: originalPath };
     } catch (error) {

@@ -14,6 +14,7 @@ const path = require("path");
 const vault = require("./services/vault.cjs");
 const importService = require("./services/importService.cjs");
 const linkService = require("./services/linkService.cjs");
+const { getDatabase, closeDatabase } = require("./services/database.cjs");
 
 // === CRITICAL: Register custom protocol BEFORE app is ready ===
 // This is required for vault:// protocol to work in production builds
@@ -61,6 +62,99 @@ ipcMain.handle("vault:getFullItem", async (event, { category, id }) => {
 ipcMain.handle("vault:export", async (event, { filename, content }) => {
   return vault.exportData(filename, content);
 });
+
+// =============================================================
+// === SQLite Database IPC Handlers (Phase 11) ===
+// =============================================================
+
+// Initialize database (call this early in app lifecycle)
+ipcMain.handle("db:init", async () => {
+  try {
+    const db = getDatabase(vault.vaultPath);
+    return { success: true, stats: db.getStats() };
+  } catch (error) {
+    console.error("DB Init Error:", error);
+    return { success: false, error: error.message };
+  }
+});
+
+// List items from database
+ipcMain.handle("db:list", async (event, { category }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.list(category);
+});
+
+// Get single item from database
+ipcMain.handle("db:get", async (event, { category, id }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.get(category, id);
+});
+
+// Save item to database
+ipcMain.handle("db:save", async (event, { category, id, data }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.save(category, id, data);
+});
+
+// Delete item from database
+ipcMain.handle("db:delete", async (event, { category, id }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.delete(category, id);
+});
+
+// Search documents (FTS5)
+ipcMain.handle("db:search", async (event, { query }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.search(query);
+});
+
+// Get database stats
+ipcMain.handle("db:stats", async () => {
+  const db = getDatabase(vault.vaultPath);
+  return db.getStats();
+});
+
+// Backup database
+ipcMain.handle("db:backup", async () => {
+  const db = getDatabase(vault.vaultPath);
+  const backupDir = path.join(vault.vaultPath, ".backup");
+  return db.backup(backupDir);
+});
+
+// Migrate data from JSON files to SQLite
+ipcMain.handle("db:migrate", async () => {
+  try {
+    const db = getDatabase(vault.vaultPath);
+    const results = {};
+    
+    // Categories to migrate (excluding research - stays file-based)
+    const categories = ['documents', 'characters', 'atlas', 'places', 'archive', 'ideas', 'tags', 'canvases'];
+    
+    for (const category of categories) {
+      const items = vault.listItems(category);
+      
+      if (items && items.length > 0) {
+        // For documents, we need to load full content
+        const fullItems = category === 'documents' 
+          ? items.map(item => vault.getFullItem(category, item.id) || item)
+          : items;
+        
+        const result = db.bulkInsert(category, fullItems);
+        results[category] = result.count;
+        console.log(`📦 Migrated ${result.count} ${category}`);
+      } else {
+        results[category] = 0;
+      }
+    }
+    
+    return { success: true, results };
+  } catch (error) {
+    console.error("Migration Error:", error);
+    return { success: false, error: error.message };
+  }
+});
+
+// =============================================================
 
 ipcMain.handle("vault:open-folder", async () => {
   const result = await shell.openPath(vault.vaultPath);
@@ -658,7 +752,8 @@ app.on("window-all-closed", () => {
   }
 });
 
-// Cleanup ExifTool on app exit
+// Cleanup ExifTool and Database on app exit
 app.on("before-quit", async () => {
   await importService.cleanup();
+  closeDatabase(); // Close SQLite connection
 });
