@@ -3,6 +3,8 @@ import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore } from './stores';
+// === CUSTOM HOOKS (Phase 6) ===
+import { useModifierKeys } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -19,6 +21,10 @@ import { convertHtmlToMarkdown } from './utils/markdownConverter';
 import { SettingsPage, HomePage, TagsPage, TrashPage } from './components/pages';
 import CanvasPage from './components/pages/CanvasPage';
 import WriterPage from './components/pages/WriterPage'; // Phase 5: Extracted Writer Module
+import CharactersPage from './components/pages/CharactersPage'; // Phase 6: Extracted Characters Module
+import PlacesPage from './components/pages/PlacesPage'; // Phase 6: Extracted Places Module
+import AtlasPage from './components/pages/AtlasPage'; // Phase 6: Extracted Atlas Module
+import LibraryPage from './components/pages/LibraryPage'; // Phase 6: Extracted Library Module
 import TimelineView from './components/writing/TimelineView';
 import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Alchemist's Library
 import ResearchBrowserModal from './components/ResearchBrowserModal'; // Research Browser for Writer
@@ -382,26 +388,8 @@ const App = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedScene, selectedChapter, currentDoc, content, activeTab, isRenamingBinder]);
 
-  // Ref for tracking Ctrl/Shift key state globally (e.g., for drag-and-drop modifiers)
-  const isCtrlPressedRef = useRef(false);
-  const isShiftPressedRef = useRef(false);
-
-  useEffect(() => {
-    const handleKey = (e) => {
-      if (e.key === 'Control') isCtrlPressedRef.current = true;
-      if (e.key === 'Shift') isShiftPressedRef.current = true;
-    };
-    const handleUp = (e) => {
-      if (e.key === 'Control') isCtrlPressedRef.current = false;
-      if (e.key === 'Shift') isShiftPressedRef.current = false;
-    };
-    window.addEventListener('keydown', handleKey);
-    window.addEventListener('keyup', handleUp);
-    return () => {
-      window.removeEventListener('keydown', handleKey);
-      window.removeEventListener('keyup', handleUp);
-    };
-  }, []);
+  // Track Ctrl/Shift key state globally (e.g., for drag-and-drop modifiers)
+  const { isCtrlPressedRef, isShiftPressedRef } = useModifierKeys();
 
   // Cleanup renaming state when switching tabs
   useEffect(() => {
@@ -2555,206 +2543,34 @@ const App = () => {
             )}
 
             {activeTab === 'library' && (
-               <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-purple-600 pl-6">
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Knowledge Archive</h3>
-                    <button onClick={() => setModals({active: 'addDoc', data: null})} className="bg-purple-600 px-5 py-2.5 rounded-xl text-white font-black text-[10px]"><Plus size={16} className="inline mr-2"/> ADD DOC</button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-8">
-                     {dbLibrary.map(lib => (
-                        <div key={lib.id} className="p-10 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2.5rem] relative group shadow-2xl">
-                           <div className="flex gap-2 mb-6">
-                              {(lib.tags || []).map(t => <span key={t} className="text-[9px] px-3 py-1 rounded-full bg-purple-900/20 text-purple-400 font-black border border-purple-800/30 uppercase">{t}</span>)}
-                           </div>
-                           <h4 className="text-2xl font-black text-white italic mb-4">{lib.title}</h4>
-                           <p className="text-sm text-gray-500 italic leading-relaxed">{lib.desc}</p>
-                        </div>
-                     ))}
-                  </div>
-               </div>
+              <LibraryPage 
+                dbLibrary={dbLibrary}
+                setModals={setModals}
+              />
             )}
 
             {activeTab === 'atlas_page' && (
-               <div className="max-w-5xl mx-auto space-y-16 pb-40 animate-in fade-in">
-                  <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6">
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Physicality Atlas</h3>
-                    <button onClick={() => setModals({active: 'addPose', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40"><Plus size={16} className="inline mr-2"/> NEW POSE</button>
-                  </div>
-                  {Object.keys(dbAtlas).map(key => (
-                     <div key={key} className="space-y-8">
-                        <div className="flex items-center justify-between border-b border-[#1a1a1a] pb-4">
-                           <h4 className="text-xs font-black text-gray-600 uppercase tracking-[0.4em]">{key.replace('_', ' ')}</h4>
-                        </div>
-                        <div className="grid grid-cols-3 gap-8">
-                           {dbAtlas[key].map(pose => (
-                              <div key={pose.id || pose.name} className="p-8 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3.5rem] flex flex-col items-center text-center relative group overflow-hidden hover:border-indigo-500 transition-all shadow-2xl">
-                                 <button onClick={() => setModals({active: 'editPose', data: pose})} className="absolute top-8 right-8 p-2 rounded-full bg-[#111] text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all shadow-xl"><Edit3 size={14}/></button>
-                                 <span className="text-7xl mb-10 group-hover:scale-110 transition-transform duration-700">{pose.icon}</span>
-                                 <span className="font-black text-2xl text-white mb-2 italic tracking-tighter uppercase">{pose.name}</span>
-                                 <div className="px-5 py-1.5 rounded-full bg-indigo-950/20 border border-indigo-900/30 text-[10px] text-indigo-400 font-black mb-10 uppercase">Target: {pose.target}</div>
-                                 <button onClick={() => insertText(`[ท่า ${pose.name}]`)} className="text-[10px] font-black uppercase text-indigo-500 hover:text-white border-t border-white/5 w-full pt-6 tracking-[0.2em] transition-all">Apply Artifact</button>
-                              </div>
-                           ))}
-                        </div>
-                     </div>
-                  ))}
-               </div>
+              <AtlasPage 
+                dbAtlas={dbAtlas}
+                setModals={setModals}
+                insertText={insertText}
+              />
             )}
 
             {activeTab === 'characters' && (
-               <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6">
-                    <div>
-                      <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">ตัวละคร</h3>
-                      <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Character Profiles / โปรไฟล์ตัวละคร</p>
-                    </div>
-                    <button onClick={() => setModals({active: 'addChar', data: null})} className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40 flex items-center gap-2 hover:bg-indigo-500 transition-colors"><UserPlus size={14}/> เพิ่มตัวละคร</button>
-                  </div>
-                  
-                  {dbCharacters.filter(c => !c.isTrashed).length === 0 ? (
-                    <div className="text-center py-20 border-2 border-dashed border-[#1a1a1a] rounded-3xl">
-                      <Users size={64} className="mx-auto text-gray-800 mb-6"/>
-                      <p className="text-lg font-black text-gray-600 uppercase tracking-widest">ยังไม่มีตัวละคร</p>
-                      <p className="text-xs text-gray-700 mt-2">กดปุ่ม "เพิ่มตัวละคร" เพื่อสร้างตัวละครใหม่</p>
-                    </div>
-                  ) : (
-                  <div className="grid grid-cols-2 gap-8">
-                     {dbCharacters.filter(c => !c.isTrashed).map(char => (
-                        <div key={char.id} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-indigo-500/50 transition-all overflow-hidden">
-                           {/* Action Buttons */}
-                           <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all z-10">
-                             <button 
-                               onClick={() => setModals({active: 'editChar', data: char})} 
-                               className="p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-white hover:bg-indigo-600"
-                             >
-                               <Edit3 size={16}/>
-                             </button>
-                             <button 
-                               onClick={() => setDeleteGlobalCharConfirm({ char, inputValue: '' })} 
-                               className="p-2 rounded-full bg-black/50 backdrop-blur text-gray-600 hover:text-red-500 hover:bg-red-950"
-                               title="ลบตัวละคร"
-                             >
-                               <Trash2 size={16}/>
-                             </button>
-                           </div>
-                           
-                           <div className="flex">
-                             {/* Avatar Section */}
-                             <div className="w-1/3 aspect-[3/4] bg-[#080808] flex-shrink-0 relative overflow-hidden">
-                               {char.avatar ? (
-                                 <img src={char.avatar} alt={char.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"/>
-                               ) : (
-                                 <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-900/20 to-black">
-                                   <User size={48} className="text-gray-800"/>
-                                 </div>
-                               )}
-                               {/* Role Badge */}
-                               {char.role && (
-                                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black to-transparent p-3">
-                                   <span className="text-[9px] font-black uppercase tracking-widest text-indigo-400">{char.role}</span>
-                                 </div>
-                               )}
-                             </div>
-                             
-                             {/* Info Section */}
-                             <div className="flex-1 p-6 flex flex-col">
-                               <h3 className="text-2xl font-black italic text-white mb-1 tracking-tight">{char.name}</h3>
-                               {char.aliases && <p className="text-[10px] text-gray-500 mb-3 italic">"{char.aliases}"</p>}
-                               
-                               {/* Quick Info Tags */}
-                               <div className="flex flex-wrap gap-2 mb-4">
-                                 {char.age && (
-                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-[#1a1a1a] text-gray-400 border border-white/5">{char.age}</span>
-                                 )}
-                                 {char.gender && (
-                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-[#1a1a1a] text-gray-400 border border-white/5">{char.gender}</span>
-                                 )}
-                                 {char.libido && char.libido !== 'ปกติ' && (
-                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-red-950/30 text-red-400 border border-red-900/30">{char.libido}</span>
-                                 )}
-                                 {char.orientation && (
-                                   <span className="text-[9px] font-bold px-2 py-1 rounded-lg bg-pink-950/30 text-pink-400 border border-pink-900/30">{char.orientation}</span>
-                                 )}
-                               </div>
-                               
-                               {/* Appearance Preview */}
-                               {char.appearance && (
-                                 <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-2 mb-3 border-l-2 border-indigo-900/50 pl-3 italic">{char.appearance}</p>
-                               )}
-                               
-                               {/* Sensory Info */}
-                               <div className="mt-auto space-y-1.5">
-                                 {char.scent && (
-                                   <div className="flex items-center gap-2 text-[9px] text-gray-600">
-                                     <span className="text-[10px]">💨</span>
-                                     <span className="truncate">{char.scent}</span>
-                                   </div>
-                                 )}
-                                 {char.voice && (
-                                   <div className="flex items-center gap-2 text-[9px] text-gray-600">
-                                     <span className="text-[10px]">🔊</span>
-                                     <span className="truncate">{char.voice}</span>
-                                   </div>
-                                 )}
-                                 {char.kinks && char.kinks.length > 0 && (
-                                   <div className="flex flex-wrap gap-1 pt-2 border-t border-white/5">
-                                     {(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).slice(0, 3).map((kink, i) => (
-                                       <span key={i} className="text-[8px] font-bold px-1.5 py-0.5 rounded bg-pink-950/20 text-pink-400/70">{kink}</span>
-                                     ))}
-                                     {(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).length > 3 && (
-                                       <span className="text-[8px] text-gray-600">+{(Array.isArray(char.kinks) ? char.kinks : [char.kinks]).length - 3}</span>
-                                     )}
-                                   </div>
-                                 )}
-                               </div>
-                             </div>
-                           </div>
-                        </div>
-                     ))}
-                  </div>
-                  )}
-               </div>
+              <CharactersPage 
+                dbCharacters={dbCharacters}
+                setModals={setModals}
+                setDeleteGlobalCharConfirm={setDeleteGlobalCharConfirm}
+              />
             )}
 
             {activeTab === 'places' && (
-               <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
-                  <div className="flex justify-between items-center border-l-4 border-emerald-600 pl-6">
-                     <div>
-                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">World Setting</h3>
-                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Locations & Atmosphere</p>
-                    </div>
-                    <button onClick={() => setModals({active: 'addPlace', data: null})} className="bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(5,150,105,0.3)]"><Plus size={14} className="inline mr-2"/> NEW LOCATION</button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-10">
-                     {dbPlaces.filter(p => !p.isTrashed).map(place => (
-                        <div key={place.id} className="group relative h-72 rounded-[2rem] overflow-hidden bg-[#0a0a0a] border border-[#1a1a1a] shadow-2xl">
-                           {/* Background Image */}
-                           <div className="absolute inset-0 bg-cover bg-center opacity-50 group-hover:opacity-30 transition-all duration-700 group-hover:scale-110" style={{backgroundImage: place.cover ? `url(${place.cover})` : 'none'}}>
-                              {!place.cover && <div className="w-full h-full bg-gradient-to-br from-emerald-900/10 to-black"></div>}
-                           </div>
-                           
-                           {/* Gradient Overlay */}
-                           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent"></div>
-                           
-                           {/* Content */}
-                           <div className="absolute inset-0 p-8 flex flex-col justify-end">
-                              <div className="mb-auto flex justify-between items-start">
-                                 <span className="bg-black/50 backdrop-blur px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest text-emerald-500 border border-emerald-900/30">{place.type || 'Unknown Type'}</span>
-                                  <div className="flex gap-2">
-                                    <button onClick={() => setModals({active: 'editPlace', data: place})} className="p-2 rounded-full bg-black/50 backdrop-blur text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-emerald-600"><Edit3 size={14}/></button>
-                                    <button onClick={() => setDeleteGlobalPlaceConfirm({ place, inputValue: '' })} className="p-2 rounded-full bg-black/50 backdrop-blur text-white opacity-0 group-hover:opacity-100 transition-all hover:bg-red-600" title="ลบสถานที่"><Trash2 size={14}/></button>
-                                  </div>
-                              </div>
-                              
-                              <h3 className="text-3xl font-black italic text-white mb-2 uppercase tracking-tighter">{place.name}</h3>
-                              <div className="h-0 group-hover:h-auto overflow-hidden transition-all duration-500">
-                                 <p className="text-xs text-gray-400 leading-relaxed font-serif italic border-l-2 border-emerald-600 pl-4 opacity-0 group-hover:opacity-100 transition-opacity delay-100">{place.desc}</p>
-                              </div>
-                           </div>
-                        </div>
-                     ))}
-                  </div>
-               </div>
+              <PlacesPage 
+                dbPlaces={dbPlaces}
+                setModals={setModals}
+                setDeleteGlobalPlaceConfirm={setDeleteGlobalPlaceConfirm}
+              />
             )}
 
             {activeTab === 'research' && <ResearchPage />}

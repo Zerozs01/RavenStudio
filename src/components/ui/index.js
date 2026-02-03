@@ -11,3 +11,4 @@ export { NavItem } from "./NavItem";
 export { FormatBtn } from "./FormatBtn";
 export { NewFolderModal } from "./NewFolderModal";
 export { NewTagModal } from "./NewTagModal";
+export { default as DeleteConfirmModal } from "./DeleteConfirmModal";

@@ -6,6 +6,86 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [10.1.0] - 2026-02-04 (Phase 2 Component Extraction)
+
+### 🏗️ Continued Component Extraction
+
+#### ✨ New Page Components
+
+**Extracted from App.jsx:**
+- **CharactersPage.jsx** (~160 lines) - Global character profiles management
+  - Character grid with avatar, role, tags, sensory info
+  - Integrated with delete confirmation modal
+  
+- **PlacesPage.jsx** (~115 lines) - World setting/locations management
+  - Place cards with cover image, type badge
+  - Hover reveal description effect
+  
+- **AtlasPage.jsx** (~100 lines) - Physicality atlas/pose library
+  - Categorized pose display with icons
+  - Apply to editor functionality
+  
+- **LibraryPage.jsx** (~75 lines) - Knowledge archive/documents
+  - Document cards with tags and descriptions
+
+#### 🔧 New Reusable UI Components
+
+**DeleteConfirmModal.jsx** - Generic type-to-confirm delete modal
+- Supports character, place, document types
+- Configurable title, warning, placeholder
+- Reusable across all delete confirmations
+
+#### 🪝 New Custom Hooks
+
+**src/hooks/** - New hooks folder for reusable logic
+
+- **useModifierKeys.js** (~55 lines) - Track Ctrl/Shift/Alt key states globally
+  - Used for drag-and-drop modifiers
+  - Auto-resets on window blur
+  
+- **useKeyboardShortcuts.js** (~195 lines) - Centralized keyboard shortcut handler
+  - Configurable shortcuts with conditions
+  - Pre-built factory for common shortcuts (save, delete, rename, etc.)
+  - Supports Ctrl/Shift/Alt combinations
+
+#### 📊 App.jsx Line Count Progress
+
+| Version | Lines | Reduction |
+|---------|-------|-----------|
+| Original | 7,219 | - |
+| v10.0.0 | 4,632 | 36% |
+| **v10.1.0** | **4,569** | **37%** |
+
+#### 📁 New File Structure
+
+```
+src/components/pages/
+├── CharactersPage.jsx   NEW
+├── PlacesPage.jsx       NEW
+├── AtlasPage.jsx        NEW
+├── LibraryPage.jsx      NEW
+├── HomePage.jsx
+├── TagsPage.jsx
+├── TrashPage.jsx
+├── WriterPage.jsx
+├── CanvasPage.jsx
+└── ResearchPage.jsx
+
+src/components/ui/
+├── DeleteConfirmModal.jsx   NEW
+├── NavItem.jsx
+├── FormatBtn.jsx
+├── NewFolderModal.jsx
+└── NewTagModal.jsx
+
+src/hooks/               NEW FOLDER
+├── index.js
+├── useModifierKeys.js   NEW
+└── useKeyboardShortcuts.js   NEW
+```
+
+---
+
 ## [10.0.0] - 2026-02-03 (Major Refactor & Architecture Improvements)
 
 ### 🏗️ Code Architecture Refactoring
