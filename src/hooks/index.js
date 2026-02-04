@@ -7,3 +7,4 @@
 
 export { useKeyboardShortcuts } from './useKeyboardShortcuts';
 export { useModifierKeys } from './useModifierKeys';
+export { useAutoSave } from './useAutoSave';

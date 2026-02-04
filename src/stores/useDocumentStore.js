@@ -20,6 +20,7 @@ export const useDocumentStore = create((set, get) => ({
   currentDoc: null,
   content: "",
   hasUnsavedChanges: false,
+  docNotes: "",
 
   // === SELECTION ===
   selectedScene: null, // { chapterIdx, sceneIdx }
@@ -103,6 +104,12 @@ export const useDocumentStore = create((set, get) => ({
 
   // Set content
   setContent: (content) => set({ content, hasUnsavedChanges: true }),
+  setContentSilent: (content) => set({ content }),
+  setHasUnsavedChanges: (value) =>
+    set((state) =>
+      state.hasUnsavedChanges === value ? state : { hasUnsavedChanges: value }
+    ),
+  setDocNotes: (docNotes) => set({ docNotes }),
 
   // Mark as saved
   markAsSaved: () =>

@@ -10,13 +10,14 @@
  * Phase 2: (Future) Connect directly to Zustand stores
  */
 
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useDocumentStore } from '../../stores';
 import {
   Book, FolderOpen, ChevronRight, ChevronDown, Plus, Users, MapPin,
   ArrowLeft, Download, Edit3, Trash2, Share2, FileText, Layers,
   Activity, Wind, Book as BookIcon, Flame, Maximize2, StickyNote,
   Sun, Minus, Eye, EyeOff, PanelLeft, PanelRight, User, 
-  LayoutGrid, List, GitCommit, ChevronLeft, Image, ScrollText,
+  LayoutGrid, List, GitCommit, ChevronLeft, Image,
   RotateCcw, Trash, FilePlus, X
 } from 'lucide-react';
 
@@ -25,6 +26,68 @@ import EditorToolbar from '../EditorToolbar';
 import { VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from '../../data/vocabularyData';
 import VocabularyManager from '../VocabularyManager';
 import TimelineView from '../writing/TimelineView';
+
+const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+
+const getResearchItemName = (item) => item?.name || item?.title || item?.originalName || 'Untitled';
+
+const getResearchItemSrc = (item) => item?.url || item?.path;
+
+const isImageItem = (item) => {
+  if (!item) return false;
+  const src = getResearchItemSrc(item) || '';
+  const name = getResearchItemName(item);
+  const ext = (name.match(/\.[^.]+$/)?.[0] || '').toLowerCase();
+  if (ext && IMAGE_EXTENSIONS.includes(ext)) return true;
+  return IMAGE_EXTENSIONS.some((e) => src.toLowerCase().includes(e));
+};
+
+const getResearchPathParts = (item) => {
+  const raw = getResearchItemSrc(item) || item?.id || getResearchItemName(item);
+  if (!raw) return [getResearchItemName(item)];
+  if (raw.startsWith('http://') || raw.startsWith('https://')) {
+    return [getResearchItemName(item) || raw.split('/').pop()];
+  }
+  let path = raw.replace(/^vault:\/\//, '');
+  path = path.replace(/^[A-Za-z]:[\\/]/, '');
+  const idx = path.indexOf('research/');
+  if (idx >= 0) path = path.slice(idx + 'research/'.length);
+  path = path.replace(/\\/g, '/');
+  const parts = path.split('/').filter(Boolean);
+  if (!parts.length) return [getResearchItemName(item)];
+  return parts;
+};
+
+const buildResearchTree = (items = []) => {
+  const root = { name: 'root', key: '', folders: new Map(), files: [] };
+
+  const addFile = (node, item, displayName) => {
+    node.files.push({ item, displayName });
+  };
+
+  items.forEach((item) => {
+    const parts = getResearchPathParts(item);
+    if (parts.length <= 1) {
+      addFile(root, item, parts[0] || getResearchItemName(item));
+      return;
+    }
+
+    let node = root;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      const part = parts[i];
+      const key = node.key ? `${node.key}/${part}` : part;
+      if (!node.folders.has(part)) {
+        node.folders.set(part, { name: part, key, folders: new Map(), files: [] });
+      }
+      node = node.folders.get(part);
+    }
+
+    const fileName = parts[parts.length - 1] || getResearchItemName(item);
+    addFile(node, item, fileName);
+  });
+
+  return root;
+};
 
 // Aftermath tags data
 const AFTERMATH_TAGS = [
@@ -39,10 +102,6 @@ const WriterPage = ({
   // Document state
   currentDoc,
   setCurrentDoc,
-  content,
-  setContent,
-  docNotes,
-  setDocNotes,
   
   // Binder state
   isBinderOpen,
@@ -169,6 +228,52 @@ const WriterPage = ({
   loadVault,
   settings,
   }) => {
+  const { content, setContent, docNotes, setDocNotes } = useDocumentStore();
+  const handleAddResearch = useCallback(() => {
+    if (!currentDoc || !setResearchBrowserModal) return;
+
+    setResearchBrowserModal({
+      isOpen: true,
+      mode: 'project',
+      insertCallback: async (payload, imageName, item) => {
+        if (!currentDoc) return;
+
+        const normalizeItem = (raw, fallbackName) => {
+          const name = raw?.name || raw?.title || fallbackName || 'Research Image';
+          const url = raw?.url || raw?.path || (typeof raw === 'string' ? raw : null);
+          return {
+            id: `res_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            name,
+            url: url && url.startsWith('http') ? url : null,
+            path: url && !url.startsWith('http') ? url : raw?.path || null,
+            createdAt: new Date().toISOString(),
+          };
+        };
+
+        let newItems = [];
+        if (payload && payload.type === 'folder' && Array.isArray(payload.items)) {
+          newItems = payload.items.map((entry) => normalizeItem(entry));
+        } else if (payload) {
+          newItems = [normalizeItem({ ...item, url: payload }, imageName)];
+        }
+
+        if (newItems.length === 0) return;
+
+        const updatedDoc = {
+          ...currentDoc,
+          research: [...(currentDoc.research || []), ...newItems],
+          updatedAt: new Date().toISOString(),
+        };
+
+        setCurrentDoc(updatedDoc);
+        await ipcRenderer.invoke('vault:save', {
+          category: 'documents',
+          id: currentDoc.id,
+          data: updatedDoc,
+        });
+      },
+    });
+  }, [currentDoc, setCurrentDoc, setResearchBrowserModal, ipcRenderer]);
   // Local refs for resizing
   const rightSidebarResizeRef = useRef(null);
   const notesResizeRef = useRef(null);
@@ -178,6 +283,7 @@ const WriterPage = ({
   // View mode for outline/corkboard
   const [viewExpandedChapters, setViewExpandedChapters] = useState({});
   const [expandedOutlineChapters, setExpandedOutlineChapters] = useState({});
+  const [researchPreviewItem, setResearchPreviewItem] = useState(null);
 
   // Handle resize for right sidebar
   useEffect(() => {
@@ -233,7 +339,7 @@ const WriterPage = ({
 
   return (
     <div className="flex w-full h-full overflow-hidden">
-      {/* ===== LEFT: BINDER SIDEBAR ===== */}
+        {/* ===== LEFT: BINDER SIDEBAR ===== */}
       {isBinderOpen && (
         <BinderSidebar
           currentDoc={currentDoc}
@@ -274,9 +380,10 @@ const WriterPage = ({
           removePlaceFromProject={removePlaceFromProject}
           setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
           // Research
-          setResearchBrowserModal={setResearchBrowserModal}
           deleteResearchFile={deleteResearchFile}
           insertResearchImage={insertResearchImage}
+          handleAddResearch={handleAddResearch}
+          onPreviewResearch={setResearchPreviewItem}
           // Trash
           restoreFromProjectTrash={restoreFromProjectTrash}
           deleteFromProjectTrash={deleteFromProjectTrash}
@@ -494,6 +601,35 @@ const WriterPage = ({
           setDocNotes={setDocNotes}
         />
       )}
+
+      {researchPreviewItem && (
+        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center">
+          <div className="bg-[#0a0a0a] border border-white/10 rounded-2xl w-[70vw] max-w-[900px] max-h-[80vh] overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
+              <div className="text-[11px] text-gray-400 truncate">
+                {getResearchItemName(researchPreviewItem)}
+              </div>
+              <button
+                onClick={() => setResearchPreviewItem(null)}
+                className="p-1.5 hover:bg-white/10 rounded text-gray-400 hover:text-white transition-colors"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-4 bg-black flex items-center justify-center max-h-[70vh] overflow-auto custom-scrollbar">
+              {isImageItem(researchPreviewItem) ? (
+                <img
+                  src={getResearchItemSrc(researchPreviewItem)}
+                  alt={getResearchItemName(researchPreviewItem)}
+                  className="max-h-[60vh] max-w-full object-contain"
+                />
+              ) : (
+                <div className="text-gray-500 text-sm">Preview not available</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -542,14 +678,106 @@ const BinderSidebar = ({
   removePlaceFromProject,
   setDeleteProjectPlaceConfirm,
   // Research
-  setResearchBrowserModal,
   deleteResearchFile,
   insertResearchImage,
   // Trash
   restoreFromProjectTrash,
   deleteFromProjectTrash,
   ipcRenderer,
+  handleAddResearch,
+  onPreviewResearch,
 }) => {
+  const [researchExpanded, setResearchExpanded] = useState({});
+
+  const researchTree = useMemo(
+    () => buildResearchTree(currentDoc?.research || []),
+    [currentDoc?.research]
+  );
+
+  const toggleResearchFolder = (key) => {
+    setResearchExpanded((prev) => ({
+      ...prev,
+      [key]: prev[key] === false,
+    }));
+  };
+
+  const isResearchFolderExpanded = (key) => researchExpanded[key] !== false;
+
+  const renderResearchFiles = (files) =>
+    files.map(({ item, displayName }, idx) => {
+      const src = getResearchItemSrc(item);
+      return (
+        <div
+          key={item.id || `research_${idx}`}
+          onClick={() => {
+            if (src && insertResearchImage) {
+              insertResearchImage(src, displayName);
+            }
+          }}
+          className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/research"
+          title="Click to insert into document"
+        >
+          {isImageItem(item) ? (
+            <img
+              src={src}
+              alt={displayName}
+              className="w-6 h-6 rounded object-cover border border-white/10"
+            />
+          ) : (
+            <Image size={10} />
+          )}
+          <span className="text-[10px] truncate flex-1">{displayName}</span>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onPreviewResearch) onPreviewResearch(item);
+            }}
+            className="p-0.5 text-gray-700 hover:text-blue-400 opacity-0 group-hover/research:opacity-100 transition-opacity"
+            title="Preview"
+          >
+            <Eye size={10} />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              deleteResearchFile && deleteResearchFile(item.id || idx);
+            }}
+            className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/research:opacity-100 transition-opacity"
+            title="Delete"
+          >
+            <X size={10} />
+          </button>
+        </div>
+      );
+    });
+
+  const renderResearchFolder = (node, depth = 0) => {
+    const expanded = isResearchFolderExpanded(node.key);
+    const folders = Array.from(node.folders.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+
+    return (
+      <div key={node.key} className="space-y-1">
+        <div
+          className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white"
+          onClick={() => toggleResearchFolder(node.key)}
+          style={{ marginLeft: depth * 8 }}
+        >
+          {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+          <FolderOpen size={10} />
+          <span className="text-[10px] truncate">{node.name}</span>
+        </div>
+        {expanded && (
+          <div className="space-y-1">
+            {folders.map((folder) => renderResearchFolder(folder, depth + 1))}
+            {renderResearchFiles(node.files)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="w-56 bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col h-full flex-shrink-0 transition-all duration-300">
       {/* Binder Header */}
@@ -710,64 +938,18 @@ const BinderSidebar = ({
           </div>
         </div>
 
-        {/* FRONT MATTER Section */}
-        <div className="px-2 mb-3">
-          <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-cyan-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
-            <ScrollText size={14}/>
-            <span className="flex-1">Front Matter</span>
-          </div>
-          <div className="ml-4 border-l border-[#1a1a1a]/50">
-            {(currentDoc.frontMatter || []).length === 0 ? (
-              <div className="text-[9px] text-gray-700 px-2 py-1 italic">No front matter</div>
-            ) : (
-              (currentDoc.frontMatter || []).map((item, idx) => (
-                <div 
-                  key={item.id || `fm_${idx}`}
-                  className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white"
-                >
-                  <FileText size={10}/>
-                  <span className="text-[10px] truncate">{item.title || 'Untitled'}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* NOTES Section */}
-        <div className="px-2 mb-3">
-          <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-amber-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
-            <StickyNote size={14}/>
-            <span className="flex-1">Notes</span>
-          </div>
-          <div className="ml-4 border-l border-[#1a1a1a]/50">
-            {(currentDoc.projectNotes || []).length === 0 ? (
-              <div className="text-[9px] text-gray-700 px-2 py-1 italic">No notes yet</div>
-            ) : (
-              (currentDoc.projectNotes || []).map((note, idx) => (
-                <div 
-                  key={note.id || `note_${idx}`}
-                  className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white"
-                >
-                  <StickyNote size={10}/>
-                  <span className="text-[10px] truncate">{note.title || 'Untitled'}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
         {/* RESEARCH Section */}
         <div className="px-2 mb-3">
           <div 
             className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-pink-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
-            onClick={() => setResearchBrowserModal && setResearchBrowserModal({ visible: true, projectId: currentDoc.id })}
+            onClick={handleAddResearch}
           >
             <Image size={14}/>
             <span className="flex-1">Research</span>
             <button 
               onClick={(e) => { 
                 e.stopPropagation(); 
-                setResearchBrowserModal && setResearchBrowserModal({ visible: true, projectId: currentDoc.id }); 
+                handleAddResearch(); 
               }}
               className="p-0.5 hover:bg-pink-600 rounded text-pink-400 hover:text-white transition-colors opacity-0 group-hover:opacity-100"
               title="Add Research"
@@ -775,37 +957,16 @@ const BinderSidebar = ({
               <Plus size={10}/>
             </button>
           </div>
-          <div className="ml-4 border-l border-[#1a1a1a]/50">
+          <div className="ml-4 border-l border-[#1a1a1a]/50 max-h-[40vh] overflow-y-auto custom-scrollbar">
             {(currentDoc.research || []).length === 0 ? (
               <div className="text-[9px] text-gray-700 px-2 py-1 italic">No research files</div>
             ) : (
-              (currentDoc.research || []).map((item, idx) => (
-                <div 
-                  key={item.id || `research_${idx}`}
-                  onClick={() => {
-                    // Insert image into editor at current cursor position
-                    const imageSrc = item.url || item.path;
-                    if (imageSrc && insertResearchImage) {
-                      insertResearchImage(imageSrc, item.name || item.title || 'Research Image');
-                    }
-                  }}
-                  className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/research"
-                  title="Click to insert into document"
-                >
-                  <Image size={10}/>
-                  <span className="text-[10px] truncate flex-1">{item.name || item.title || 'Untitled'}</span>
-                  <button 
-                    onClick={(e) => { 
-                      e.stopPropagation(); 
-                      deleteResearchFile && deleteResearchFile(item.id || idx);
-                    }}
-                    className="p-0.5 text-gray-700 hover:text-red-500 opacity-0 group-hover/research:opacity-100 transition-opacity"
-                    title="Delete"
-                  >
-                    <X size={10}/>
-                  </button>
-                </div>
-              ))
+              <div className="space-y-1">
+                {Array.from(researchTree.folders.values()).map((folder) =>
+                  renderResearchFolder(folder)
+                )}
+                {renderResearchFiles(researchTree.files)}
+              </div>
             )}
           </div>
         </div>

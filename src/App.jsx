@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys } from './hooks';
+import { useModifierKeys, useAutoSave } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -52,10 +52,6 @@ const WORD_CATEGORIES = getAllWordCategories();
 const AFTERMATH_TAGS = getAftermathTags();
 
 const App = () => {
-  const [content, setContent] = useState("");
-  const contentRef = useRef("");
-  useEffect(() => { contentRef.current = content; }, [content]);
-  
   // === ZUSTAND: UI State (Phase 2.2) ===
   const {
     activeTab, setActiveTab,
@@ -131,6 +127,18 @@ const App = () => {
     setDeleteConfirm,
     alchemyModal,
     setAlchemyModal,
+    getManuscript: getManuscriptAction,
+    getSelectedSceneObj: getSelectedSceneObjAction,
+    addChapter: addChapterAction,
+    addScene: addSceneAction,
+    renameChapter: renameChapterAction,
+    renameScene: renameSceneAction,
+    moveChapter: moveChapterAction,
+    moveScene: moveSceneAction,
+    requestDelete: requestDeleteAction,
+    restoreFromProjectTrash: restoreFromProjectTrashAction,
+    deleteFromProjectTrash: deleteFromProjectTrashAction,
+    updateSceneMetadata: updateSceneMetadataAction,
   } = useBinderStore();
 
   const {
@@ -142,8 +150,16 @@ const App = () => {
     setSelection,
     clipboard,
     setClipboard,
+    content,
+    setContentSilent,
+    hasUnsavedChanges,
+    setHasUnsavedChanges,
+    isEditingTitle,
+    editingTitleValue,
+    setEditingTitle,
+    setEditingTitleValue,
   } = useDocumentStore();
-  
+
   const [selectedAftermath, setSelectedAftermath] = useState([]);
   
   // Real Database State
@@ -174,22 +190,14 @@ const App = () => {
   const settings = { screenshotProtection, singleClickNav };
 
   // NEW: Writer Toolkit States
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   // NOTE: toolkitTab is now managed by useUIStore
-  const [docNotes, setDocNotes] = useState('');
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [editingTitleValue, setEditingTitleValue] = useState('');
   
   // Global Search Modal State (v11 - FTS5)
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   
   // Binder States (Project-specific manuscript structure)
   // NOTE: binderContextMenu is now managed by useUIStore
-  const isDeletingRef = useRef(false);
-  const autoSaveTimerRef = useRef(null); // For debounced auto-save
-  const lastSavedContentRef = useRef(""); // Track last saved content to avoid duplicate saves
-  const lastSnapshotTimeRef = useRef(0); // Phase 3: Track last snapshot time (ms)
-  const SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes between snapshots
+  // Auto-save handled by useAutoSave hook
   // NOTE: isBinderOpen is now managed by useUIStore
   const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
 
@@ -222,7 +230,8 @@ const App = () => {
   // === RESEARCH BROWSER MODAL (For /image slash command) ===
   const [researchBrowserModal, setResearchBrowserModal] = useState({
     isOpen: false,
-    insertCallback: null
+    insertCallback: null,
+    mode: 'insert',
   });
   
   // Reset quickViewPlace when currentDoc changes (switching projects)
@@ -315,7 +324,8 @@ const App = () => {
       const { insertCallback } = e.detail || {};
       setResearchBrowserModal({
         isOpen: true,
-        insertCallback: insertCallback || null
+        insertCallback: insertCallback || null,
+        mode: 'insert',
       });
     };
     
@@ -325,132 +335,31 @@ const App = () => {
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
-    if (!selectedScene) return null;
-    const manuscript = getManuscript();
-    return manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx] || null;
+    return getSelectedSceneObjAction(currentDoc);
   };
+
+  const getManuscript = useCallback(
+    () => getManuscriptAction(currentDoc),
+    [getManuscriptAction, currentDoc]
+  );
+
+  const {
+    contentRef,
+    lastSavedContentRef,
+    setLastSavedContent,
+    flushPendingSave,
+  } = useAutoSave({
+    content,
+    currentDoc,
+    selectedScene,
+    getManuscript,
+    setCurrentDoc,
+    setHasUnsavedChanges,
+    hasUnsavedChanges,
+    ipcRenderer,
+  });
 
   // NOTE: Settings localStorage persistence is now handled by Zustand persist middleware
-
-  // === DEBOUNCED AUTO-SAVE (Phase 1.1) ===
-  // Automatically saves 1 second after user stops typing
-  // This prevents data loss if app crashes or power goes out
-  useEffect(() => {
-    // Only auto-save when we have a selected scene and content has changed
-    if (!selectedScene || !currentDoc) return;
-    if (content === lastSavedContentRef.current) return; // No changes
-    
-    // Clear previous timer
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-    }
-    
-    // Set hasUnsavedChanges immediately
-    setHasUnsavedChanges(true);
-    
-    // Set new timer (1 second after stop typing)
-    autoSaveTimerRef.current = setTimeout(async () => {
-      try {
-        const manuscript = [...getManuscript()];
-        const { chapterIdx, sceneIdx } = selectedScene;
-        
-        if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-          manuscript[chapterIdx].scenes[sceneIdx].content = content;
-          
-          const updatedDoc = {
-            ...currentDoc,
-            manuscript: manuscript,
-            updatedAt: new Date().toISOString()
-          };
-          
-          await ipcRenderer.invoke('vault:save', { 
-            category: 'documents', 
-            id: currentDoc.id, 
-            data: updatedDoc 
-          });
-          
-          // === PHASE 3: Create snapshot every 10 minutes ===
-          const now = Date.now();
-          if (now - lastSnapshotTimeRef.current > SNAPSHOT_INTERVAL) {
-            await ipcRenderer.invoke('vault:createSnapshot', {
-              docId: currentDoc.id,
-              data: updatedDoc
-            });
-            lastSnapshotTimeRef.current = now;
-            console.log('📸 Snapshot created at', new Date().toLocaleTimeString());
-          }
-          
-          // Update refs and state
-          lastSavedContentRef.current = content;
-          setCurrentDoc(updatedDoc);
-          setHasUnsavedChanges(false);
-          
-          console.log('✅ Auto-saved at', new Date().toLocaleTimeString());
-        }
-      } catch (err) {
-        console.error('❌ Auto-save failed:', err);
-      }
-    }, 1000); // 1 second debounce
-    
-    // Cleanup on unmount
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-      }
-    };
-  }, [content, selectedScene, currentDoc]);
-
-  const flushPendingSave = async () => {
-    if (!currentDoc) return;
-
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-      autoSaveTimerRef.current = null;
-    }
-
-    try {
-      const hasSelectedScene =
-        selectedScene &&
-        currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
-
-      if (hasSelectedScene) {
-        const manuscript = [...getManuscript()];
-        const { chapterIdx, sceneIdx } = selectedScene;
-        manuscript[chapterIdx].scenes[sceneIdx].content = contentRef.current;
-
-        const updatedDoc = {
-          ...currentDoc,
-          manuscript,
-          updatedAt: new Date().toISOString(),
-        };
-
-        await ipcRenderer.invoke('vault:save', {
-          category: 'documents',
-          id: currentDoc.id,
-          data: updatedDoc
-        });
-        setCurrentDoc(updatedDoc);
-      } else {
-        const updatedDoc = {
-          ...currentDoc,
-          content: contentRef.current,
-          updatedAt: new Date().toISOString(),
-        };
-
-        await ipcRenderer.invoke('vault:save', {
-          category: 'documents',
-          id: currentDoc.id,
-          data: updatedDoc
-        });
-        setCurrentDoc(updatedDoc);
-      }
-
-      lastSavedContentRef.current = contentRef.current;
-      setHasUnsavedChanges(false);
-    } catch (err) {
-      console.error('❌ Force save failed:', err);
-    }
-  };
 
   // Keyboard shortcuts for saving (Ctrl+S)
   useEffect(() => {
@@ -467,10 +376,12 @@ const App = () => {
         e.preventDefault();
         if (selectedScene && currentDoc) {
           await saveSceneContent();
+          setLastSavedContent(contentRef.current);
           setHasUnsavedChanges(false);
         } else if (currentDoc) {
           const updated = { ...currentDoc, content, updatedAt: new Date().toISOString() };
           await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updated });
+          setLastSavedContent(content);
           setHasUnsavedChanges(false);
         }
       }
@@ -833,12 +744,14 @@ const App = () => {
       setCurrentDoc(fullDoc);
       const hasManuscript = Array.isArray(fullDoc.manuscript) && fullDoc.manuscript.length > 0;
       if (hasManuscript) {
-        setContent('');
-        lastSavedContentRef.current = "";
+        setContentSilent('');
+        setHasUnsavedChanges(false);
+        setLastSavedContent("");
       } else {
         const restoredContent = fullDoc.content || '';
-        setContent(restoredContent);
-        lastSavedContentRef.current = restoredContent;
+        setContentSilent(restoredContent);
+        setHasUnsavedChanges(false);
+        setLastSavedContent(restoredContent);
       }
       setSelectedScene(null);
       setSelectedChapter(null);
@@ -847,8 +760,9 @@ const App = () => {
       // Fallback to cached doc if full load fails
       setCurrentDoc(doc);
       const restoredContent = doc.content || '';
-      setContent(restoredContent);
-      lastSavedContentRef.current = restoredContent;
+      setContentSilent(restoredContent);
+      setHasUnsavedChanges(false);
+      setLastSavedContent(restoredContent);
       setSelectedScene(null);
       setSelectedChapter(null);
       setActiveTab('writing');
@@ -856,252 +770,37 @@ const App = () => {
   };
   
   // Manuscript Helper Functions (Project-specific)
-  const getManuscript = () => {
-    if (!currentDoc) return [];
-    return currentDoc.manuscript || [{ id: 'chapter_1', title: 'Chapter 1', scenes: [{ id: 'scene_1', title: 'Untitled', content: '' }] }];
-  };
+  const addChapter = async () => addChapterAction(currentDoc, setCurrentDoc);
   
-  const updateManuscript = async (newManuscript) => {
-    if (!currentDoc) return;
-    const updated = { ...currentDoc, manuscript: newManuscript, updatedAt: new Date().toISOString() };
-    setCurrentDoc(updated);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updated });
-  };
+  const addScene = async (chapterIdx) =>
+    addSceneAction(currentDoc, chapterIdx, setCurrentDoc);
   
-  const addChapter = async () => {
-    const manuscript = getManuscript();
-    const newChapter = {
-      id: 'chapter_' + Date.now(),
-      title: 'New Chapter',
-      scenes: [{ id: 'scene_' + Date.now(), title: 'Untitled', content: '' }]
-    };
-    await updateManuscript([...manuscript, newChapter]);
-  };
+  const renameChapter = async (chapterIdx, newTitle) =>
+    renameChapterAction(currentDoc, chapterIdx, newTitle, setCurrentDoc);
   
-  const addScene = async (chapterIdx) => {
-    const manuscript = [...getManuscript()];
-    if (manuscript[chapterIdx]) {
-      const newScene = { id: 'scene_' + Date.now(), title: 'Untitled', content: '' };
-      manuscript[chapterIdx].scenes = [...(manuscript[chapterIdx].scenes || []), newScene];
-      await updateManuscript(manuscript);
-    }
-  };
-  
-  const renameChapter = async (chapterIdx, newTitle) => {
-    const manuscript = [...getManuscript()];
-    if (manuscript[chapterIdx]) {
-      manuscript[chapterIdx].title = newTitle;
-      await updateManuscript(manuscript);
-    }
-  };
-  
-  const renameScene = async (chapterIdx, sceneIdx, newTitle) => {
-    const manuscript = [...getManuscript()];
-    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      manuscript[chapterIdx].scenes[sceneIdx].title = newTitle;
-      await updateManuscript(manuscript);
-    }
-  };
+  const renameScene = async (chapterIdx, sceneIdx, newTitle) =>
+    renameSceneAction(currentDoc, chapterIdx, sceneIdx, newTitle, setCurrentDoc);
   
   // Request delete - DIRECT delete (no confirmation for move to trash)
-  const requestDelete = (type, chapterIdx, sceneIdx = null) => {
-    // Set state and immediately call confirmDelete
+  const requestDelete = async (type, chapterIdx, sceneIdx = null) => {
     setDeleteConfirm({ show: false, type, chapterIdx, sceneIdx });
-    // Need to use setTimeout to ensure state is updated first
-    setTimeout(() => {
-      confirmDeleteDirect(type, chapterIdx, sceneIdx);
-    }, 0);
-  };
-  
-  // Direct delete without confirmation popup
-  const confirmDeleteDirect = async (type, chapterIdx, sceneIdx) => {
-    isDeletingRef.current = true;
-    const manuscript = [...getManuscript()];
-    const projectTrash = currentDoc?.trash ? [...currentDoc.trash] : [];
-    
-    // Deselect immediately
-    if (type === 'scene' && selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx) {
-      setSelectedScene(null);
-    }
-    if (type === 'chapter') {
-      if (selectedChapter === chapterIdx) setSelectedChapter(null);
-      if (selectedScene?.chapterIdx === chapterIdx) setSelectedScene(null);
-    }
-    
-    if (type === 'chapter' && manuscript[chapterIdx]) {
-      const trashedItem = {
-        id: crypto.randomUUID(),
-        type: 'chapter',
-        data: manuscript[chapterIdx],
-        trashedAt: new Date().toISOString(),
-        originalIndex: chapterIdx
-      };
-      projectTrash.unshift(trashedItem);
-      manuscript.splice(chapterIdx, 1);
-      
-    } else if (type === 'scene' && manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      const scene = manuscript[chapterIdx].scenes[sceneIdx];
-      const trashedItem = {
-        id: crypto.randomUUID(),
-        type: 'scene',
-        data: scene,
-        trashedAt: new Date().toISOString(),
-        originalChapterIdx: chapterIdx,
-        originalChapterTitle: manuscript[chapterIdx].title
-      };
-      projectTrash.unshift(trashedItem);
-      manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
-    }
-    
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      trash: projectTrash,
-      updatedAt: new Date().toISOString()
-    };
-    
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-    
-    setTimeout(() => {
-        isDeletingRef.current = false;
-        window.focus();
-    }, 100);
+    await requestDeleteAction(type, chapterIdx, sceneIdx, currentDoc, setCurrentDoc);
   };
   
   // Confirm delete - move to PROJECT-SPECIFIC Trash (inside currentDoc.trash)
   const confirmDelete = async () => {
-    isDeletingRef.current = true;
     const { type, chapterIdx, sceneIdx } = deleteConfirm;
-    const manuscript = [...getManuscript()];
-    const projectTrash = currentDoc?.trash ? [...currentDoc.trash] : [];
-    
-    // 1. Deselect immediately
-    if (type === 'scene' && selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx) {
-      setSelectedScene(null);
-    }
-    if (type === 'chapter') {
-      if (selectedChapter === chapterIdx) setSelectedChapter(null);
-      if (selectedScene?.chapterIdx === chapterIdx) setSelectedScene(null);
-    }
-    
-    if (type === 'chapter' && manuscript[chapterIdx]) {
-      // Move chapter to project trash
-      const trashedItem = {
-        id: crypto.randomUUID(),
-        type: 'chapter',
-        data: manuscript[chapterIdx], // Full chapter with scenes
-        trashedAt: new Date().toISOString(),
-        originalIndex: chapterIdx
-      };
-      projectTrash.unshift(trashedItem);
-      manuscript.splice(chapterIdx, 1);
-      
-    } else if (type === 'scene' && manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      // Move scene to project trash
-      const scene = manuscript[chapterIdx].scenes[sceneIdx];
-      const trashedItem = {
-        id: crypto.randomUUID(),
-        type: 'scene',
-        data: scene,
-        trashedAt: new Date().toISOString(),
-        originalChapterIdx: chapterIdx,
-        originalChapterTitle: manuscript[chapterIdx].title
-      };
-      projectTrash.unshift(trashedItem);
-      manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
-    }
-    
-    // Save updated project with new manuscript and trash
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript, // Use manuscript property (not content JSON string)
-      trash: projectTrash,
-      updatedAt: new Date().toISOString()
-    };
-    
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-    
+    await requestDeleteAction(type, chapterIdx, sceneIdx, currentDoc, setCurrentDoc);
     setDeleteConfirm({ show: false, type: null, chapterIdx: null, sceneIdx: null });
-    
-    // Fix lost focus
-    setTimeout(() => {
-        isDeletingRef.current = false;
-        window.focus();
-    }, 100);
   };
   
   // Restore from project trash
-  const restoreFromProjectTrash = async (trashItem) => {
-    if (!currentDoc) return;
-    
-    const manuscript = [...getManuscript()];
-    const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
-    const trashIdx = projectTrash.findIndex(t => t.id === trashItem.id);
-    
-    if (trashIdx === -1) return;
-    
-    if (trashItem.type === 'chapter') {
-      // Restore chapter (append to end or original position)
-      const insertIdx = trashItem.originalIndex !== undefined && trashItem.originalIndex <= manuscript.length 
-        ? trashItem.originalIndex 
-        : manuscript.length;
-      manuscript.splice(insertIdx, 0, trashItem.data);
-      
-    } else if (trashItem.type === 'scene') {
-      // Find chapter by title or use first chapter
-      let chapterIdx = manuscript.findIndex(c => c.title === trashItem.originalChapterTitle);
-      if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
-      
-      if (chapterIdx !== -1) {
-        if (!manuscript[chapterIdx].scenes) manuscript[chapterIdx].scenes = [];
-        manuscript[chapterIdx].scenes.push(trashItem.data);
-      } else {
-        // No chapters exist, create a recovery chapter
-        manuscript.push({
-          id: crypto.randomUUID(),
-          title: 'Restored Items',
-          scenes: [trashItem.data]
-        });
-      }
-    }
-    
-    // Remove from trash
-    projectTrash.splice(trashIdx, 1);
-    
-    // Save
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript, // Use manuscript property
-      trash: projectTrash,
-      updatedAt: new Date().toISOString()
-    };
-    
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
+  const restoreFromProjectTrash = async (trashItem) =>
+    restoreFromProjectTrashAction(currentDoc, trashItem, setCurrentDoc);
   
   // Permanently delete from project trash
-  const deleteFromProjectTrash = async (trashItem) => {
-    if (!currentDoc) return;
-    
-    const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
-    const trashIdx = projectTrash.findIndex(t => t.id === trashItem.id);
-    
-    if (trashIdx === -1) return;
-    
-    projectTrash.splice(trashIdx, 1);
-    
-    const updatedDoc = {
-      ...currentDoc,
-      trash: projectTrash,
-      updatedAt: new Date().toISOString()
-    };
-    
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
+  const deleteFromProjectTrash = async (trashItem) =>
+    deleteFromProjectTrashAction(currentDoc, trashItem, setCurrentDoc);
   
   // Delete research file from project
   const deleteResearchFile = async (researchId) => {
@@ -1367,7 +1066,8 @@ const App = () => {
     if (scene) {
       setSelectedChapter(null);
       setSelectedScene({ chapterIdx, sceneIdx });
-      setContent(scene.content || '');
+      setContentSilent(scene.content || '');
+      setHasUnsavedChanges(false);
       setViewMode('document'); // Switch to document view
     }
   };
@@ -1398,7 +1098,8 @@ const App = () => {
       if (scene) {
         setSelectedChapter(null);
         setSelectedScene({ chapterIdx, sceneIdx });
-        setContent(scene.content || '');
+        setContentSilent(scene.content || '');
+        setHasUnsavedChanges(false);
         setViewMode('document');
         console.log('✅ Scene loaded:', scene.title, 'content length:', (scene.content || '').length);
       } else {
@@ -1416,21 +1117,12 @@ const App = () => {
   };
   
   // Drag and Drop for chapters
-  const moveChapter = async (fromIdx, toIdx) => {
-    if (fromIdx === toIdx) return;
-    const manuscript = [...getManuscript()];
-    const [moved] = manuscript.splice(fromIdx, 1);
-    manuscript.splice(toIdx, 0, moved);
-    await updateManuscript(manuscript);
-  };
+  const moveChapter = async (fromIdx, toIdx) =>
+    moveChapterAction(currentDoc, fromIdx, toIdx, setCurrentDoc);
   
   // Drag and Drop for scenes
-  const moveScene = async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) => {
-    const manuscript = [...getManuscript()];
-    const [movedScene] = manuscript[fromChapterIdx].scenes.splice(fromSceneIdx, 1);
-    manuscript[toChapterIdx].scenes.splice(toSceneIdx, 0, movedScene);
-    await updateManuscript(manuscript);
-  };
+  const moveScene = async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) =>
+    moveSceneAction(currentDoc, fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx, setCurrentDoc);
   
   const updateSceneContent = (newContent) => {
     if (!selectedScene) return;
@@ -1446,25 +1138,18 @@ const App = () => {
   // Save current scene content to manuscript
   const saveSceneContent = async () => {
     if (!selectedScene || !currentDoc) return;
-    const manuscript = [...getManuscript()];
-    const { chapterIdx, sceneIdx } = selectedScene;
-    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      manuscript[chapterIdx].scenes[sceneIdx].content = content;
-      await updateManuscript(manuscript);
-    }
+    await updateSceneMetadataAction(
+      currentDoc,
+      selectedScene.chapterIdx,
+      selectedScene.sceneIdx,
+      { content },
+      setCurrentDoc
+    );
   };
   
   // Update scene metadata (label, status, synopsis, etc.)
-  const updateSceneMetadata = async (chapterIdx, sceneIdx, updates) => {
-    const manuscript = [...getManuscript()];
-    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      manuscript[chapterIdx].scenes[sceneIdx] = {
-        ...manuscript[chapterIdx].scenes[sceneIdx],
-        ...updates
-      };
-      await updateManuscript(manuscript);
-    }
-  };
+  const updateSceneMetadata = async (chapterIdx, sceneIdx, updates) =>
+    updateSceneMetadataAction(currentDoc, chapterIdx, sceneIdx, updates, setCurrentDoc);
   
   const updateSceneLabel = async (chapterIdx, sceneIdx, label) => {
     await updateSceneMetadata(chapterIdx, sceneIdx, { label });
@@ -1525,7 +1210,9 @@ const App = () => {
       setCurrentDoc(null);
       setSelectedScene(null);
       setSelectedChapter(null);
-      setContent('');
+      setContentSilent('');
+      setHasUnsavedChanges(false);
+      setLastSavedContent("");
     }
     
     // Switch Tab AFTER Save
@@ -1887,7 +1574,7 @@ const App = () => {
           data: updatedDoc
         });
         setCurrentDoc(updatedDoc);
-        lastSavedContentRef.current = content;
+        setLastSavedContent(content);
       } else {
         const updatedDoc = { 
           ...currentDoc, 
@@ -1900,7 +1587,7 @@ const App = () => {
           data: updatedDoc 
         });
         setCurrentDoc(updatedDoc);
-        lastSavedContentRef.current = content;
+        setLastSavedContent(content);
       }
       setHasUnsavedChanges(false);
       setSaveStatus('success');
@@ -2143,11 +1830,11 @@ const App = () => {
                     setCurrentDoc(updatedDoc);
                     loadVault();
                   }
-                  setIsEditingTitle(false);
+                  setEditingTitle(false);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') e.target.blur();
-                  if (e.key === 'Escape') { setIsEditingTitle(false); setEditingTitleValue(currentDoc?.title || ''); }
+                  if (e.key === 'Escape') { setEditingTitle(false, currentDoc?.title || ''); }
                 }}
                 autoFocus
                 className="bg-transparent text-[10px] font-black text-white uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px]"
@@ -2157,8 +1844,7 @@ const App = () => {
                 className="text-[10px] font-black text-white/80 uppercase tracking-wider truncate max-w-[180px] cursor-pointer hover:text-white transition-colors"
                 onDoubleClick={() => {
                   if (currentDoc) {
-                    setEditingTitleValue(currentDoc.title);
-                    setIsEditingTitle(true);
+                    setEditingTitle(true, currentDoc.title);
                   }
                 }}
                 title="Double-click to rename"
@@ -2286,10 +1972,6 @@ const App = () => {
                 // Document state
                 currentDoc={currentDoc}
                 setCurrentDoc={setCurrentDoc}
-                content={content}
-                setContent={setContent}
-                docNotes={docNotes}
-                setDocNotes={setDocNotes}
                 
                 // Binder state (from useUIStore)
                 isBinderOpen={isBinderOpen}
@@ -3247,7 +2929,9 @@ const App = () => {
                     const newDocs = [...dbDocuments, data];
                     setDbDocuments(newDocs); // Optimistic update
                     setCurrentDoc(data);
-                    setContent('');
+                    setContentSilent('');
+                    setHasUnsavedChanges(false);
+                    setLastSavedContent("");
                     setActiveTab('writing');
                     loadVault(); // Sync
                 }} className="space-y-10 animate-in slide-in-from-bottom-4">
@@ -4369,12 +4053,13 @@ const App = () => {
       {/* === RESEARCH BROWSER MODAL (For /image slash command) === */}
       <ResearchBrowserModal
         isOpen={researchBrowserModal.isOpen}
-        onClose={() => setResearchBrowserModal({ isOpen: false, insertCallback: null })}
-        onSelectImage={(imageUrl) => {
+        mode={researchBrowserModal.mode}
+        onClose={() => setResearchBrowserModal({ isOpen: false, insertCallback: null, mode: 'insert' })}
+        onSelectImage={(imagePayload, imageName, item) => {
           if (researchBrowserModal.insertCallback) {
-            researchBrowserModal.insertCallback(imageUrl);
+            researchBrowserModal.insertCallback(imagePayload, imageName, item);
           }
-          setResearchBrowserModal({ isOpen: false, insertCallback: null });
+          setResearchBrowserModal({ isOpen: false, insertCallback: null, mode: 'insert' });
         }}
       />
       
