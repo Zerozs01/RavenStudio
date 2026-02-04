@@ -5,13 +5,11 @@
  */
 
 import React from 'react';
+import { useCharacterStore } from '../../stores';
 import { Users, User, UserPlus, Edit3, Trash2 } from 'lucide-react';
 
-const CharactersPage = ({
-  dbCharacters,
-  setModals,
-  setDeleteGlobalCharConfirm
-}) => {
+const CharactersPage = ({ setModals }) => {
+  const { dbCharacters, setDeleteGlobalCharConfirm } = useCharacterStore();
   const activeCharacters = dbCharacters.filter(c => !c.isTrashed);
 
   return (

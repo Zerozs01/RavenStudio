@@ -5,13 +5,11 @@
  */
 
 import React from 'react';
+import { usePlaceStore } from '../../stores';
 import { Plus, Edit3, Trash2 } from 'lucide-react';
 
-const PlacesPage = ({
-  dbPlaces,
-  setModals,
-  setDeleteGlobalPlaceConfirm
-}) => {
+const PlacesPage = ({ setModals }) => {
+  const { dbPlaces, setDeleteGlobalPlaceConfirm } = usePlaceStore();
   const activePlaces = dbPlaces.filter(p => !p.isTrashed);
 
   return (

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import CanvasWorkspace from '../canvas/CanvasWorkspace';
 import CharacterProfileModal from '../CharacterProfileModal';
 import PlaceProfileModal from '../PlaceProfileModal';
+import { useCharacterStore, usePlaceStore } from '../../stores';
 import { 
   Plus, Trash2, Network, Calendar, Search, Users, MapPin, X, Save, Edit2, Tag, Hash, Settings, Upload
 } from 'lucide-react';
@@ -15,14 +16,14 @@ const { ipcRenderer } = window.require('electron');
  * And navigation to Editor from SceneNode
  */
 const CanvasPage = ({ 
-  dbCharacters = [], 
-  dbPlaces = [],
   currentDoc = null,
   loadVault,
   navigateToSceneFromCanvas,   // Atomic function that loads doc + selects scene + switches tab
   notifyVaultChange, // Trigger refreshing vault in App.jsx
   dbTags = [],       // Global tags from App.jsx
 }) => {
+  const { dbCharacters } = useCharacterStore();
+  const { dbPlaces } = usePlaceStore();
   const [canvases, setCanvases] = useState([]);
   const [activeCanvas, setActiveCanvas] = useState(null);
   const [isLoading, setIsLoading] = useState(true);

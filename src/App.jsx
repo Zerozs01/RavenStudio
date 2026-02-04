@@ -2399,8 +2399,6 @@ const App = () => {
                 saveToVault={saveToVault}
                 loadVault={loadVault}
                 settings={settings}
-                dbCharacters={dbCharacters}
-                dbPlaces={dbPlaces}
                 setActiveTab={setActiveTab}
                 hasUnsavedChanges={hasUnsavedChanges}
                 setHasUnsavedChanges={setHasUnsavedChanges}
@@ -2447,17 +2445,13 @@ const App = () => {
 
             {activeTab === 'characters' && (
               <CharactersPage 
-                dbCharacters={dbCharacters}
                 setModals={setModals}
-                setDeleteGlobalCharConfirm={setDeleteGlobalCharConfirm}
               />
             )}
 
             {activeTab === 'places' && (
               <PlacesPage 
-                dbPlaces={dbPlaces}
                 setModals={setModals}
-                setDeleteGlobalPlaceConfirm={setDeleteGlobalPlaceConfirm}
               />
             )}
 
@@ -2468,8 +2462,6 @@ const App = () => {
             {/* CANVAS PAGE - The Plotting Canvas */}
             {activeTab === 'canvas' && (
               <CanvasPage 
-                dbCharacters={dbCharacters}
-                dbPlaces={dbPlaces}
                 currentDoc={currentDoc}
                 loadVault={loadVault}
                 navigateToSceneFromCanvas={navigateToSceneFromCanvas}

@@ -168,9 +168,7 @@ const WriterPage = ({
   saveToVault,
   loadVault,
   settings,
-  dbCharacters,
-  dbPlaces,
-}) => {
+  }) => {
   // Local refs for resizing
   const rightSidebarResizeRef = useRef(null);
   const notesResizeRef = useRef(null);
