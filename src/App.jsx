@@ -89,7 +89,6 @@ const App = () => {
     exportToGlobalCharacter: exportToGlobalCharacterAction,
     removeFromProject: removeFromProjectAction,
     deleteGlobalCharacter: deleteGlobalCharacterAction,
-    hasGlobalBackup,
   } = useCharacterStore();
 
   const {
@@ -107,9 +106,6 @@ const App = () => {
     removePlaceFromProject: removePlaceFromProjectAction,
     exportPlaceToGlobal: exportPlaceToGlobalAction,
     deleteGlobalPlace: deleteGlobalPlaceAction,
-    hasGlobalPlaceBackup,
-    isExportedPlaceStillExists,
-    canExportPlace,
   } = usePlaceStore();
 
   const {
@@ -1176,8 +1172,25 @@ const App = () => {
   const importGlobalCharacter = async (globalChar) =>
     importGlobalCharacterAction(currentDoc, globalChar, setCurrentDoc);
 
-  const exportToGlobalCharacter = async (projChar) =>
-    exportToGlobalCharacterAction(currentDoc, projChar, setCurrentDoc);
+  const exportToGlobalCharacter = async (projChar) => {
+    const exported = await exportToGlobalCharacterAction(
+      currentDoc,
+      projChar,
+      setCurrentDoc
+    );
+    if (exported) {
+      try {
+        const refreshed = await ipcRenderer.invoke("vault:list", {
+          category: "characters",
+          force: true,
+        });
+        setDbCharacters(refreshed || []);
+      } catch (err) {
+        console.error("Refresh characters failed:", err);
+      }
+    }
+    return exported;
+  };
 
   // ========== PROJECT PLACE MANAGEMENT (Zustand wrappers) ==========
 
@@ -2024,34 +2037,6 @@ const App = () => {
                 // Editor functions
                 insertText={insertText}
                 handleExport={handleExport}
-                
-                // Character functions
-                editingProjectChar={editingProjectChar}
-                setEditingProjectChar={setEditingProjectChar}
-                showImportCharModal={showImportCharModal}
-                setShowImportCharModal={setShowImportCharModal}
-                addProjectCharacter={addProjectCharacter}
-                editProjectCharacter={editProjectCharacter}
-                deleteProjectCharacter={deleteProjectCharacter}
-                importGlobalCharacter={importGlobalCharacter}
-                exportToGlobalCharacter={exportToGlobalCharacter}
-                hasGlobalBackup={hasGlobalBackup}
-                removeFromProject={removeFromProject}
-                deleteCharConfirm={deleteCharConfirm}
-                setDeleteCharConfirm={setDeleteCharConfirm}
-                
-                // Place functions
-                showImportPlaceModal={showImportPlaceModal}
-                setShowImportPlaceModal={setShowImportPlaceModal}
-                quickViewPlace={quickViewPlace}
-                setQuickViewPlace={setQuickViewPlace}
-                hasGlobalPlaceBackup={hasGlobalPlaceBackup}
-                isExportedPlaceStillExists={isExportedPlaceStillExists}
-                canExportPlace={canExportPlace}
-                exportPlaceToGlobal={exportPlaceToGlobal}
-                removePlaceFromProject={removePlaceFromProject}
-                deleteProjectPlaceConfirm={deleteProjectPlaceConfirm}
-                setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
                 
                 // Vocabulary state
                 isRawMode={isRawMode}

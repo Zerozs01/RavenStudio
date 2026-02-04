@@ -28,10 +28,13 @@ export const usePlaceStore = create((set, get) => ({
 
   // === ACTIONS: Load ===
 
-  loadPlaces: async () => {
+  loadPlaces: async ({ force = false } = {}) => {
     set({ isLoading: true });
     try {
-      const places = await ipcRenderer.invoke("vault:list", { category: "places" });
+      const places = await ipcRenderer.invoke("vault:list", {
+        category: "places",
+        force,
+      });
       set({ dbPlaces: places || [], isLoading: false });
     } catch (err) {
       console.error("Failed to load places:", err);
@@ -215,10 +218,10 @@ export const usePlaceStore = create((set, get) => ({
     const { dbPlaces } = get();
 
     if (place.sourceGlobalId) {
-      return dbPlaces.some((g) => g.id === place.sourceGlobalId);
+      return dbPlaces.some((g) => g.id === place.sourceGlobalId && !g.isTrashed);
     }
     if (place.exportedGlobalId) {
-      return dbPlaces.some((g) => g.id === place.exportedGlobalId);
+      return dbPlaces.some((g) => g.id === place.exportedGlobalId && !g.isTrashed);
     }
     return false;
   },
@@ -229,7 +232,7 @@ export const usePlaceStore = create((set, get) => ({
   isExportedPlaceStillExists: (place) => {
     const { dbPlaces } = get();
     if (!place.wasExported || !place.exportedGlobalId) return false;
-    return dbPlaces.some((g) => g.id === place.exportedGlobalId);
+    return dbPlaces.some((g) => g.id === place.exportedGlobalId && !g.isTrashed);
   },
 
   /**

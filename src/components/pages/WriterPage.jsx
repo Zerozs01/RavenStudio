@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { useDocumentStore } from '../../stores';
+import { useDocumentStore, useCharacterStore, usePlaceStore } from '../../stores';
 import {
   Book, FolderOpen, ChevronRight, ChevronDown, Plus, Users, MapPin,
   ArrowLeft, Download, Edit3, Trash2, Share2, FileText, Layers,
@@ -165,34 +165,6 @@ const WriterPage = ({
   applyFormat,
   handleExport,
   
-  // Character functions
-  editingProjectChar,
-  setEditingProjectChar,
-  showImportCharModal,
-  setShowImportCharModal,
-  addProjectCharacter,
-  editProjectCharacter,
-  deleteProjectCharacter,
-  importGlobalCharacter,
-  exportToGlobalCharacter,
-  hasGlobalBackup,
-  removeFromProject,
-  deleteCharConfirm,
-  setDeleteCharConfirm,
-  
-  // Place functions
-  showImportPlaceModal,
-  setShowImportPlaceModal,
-  quickViewPlace,
-  setQuickViewPlace,
-  hasGlobalPlaceBackup,
-  isExportedPlaceStillExists,
-  canExportPlace,
-  exportPlaceToGlobal,
-  removePlaceFromProject,
-  deleteProjectPlaceConfirm,
-  setDeleteProjectPlaceConfirm,
-  
   // Vocabulary state
   isRawMode,
   toggleRawMode,
@@ -230,6 +202,55 @@ const WriterPage = ({
   settings,
   }) => {
   const { content, setContent, docNotes, setDocNotes } = useDocumentStore();
+  const {
+    dbCharacters,
+    setEditingProjectChar,
+    setShowImportCharModal,
+    setDeleteCharConfirm,
+    removeFromProject: removeFromProjectAction,
+    hasGlobalBackup,
+  } = useCharacterStore();
+  const {
+    dbPlaces,
+    quickViewPlace,
+    setQuickViewPlace,
+    setShowImportPlaceModal,
+    setDeleteProjectPlaceConfirm,
+    removePlaceFromProject: removePlaceFromProjectAction,
+    exportPlaceToGlobal: exportPlaceToGlobalAction,
+    hasGlobalPlaceBackup,
+    canExportPlace,
+  } = usePlaceStore();
+
+  const removeFromProject = useCallback(
+    (charId) => removeFromProjectAction(currentDoc, charId, setCurrentDoc),
+    [removeFromProjectAction, currentDoc, setCurrentDoc]
+  );
+
+  const removePlaceFromProject = useCallback(
+    (placeId) => removePlaceFromProjectAction(currentDoc, placeId, setCurrentDoc),
+    [removePlaceFromProjectAction, currentDoc, setCurrentDoc]
+  );
+
+  const exportPlaceToGlobal = useCallback(
+    (place) => exportPlaceToGlobalAction(currentDoc, place, setCurrentDoc),
+    [exportPlaceToGlobalAction, currentDoc, setCurrentDoc]
+  );
+
+  const hasGlobalBackupMemo = useCallback(
+    (char) => hasGlobalBackup(char),
+    [hasGlobalBackup, dbCharacters]
+  );
+
+  const hasGlobalPlaceBackupMemo = useCallback(
+    (place) => hasGlobalPlaceBackup(place),
+    [hasGlobalPlaceBackup, dbPlaces]
+  );
+
+  const canExportPlaceMemo = useCallback(
+    (place) => canExportPlace(place),
+    [canExportPlace, dbPlaces]
+  );
   const handleAddResearch = useCallback(() => {
     if (!currentDoc || !setResearchBrowserModal) return;
 
@@ -366,7 +387,7 @@ const WriterPage = ({
           // Characters
           setEditingProjectChar={setEditingProjectChar}
           setShowImportCharModal={setShowImportCharModal}
-          hasGlobalBackup={hasGlobalBackup}
+          hasGlobalBackup={hasGlobalBackupMemo}
           removeFromProject={removeFromProject}
           setDeleteCharConfirm={setDeleteCharConfirm}
           // Places
@@ -374,9 +395,8 @@ const WriterPage = ({
           setShowImportPlaceModal={setShowImportPlaceModal}
           quickViewPlace={quickViewPlace}
           setQuickViewPlace={setQuickViewPlace}
-          hasGlobalPlaceBackup={hasGlobalPlaceBackup}
-          isExportedPlaceStillExists={isExportedPlaceStillExists}
-          canExportPlace={canExportPlace}
+          hasGlobalPlaceBackup={hasGlobalPlaceBackupMemo}
+          canExportPlace={canExportPlaceMemo}
           exportPlaceToGlobal={exportPlaceToGlobal}
           removePlaceFromProject={removePlaceFromProject}
           setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
@@ -648,7 +668,6 @@ const BinderSidebar = ({
   quickViewPlace,
   setQuickViewPlace,
   hasGlobalPlaceBackup,
-  isExportedPlaceStillExists,
   canExportPlace,
   exportPlaceToGlobal,
   removePlaceFromProject,
@@ -903,7 +922,6 @@ const BinderSidebar = ({
                   quickViewPlace={quickViewPlace}
                   setQuickViewPlace={setQuickViewPlace}
                   hasGlobalPlaceBackup={hasGlobalPlaceBackup}
-                  isExportedPlaceStillExists={isExportedPlaceStillExists}
                   canExportPlace={canExportPlace}
                   exportPlaceToGlobal={exportPlaceToGlobal}
                   removePlaceFromProject={removePlaceFromProject}
@@ -1268,6 +1286,9 @@ const CharacterItem = ({
         if ((char.sourceGlobalId || char.exportedGlobalId) && !backup) {
           return <span className="text-[7px] text-red-500" title="ต้นทางถูกลบแล้ว">⚠</span>;
         }
+        if (!char.sourceGlobalId && !char.exportedGlobalId) {
+          return <span className="text-[8px] font-bold text-amber-500" title="ยังไม่ส่งออกไป Global">!</span>;
+        }
         return null;
       })()}
       
@@ -1301,7 +1322,6 @@ const PlaceItem = ({
   quickViewPlace,
   setQuickViewPlace,
   hasGlobalPlaceBackup,
-  isExportedPlaceStillExists,
   canExportPlace,
   exportPlaceToGlobal,
   removePlaceFromProject,
@@ -1324,15 +1344,22 @@ const PlaceItem = ({
         <span className="text-[10px] truncate flex-1">{place.name}</span>
         
         {/* Status Indicators */}
-        {place.sourceGlobalId && hasGlobalPlaceBackup(place) && (
-          <span className="text-[7px] text-indigo-500" title="นำเข้าจาก Global">●</span>
-        )}
-        {place.wasExported && isExportedPlaceStillExists(place) && (
-          <span className="text-[7px] text-green-500" title="ส่งออกไป Global แล้ว">✓</span>
-        )}
-        {place.wasExported && !isExportedPlaceStillExists(place) && (
-          <span className="text-[7px] text-orange-500" title="สำเนา Global ถูกลบแล้ว">⚠</span>
-        )}
+        {(() => {
+          const backup = hasGlobalPlaceBackup(place);
+          if (place.sourceGlobalId && backup) {
+            return <span className="text-[7px] text-indigo-500" title="นำเข้าจาก Global">●</span>;
+          }
+          if (place.wasExported && backup) {
+            return <span className="text-[7px] text-green-500" title="ส่งออกไป Global แล้ว">✓</span>;
+          }
+          if ((place.sourceGlobalId || place.exportedGlobalId || place.wasExported) && !backup) {
+            return <span className="text-[7px] text-orange-500" title="สำเนา Global ถูกลบแล้ว">⚠</span>;
+          }
+          if (!place.sourceGlobalId && !place.wasExported) {
+            return <span className="text-[8px] font-bold text-amber-500" title="ยังไม่ส่งออกไป Global">!</span>;
+          }
+          return null;
+        })()}
         
         {/* Export Button */}
         {canExportPlace(place) && (

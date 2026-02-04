@@ -27,10 +27,13 @@ export const useCharacterStore = create((set, get) => ({
 
   // === ACTIONS: Load ===
   
-  loadCharacters: async () => {
+  loadCharacters: async ({ force = false } = {}) => {
     set({ isLoading: true });
     try {
-      const chars = await ipcRenderer.invoke("vault:list", { category: "characters" });
+      const chars = await ipcRenderer.invoke("vault:list", {
+        category: "characters",
+        force,
+      });
       set({ dbCharacters: chars || [], isLoading: false });
     } catch (err) {
       console.error("Failed to load characters:", err);
@@ -233,16 +236,22 @@ export const useCharacterStore = create((set, get) => ({
     delete globalChar.isNew;
     
     // Save to Global database
-    await ipcRenderer.invoke("vault:save", {
+    const saveResult = await ipcRenderer.invoke("vault:save", {
       category: "characters",
       id: globalChar.id,
       data: globalChar,
     });
+    if (!saveResult?.success) {
+      console.error("Export to Global failed:", saveResult?.error);
+      return null;
+    }
     
     // Update dbCharacters immediately
     set((state) => ({
       dbCharacters: [...state.dbCharacters, globalChar],
     }));
+    // Ensure store is synced with vault (handles cache/timing issues)
+    await get().loadCharacters({ force: true });
     
     // Mark project character as exported
     const updatedChars = (currentDoc.characters || []).map((c) => {
@@ -316,11 +325,11 @@ export const useCharacterStore = create((set, get) => ({
     
     // Check exportedGlobalId first (most recent)
     if (char.exportedGlobalId) {
-      return dbCharacters.some((g) => g.id === char.exportedGlobalId);
+      return dbCharacters.some((g) => g.id === char.exportedGlobalId && !g.isTrashed);
     }
     // Then check sourceGlobalId (imported)
     if (char.sourceGlobalId) {
-      return dbCharacters.some((g) => g.id === char.sourceGlobalId);
+      return dbCharacters.some((g) => g.id === char.sourceGlobalId && !g.isTrashed);
     }
     return false;
   },

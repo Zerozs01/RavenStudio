@@ -41,7 +41,10 @@ ipcMain.handle("vault:load", async (event, { category, id }) => {
   return vault.loadData(category, id);
 });
 
-ipcMain.handle("vault:list", async (event, { category }) => {
+ipcMain.handle("vault:list", async (event, { category, force }) => {
+  if (force) {
+    vault.invalidateCache(category);
+  }
   return vault.listItems(category);
 });
 
