@@ -13,3 +13,4 @@ export { NewFolderModal } from "./NewFolderModal";
 export { NewTagModal } from "./NewTagModal";
 export { default as DeleteConfirmModal } from "./DeleteConfirmModal";
 export { default as GlobalSearchModal } from "./GlobalSearchModal";
+export { default as ErrorBoundary } from "./ErrorBoundary";

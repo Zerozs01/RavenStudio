@@ -30,7 +30,7 @@ import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Al
 import ResearchBrowserModal from './components/ResearchBrowserModal'; // Research Browser for Writer
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
-import { NavItem, FormatBtn, NewFolderModal, NewTagModal, GlobalSearchModal } from './components/ui';
+import { NavItem, FormatBtn, NewFolderModal, NewTagModal, GlobalSearchModal, ErrorBoundary } from './components/ui';
 import { 
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -1912,170 +1912,171 @@ const App = () => {
         <div className="flex-1 flex overflow-hidden">
           {/* CONTENT AREA */}
           <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' || activeTab === 'research' || activeTab === 'canvas' ? 'p-0' : 'p-12'}`}>
-                                                {/* --- HOME PAGE --- */}
-            {activeTab === 'home' && (
-              <HomePage
-                dbDocuments={dbDocuments}
-                setDbDocuments={setDbDocuments}
-                dbTags={dbTags}
-                currentDoc={currentDoc}
-                currentPath={currentPath}
-                setCurrentPath={setCurrentPath}
-                selection={selection}
-                setSelection={setSelection}
-                clipboard={clipboard}
-                settings={settings}
-                homeViewMode={homeViewMode}
-                setHomeViewMode={setHomeViewMode}
-                gridScale={gridScale}
-                setGridScale={setGridScale}
-                setModals={setModals}
-                showContextMenu={showContextMenu}
-                getVisibleDocs={getVisibleDocs}
-                openDocument={openDocument}
-                saveToVault={saveToVault}
-                loadVault={loadVault}
-              />
-            )}
+            <ErrorBoundary resetKey={activeTab}>
+              {/* --- HOME PAGE --- */}
+              {activeTab === 'home' && (
+                <HomePage
+                  dbDocuments={dbDocuments}
+                  setDbDocuments={setDbDocuments}
+                  dbTags={dbTags}
+                  currentDoc={currentDoc}
+                  currentPath={currentPath}
+                  setCurrentPath={setCurrentPath}
+                  selection={selection}
+                  setSelection={setSelection}
+                  clipboard={clipboard}
+                  settings={settings}
+                  homeViewMode={homeViewMode}
+                  setHomeViewMode={setHomeViewMode}
+                  gridScale={gridScale}
+                  setGridScale={setGridScale}
+                  setModals={setModals}
+                  showContextMenu={showContextMenu}
+                  getVisibleDocs={getVisibleDocs}
+                  openDocument={openDocument}
+                  saveToVault={saveToVault}
+                  loadVault={loadVault}
+                />
+              )}
 
-            {/* ====================== TAGS PAGE ====================== */}
-            {activeTab === 'tags' && (
-              <TagsPage
-                dbTags={dbTags}
-                setDbTags={setDbTags}
-                dbDocuments={dbDocuments}
-                tagPath={tagPath}
-                setTagPath={setTagPath}
-                settings={settings}
-                saveToVault={saveToVault}
-                loadVault={loadVault}
-                setModals={setModals}
-                setActiveTab={setActiveTab}
-                setCurrentPath={setCurrentPath}
-                openDocument={openDocument}
-                showContextMenu={showContextMenu}
-              />
-            )}
+              {/* ====================== TAGS PAGE ====================== */}
+              {activeTab === 'tags' && (
+                <TagsPage
+                  dbTags={dbTags}
+                  setDbTags={setDbTags}
+                  dbDocuments={dbDocuments}
+                  tagPath={tagPath}
+                  setTagPath={setTagPath}
+                  settings={settings}
+                  saveToVault={saveToVault}
+                  loadVault={loadVault}
+                  setModals={setModals}
+                  setActiveTab={setActiveTab}
+                  setCurrentPath={setCurrentPath}
+                  openDocument={openDocument}
+                  showContextMenu={showContextMenu}
+                />
+              )}
 
-            {/* ====================== SETTINGS PAGE ====================== */}
-            {/* === PHASE 4: Extracted to separate component === */}
-            {activeTab === 'settings' && <SettingsPage />}
+              {/* ====================== SETTINGS PAGE ====================== */}
+              {/* === PHASE 4: Extracted to separate component === */}
+              {activeTab === 'settings' && <SettingsPage />}
 
-            {/* ====================== TRASH PAGE ====================== */}
-            {activeTab === 'trash' && (
-              <TrashPage
-                dbDocuments={dbDocuments}
-                dbIdeas={dbIdeas}
-                dbTags={dbTags}
-                dbCanvases={dbCanvases}
-                currentDoc={currentDoc}
-                setCurrentDoc={setCurrentDoc}
-                loadVault={loadVault}
-                getAllProjectsTrash={getAllProjectsTrash}
-                restoreFromMainTrash={restoreFromMainTrash}
-                restoreAllFromProject={restoreAllFromProject}
-                deleteFromMainTrash={deleteFromMainTrash}
-                deleteAllFromProject={deleteAllFromProject}
-              />
-            )}
+              {/* ====================== TRASH PAGE ====================== */}
+              {activeTab === 'trash' && (
+                <TrashPage
+                  dbDocuments={dbDocuments}
+                  dbIdeas={dbIdeas}
+                  dbTags={dbTags}
+                  dbCanvases={dbCanvases}
+                  currentDoc={currentDoc}
+                  setCurrentDoc={setCurrentDoc}
+                  loadVault={loadVault}
+                  getAllProjectsTrash={getAllProjectsTrash}
+                  restoreFromMainTrash={restoreFromMainTrash}
+                  restoreAllFromProject={restoreAllFromProject}
+                  deleteFromMainTrash={deleteFromMainTrash}
+                  deleteAllFromProject={deleteAllFromProject}
+                />
+              )}
 
-            {/* === WRITER PAGE (Extracted Component) === */}
-            {activeTab === 'writing' && (
-              <WriterPage
-                // Document state
-                currentDoc={currentDoc}
-                setCurrentDoc={setCurrentDoc}
-                
-                // Binder state (from useUIStore)
-                isBinderOpen={isBinderOpen}
-                setBinderOpen={setBinderOpen}
-                selectedScene={selectedScene}
-                setSelectedScene={setSelectedScene}
-                selectedChapter={selectedChapter}
-                setSelectedChapter={setSelectedChapter}
-                expandedChapters={expandedChapters}
-                setExpandedChapters={setExpandedChapters}
-                isRenamingBinder={isRenamingBinder}
-                setIsRenamingBinder={setIsRenamingBinder}
-                renameValue={renameValue}
-                setRenameValue={setRenameValue}
-                
-                // Binder functions
-                getManuscript={getManuscript}
-                selectScene={selectScene}
-                selectChapter={selectChapter}
-                addChapter={addChapter}
-                addScene={addScene}
-                renameChapter={renameChapter}
-                renameScene={renameScene}
-                moveChapter={moveChapter}
-                moveScene={moveScene}
-                deleteChapter={deleteChapter}
-                deleteScene={deleteScene}
-                showBinderContextMenu={showBinderContextMenu}
-                
-                // Scene metadata
-                getSelectedSceneObj={getSelectedSceneObj}
-                updateSceneMetadata={updateSceneMetadata}
-                
-                // Right sidebar state
-                isRightSidebarOpen={isRightSidebarOpen}
-                setRightSidebarOpen={setRightSidebarOpen}
-                rightSidebarWidth={rightSidebarWidth}
-                setRightSidebarWidth={setRightSidebarWidth}
-                toolkitTab={toolkitTab}
-                setToolkitTab={setToolkitTab}
-                notesPanelHeight={notesPanelHeight}
-                setNotesPanelHeight={setNotesPanelHeight}
-                
-                // Editor state
-                editorRef={editorRef}
-                setEditorRef={setEditorRef}
-                viewMode={viewMode}
-                setViewMode={setViewMode}
-                
-                // Editor functions
-                insertText={insertText}
-                handleExport={handleExport}
-                
-                // Vocabulary state
-                isRawMode={isRawMode}
-                toggleRawMode={toggleRawMode}
-                wordCat={wordCat}
-                setWordCat={setWordCat}
-                atlasCat={atlasCat}
-                setAtlasCat={setAtlasCat}
-                dbAtlas={dbAtlas}
-                selectedAftermath={selectedAftermath}
-                setSelectedAftermath={setSelectedAftermath}
-                vocabManagerOpen={vocabManagerOpen}
-                setVocabManagerOpen={setVocabManagerOpen}
-                
-                // Modals
-                setModals={setModals}
-                setAlchemyModal={setAlchemyModal}
-                
-                // Project trash functions
-                restoreFromProjectTrash={restoreFromProjectTrash}
-                deleteFromProjectTrash={deleteFromProjectTrash}
-                deleteResearchFile={deleteResearchFile}
-                insertResearchImage={insertResearchImage}
-                
-                // Misc
-                ipcRenderer={ipcRenderer}
-                saveToVault={saveToVault}
-                loadVault={loadVault}
-                settings={settings}
-                setActiveTab={setActiveTab}
-                hasUnsavedChanges={hasUnsavedChanges}
-                setHasUnsavedChanges={setHasUnsavedChanges}
-                saveCurrentDoc={saveCurrentDoc}
-                saveStatus={saveStatus}
-                isIncognito={isIncognito}
-                toggleIncognito={toggleIncognito}
-                setResearchBrowserModal={setResearchBrowserModal}
-              />
-            )}
+              {/* === WRITER PAGE (Extracted Component) === */}
+              {activeTab === 'writing' && (
+                <WriterPage
+                  // Document state
+                  currentDoc={currentDoc}
+                  setCurrentDoc={setCurrentDoc}
+                  
+                  // Binder state (from useUIStore)
+                  isBinderOpen={isBinderOpen}
+                  setBinderOpen={setBinderOpen}
+                  selectedScene={selectedScene}
+                  setSelectedScene={setSelectedScene}
+                  selectedChapter={selectedChapter}
+                  setSelectedChapter={setSelectedChapter}
+                  expandedChapters={expandedChapters}
+                  setExpandedChapters={setExpandedChapters}
+                  isRenamingBinder={isRenamingBinder}
+                  setIsRenamingBinder={setIsRenamingBinder}
+                  renameValue={renameValue}
+                  setRenameValue={setRenameValue}
+                  
+                  // Binder functions
+                  getManuscript={getManuscript}
+                  selectScene={selectScene}
+                  selectChapter={selectChapter}
+                  addChapter={addChapter}
+                  addScene={addScene}
+                  renameChapter={renameChapter}
+                  renameScene={renameScene}
+                  moveChapter={moveChapter}
+                  moveScene={moveScene}
+                  deleteChapter={deleteChapter}
+                  deleteScene={deleteScene}
+                  showBinderContextMenu={showBinderContextMenu}
+                  
+                  // Scene metadata
+                  getSelectedSceneObj={getSelectedSceneObj}
+                  updateSceneMetadata={updateSceneMetadata}
+                  
+                  // Right sidebar state
+                  isRightSidebarOpen={isRightSidebarOpen}
+                  setRightSidebarOpen={setRightSidebarOpen}
+                  rightSidebarWidth={rightSidebarWidth}
+                  setRightSidebarWidth={setRightSidebarWidth}
+                  toolkitTab={toolkitTab}
+                  setToolkitTab={setToolkitTab}
+                  notesPanelHeight={notesPanelHeight}
+                  setNotesPanelHeight={setNotesPanelHeight}
+                  
+                  // Editor state
+                  editorRef={editorRef}
+                  setEditorRef={setEditorRef}
+                  viewMode={viewMode}
+                  setViewMode={setViewMode}
+                  
+                  // Editor functions
+                  insertText={insertText}
+                  handleExport={handleExport}
+                  
+                  // Vocabulary state
+                  isRawMode={isRawMode}
+                  toggleRawMode={toggleRawMode}
+                  wordCat={wordCat}
+                  setWordCat={setWordCat}
+                  atlasCat={atlasCat}
+                  setAtlasCat={setAtlasCat}
+                  dbAtlas={dbAtlas}
+                  selectedAftermath={selectedAftermath}
+                  setSelectedAftermath={setSelectedAftermath}
+                  vocabManagerOpen={vocabManagerOpen}
+                  setVocabManagerOpen={setVocabManagerOpen}
+                  
+                  // Modals
+                  setModals={setModals}
+                  setAlchemyModal={setAlchemyModal}
+                  
+                  // Project trash functions
+                  restoreFromProjectTrash={restoreFromProjectTrash}
+                  deleteFromProjectTrash={deleteFromProjectTrash}
+                  deleteResearchFile={deleteResearchFile}
+                  insertResearchImage={insertResearchImage}
+                  
+                  // Misc
+                  ipcRenderer={ipcRenderer}
+                  saveToVault={saveToVault}
+                  loadVault={loadVault}
+                  settings={settings}
+                  setActiveTab={setActiveTab}
+                  hasUnsavedChanges={hasUnsavedChanges}
+                  setHasUnsavedChanges={setHasUnsavedChanges}
+                  saveCurrentDoc={saveCurrentDoc}
+                  saveStatus={saveStatus}
+                  isIncognito={isIncognito}
+                  toggleIncognito={toggleIncognito}
+                  setResearchBrowserModal={setResearchBrowserModal}
+                />
+              )}
             
             {/* Writer Tab - No Project Selected */}
             {activeTab === 'writing' && !currentDoc && (
@@ -2136,6 +2137,8 @@ const App = () => {
                 dbTags={dbTags}
               />
             )}
+
+            </ErrorBoundary>
 
             {/* OLD TRASH PAGE - DISABLED (duplicated with new one at line 3179) */}
             {false && (
