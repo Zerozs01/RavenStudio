@@ -26,6 +26,7 @@ import EditorToolbar from '../EditorToolbar';
 import { VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from '../../data/vocabularyData';
 import VocabularyManager from '../VocabularyManager';
 import TimelineView from '../writing/TimelineView';
+import MediaPreviewModal from '../MediaPreviewModal';
 
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
 
@@ -603,32 +604,7 @@ const WriterPage = ({
       )}
 
       {researchPreviewItem && (
-        <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center">
-          <div className="bg-[#0a0a0a] border border-white/10 rounded-2xl w-[70vw] max-w-[900px] max-h-[80vh] overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between px-4 py-2 border-b border-white/10">
-              <div className="text-[11px] text-gray-400 truncate">
-                {getResearchItemName(researchPreviewItem)}
-              </div>
-              <button
-                onClick={() => setResearchPreviewItem(null)}
-                className="p-1.5 hover:bg-white/10 rounded text-gray-400 hover:text-white transition-colors"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="p-4 bg-black flex items-center justify-center max-h-[70vh] overflow-auto custom-scrollbar">
-              {isImageItem(researchPreviewItem) ? (
-                <img
-                  src={getResearchItemSrc(researchPreviewItem)}
-                  alt={getResearchItemName(researchPreviewItem)}
-                  className="max-h-[60vh] max-w-full object-contain"
-                />
-              ) : (
-                <div className="text-gray-500 text-sm">Preview not available</div>
-              )}
-            </div>
-          </div>
-        </div>
+        <MediaPreviewModal item={researchPreviewItem} onClose={() => setResearchPreviewItem(null)} />
       )}
     </div>
   );
