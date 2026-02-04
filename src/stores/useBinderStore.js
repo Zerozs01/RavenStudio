@@ -70,6 +70,8 @@ export const useBinderStore = create((set, get) => ({
     });
   },
 
+  setIsRenamingBinder: (value) => set({ isRenamingBinder: value }),
+
   setRenameValue: (value) => set({ renameValue: value }),
 
   cancelRenaming: () =>
@@ -422,6 +424,12 @@ export const useBinderStore = create((set, get) => ({
 
   // === ACTIONS: UI State ===
 
+  setExpandedChapters: (value) =>
+    set((state) => ({
+      expandedChapters:
+        typeof value === "function" ? value(state.expandedChapters) : value,
+    })),
+
   toggleChapterExpanded: (chapterIdx) =>
     set((state) => ({
       expandedChapters: {
@@ -445,6 +453,8 @@ export const useBinderStore = create((set, get) => ({
         [chapterIdx]: state.viewExpandedChapters[chapterIdx] === false,
       },
     })),
+
+  setDeleteConfirm: (value) => set({ deleteConfirm: value }),
 
   setAlchemyModal: (data) => set({ alchemyModal: data }),
   closeAlchemyModal: () =>

@@ -39,7 +39,10 @@ export const usePlaceStore = create((set, get) => ({
     }
   },
 
-  setDbPlaces: (places) => set({ dbPlaces: places }),
+  setDbPlaces: (value) =>
+    set((state) => ({
+      dbPlaces: typeof value === "function" ? value(state.dbPlaces) : value,
+    })),
 
   // === ACTIONS: UI State ===
 
@@ -212,10 +215,10 @@ export const usePlaceStore = create((set, get) => ({
     const { dbPlaces } = get();
 
     if (place.sourceGlobalId) {
-      return dbPlaces.some((g) => g.id === place.sourceGlobalId && !g.isTrashed);
+      return dbPlaces.some((g) => g.id === place.sourceGlobalId);
     }
     if (place.exportedGlobalId) {
-      return dbPlaces.some((g) => g.id === place.exportedGlobalId && !g.isTrashed);
+      return dbPlaces.some((g) => g.id === place.exportedGlobalId);
     }
     return false;
   },
@@ -226,7 +229,7 @@ export const usePlaceStore = create((set, get) => ({
   isExportedPlaceStillExists: (place) => {
     const { dbPlaces } = get();
     if (!place.wasExported || !place.exportedGlobalId) return false;
-    return dbPlaces.some((g) => g.id === place.exportedGlobalId && !g.isTrashed);
+    return dbPlaces.some((g) => g.id === place.exportedGlobalId);
   },
 
   /**

@@ -20,6 +20,14 @@
 
 ---
 
+## 🧭 Recent Updates
+
+- 2026-02-04: Auto-save debounce 1s เพื่อรองรับการพิมพ์เร็ว
+- 2026-02-04: บังคับ save เมื่อออกจาก Writer, สลับเอกสาร, และสลับ scene/chapter
+- 2026-02-04: ปุ่ม Save เขียนกลับลง `manuscript` เมื่อมี scene ที่เลือกอยู่
+
+---
+
 ## 🎯 Refactor Goals
 
 1. **แยก App.jsx ออกเป็น Modular Components** - ลดขนาดจาก 7,219 → <500 บรรทัด

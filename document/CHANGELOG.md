@@ -6,6 +6,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [11.0.1] - 2026-02-04 (Auto-Save Responsiveness)
+
+### ✅ Fixed
+- Save button now writes scene content back into `manuscript` when a scene is selected
+- Opening a document restores `content` for non-manuscript documents (no more blank editor on reopen)
+
+### 🔧 Changed
+- Auto-save debounce reduced to 1 second
+- Force-save on writer exit, document switch, and scene/chapter switch to prevent loss before cooldown
+
+---
+
 ## [11.0.0] - 2026-02-04 (SQLite + Global Search Stabilization)
 
 ### ✅ Fixed

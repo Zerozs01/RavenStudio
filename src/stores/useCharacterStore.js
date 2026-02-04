@@ -38,17 +38,31 @@ export const useCharacterStore = create((set, get) => ({
     }
   },
 
-  setDbCharacters: (chars) => set({ dbCharacters: chars }),
+  setDbCharacters: (value) =>
+    set((state) => ({
+      dbCharacters:
+        typeof value === "function" ? value(state.dbCharacters) : value,
+    })),
 
   // === ACTIONS: UI State ===
   
   setEditingProjectChar: (char) => set({ editingProjectChar: char }),
   clearEditingProjectChar: () => set({ editingProjectChar: null }),
   
-  setDeleteCharConfirm: (data) => set({ deleteCharConfirm: data }),
+  setDeleteCharConfirm: (value) =>
+    set((state) => ({
+      deleteCharConfirm:
+        typeof value === "function" ? value(state.deleteCharConfirm) : value,
+    })),
   clearDeleteCharConfirm: () => set({ deleteCharConfirm: null }),
   
-  setDeleteGlobalCharConfirm: (data) => set({ deleteGlobalCharConfirm: data }),
+  setDeleteGlobalCharConfirm: (value) =>
+    set((state) => ({
+      deleteGlobalCharConfirm:
+        typeof value === "function"
+          ? value(state.deleteGlobalCharConfirm)
+          : value,
+    })),
   clearDeleteGlobalCharConfirm: () => set({ deleteGlobalCharConfirm: null }),
   
   setShowImportCharModal: (show) => set({ showImportCharModal: show }),
@@ -302,11 +316,11 @@ export const useCharacterStore = create((set, get) => ({
     
     // Check exportedGlobalId first (most recent)
     if (char.exportedGlobalId) {
-      return dbCharacters.some((g) => g.id === char.exportedGlobalId && !g.isTrashed);
+      return dbCharacters.some((g) => g.id === char.exportedGlobalId);
     }
     // Then check sourceGlobalId (imported)
     if (char.sourceGlobalId) {
-      return dbCharacters.some((g) => g.id === char.sourceGlobalId && !g.isTrashed);
+      return dbCharacters.some((g) => g.id === char.sourceGlobalId);
     }
     return false;
   },

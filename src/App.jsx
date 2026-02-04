@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
-import { useSettingsStore, useUIStore } from './stores';
+import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
 import { useModifierKeys } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
@@ -73,15 +73,83 @@ const App = () => {
     contextMenu, showContextMenu, hideContextMenu, updateContextMenuTarget,
     binderContextMenu, showBinderContextMenu, hideBinderContextMenu,
   } = useUIStore();
+
+  // === ZUSTAND: Character/Place/Binder/Document (Phase 1) ===
+  const {
+    dbCharacters,
+    setDbCharacters,
+    editingProjectChar,
+    setEditingProjectChar,
+    deleteCharConfirm,
+    setDeleteCharConfirm,
+    deleteGlobalCharConfirm,
+    setDeleteGlobalCharConfirm,
+    showImportCharModal,
+    setShowImportCharModal,
+    addProjectCharacter: addProjectCharacterAction,
+    editProjectCharacter: editProjectCharacterAction,
+    deleteProjectCharacter: deleteProjectCharacterAction,
+    importGlobalCharacter: importGlobalCharacterAction,
+    exportToGlobalCharacter: exportToGlobalCharacterAction,
+    removeFromProject: removeFromProjectAction,
+    deleteGlobalCharacter: deleteGlobalCharacterAction,
+    hasGlobalBackup,
+  } = useCharacterStore();
+
+  const {
+    dbPlaces,
+    setDbPlaces,
+    quickViewPlace,
+    setQuickViewPlace,
+    showImportPlaceModal,
+    setShowImportPlaceModal,
+    deleteGlobalPlaceConfirm,
+    setDeleteGlobalPlaceConfirm,
+    deleteProjectPlaceConfirm,
+    setDeleteProjectPlaceConfirm,
+    importGlobalPlace: importGlobalPlaceAction,
+    removePlaceFromProject: removePlaceFromProjectAction,
+    exportPlaceToGlobal: exportPlaceToGlobalAction,
+    deleteGlobalPlace: deleteGlobalPlaceAction,
+    hasGlobalPlaceBackup,
+    isExportedPlaceStillExists,
+    canExportPlace,
+  } = usePlaceStore();
+
+  const {
+    selectedScene,
+    setSelectedScene,
+    selectedChapter,
+    setSelectedChapter,
+    isRenamingBinder,
+    setIsRenamingBinder,
+    renameValue,
+    setRenameValue,
+    expandedChapters,
+    setExpandedChapters,
+    deleteConfirm,
+    setDeleteConfirm,
+    alchemyModal,
+    setAlchemyModal,
+  } = useBinderStore();
+
+  const {
+    currentPath,
+    setCurrentPath,
+    tagPath,
+    setTagPath,
+    selection,
+    setSelection,
+    clipboard,
+    setClipboard,
+  } = useDocumentStore();
   
   const [selectedAftermath, setSelectedAftermath] = useState([]);
   
   // Real Database State
-  const [dbCharacters, setDbCharacters] = useState([]);
   const [dbLibrary, setDbLibrary] = useState([]);
   const [dbAtlas, setDbAtlas] = useState({ standing: [], sitting: [], laying_down: [] });
   const [dbIdeas, setDbIdeas] = useState([]);
-  const [dbPlaces, setDbPlaces] = useState([]);
   const [dbResearch, setDbResearch] = useState([]);
   const [dbDocuments, setDbDocuments] = useState([]);
   const [dbCanvases, setDbCanvases] = useState([]);
@@ -89,7 +157,6 @@ const App = () => {
   
   // Tags System State
   const [dbTags, setDbTags] = useState([]); // { id, title, color, parentId }
-  const [tagPath, setTagPath] = useState([]); // Breadcrumb for tags navigation
 
   // Advanced Modal State
   const [modals, setModals] = useState({ active: null, data: null });
@@ -117,22 +184,14 @@ const App = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   
   // Binder States (Project-specific manuscript structure)
-  const [selectedScene, setSelectedScene] = useState(null); // { chapterIdx, sceneIdx }
-  const [selectedChapter, setSelectedChapter] = useState(null); // chapterIdx only (when no scene selected)
   // NOTE: binderContextMenu is now managed by useUIStore
-  const [isRenamingBinder, setIsRenamingBinder] = useState(null); // { type: 'chapter'|'scene', chapterIdx, sceneIdx }
-  const [renameValue, setRenameValue] = useState('');
-  const [expandedChapters, setExpandedChapters] = useState({}); // { [chapterIdx]: boolean } - for Binder
-  const [viewExpandedChapters, setViewExpandedChapters] = useState({}); // { [chapterIdx]: boolean } - for Corkboard/Outliner (default: expanded)
   const isDeletingRef = useRef(false);
   const autoSaveTimerRef = useRef(null); // For debounced auto-save
   const lastSavedContentRef = useRef(""); // Track last saved content to avoid duplicate saves
   const lastSnapshotTimeRef = useRef(0); // Phase 3: Track last snapshot time (ms)
   const SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes between snapshots
   // NOTE: isBinderOpen is now managed by useUIStore
-  const [deleteConfirm, setDeleteConfirm] = useState({ show: false, type: null, chapterIdx: null, sceneIdx: null });
   const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
-  const [alchemyModal, setAlchemyModal] = useState({ visible: false, scene: null, chapterIdx: null, sceneIdx: null }); // Scene Alchemy Settings
 
 
   // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
@@ -158,7 +217,6 @@ const App = () => {
   });
   const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
   const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
-  const [quickViewPlace, setQuickViewPlace] = useState(null); // Quick View for Places Sidebar
   const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
   
   // === RESEARCH BROWSER MODAL (For /image slash command) ===
@@ -275,7 +333,7 @@ const App = () => {
   // NOTE: Settings localStorage persistence is now handled by Zustand persist middleware
 
   // === DEBOUNCED AUTO-SAVE (Phase 1.1) ===
-  // Automatically saves 2 seconds after user stops typing
+  // Automatically saves 1 second after user stops typing
   // This prevents data loss if app crashes or power goes out
   useEffect(() => {
     // Only auto-save when we have a selected scene and content has changed
@@ -290,7 +348,7 @@ const App = () => {
     // Set hasUnsavedChanges immediately
     setHasUnsavedChanges(true);
     
-    // Set new timer (2 seconds after stop typing)
+    // Set new timer (1 second after stop typing)
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
         const manuscript = [...getManuscript()];
@@ -332,7 +390,7 @@ const App = () => {
       } catch (err) {
         console.error('❌ Auto-save failed:', err);
       }
-    }, 2000); // 2 second debounce
+    }, 1000); // 1 second debounce
     
     // Cleanup on unmount
     return () => {
@@ -341,6 +399,58 @@ const App = () => {
       }
     };
   }, [content, selectedScene, currentDoc]);
+
+  const flushPendingSave = async () => {
+    if (!currentDoc) return;
+
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+
+    try {
+      const hasSelectedScene =
+        selectedScene &&
+        currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
+
+      if (hasSelectedScene) {
+        const manuscript = [...getManuscript()];
+        const { chapterIdx, sceneIdx } = selectedScene;
+        manuscript[chapterIdx].scenes[sceneIdx].content = contentRef.current;
+
+        const updatedDoc = {
+          ...currentDoc,
+          manuscript,
+          updatedAt: new Date().toISOString(),
+        };
+
+        await ipcRenderer.invoke('vault:save', {
+          category: 'documents',
+          id: currentDoc.id,
+          data: updatedDoc
+        });
+        setCurrentDoc(updatedDoc);
+      } else {
+        const updatedDoc = {
+          ...currentDoc,
+          content: contentRef.current,
+          updatedAt: new Date().toISOString(),
+        };
+
+        await ipcRenderer.invoke('vault:save', {
+          category: 'documents',
+          id: currentDoc.id,
+          data: updatedDoc
+        });
+        setCurrentDoc(updatedDoc);
+      }
+
+      lastSavedContentRef.current = contentRef.current;
+      setHasUnsavedChanges(false);
+    } catch (err) {
+      console.error('❌ Force save failed:', err);
+    }
+  };
 
   // Keyboard shortcuts for saving (Ctrl+S)
   useEffect(() => {
@@ -708,6 +818,10 @@ const App = () => {
   // Loads FULL content from vault (not cached metadata)
   const openDocument = async (doc) => {
     if (!doc) return;
+
+    if (currentDoc && currentDoc.id !== doc.id) {
+      await flushPendingSave();
+    }
     
     // Load full document with content from vault
     const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { 
@@ -717,15 +831,24 @@ const App = () => {
     
     if (fullDoc) {
       setCurrentDoc(fullDoc);
-      setContent('');
+      const hasManuscript = Array.isArray(fullDoc.manuscript) && fullDoc.manuscript.length > 0;
+      if (hasManuscript) {
+        setContent('');
+        lastSavedContentRef.current = "";
+      } else {
+        const restoredContent = fullDoc.content || '';
+        setContent(restoredContent);
+        lastSavedContentRef.current = restoredContent;
+      }
       setSelectedScene(null);
       setSelectedChapter(null);
-      lastSavedContentRef.current = "";
       setActiveTab('writing');
     } else {
       // Fallback to cached doc if full load fails
       setCurrentDoc(doc);
-      setContent('');
+      const restoredContent = doc.content || '';
+      setContent(restoredContent);
+      lastSavedContentRef.current = restoredContent;
       setSelectedScene(null);
       setSelectedChapter(null);
       setActiveTab('writing');
@@ -1218,13 +1341,27 @@ const App = () => {
     requestDelete('scene', chapterIdx, sceneIdx);
   };
   
-  const selectChapter = (chapterIdx) => {
+  const selectChapter = async (chapterIdx) => {
+    if (
+      currentDoc &&
+      selectedScene &&
+      contentRef.current !== lastSavedContentRef.current
+    ) {
+      await flushPendingSave();
+    }
     setSelectedChapter(chapterIdx);
     setSelectedScene(null);
     setViewMode('document'); // Switch to document view
   };
   
-  const selectScene = (chapterIdx, sceneIdx) => {
+  const selectScene = async (chapterIdx, sceneIdx) => {
+    if (
+      currentDoc &&
+      selectedScene &&
+      contentRef.current !== lastSavedContentRef.current
+    ) {
+      await flushPendingSave();
+    }
     const manuscript = getManuscript();
     const scene = manuscript[chapterIdx]?.scenes?.[sceneIdx];
     if (scene) {
@@ -1337,367 +1474,53 @@ const App = () => {
     await updateSceneMetadata(chapterIdx, sceneIdx, { status });
   };
 
-  // ========== PROJECT CHARACTER MANAGEMENT ==========
-  
-  // Add new character to current project
-  const addProjectCharacter = async (charData) => {
-    if (!currentDoc) return;
-    const newId = 'proj_char_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-    console.log('addProjectCharacter: Creating new char with ID:', newId);
-    const newChar = {
-      id: newId,
-      ...charData,
-      createdAt: new Date().toISOString(),
-      isLocal: true // Mark as project-local
-    };
-    const updatedDoc = {
-      ...currentDoc,
-      characters: [...(currentDoc.characters || []), newChar],
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
+  // ========== PROJECT CHARACTER MANAGEMENT (Zustand wrappers) ==========
 
-  // Edit existing project character
-  const editProjectCharacter = async (charId, charData) => {
-    if (!currentDoc) return;
-    const updatedChars = (currentDoc.characters || []).map(c => 
-      c.id === charId ? { ...c, ...charData, updatedAt: new Date().toISOString() } : c
-    );
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
+  const addProjectCharacter = async (charData) =>
+    addProjectCharacterAction(currentDoc, charData, setCurrentDoc);
 
-  // Delete project character (for locally created chars only - requires confirmation)
-  const deleteProjectCharacter = async (charId) => {
-    if (!currentDoc) return;
-    if (!charId) {
-      console.error('deleteProjectCharacter: charId is missing!');
-      return;
-    }
-    
-    console.log('deleteProjectCharacter: Deleting char with ID:', charId);
-    console.log('deleteProjectCharacter: Before delete, chars:', currentDoc.characters?.map(c => ({ id: c.id, name: c.name })));
-    
-    const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
-    
-    console.log('deleteProjectCharacter: After filter, chars count:', updatedChars.length);
-    
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
+  const editProjectCharacter = async (charId, charData) =>
+    editProjectCharacterAction(currentDoc, charId, charData, setCurrentDoc);
 
-  // Remove imported character from project (no confirmation - just removes from project, doesn't delete from Global)
-  const removeFromProject = async (charId) => {
-    if (!currentDoc) return;
-    const updatedChars = (currentDoc.characters || []).filter(c => c.id !== charId);
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-    // Restore focus to app window
-    setTimeout(() => window.focus(), 100);
-  };
+  const deleteProjectCharacter = async (charId) =>
+    deleteProjectCharacterAction(currentDoc, charId, setCurrentDoc);
 
-  const importGlobalCharacter = async (globalChar) => {
-    if (!currentDoc) return;
-    // Clone the global character with new ID
-    const importedChar = {
-      ...globalChar,
-      id: 'proj_char_' + Date.now(),
-      sourceGlobalId: globalChar.id, // Track origin
-      isLocal: true,
-      importedAt: new Date().toISOString()
-    };
-    const updatedDoc = {
-      ...currentDoc,
-      characters: [...(currentDoc.characters || []), importedChar],
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
+  const removeFromProject = async (charId) =>
+    removeFromProjectAction(currentDoc, charId, setCurrentDoc);
 
-  // Export project character to Global database
-  const exportToGlobalCharacter = async (projChar) => {
-    if (!currentDoc) return null;
-    if (!projChar?.id) {
-      console.error('exportToGlobalCharacter: projChar.id is missing!', projChar);
-      return null;
-    }
-    
-    console.log('exportToGlobalCharacter: Starting export for', projChar.id, projChar.name);
-    
-    // Create a clean copy for global storage
-    const globalChar = {
-      ...projChar,
-      id: 'char_' + Date.now(), // New global ID
-      sourceProjectId: currentDoc?.id,
-      sourceProjectTitle: currentDoc?.title,
-      isLocal: false,
-      exportedAt: new Date().toISOString()
-    };
-    // Remove project-specific markers
-    delete globalChar.sourceGlobalId;
-    delete globalChar.wasExported;
-    delete globalChar.exportedGlobalId;
-    delete globalChar.isNew;
-    
-    // Save to Global database directly (not using saveToVault to avoid closeModals)
-    await ipcRenderer.invoke('vault:save', { category: 'characters', id: globalChar.id, data: globalChar });
-    
-    // Update dbCharacters state immediately
-    setDbCharacters(prev => [...prev, globalChar]);
-    
-    // Mark ONLY the specific project character as exported (by ID match)
-    const updatedChars = (currentDoc.characters || []).map(c => {
-      if (c.id === projChar.id) {
-        console.log('exportToGlobalCharacter: Marking as exported:', c.id, c.name);
-        return { ...c, wasExported: true, exportedGlobalId: globalChar.id, exportedAt: new Date().toISOString() };
-      }
-      return c;
-    });
-    
-    console.log('exportToGlobalCharacter: Updated chars count:', updatedChars.length);
-    
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-    
-    return globalChar;
-  };
+  const importGlobalCharacter = async (globalChar) =>
+    importGlobalCharacterAction(currentDoc, globalChar, setCurrentDoc);
 
-  // State for import modal
-  const [showImportCharModal, setShowImportCharModal] = useState(false);
-  // State for project character editing
-  const [editingProjectChar, setEditingProjectChar] = useState(null);
-  // State for delete confirmation (requires typing name) - Project chars
-  const [deleteCharConfirm, setDeleteCharConfirm] = useState(null); // { char, inputValue }
-  
-  // State for import Place modal
-  const [showImportPlaceModal, setShowImportPlaceModal] = useState(false);
-  
-  // Import Global Place to Project
-  const importGlobalPlace = async (globalPlace) => {
-    if (!currentDoc) return;
-    // Clone the global place with new ID
-    const importedPlace = {
-      ...globalPlace,
-      id: 'proj_place_' + Date.now(),
-      sourceGlobalId: globalPlace.id, // Track origin
-      isLocal: true,
-      importedAt: new Date().toISOString()
-    };
-    const updatedDoc = {
-      ...currentDoc,
-      places: [...(currentDoc.places || []), importedPlace],
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
-  
-  // Remove Place from Project (keeps Global copy if exists)
-  const removePlaceFromProject = async (placeId) => {
-    if (!currentDoc) return;
-    const updatedDoc = {
-      ...currentDoc,
-      places: (currentDoc.places || []).filter(p => p.id !== placeId),
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-  };
-  
-  // Helper: Check if place has Global backup (imported or exported)
-  const hasGlobalPlaceBackup = (place) => {
-    if (place.sourceGlobalId) {
-      return dbPlaces.some(g => g.id === place.sourceGlobalId);
-    }
-    if (place.exportedGlobalId) {
-      return dbPlaces.some(g => g.id === place.exportedGlobalId);
-    }
-    return false;
-  };
-  
-  // Helper: Check if exported Place still exists in Global DB
-  // Returns: true if Global copy still exists, false if it was deleted
-  const isExportedPlaceStillExists = (place) => {
-    if (!place.wasExported || !place.exportedGlobalId) return false;
-    return dbPlaces.some(g => g.id === place.exportedGlobalId);
-  };
-  
-  // Helper: Check if place can be exported (not imported and either never exported or Global copy was deleted)
-  const canExportPlace = (place) => {
-    // If it's imported from Global, can't export
-    if (place.sourceGlobalId) return false;
-    // If never exported, can export
-    if (!place.wasExported) return true;
-    // If was exported but Global copy was deleted, can re-export
-    if (place.wasExported && !isExportedPlaceStillExists(place)) return true;
-    return false;
-  };
-  
-  // Export project Place to Global database
-  const exportPlaceToGlobal = async (projPlace) => {
-    if (!currentDoc) return null;
-    if (!projPlace?.id && !projPlace?.name) {
-      console.error('exportPlaceToGlobal: projPlace is missing id/name!', projPlace);
-      return null;
-    }
-    
-    console.log('exportPlaceToGlobal: Starting export for', projPlace.id || projPlace.name);
-    
-    // Create a clean copy for global storage
-    const globalPlace = {
-      ...projPlace,
-      id: 'place_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9), // New global ID
-      sourceProjectId: currentDoc?.id,
-      sourceProjectTitle: currentDoc?.title,
-      isLocal: false,
-      exportedAt: new Date().toISOString()
-    };
-    // Remove project-specific markers
-    delete globalPlace.sourceGlobalId;
-    delete globalPlace.wasExported;
-    delete globalPlace.exportedGlobalId;
-    delete globalPlace.projectId;
-    
-    // Save to Global database
-    await ipcRenderer.invoke('vault:save', { category: 'places', id: globalPlace.id, data: globalPlace });
-    
-    // Update dbPlaces state immediately
-    setDbPlaces(prev => [...prev, globalPlace]);
-    
-    // Mark the project place as exported
-    const updatedPlaces = (currentDoc.places || []).map(p => {
-      // Match by ID or by name (for places without proper ID)
-      if (p.id === projPlace.id || (p.name === projPlace.name && !p.id)) {
-        return { ...p, wasExported: true, exportedGlobalId: globalPlace.id, exportedAt: new Date().toISOString() };
-      }
-      return p;
-    });
-    
-    const updatedDoc = {
-      ...currentDoc,
-      places: updatedPlaces,
-      updatedAt: new Date().toISOString()
-    };
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-    
-    return globalPlace;
-  };
-  
-  const [deleteGlobalCharConfirm, setDeleteGlobalCharConfirm] = useState(null); // { char, inputValue }
+  const exportToGlobalCharacter = async (projChar) =>
+    exportToGlobalCharacterAction(currentDoc, projChar, setCurrentDoc);
 
-  // Delete global character from Character Page (Soft Delete - Move to Trash)
+  // ========== PROJECT PLACE MANAGEMENT (Zustand wrappers) ==========
+
+  const importGlobalPlace = async (globalPlace) =>
+    importGlobalPlaceAction(currentDoc, globalPlace, setCurrentDoc);
+
+  const removePlaceFromProject = async (placeId) =>
+    removePlaceFromProjectAction(currentDoc, placeId, setCurrentDoc);
+
+  const exportPlaceToGlobal = async (projPlace) =>
+    exportPlaceToGlobalAction(currentDoc, projPlace, setCurrentDoc);
+
+  // ========== GLOBAL DELETE WRAPPERS ==========
+
   const deleteGlobalCharacter = async (charId) => {
-    try {
-      const char = dbCharacters.find(c => c.id === charId);
-      if (!char) return;
-      
-      const trashedChar = {
-        ...char,
-        isTrashed: true,
-        trashedAt: new Date().toISOString()
-      };
-      await ipcRenderer.invoke('vault:save', { category: 'characters', id: charId, data: trashedChar });
-      setDbCharacters(prev => prev.map(c => c.id === charId ? trashedChar : c));
-      await loadVault();
-    } catch (err) {
-      console.error('Failed to move character to trash:', err);
-    }
-  };
-  
-  // State for delete Global Place confirmation  
-  const [deleteGlobalPlaceConfirm, setDeleteGlobalPlaceConfirm] = useState(null); // { place, inputValue }
-  
-  // State for delete Project Place confirmation (in Writer mode sidebar)
-  const [deleteProjectPlaceConfirm, setDeleteProjectPlaceConfirm] = useState(null); // { place, inputValue }
-  
-  // Delete global place from Places Page (Soft Delete - Move to Trash)
-  const deleteGlobalPlace = async (placeId) => {
-    try {
-      const place = dbPlaces.find(p => p.id === placeId);
-      if (!place) return;
-      
-      const trashedPlace = {
-        ...place,
-        isTrashed: true,
-        trashedAt: new Date().toISOString()
-      };
-      await ipcRenderer.invoke('vault:save', { category: 'places', id: placeId, data: trashedPlace });
-      setDbPlaces(prev => prev.map(p => p.id === placeId ? trashedPlace : p));
-      await loadVault();
-    } catch (err) {
-      console.error('Failed to move place to trash:', err);
-    }
+    await deleteGlobalCharacterAction(charId);
+    await loadVault();
   };
 
-  // Helper: Check if project character still has a backup in Global database
-  // Returns true if Global backup exists, false if it was deleted or never exported
-  // IMPORTANT: Check exportedGlobalId FIRST because it's the most recent export
-  const hasGlobalBackup = (char) => {
-    // Case 1: Has been exported - check by exportedGlobalId (most recent)
-    if (char.exportedGlobalId) {
-      return dbCharacters.some(g => g.id === char.exportedGlobalId);
-    }
-    // Case 2: Originally imported from Global - check by sourceGlobalId
-    if (char.sourceGlobalId) {
-      return dbCharacters.some(g => g.id === char.sourceGlobalId);
-    }
-    // Case 3: Never exported and not imported - no backup
-    return false;
+  const deleteGlobalPlace = async (placeId) => {
+    await deleteGlobalPlaceAction(placeId);
+    await loadVault();
   };
 
   const handleTabSwitch = async (newTab) => {
     if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
-      
-      // Auto-save current scene content if applicable
-      if (selectedScene) {
-         try {
-             // Use DEEP COPY to ensure we work with fresh data structure
-             const manuscript = JSON.parse(JSON.stringify(getManuscript()));
-             const { chapterIdx, sceneIdx } = selectedScene;
-             
-             if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-               // USE REF FOR LATEST CONTENT
-               manuscript[chapterIdx].scenes[sceneIdx].content = contentRef.current;
-               
-               // We use direct IPC here to ensure it saves before state clears
-               // Also update 'content' (JSON string) of the doc
-               const updatedDoc = { 
-                   ...currentDoc, 
-                   content: JSON.stringify(manuscript), // Ensure content is stringified JSON manuscript
-                   updatedAt: new Date().toISOString() 
-               };
-               await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
-               await loadVault(); 
-             }
-         } catch (err) {
-             console.error("Auto-save failed on tab switch:", err);
-         }
-      }
-      
+      await flushPendingSave();
+
       // Auto-close document (Hides Writer tab)
       setCurrentDoc(null);
       setSelectedScene(null);
@@ -2043,17 +1866,42 @@ const App = () => {
     if (!currentDoc) return;
     setSaveStatus('saving');
     try {
-      const updatedDoc = { 
-        ...currentDoc, 
-        content: content, 
-        updatedAt: new Date().toISOString() 
-      };
-      await ipcRenderer.invoke('vault:save', { 
-        category: 'documents', 
-        id: currentDoc.id, 
-        data: updatedDoc 
-      });
-      setCurrentDoc(updatedDoc);
+      const hasSelectedScene =
+        selectedScene &&
+        currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
+
+      if (hasSelectedScene) {
+        const manuscript = [...getManuscript()];
+        const { chapterIdx, sceneIdx } = selectedScene;
+        manuscript[chapterIdx].scenes[sceneIdx].content = content;
+
+        const updatedDoc = {
+          ...currentDoc,
+          manuscript,
+          updatedAt: new Date().toISOString(),
+        };
+
+        await ipcRenderer.invoke('vault:save', {
+          category: 'documents',
+          id: currentDoc.id,
+          data: updatedDoc
+        });
+        setCurrentDoc(updatedDoc);
+        lastSavedContentRef.current = content;
+      } else {
+        const updatedDoc = { 
+          ...currentDoc, 
+          content: content, 
+          updatedAt: new Date().toISOString() 
+        };
+        await ipcRenderer.invoke('vault:save', { 
+          category: 'documents', 
+          id: currentDoc.id, 
+          data: updatedDoc 
+        });
+        setCurrentDoc(updatedDoc);
+        lastSavedContentRef.current = content;
+      }
       setHasUnsavedChanges(false);
       setSaveStatus('success');
       setTimeout(() => setSaveStatus(null), 2000);
@@ -2065,9 +1913,6 @@ const App = () => {
   };
 
   // --- FILE MANAGER LOGIC ---
-  const [currentPath, setCurrentPath] = useState([]); // Array of folder objects
-  const [selection, setSelection] = useState([]); // Array of IDs
-  const [clipboard, setClipboard] = useState({ op: null, items: [] }); // { op: 'cut'|'copy', items: [] }
 
   // Keyboard Shortcuts
   useEffect(() => {
