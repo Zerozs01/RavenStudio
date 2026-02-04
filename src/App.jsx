@@ -1987,37 +1987,9 @@ const App = () => {
                   currentDoc={currentDoc}
                   setCurrentDoc={setCurrentDoc}
                   
-                  // Binder state (from useUIStore)
-                  isBinderOpen={isBinderOpen}
-                  setBinderOpen={setBinderOpen}
-                  selectedScene={selectedScene}
-                  setSelectedScene={setSelectedScene}
-                  selectedChapter={selectedChapter}
-                  setSelectedChapter={setSelectedChapter}
-                  expandedChapters={expandedChapters}
-                  setExpandedChapters={setExpandedChapters}
-                  isRenamingBinder={isRenamingBinder}
-                  setIsRenamingBinder={setIsRenamingBinder}
-                  renameValue={renameValue}
-                  setRenameValue={setRenameValue}
-                  
-                  // Binder functions
-                  getManuscript={getManuscript}
-                  selectScene={selectScene}
-                  selectChapter={selectChapter}
-                  addChapter={addChapter}
-                  addScene={addScene}
-                  renameChapter={renameChapter}
-                  renameScene={renameScene}
-                  moveChapter={moveChapter}
-                  moveScene={moveScene}
-                  deleteChapter={deleteChapter}
-                  deleteScene={deleteScene}
-                  showBinderContextMenu={showBinderContextMenu}
-                  
-                  // Scene metadata
-                  getSelectedSceneObj={getSelectedSceneObj}
-                  updateSceneMetadata={updateSceneMetadata}
+                // Binder functions (selection keeps flush/save safety)
+                selectScene={selectScene}
+                selectChapter={selectChapter}
                   
                   // Right sidebar state
                   isRightSidebarOpen={isRightSidebarOpen}
@@ -2056,11 +2028,9 @@ const App = () => {
                   setModals={setModals}
                   setAlchemyModal={setAlchemyModal}
                   
-                  // Project trash functions
-                  restoreFromProjectTrash={restoreFromProjectTrash}
-                  deleteFromProjectTrash={deleteFromProjectTrash}
-                  deleteResearchFile={deleteResearchFile}
-                  insertResearchImage={insertResearchImage}
+                // Project trash functions
+                deleteResearchFile={deleteResearchFile}
+                insertResearchImage={insertResearchImage}
                   
                   // Misc
                   ipcRenderer={ipcRenderer}

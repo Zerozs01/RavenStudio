@@ -11,7 +11,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { useDocumentStore, useCharacterStore, usePlaceStore } from '../../stores';
+import { useDocumentStore, useCharacterStore, usePlaceStore, useBinderStore, useUIStore } from '../../stores';
 import {
   Book, FolderOpen, ChevronRight, ChevronDown, Plus, Users, MapPin,
   ArrowLeft, Download, Edit3, Trash2, Share2, FileText, Layers,
@@ -104,37 +104,8 @@ const WriterPage = ({
   currentDoc,
   setCurrentDoc,
   
-  // Binder state
-  isBinderOpen,
-  setBinderOpen,
-  selectedScene,
-  setSelectedScene,
-  selectedChapter,
-  setSelectedChapter,
-  expandedChapters,
-  setExpandedChapters,
-  isRenamingBinder,
-  setIsRenamingBinder,
-  renameValue,
-  setRenameValue,
-  
-  // Binder functions
-  getManuscript,
   selectScene,
   selectChapter,
-  addChapter,
-  addScene,
-  renameChapter,
-  renameScene,
-  moveChapter,
-  moveScene,
-  deleteChapter,
-  deleteScene,
-  showBinderContextMenu,
-  
-  // Scene metadata
-  getSelectedSceneObj,
-  updateSceneMetadata,
   
   // Right sidebar state
   isRightSidebarOpen,
@@ -191,10 +162,6 @@ const WriterPage = ({
   deleteResearchFile,
   insertResearchImage,
   
-  // Project Trash
-  restoreFromProjectTrash,
-  deleteFromProjectTrash,
-  
   // Misc
   ipcRenderer,
   saveToVault,
@@ -221,6 +188,98 @@ const WriterPage = ({
     hasGlobalPlaceBackup,
     canExportPlace,
   } = usePlaceStore();
+  const { isBinderOpen, setBinderOpen, showBinderContextMenu } = useUIStore();
+  const {
+    selectedScene,
+    selectedChapter,
+    expandedChapters,
+    setExpandedChapters,
+    isRenamingBinder,
+    setIsRenamingBinder,
+    renameValue,
+    setRenameValue,
+    getManuscript: getManuscriptAction,
+    getSelectedSceneObj: getSelectedSceneObjAction,
+    addChapter: addChapterAction,
+    addScene: addSceneAction,
+    renameChapter: renameChapterAction,
+    renameScene: renameSceneAction,
+    moveChapter: moveChapterAction,
+    moveScene: moveSceneAction,
+    requestDelete: requestDeleteAction,
+    restoreFromProjectTrash: restoreFromProjectTrashAction,
+    deleteFromProjectTrash: deleteFromProjectTrashAction,
+    updateSceneMetadata: updateSceneMetadataAction,
+  } = useBinderStore();
+
+  const getManuscript = useCallback(
+    () => getManuscriptAction(currentDoc),
+    [getManuscriptAction, currentDoc]
+  );
+
+  const getSelectedSceneObj = useCallback(
+    () => getSelectedSceneObjAction(currentDoc),
+    [getSelectedSceneObjAction, currentDoc]
+  );
+
+  const addChapter = useCallback(
+    () => addChapterAction(currentDoc, setCurrentDoc),
+    [addChapterAction, currentDoc, setCurrentDoc]
+  );
+
+  const addScene = useCallback(
+    (chapterIdx) => addSceneAction(currentDoc, chapterIdx, setCurrentDoc),
+    [addSceneAction, currentDoc, setCurrentDoc]
+  );
+
+  const renameChapter = useCallback(
+    (chapterIdx, newTitle) =>
+      renameChapterAction(currentDoc, chapterIdx, newTitle, setCurrentDoc),
+    [renameChapterAction, currentDoc, setCurrentDoc]
+  );
+
+  const renameScene = useCallback(
+    (chapterIdx, sceneIdx, newTitle) =>
+      renameSceneAction(currentDoc, chapterIdx, sceneIdx, newTitle, setCurrentDoc),
+    [renameSceneAction, currentDoc, setCurrentDoc]
+  );
+
+  const moveChapter = useCallback(
+    (fromIdx, toIdx) => moveChapterAction(currentDoc, fromIdx, toIdx, setCurrentDoc),
+    [moveChapterAction, currentDoc, setCurrentDoc]
+  );
+
+  const moveScene = useCallback(
+    (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) =>
+      moveSceneAction(currentDoc, fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx, setCurrentDoc),
+    [moveSceneAction, currentDoc, setCurrentDoc]
+  );
+
+  const deleteChapter = useCallback(
+    (chapterIdx) => requestDeleteAction("chapter", chapterIdx, null, currentDoc, setCurrentDoc),
+    [requestDeleteAction, currentDoc, setCurrentDoc]
+  );
+
+  const deleteScene = useCallback(
+    (chapterIdx, sceneIdx) => requestDeleteAction("scene", chapterIdx, sceneIdx, currentDoc, setCurrentDoc),
+    [requestDeleteAction, currentDoc, setCurrentDoc]
+  );
+
+  const restoreFromProjectTrash = useCallback(
+    (trashItem) => restoreFromProjectTrashAction(currentDoc, trashItem, setCurrentDoc),
+    [restoreFromProjectTrashAction, currentDoc, setCurrentDoc]
+  );
+
+  const deleteFromProjectTrash = useCallback(
+    (trashItem) => deleteFromProjectTrashAction(currentDoc, trashItem, setCurrentDoc),
+    [deleteFromProjectTrashAction, currentDoc, setCurrentDoc]
+  );
+
+  const updateSceneMetadata = useCallback(
+    (chapterIdx, sceneIdx, updates) =>
+      updateSceneMetadataAction(currentDoc, chapterIdx, sceneIdx, updates, setCurrentDoc),
+    [updateSceneMetadataAction, currentDoc, setCurrentDoc]
+  );
 
   const removeFromProject = useCallback(
     (charId) => removeFromProjectAction(currentDoc, charId, setCurrentDoc),
