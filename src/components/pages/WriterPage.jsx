@@ -151,36 +151,34 @@ const WriterPage = ({
   );
 
   const addChapter = useCallback(
-    () => addChapterAction(currentDoc, setCurrentDoc),
-    [addChapterAction, currentDoc, setCurrentDoc]
+    () => addChapterAction(),
+    [addChapterAction]
   );
 
   const addScene = useCallback(
-    (chapterIdx) => addSceneAction(currentDoc, chapterIdx, setCurrentDoc),
-    [addSceneAction, currentDoc, setCurrentDoc]
+    (chapterIdx) => addSceneAction(chapterIdx),
+    [addSceneAction]
   );
 
   const renameChapter = useCallback(
-    (chapterIdx, newTitle) =>
-      renameChapterAction(currentDoc, chapterIdx, newTitle, setCurrentDoc),
-    [renameChapterAction, currentDoc, setCurrentDoc]
+    (chapterIdx, newTitle) => renameChapterAction(chapterIdx, newTitle),
+    [renameChapterAction]
   );
 
   const renameScene = useCallback(
-    (chapterIdx, sceneIdx, newTitle) =>
-      renameSceneAction(currentDoc, chapterIdx, sceneIdx, newTitle, setCurrentDoc),
-    [renameSceneAction, currentDoc, setCurrentDoc]
+    (chapterIdx, sceneIdx, newTitle) => renameSceneAction(chapterIdx, sceneIdx, newTitle),
+    [renameSceneAction]
   );
 
   const moveChapter = useCallback(
-    (fromIdx, toIdx) => moveChapterAction(currentDoc, fromIdx, toIdx, setCurrentDoc),
-    [moveChapterAction, currentDoc, setCurrentDoc]
+    (fromIdx, toIdx) => moveChapterAction(fromIdx, toIdx),
+    [moveChapterAction]
   );
 
   const moveScene = useCallback(
     (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) =>
-      moveSceneAction(currentDoc, fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx, setCurrentDoc),
-    [moveSceneAction, currentDoc, setCurrentDoc]
+      moveSceneAction(fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx),
+    [moveSceneAction]
   );
 
   const deleteChapter = useCallback(

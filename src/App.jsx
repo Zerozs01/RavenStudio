@@ -545,16 +545,16 @@ const App = () => {
   }, [loadVaultFast]);
   
   // Manuscript Helper Functions (Project-specific)
-  const addChapter = async () => addChapterAction(currentDoc, setCurrentDoc);
+  const addChapter = async () => addChapterAction();
   
   const addScene = async (chapterIdx) =>
-    addSceneAction(currentDoc, chapterIdx, setCurrentDoc);
+    addSceneAction(chapterIdx);
   
   const renameChapter = async (chapterIdx, newTitle) =>
-    renameChapterAction(currentDoc, chapterIdx, newTitle, setCurrentDoc);
+    renameChapterAction(chapterIdx, newTitle);
   
   const renameScene = async (chapterIdx, sceneIdx, newTitle) =>
-    renameSceneAction(currentDoc, chapterIdx, sceneIdx, newTitle, setCurrentDoc);
+    renameSceneAction(chapterIdx, sceneIdx, newTitle);
   
   // Request delete - DIRECT delete (no confirmation for move to trash)
   const requestDelete = async (type, chapterIdx, sceneIdx = null) => {
@@ -893,11 +893,11 @@ const App = () => {
   
   // Drag and Drop for chapters
   const moveChapter = async (fromIdx, toIdx) =>
-    moveChapterAction(currentDoc, fromIdx, toIdx, setCurrentDoc);
+    moveChapterAction(fromIdx, toIdx);
   
   // Drag and Drop for scenes
   const moveScene = async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) =>
-    moveSceneAction(currentDoc, fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx, setCurrentDoc);
+    moveSceneAction(fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx);
   
   const updateSceneContent = (newContent) => {
     if (!selectedScene) return;

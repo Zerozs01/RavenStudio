@@ -14,6 +14,10 @@ import { useVaultStore } from '../../stores';
 import { TagInputWithAutocomplete } from '../TagInput';
 import MediaPreviewModal from '../MediaPreviewModal';
 import FilePreviewPane from '../research/FilePreviewPane';
+import ResearchToolbar from '../research/ResearchToolbar';
+import ResearchBreadcrumbBar from '../research/ResearchBreadcrumbBar';
+import ResearchContentArea from '../research/ResearchContentArea';
+import ResearchContextMenu from '../research/ResearchContextMenu';
 
 /**
  * ResearchPage - The Alchemist's Library
@@ -2206,85 +2210,22 @@ const ResearchPage = () => {
       )}
 
       {/* === CONTEXT MENU (Folder / File) === */}
-      {contextMenu.visible && (
-          <div 
-             className="fixed z-[200] bg-[#1a1a1a] border border-white/10 rounded-lg shadow-2xl py-2 min-w-[180px] animate-in fade-in zoom-in-95 duration-100"
-             style={{ left: contextMenu.x, top: contextMenu.y }}
-             onClick={(e) => e.stopPropagation()}
-          >
-              {/* === FILE OPTIONS === */}
-              {contextMenu.targetType === 'file' && (
-                  <>
-                      <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <Hash size={14} className="text-indigo-400" /> Manage Tags
-                      </button>
-                      <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <span className="text-gray-400">✏️</span> Rename
-                      </button>
-                      <button onClick={() => { openPreview(contextMenu.target); closeContextMenu(); }} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <span className="text-gray-400">👁️</span> Preview
-                      </button>
-                      <div className="border-t border-white/10 my-1" />
-                      <button onClick={handleExportFile} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-blue-400">
-                          <span>📤</span> Export
-                      </button>
-                      <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
-                          <span>🗑️</span> Delete
-                      </button>
-                  </>
-              )}
-              
-              {/* === 🌐 LINK OPTIONS === */}
-              {contextMenu.targetType === 'link' && (
-                  <>
-                      <button 
-                        onClick={() => { handleOpenLink(contextMenu.target?.url); closeContextMenu(); }} 
-                        className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-emerald-400"
-                      >
-                          <ExternalLink size={14} /> Open in Browser
-                      </button>
-                      <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <Hash size={14} className="text-indigo-400" /> Manage Tags
-                      </button>
-                      <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <span className="text-gray-400">✏️</span> Rename
-                      </button>
-                      <div className="border-t border-white/10 my-1" />
-                      <button onClick={() => handleDelete(null, contextMenu.target)} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
-                          <span>🗑️</span> Delete
-                      </button>
-                  </>
-              )}
-              
-              {/* === FOLDER OPTIONS === */}
-              {contextMenu.targetType === 'folder' && (
-                  <>
-                      <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <Hash size={14} className="text-indigo-400" /> Manage Tags
-                      </button>
-                      <button onClick={openRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <span className="text-gray-400">✏️</span> Rename
-                      </button>
-                      <button onClick={handleNewSubFolder} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <span className="text-gray-400">📂</span> New Sub-folder
-                      </button>
-                      <button onClick={openPropertiesModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <span className="text-gray-400">ℹ️</span> Properties
-                      </button>
-                      <button onClick={openColorPicker} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-                          <span className="text-gray-400">🎨</span> Change Color
-                      </button>
-                      <div className="border-t border-white/10 my-1" />
-                      <button onClick={handleExportFolder} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-blue-400">
-                          <span>📤</span> Export Folder
-                      </button>
-                      <button onClick={handleDeleteFolder} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3 text-red-400">
-                          <span>🗑️</span> Delete
-                      </button>
-                  </>
-              )}
-          </div>
-      )}
+      <ResearchContextMenu
+        contextMenu={contextMenu}
+        closeContextMenu={closeContextMenu}
+        openTagEditor={openTagEditor}
+        openFileRenameModal={openFileRenameModal}
+        openPreview={openPreview}
+        handleExportFile={handleExportFile}
+        handleDelete={handleDelete}
+        handleOpenLink={handleOpenLink}
+        openRenameModal={openRenameModal}
+        handleNewSubFolder={handleNewSubFolder}
+        openPropertiesModal={openPropertiesModal}
+        openColorPicker={openColorPicker}
+        handleExportFolder={handleExportFolder}
+        handleDeleteFolder={handleDeleteFolder}
+      />
 
       {/* === RENAME MODAL === */}
       {renameModal.visible && (
@@ -2457,423 +2398,65 @@ const ResearchPage = () => {
         accept="image/*,.pdf,.txt,.md"
       />
 
-      {/* Header */}
-      <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between bg-[#0a0a0a] shrink-0">
-        <div>
-          <h1 className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-500">
-            Archive & Research
-          </h1>
-          <p className="text-[10px] text-gray-500 flex items-center gap-1">
-             The Alchemist's Library <span className="w-1 h-1 rounded-full bg-gray-500"/> {files.length} items
-          </p>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <button 
-             onClick={handleNewFolderClick}
-             className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-xs font-bold uppercase tracking-wider rounded-lg border border-white/10 transition-colors flex items-center gap-2"
-          >
-             <FolderPlus size={14} /> New Folder
-          </button>
-          <button 
-             onClick={handleImportClick}
-             className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-lg shadow-indigo-900/20 transition-all flex items-center gap-2"
-          >
-             <Download size={14} /> Import Assets
-          </button>
-          
-          {/* 🌐 Quick Link Save Input */}
-          <div className="relative flex items-center">
-            <Link size={14} className="absolute left-3 text-gray-500 pointer-events-none" />
-            <input 
-              type="url"
-              placeholder="Paste URL & Enter..."
-              value={quickLinkInput}
-              onChange={(e) => setQuickLinkInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && quickLinkInput.trim()) {
-                  handleQuickSaveLink(quickLinkInput);
-                }
-              }}
-              disabled={linkSaving}
-              className={`w-44 pl-9 pr-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 transition-all ${linkSaving ? 'opacity-50' : ''}`}
-            />
-            {linkSaving && (
-              <div className="absolute right-2 w-3 h-3 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            )}
-          </div>
-          
-          <div className="h-4 w-px bg-white/10 mx-2" />
-          
-          {/* Filter Button */}
-          <div className="relative">
-            <button 
-              onClick={() => setFilterPanelOpen(!filterPanelOpen)}
-              className={`px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg border transition-all flex items-center gap-2 ${
-                filterPanelOpen || currentFilters.fileTypes.length > 0 || currentFilters.includedTags.length > 0 || currentFilters.rating > 0
-                  ? 'bg-indigo-600/20 border-indigo-500 text-indigo-400'
-                  : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <Filter size={14} /> Filter
-              {(currentFilters.fileTypes.length > 0 || currentFilters.includedTags.length > 0 || currentFilters.rating > 0) && (
-                <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-              )}
-            </button>
-          </div>
-          
-          <div className="flex bg-black rounded-lg p-0.5 border border-white/10">
-            <button 
-                onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white/20 text-white' : 'text-gray-500 hover:text-white'}`}
-            >
-                <Grid size={16} />
-            </button>
-            <button 
-                onClick={() => setViewMode('list')}
-                className={`p-1.5 rounded-md transition-colors ${viewMode === 'list' ? 'bg-white/20 text-white' : 'text-gray-500 hover:text-white'}`}
-            >
-                <ListIcon size={16} />
-            </button>
-          </div>
-          
-          {/* Preview Panel Toggle */}
-          <button 
-            onClick={() => setPreviewPanelOpen(!previewPanelOpen)}
-            className={`p-1.5 rounded-lg border transition-colors ${
-              previewPanelOpen 
-                ? 'bg-indigo-600/20 border-indigo-500 text-indigo-400' 
-                : 'bg-white/5 border-white/10 text-gray-500 hover:text-white'
-            }`}
-            title={previewPanelOpen ? 'Hide Preview Panel' : 'Show Preview Panel'}
-          >
-            {previewPanelOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-          </button>
-        </div>
-      </div>
+      <ResearchToolbar
+        filesCount={files.length}
+        onNewFolder={handleNewFolderClick}
+        onImportAssets={handleImportClick}
+        quickLinkInput={quickLinkInput}
+        setQuickLinkInput={setQuickLinkInput}
+        onQuickSaveLink={handleQuickSaveLink}
+        linkSaving={linkSaving}
+        filterPanelOpen={filterPanelOpen}
+        hasActiveFilters={
+          currentFilters.fileTypes.length > 0 ||
+          currentFilters.includedTags.length > 0 ||
+          currentFilters.rating > 0
+        }
+        onToggleFilterPanel={() => setFilterPanelOpen(!filterPanelOpen)}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        previewPanelOpen={previewPanelOpen}
+        onTogglePreviewPanel={() => setPreviewPanelOpen(!previewPanelOpen)}
+      />
 
       <div className="flex-1 overflow-hidden flex flex-col">
-        {/* Breadcrumb Bar */}
-        <div className="px-6 py-3 border-b border-white/5 bg-[#0a0a0a]/50 flex items-center gap-2 text-sm text-gray-400 overflow-x-auto">
-             <button 
-                onClick={() => navigateUp(-1)}
-                onDragOver={handleDragOver}
-                onDragEnter={(e) => handleDragEnterBreadcrumb(e, 'root')}
-                onDrop={(e) => handleDropBreadcrumbFinal(e, -1)}
-                className={`flex items-center gap-1 transition-all duration-200 px-2 py-1 rounded ${
-                    dragOverTarget === 'root' 
-                    ? 'bg-indigo-500/20 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.3)] font-bold scale-105' 
-                    : (currentPath.length === 0 ? 'text-white font-bold' : 'hover:text-white')
-                }`}
-             >
-                <Folder size={14} /> Root
-             </button>
-             
-             {currentPath.map((folder, idx) => (
-                 <div key={folder.id || idx} className="flex items-center gap-2">
-                     <ChevronRight size={12} className="opacity-50"/>
-                     <button 
-                        onClick={() => navigateUp(idx)}
-                        onDragOver={handleDragOver}
-                        onDragEnter={(e) => handleDragEnterBreadcrumb(e, idx)}
-                        onDrop={(e) => handleDropBreadcrumbFinal(e, idx)}
-                        className={`whitespace-nowrap transition-all duration-200 px-2 py-1 rounded ${
-                           dragOverTarget === idx 
-                           ? 'bg-indigo-500/20 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.3)] font-bold scale-105'
-                           : (idx === currentPath.length - 1 ? 'text-white font-bold' : 'hover:text-white')
-                        }`}
-                     >
-                        {folder.name}
-                     </button>
-                 </div>
-             ))}
-        </div>
+        <ResearchBreadcrumbBar
+          currentPath={currentPath}
+          navigateUp={navigateUp}
+          handleDragOver={handleDragOver}
+          handleDragEnterBreadcrumb={handleDragEnterBreadcrumb}
+          handleDropBreadcrumbFinal={handleDropBreadcrumbFinal}
+          dragOverTarget={dragOverTarget}
+        />
 
         {/* Main Content Row: File Grid + Preview Panel */}
         <div className="flex-1 flex overflow-hidden">
           {/* Content Area */}
-          <div className={`flex-1 px-4 py-2 overflow-y-auto transition-all ${previewPanelOpen && selectedItem ? '' : ''}`} onClick={() => setSelectedId(null)}>
-          {!isLoading && filteredContent.length === 0 && (
-            <div 
-               onClick={handleImportClick}
-               className="flex flex-col items-center justify-center h-64 text-gray-500 border-2 border-dashed border-white/10 rounded-xl hover:border-indigo-500/30 hover:bg-white/5 transition-all cursor-pointer group"
-            >
-              <div className="p-4 bg-white/5 rounded-full mb-4 group-hover:scale-110 transition-transform">
-                 <Download size={32} className="opacity-50" />
-              </div>
-              <p className="font-medium text-gray-300">This folder is empty</p>
-              <p className="text-xs mt-2">Click to import files or drag & drop here</p>
-              <p className="text-[10px] uppercase tracking-widest mt-4 text-gray-600">Supports PNG, JPG, PDF, MD</p>
-            </div>
-          )}
-
-          {viewMode === 'grid' ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-              {filteredContent.map((item, index) => {
-                const isCut = clipboard.action === 'cut' && clipboard.items.includes(item.id);
-                const itemIsSelected = selectedIds.has(item.id);
-                
-                return (
-                <div 
-                  key={item.id}
-                  data-item-id={item.id}
-                  draggable
-                  onDragStart={(e) => handleDragStart(e, item)}
-                  onDragOver={(e) => {
-                    if (item.type === 'folder') {
-                      handleDragOver(e);
-                      handleExternalDragOver(e);
-                    }
-                  }}
-                  onDragEnter={(e) => {
-                    if (item.type === 'folder' && ghostPreview.active) {
-                      handleFolderDragEnterForGhost(e, item);
-                    }
-                  }}
-                  onDragLeave={(e) => {
-                    if (item.type === 'folder') {
-                      handleFolderDragLeaveForGhost(e);
-                    }
-                  }}
-                  onDrop={(e) => {
-                    if (item.type === 'folder') {
-                      // Check if external first
-                      if (e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('application/raven-research')) {
-                        handleExternalDropOnFolder(e, item);
-                      } else {
-                        handleDropOnFolder(e, item);
-                      }
-                    }
-                  }}
-                  onContextMenu={(e) => handleContextMenu(e, item)}
-                  onClick={(e) => { 
-                      // Multi-Select: Use handleItemClick with Shift/Ctrl support
-                      handleItemClick(e, item, index);
-                      
-                      // Single Click Nav: Only for Folders (if enabled)
-                      if (singleClickNav && item.type === 'folder' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-                          enterFolder(item);
-                      }
-                  }}
-                  onDoubleClick={(e) => {
-                      // Prevent double-trigger for folders if single click is on
-                      if (singleClickNav && item.type === 'folder') return;
-                      
-                      // Handle different item types
-                      if (item.type === 'folder') {
-                          enterFolder(item);
-                      } else if (item.type === 'link') {
-                          handleOpenLink(item.url);
-                      } else {
-                          openPreview(item);
-                      }
-                  }}
-                  className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${itemIsSelected ? 'border-indigo-500 ring-2 ring-indigo-500/70 bg-indigo-500/10' : 'border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1'} ${isCut ? 'opacity-40 grayscale' : ''} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105' : ''}`}
-                >
-                  <div className="absolute top-2 right-2 z-20 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      {/* Delete Button */}
-                      <button 
-                         onClick={(e) => handleDelete(e, item)}
-                         className="p-1.5 bg-black/50 hover:bg-red-500/80 text-white rounded backdrop-blur-sm"
-                         title="Delete"
-                      >
-                         <Trash2 size={12} />
-                      </button>
-                  </div>
-                  
-                  {/* Content Preview */}
-                  <div className="h-2/3 w-full bg-black/20 flex items-center justify-center overflow-hidden relative">
-                      {item.type === 'folder' ? (
-                          <Folder 
-                              size={48} 
-                              className="group-hover:scale-105 transition-all" 
-                              style={{ 
-                                  color: item.color || '#eab308', // Default yellow
-                                  filter: item.color ? `drop-shadow(0 0 10px ${item.color}80)` : undefined
-                              }}
-                          />
-                      ) : item.type === 'link' ? (() => {
-                          // === 🌐 LINK RENDERING ===
-                          // Check if the URL itself is an image (direct image URL like pinimg.com/.../xxx.jpg)
-                          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
-                          const isDirectImageUrl = item.url && imageExtensions.some(ext => 
-                            item.url.toLowerCase().includes(ext)
-                          );
-                          
-                          // Use URL as preview if it's a direct image, else use OG image
-                          const previewImage = isDirectImageUrl ? item.url : item.image;
-                          
-                          return (
-                            <div className="w-full h-full flex flex-col items-center justify-center p-3 relative">
-                              {previewImage ? (
-                                <img 
-                                  src={previewImage} 
-                                  className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity absolute inset-0"
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                  onError={(e) => { e.target.style.display = 'none'; }}
-                                />
-                              ) : null}
-                              <div className="relative flex flex-col items-center z-10">
-                                {!previewImage && (item.favicon ? (
-                                  <img 
-                                    src={item.favicon} 
-                                    className="w-10 h-10 rounded-lg shadow-lg mb-2"
-                                    onError={(e) => { e.target.style.display = 'none'; }}
-                                  />
-                                ) : (
-                                  <ExternalLink size={36} className="text-emerald-400 mb-2" />
-                                ))}
-                                {!previewImage && (
-                                  <span className="text-[10px] text-gray-400 bg-black/60 px-2 py-0.5 rounded-full backdrop-blur-sm">
-                                    {item.siteName || 'Link'}
-                                  </span>
-                                )}
-                              </div>
-                              {/* Open Link Button */}
-                              <button
-                                onClick={(e) => { e.stopPropagation(); handleOpenLink(item.url); }}
-                                className="absolute top-2 left-2 p-1.5 bg-emerald-500/80 hover:bg-emerald-400 text-white rounded backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                                title="Open in Browser"
-                              >
-                                <ExternalLink size={12} />
-                              </button>
-                            </div>
-                          );
-                        })() : (
-                          item.fileType && ['jpg','jpeg','png','webp','gif'].includes(item.fileType) ? (
-                              <img src={item.path} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" loading="lazy" />
-                          ) : (
-                              <FileText size={40} className="text-gray-400 group-hover:text-white transition-colors" />
-                          )
-                      )}
-                      
-                      {/* File Type Badge */}
-                      {item.type !== 'folder' && item.type !== 'link' && (
-                         <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/60 rounded text-[9px] font-mono text-gray-300 uppercase backdrop-blur-md">
-                            {item.fileType}
-                         </div>
-                      )}
-                      {item.type === 'link' && (
-                         <div className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-emerald-600/60 rounded text-[9px] font-bold text-white uppercase backdrop-blur-md">
-                            🔗 Link
-                         </div>
-                      )}
-                  </div>
-                  
-                  {/* Info Footer */}
-                  <div className="h-1/3 p-3 flex flex-col justify-start bg-gradient-to-t from-black/80 to-transparent">
-                     <p className={`text-xs font-medium truncate w-full transition-colors ${isSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`} title={item.type === 'link' ? (item.title || item.url) : item.name}>
-                        {item.type === 'link' 
-                          ? (item.title || item.url?.split('/').pop()?.split('?')[0] || item.name)
-                          : item.name}
-                     </p>
-                     <p className="text-[10px] text-gray-500 mt-1">
-                        {item.type === 'folder' 
-                          ? `${item.children?.length || 0} items` 
-                          : item.type === 'link'
-                            ? (item.siteName || 'Link')
-                            : (item.size ? `${(item.size/1024).toFixed(0)} KB` : '')}
-                     </p>
-                     {/* Tags Display */}
-                     {item.tags && item.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-1.5">
-                            {item.tags.slice(0, 3).map(tagId => {
-                                const tag = dbTags.find(t => t.id === tagId);
-                                if (!tag) return null;
-                                return (
-                                    <span 
-                                        key={tagId}
-                                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[8px] font-medium"
-                                        style={{ 
-                                            backgroundColor: (tag.color || '#6366f1') + '30',
-                                            color: tag.color || '#6366f1'
-                                        }}
-                                    >
-                                        <Hash size={7} /> {tag.title}
-                                    </span>
-                                );
-                            })}
-                            {item.tags.length > 3 && (
-                                <span className="text-[8px] text-gray-500">+{item.tags.length - 3}</span>
-                            )}
-                        </div>
-                     )}
-                  </div>
-                </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-               {/* List View */}
-               {filteredContent.map((item, index) => {
-                 const itemIsSelected = selectedIds.has(item.id);
-                 return (
-                 <div 
-                    key={item.id} 
-                    draggable
-                    onDragStart={(e) => handleDragStart(e, item)}
-                    onDragOver={(e) => {
-                      if (item.type === 'folder') {
-                        handleDragOver(e);
-                        handleExternalDragOver(e);
-                      }
-                    }}
-                    onDragEnter={(e) => {
-                      if (item.type === 'folder' && ghostPreview.active) {
-                        handleFolderDragEnterForGhost(e, item);
-                      }
-                    }}
-                    onDragLeave={(e) => {
-                      if (item.type === 'folder') {
-                        handleFolderDragLeaveForGhost(e);
-                      }
-                    }}
-                    onDrop={(e) => {
-                      if (item.type === 'folder') {
-                        if (e.dataTransfer.types.includes('Files') && !e.dataTransfer.types.includes('application/raven-research')) {
-                          handleExternalDropOnFolder(e, item);
-                        } else {
-                          handleDropOnFolder(e, item);
-                        }
-                      }
-                    }}
-                    onContextMenu={(e) => handleContextMenu(e, item)}
-                    onClick={(e) => { 
-                       // Multi-Select: Use handleItemClick with Shift/Ctrl support
-                       handleItemClick(e, item, index);
-                       
-                       // Single Click Nav: Only for Folders (if enabled)
-                       if (singleClickNav && item.type === 'folder' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-                           enterFolder(item);
-                       }
-                    }}
-                    onDoubleClick={(e) => {
-                       // Prevent double-trigger for folders if single click is on
-                       if (singleClickNav && item.type === 'folder') return;
-
-                       item.type === 'folder' ? enterFolder(item) : openPreview(item);
-                    }}
-                    className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-all ${itemIsSelected ? 'bg-indigo-500/10 border-indigo-500 ring-1 ring-indigo-500/50' : 'bg-white/5 border-white/10 hover:border-indigo-500/50'} ${ghostPreview.active && ghostPreview.targetFolder?.id === item.id ? 'border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10' : ''}`}
-                 >
-                    <div className="w-8 h-8 flex items-center justify-center bg-black/20 rounded">
-                       {item.type === 'folder' 
-                           ? <Folder size={16} style={{ color: item.color || '#eab308' }} /> 
-                           : <File size={16} className="text-gray-400" />}
-                    </div>
-                    <span className={`flex-1 text-sm transition-colors truncate ${itemIsSelected ? 'text-indigo-300' : 'group-hover:text-indigo-300'}`}>{item.name}</span>
-                    <span className="text-xs text-gray-500 w-20 text-right uppercase">{item.fileType || 'DIR'}</span>
-                    
-                    <button onClick={(e) => handleDelete(e, item)} className="p-1.5 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                       <Trash2 size={14} />
-                    </button>
-                 </div>
-                 );
-               })}
-            </div>
-          )}
-        </div>
+          <ResearchContentArea
+            isLoading={isLoading}
+            filteredContent={filteredContent}
+            viewMode={viewMode}
+            selectedIds={selectedIds}
+            clipboard={clipboard}
+            ghostPreview={ghostPreview}
+            dbTags={dbTags}
+            singleClickNav={singleClickNav}
+            onClearSelectedItem={() => setSelectedId(null)}
+            onImportAssets={handleImportClick}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onExternalDragOver={handleExternalDragOver}
+            onFolderDragEnterForGhost={handleFolderDragEnterForGhost}
+            onFolderDragLeaveForGhost={handleFolderDragLeaveForGhost}
+            onExternalDropOnFolder={handleExternalDropOnFolder}
+            onDropOnFolder={handleDropOnFolder}
+            onContextMenu={handleContextMenu}
+            onItemClick={handleItemClick}
+            onEnterFolder={enterFolder}
+            onOpenLink={handleOpenLink}
+            onOpenPreview={openPreview}
+            onDeleteItem={handleDelete}
+          />
 
         {/* === PREVIEW PANEL === */}
         {previewPanelOpen && (selectedItem || pinnedItems.length > 0) && (() => {

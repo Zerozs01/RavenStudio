@@ -12,8 +12,14 @@
  */
 
 import { create } from "zustand";
+import { useDocumentStore } from "./useDocumentStore";
 
 const { ipcRenderer } = window.require("electron");
+
+const getDocumentBindings = () => {
+  const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
+  return { currentDoc, setCurrentDoc };
+};
 
 export const useBinderStore = create((set, get) => ({
   // === SELECTION STATE ===
@@ -85,7 +91,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Add new chapter to manuscript
    */
-  addChapter: async (currentDoc, setCurrentDoc) => {
+  addChapter: async () => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const manuscript = currentDoc.manuscript || [];
@@ -113,7 +120,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Add new scene to chapter
    */
-  addScene: async (currentDoc, chapterIdx, setCurrentDoc) => {
+  addScene: async (chapterIdx) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
@@ -153,7 +161,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Rename chapter
    */
-  renameChapter: async (currentDoc, chapterIdx, newTitle, setCurrentDoc) => {
+  renameChapter: async (chapterIdx, newTitle) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
@@ -180,7 +189,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Rename scene
    */
-  renameScene: async (currentDoc, chapterIdx, sceneIdx, newTitle, setCurrentDoc) => {
+  renameScene: async (chapterIdx, sceneIdx, newTitle) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
@@ -353,7 +363,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Move chapter to new position
    */
-  moveChapter: async (currentDoc, fromIdx, toIdx, setCurrentDoc) => {
+  moveChapter: async (fromIdx, toIdx) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (fromIdx === toIdx || !currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
@@ -377,7 +388,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Move scene to new position
    */
-  moveScene: async (currentDoc, fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx, setCurrentDoc) => {
+  moveScene: async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
