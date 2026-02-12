@@ -1,37 +1,39 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys, useAutoSave } from './hooks';
+import { useModifierKeys, useAutoSave, useVaultIO } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
 import VocabularyManager from './components/VocabularyManager';
-import CharacterProfileModal from './components/CharacterProfileModal'; // New Import
-import ExportOptionsModal from './components/ExportOptionsModal'; // New Import
-import PlaceProfileModal from './components/PlaceProfileModal'; // New Import
-import SceneAlchemyModal from './components/SceneAlchemyModal'; // Scene AI Settings
+import CharacterProfileModal from './components/CharacterProfileModal';
+import ExportOptionsModal from './components/ExportOptionsModal';
+import PlaceProfileModal from './components/PlaceProfileModal';
+import SceneAlchemyModal from './components/SceneAlchemyModal';
 
 // === UTILS ===
 import { convertHtmlToMarkdown } from './utils/markdownConverter';
 
-// === PAGE COMPONENTS (Phase 4) ===
-import { SettingsPage, HomePage, TagsPage, TrashPage } from './components/pages';
-import CanvasPage from './components/pages/CanvasPage';
-import WriterPage from './components/pages/WriterPage'; // Phase 5: Extracted Writer Module
-import CharactersPage from './components/pages/CharactersPage'; // Phase 6: Extracted Characters Module
-import PlacesPage from './components/pages/PlacesPage'; // Phase 6: Extracted Places Module
-import AtlasPage from './components/pages/AtlasPage'; // Phase 6: Extracted Atlas Module
-import LibraryPage from './components/pages/LibraryPage'; // Phase 6: Extracted Library Module
-import TimelineView from './components/writing/TimelineView';
-import ResearchPage from './components/pages/ResearchPage'; // Phase 4.3: The Alchemist's Library
-import ResearchBrowserModal from './components/ResearchBrowserModal'; // Research Browser for Writer
+// === PAGE COMPONENTS (React.lazy — Code Splitting) ===
+const HomePage = React.lazy(() => import('./components/pages/HomePage'));
+const WriterPage = React.lazy(() => import('./components/pages/WriterPage'));
+const TagsPage = React.lazy(() => import('./components/pages/TagsPage'));
+const TrashPage = React.lazy(() => import('./components/pages/TrashPage'));
+const SettingsPage = React.lazy(() => import('./components/pages/SettingsPage'));
+const CanvasPage = React.lazy(() => import('./components/pages/CanvasPage'));
+const CharactersPage = React.lazy(() => import('./components/pages/CharactersPage'));
+const PlacesPage = React.lazy(() => import('./components/pages/PlacesPage'));
+const AtlasPage = React.lazy(() => import('./components/pages/AtlasPage'));
+const LibraryPage = React.lazy(() => import('./components/pages/LibraryPage'));
+const ResearchPage = React.lazy(() => import('./components/pages/ResearchPage'));
+import ResearchBrowserModal from './components/ResearchBrowserModal';
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
 import { NavItem, FormatBtn, NewFolderModal, NewTagModal, GlobalSearchModal, ErrorBoundary } from './components/ui';
-import { 
+import {
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
   Unlock, Move, Users, User, Calendar, GitGraph, Activity, Droplets, Heart,
@@ -138,6 +140,8 @@ const App = () => {
   } = useBinderStore();
 
   const {
+    currentDoc,
+    setCurrentDoc,
     currentPath,
     setCurrentPath,
     tagPath,
@@ -165,13 +169,13 @@ const App = () => {
   const [dbResearch, setDbResearch] = useState([]);
   const [dbDocuments, setDbDocuments] = useState([]);
   const [dbCanvases, setDbCanvases] = useState([]);
-  const [currentDoc, setCurrentDoc] = useState(null);
   
   // Tags System State
   const [dbTags, setDbTags] = useState([]); // { id, title, color, parentId }
 
   // Advanced Modal State
   const [modals, setModals] = useState({ active: null, data: null });
+  const closeModals = useCallback(() => setModals({ active: null, data: null }), []);
 
   // === ZUSTAND: Settings (Phase 2) ===
   // Settings are now managed by Zustand with automatic localStorage persistence
@@ -198,29 +202,9 @@ const App = () => {
   const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false); // For Icon Picker submenu
 
 
-  // === RESIZABLE NOTES PANEL (Clip Studio Paint-style) ===
-  const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
-    try {
-      const saved = localStorage.getItem('raven-notes-panel-height');
-      return saved ? parseInt(saved, 10) : 150;
-    } catch {
-      return 150;
-    }
-  });
-  const [isResizingNotes, setIsResizingNotes] = useState(false);
-  const notesResizeRef = useRef({ startY: 0, startHeight: 0 });
   const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
   const [tagPreviewItem, setTagPreviewItem] = useState(null); // Preview item from Tags Page
 
-  // === RESIZABLE RIGHT SIDEBAR (Toolkit) ===
-  const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
-     try {
-       const saved = localStorage.getItem('raven-right-sidebar-width');
-       return saved ? parseInt(saved, 10) : 450;
-     } catch { return 450; }
-  });
-  const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
-  const rightSidebarResizeRef = useRef({ startX: 0, startWidth: 0 });
   const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
   
   // === RESEARCH BROWSER MODAL (For /image slash command) ===
@@ -244,67 +228,6 @@ const App = () => {
       }
     }
   }, [currentDoc?.places, quickViewPlace]);
-
-  // Save right sidebar width
-  useEffect(() => {
-    localStorage.setItem('raven-right-sidebar-width', String(rightSidebarWidth));
-  }, [rightSidebarWidth]);
-
-  // Save notes panel height to localStorage
-  useEffect(() => {
-    localStorage.setItem('raven-notes-panel-height', String(notesPanelHeight));
-  }, [notesPanelHeight]);
-
-  // Mouse move/up handlers for Notes panel resize
-  useEffect(() => {
-    if (!isResizingNotes) return;
-
-    const handleMouseMove = (e) => {
-      const delta = notesResizeRef.current.startY - e.clientY;
-      const newHeight = Math.max(60, Math.min(400, notesResizeRef.current.startHeight + delta));
-      setNotesPanelHeight(newHeight);
-    };
-
-    const handleMouseUp = () => {
-      setIsResizingNotes(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isResizingNotes]);
-
-  // Mouse move/up handlers for Right Sidebar resize
-  useEffect(() => {
-    if (!isResizingRightSidebar) return;
-
-    const handleMouseMove = (e) => {
-      // Sidebar is on the right, so dragging left (decreasing X) increases width
-      const delta = rightSidebarResizeRef.current.startX - e.clientX; 
-      const newWidth = Math.max(240, Math.min(800, rightSidebarResizeRef.current.startWidth + delta));
-      setRightSidebarWidth(newWidth);
-    };
-
-    const handleMouseUp = () => {
-      setIsResizingRightSidebar(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isResizingRightSidebar]);
 
   // Reset icon submenu when context menu closes
   useEffect(() => {
@@ -423,83 +346,50 @@ const App = () => {
     setIsRenamingBinder(null);
   }, [activeTab]);
 
-  // --- VAULT LINK ---
-  // === OPTIMIZED VAULT LOADING (Phase 6: Fire-and-Forget Pattern) ===
-  
-  // Critical data for UI - loaded first with Promise.all (parallel)
-  const loadVaultCritical = async () => {
-    const [docs, chars, tags] = await Promise.all([
-      ipcRenderer.invoke('vault:list', { category: 'documents' }),
-      ipcRenderer.invoke('vault:list', { category: 'characters' }),
-      ipcRenderer.invoke('vault:list', { category: 'tags' }),
-    ]);
-    
-    setDbDocuments(docs);
-    setDbCharacters(chars);
-    setDbTags(tags || []);
-    
-    return { docs, chars, tags };
-  };
-  
-  // Non-critical data - loaded in background (fire-and-forget)
-  const loadVaultSecondary = async () => {
-    const [library, atlasItems, ideas, places, research, canvases] = await Promise.all([
-      ipcRenderer.invoke('vault:list', { category: 'archive' }),
-      ipcRenderer.invoke('vault:list', { category: 'atlas' }),
-      ipcRenderer.invoke('vault:list', { category: 'ideas' }),
-      ipcRenderer.invoke('vault:list', { category: 'places' }),
-      ipcRenderer.invoke('vault:list', { category: 'research' }),
-      ipcRenderer.invoke('vault:list', { category: 'canvases' }),
-    ]);
-    
-    // Process Atlas into categories
-    const processedAtlas = { standing: [], sitting: [], laying_down: [] };
-    atlasItems.forEach(item => {
-      if(processedAtlas[item.category]) processedAtlas[item.category].push(item);
-    });
-
-    setDbLibrary(library);
-    setDbIdeas(ideas || []);
-    setDbPlaces(places || []);
-    setDbResearch(research || []);
-    setDbAtlas(processedAtlas);
-    setDbCanvases(canvases || []);
-  };
-  
-  // Full load (backward compatible) - now uses parallel loading
-  const loadVault = async () => {
-    await loadVaultCritical();
-    await loadVaultSecondary();
-  };
-  
-  // Fast startup load - UI shows immediately, secondary data loads in background
-  const loadVaultFast = () => {
-    // Load critical data first (await)
-    loadVaultCritical().then(() => {
-      // Fire-and-forget for secondary data (no await)
-      loadVaultSecondary().catch(err => {
-        console.warn('⚠️ Secondary vault data load failed:', err);
-      });
-    });
-  };
+  // --- VAULT I/O ---
+  const {
+    loadVault,
+    loadVaultFast,
+    saveToVault,
+    openDocument,
+    runOrphanTagCleanup: runOrphanTagCleanupIO,
+  } = useVaultIO({
+    ipcRenderer,
+    setDbDocuments,
+    setDbCharacters,
+    setDbTags,
+    setDbLibrary,
+    setDbIdeas,
+    setDbPlaces,
+    setDbResearch,
+    setDbAtlas,
+    setDbCanvases,
+    currentDoc,
+    setCurrentDoc,
+    flushPendingSave,
+    setContentSilent,
+    setHasUnsavedChanges,
+    setLastSavedContent,
+    setSelectedScene,
+    setSelectedChapter,
+    setActiveTab,
+    closeModals,
+  });
 
   // Listen for vault refresh requests from other components
   useEffect(() => {
-    const handleRefresh = (e) => {
-        // Optional: Check if specific category needs update (e.detail?.category)
-        // For now, reload all to be safe and simple
-        loadVault();
+    const handleRefresh = () => {
+      loadVault();
     };
-    
+
     window.addEventListener('raven:refresh-vault', handleRefresh);
     return () => window.removeEventListener('raven:refresh-vault', handleRefresh);
-  }, []);
+  }, [loadVault]);
 
   // Helper: Flatten research items (recursive tree to flat array)
   const flattenResearchItems = (items) => {
     let result = [];
     for (const item of items) {
-      // Add research identifier for Tags Page to distinguish
       result.push({ ...item, _source: 'research', title: item.name });
       if (item.children && item.children.length > 0) {
         result = result.concat(flattenResearchItems(item.children));
@@ -508,12 +398,10 @@ const App = () => {
     return result;
   };
 
-
-
   // Helper: Notify all components to refresh vault data
   const notifyVaultChange = () => {
-      window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
-      loadVault(); // Also trigger local reload immediately
+    window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
+    loadVault();
   };
 
   // === DELETE ITEM HANDLER ===
@@ -642,65 +530,7 @@ const App = () => {
 
   // --- MAINTENANCE: Cleanup orphan tags ---
   const runOrphanTagCleanup = async () => {
-    const docs = await ipcRenderer.invoke('vault:list', { category: 'documents' });
-    const ideas = await ipcRenderer.invoke('vault:list', { category: 'ideas' });
-    let tags = await ipcRenderer.invoke('vault:list', { category: 'tags' });
-    
-    let cleanedCount = 0;
-
-    // STEP 1: Cleanup orphan sub-tags (tags whose parent no longer exists)
-    let hasOrphanSubTags = true;
-    while (hasOrphanSubTags) {
-      hasOrphanSubTags = false;
-      const validTagIds = (tags || []).map(t => t.id);
-      
-      for (const tag of (tags || [])) {
-        // If tag has a parentId but parent doesn't exist, it's an orphan sub-tag
-        if (tag.parentId && !validTagIds.includes(tag.parentId)) {
-          await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
-          tags = tags.filter(t => t.id !== tag.id);
-          cleanedCount++;
-          hasOrphanSubTags = true; // Check again in case there are nested orphans
-          break;
-        }
-      }
-    }
-
-    // STEP 2: Cleanup orphan tag references from documents
-    const validTagIds = (tags || []).map(t => t.id);
-    for (const doc of (docs || [])) {
-      if (doc.tags && doc.tags.length > 0) {
-        const filteredTags = doc.tags.filter(tagId => validTagIds.includes(tagId));
-        if (filteredTags.length !== doc.tags.length) {
-          // CRITICAL: Load FULL content before saving, otherwise content is lost!
-          const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: doc.id });
-          if (fullDoc) {
-            const cleanedDoc = { ...fullDoc, tags: filteredTags };
-            await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: cleanedDoc });
-            cleanedCount++;
-          }
-        }
-      }
-    }
-
-    // STEP 3: Cleanup orphan tag references from ideas
-    for (const idea of (ideas || [])) {
-      if (idea.tags && idea.tags.length > 0) {
-        const filteredTags = idea.tags.filter(tagId => validTagIds.includes(tagId));
-        if (filteredTags.length !== idea.tags.length) {
-          // CRITICAL: Load FULL content before saving!
-          const fullIdea = await ipcRenderer.invoke('vault:getFullItem', { category: 'ideas', id: idea.id });
-          if (fullIdea) {
-             const cleanedIdea = { ...fullIdea, tags: filteredTags };
-             await ipcRenderer.invoke('vault:save', { category: 'ideas', id: idea.id, data: cleanedIdea });
-             cleanedCount++;
-          }
-        }
-      }
-    }
-
-    // Reload vault to reflect changes
-    await loadVault();
+    const cleanedCount = await runOrphanTagCleanupIO();
     alert(`Maintenance complete! Cleaned ${cleanedCount} items.`);
   };
 
@@ -709,61 +539,7 @@ const App = () => {
     console.time('⚡ Vault Initial Load');
     loadVaultFast();
     console.timeEnd('⚡ Vault Initial Load');
-  }, []);
-
-
-  const saveToVault = async (category, data) => {
-    // Generate ID if new
-    const id = data.id || `raven_${Date.now()}`;
-    await ipcRenderer.invoke('vault:save', { category, id, data: { ...data, id } });
-    await loadVault(); // Refresh
-    closeModals();
-  };
-  
-  // === OPEN DOCUMENT (Phase 1.2) ===
-  // Use this when opening a document for editing
-  // Loads FULL content from vault (not cached metadata)
-  const openDocument = async (doc) => {
-    if (!doc) return;
-
-    if (currentDoc && currentDoc.id !== doc.id) {
-      await flushPendingSave();
-    }
-    
-    // Load full document with content from vault
-    const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { 
-      category: 'documents', 
-      id: doc.id 
-    });
-    
-    if (fullDoc) {
-      setCurrentDoc(fullDoc);
-      const hasManuscript = Array.isArray(fullDoc.manuscript) && fullDoc.manuscript.length > 0;
-      if (hasManuscript) {
-        setContentSilent('');
-        setHasUnsavedChanges(false);
-        setLastSavedContent("");
-      } else {
-        const restoredContent = fullDoc.content || '';
-        setContentSilent(restoredContent);
-        setHasUnsavedChanges(false);
-        setLastSavedContent(restoredContent);
-      }
-      setSelectedScene(null);
-      setSelectedChapter(null);
-      setActiveTab('writing');
-    } else {
-      // Fallback to cached doc if full load fails
-      setCurrentDoc(doc);
-      const restoredContent = doc.content || '';
-      setContentSilent(restoredContent);
-      setHasUnsavedChanges(false);
-      setLastSavedContent(restoredContent);
-      setSelectedScene(null);
-      setSelectedChapter(null);
-      setActiveTab('writing');
-    }
-  };
+  }, [loadVaultFast]);
   
   // Manuscript Helper Functions (Project-specific)
   const addChapter = async () => addChapterAction(currentDoc, setCurrentDoc);
@@ -1556,7 +1332,6 @@ const App = () => {
         editorRef.chain().focus().insertContent(" " + text).run();
     }
   };
-  const closeModals = () => setModals({ active: null, data: null });
 
   // Save notification state
   const [saveStatus, setSaveStatus] = useState(null); // 'saving' | 'success' | 'error' | null
@@ -1913,6 +1688,14 @@ const App = () => {
           {/* CONTENT AREA */}
           <div className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${activeTab === 'writing' || activeTab === 'research' || activeTab === 'canvas' ? 'p-0' : 'p-12'}`}>
             <ErrorBoundary resetKey={activeTab}>
+            <Suspense fallback={
+              <div className="flex items-center justify-center h-full min-h-[50vh]">
+                <div className="text-center space-y-4 animate-pulse">
+                  <div className="w-10 h-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-gray-500 font-mono uppercase tracking-widest">Loading Module...</p>
+                </div>
+              </div>
+            }>
               {/* --- HOME PAGE --- */}
               {activeTab === 'home' && (
                 <HomePage
@@ -1994,12 +1777,8 @@ const App = () => {
                   // Right sidebar state
                   isRightSidebarOpen={isRightSidebarOpen}
                   setRightSidebarOpen={setRightSidebarOpen}
-                  rightSidebarWidth={rightSidebarWidth}
-                  setRightSidebarWidth={setRightSidebarWidth}
                   toolkitTab={toolkitTab}
                   setToolkitTab={setToolkitTab}
-                  notesPanelHeight={notesPanelHeight}
-                  setNotesPanelHeight={setNotesPanelHeight}
                   
                   // Editor state
                   editorRef={editorRef}
@@ -2108,6 +1887,7 @@ const App = () => {
               />
             )}
 
+            </Suspense>
             </ErrorBoundary>
 
             {/* OLD TRASH PAGE - DISABLED (duplicated with new one at line 3179) */}

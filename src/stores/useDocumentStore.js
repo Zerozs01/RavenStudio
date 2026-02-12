@@ -44,16 +44,14 @@ export const useDocumentStore = create((set, get) => ({
 
   // === ACTIONS ===
 
-  // Set current document (loads full content)
-  setCurrentDoc: (doc) =>
-    set({
-      currentDoc: doc,
-      content: "",
-      selectedScene: null,
-      selectedChapter: null,
-      lastSavedContent: "",
-      hasUnsavedChanges: false,
-    }),
+  // Set current document (React setState-compatible)
+  setCurrentDoc: (valueOrUpdater) =>
+    set((state) => ({
+      currentDoc:
+        typeof valueOrUpdater === "function"
+          ? valueOrUpdater(state.currentDoc)
+          : valueOrUpdater,
+    })),
 
   // Open document (async - loads from vault)
   openDocument: async (docMeta) => {

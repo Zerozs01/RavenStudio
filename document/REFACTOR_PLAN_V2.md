@@ -1,368 +1,298 @@
-# 🔧 Raven Studio - Refactor Plan V2
+# 🔧 Raven Studio - Refactor Plan V2 (Progress Audit)
 
 > วันที่สร้าง: 31 มกราคม 2026  
-> สถานะโปรเจค: v9.9.0  
+> อัปเดตล่าสุด: 12 กุมภาพันธ์ 2026  
+> สถานะโปรเจค: v11.0.1  
 > เป้าหมาย: ปรับปรุง Performance และ Stability โดยไม่เปลี่ยนแปลง Features
 
 ---
 
 ## 📊 Executive Summary
 
-### ปัญหาหลักที่พบ
+### สถานะ App.jsx (Progress Tracker)
 
-| ปัญหา | ความรุนแรง | ผลกระทบ |
-|-------|-----------|---------|
-| **App.jsx ขนาดใหญ่มาก (7,219 บรรทัด)** | 🔴 Critical | Re-render ไม่จำเป็น, Load time ช้า, Maintain ยาก |
-| **State Fragmentation** | 🟠 High | มี Zustand stores แต่ยังมี useState หลายตัวใน App.jsx |
-| **Duplicate Logic** | 🟡 Medium | Functions ซ้ำซ้อนระหว่าง App.jsx กับ Stores |
-| **Memory Leaks Potential** | 🟠 High | Event listeners หลายตัวไม่มี cleanup ที่สมบูรณ์ |
-| **No Error Boundaries** | 🟡 Medium | ถ้า component ตัวใดตัวหนึ่ง crash แอปทั้งหมด crash |
+| Metric | เดิม (v9.9) | เป้าหมาย | ปัจจุบัน (v11.0.1) | สถานะ |
+|--------|-------------|-----------|-------------------|-------|
+| **Lines of Code** | 7,219 | <500 | **3,938** (45% ลด) | 🟡 กำลังดำเนินการ |
+| **useState hooks** | ~50+ | 0 (ใช้ Zustand) | **~16** | 🟡 ยังเหลือ |
+| **useEffect hooks** | ~30+ | <5 | **~10** | 🟡 ยังเหลือ |
+| **Functions** | ~100+ | <10 (routing only) | **~40+** | 🟡 ยังเหลือ |
+
+### ปัญหาที่แก้ไขแล้ว vs ที่เหลือ
+
+| ปัญหา | ความรุนแรง | สถานะ |
+|-------|-----------|-------|
+| **App.jsx ขนาดใหญ่มาก** | 🔴 Critical | 🟡 ลดได้ 45% แต่ยังเหลือ 3,938 บรรทัด |
+| **State Fragmentation** | 🟠 High | 🟢 แก้ไขส่วนใหญ่แล้ว (Zustand stores 7 ตัว) |
+| **Duplicate Logic** | 🟡 Medium | 🟡 ยังมีบ้าง (wrapper functions ใน App.jsx) |
+| **Memory Leaks Potential** | 🟠 High | 🟢 แก้ไขส่วนใหญ่แล้ว (useEffect cleanup) |
+| **No Error Boundaries** | 🟡 Medium | 🟢 สร้างแล้ว (ErrorBoundary.jsx) |
 
 ---
 
 ## 🧭 Recent Updates
 
+- 2026-02-12: **Progress Audit** — ตรวจสอบสถานะจริง vs แผน
 - 2026-02-04: Auto-save debounce 1s เพื่อรองรับการพิมพ์เร็ว
-- 2026-02-04: บังคับ save เมื่อออกจาก Writer, สลับเอกสาร, และสลับ scene/chapter
+- 2026-02-04: บังคับ save เมื่อออกจาก Writer, สลับเอกสาร, สลับ scene/chapter
 - 2026-02-04: ปุ่ม Save เขียนกลับลง `manuscript` เมื่อมี scene ที่เลือกอยู่
+- 2026-02-03: Phase 2 Component Extraction (CharactersPage, PlacesPage, AtlasPage, LibraryPage)
+- 2026-02-03: Phase 1 Component Extraction (WriterPage, HomePage, TagsPage, TrashPage)
 
 ---
 
-## 🎯 Refactor Goals
+## 🎯 Refactor Goals — สถานะปัจจุบัน
 
-1. **แยก App.jsx ออกเป็น Modular Components** - ลดขนาดจาก 7,219 → <500 บรรทัด
-2. **ย้าย State ทั้งหมดไปที่ Zustand Stores** - Single Source of Truth
-3. **เพิ่ม Code Splitting / Lazy Loading** - เร่งความเร็วในการเปิดแอป
-4. **เพิ่ม Error Boundaries** - ป้องกัน Crash ทั้งแอป
-5. **Optimize Re-renders** - ใช้ `useMemo`, `useCallback`, `React.memo`
-6. **Cleanup Memory Leaks** - ตรวจสอบ Event listeners และ useEffect
-
----
-
-## 📁 Current Architecture vs Target Architecture
-
-### ปัจจุบัน (Monolithic)
-```
-App.jsx (7,219 lines)
-├── 50+ useState hooks
-├── 30+ useEffect hooks  
-├── 100+ functions
-├── Inline JSX สำหรับทุก Tab
-└── Business logic ผสมกับ UI
-```
-
-### เป้าหมาย (Modular)
-```
-App.jsx (~300 lines)
-├── Layout Shell เท่านั้น
-├── Route/Tab switching
-└── Top-level providers
-
-stores/
-├── useDocumentStore.js ✅ มีอยู่แล้ว (ต้อง extend)
-├── useVaultStore.js ✅ มีอยู่แล้ว (ต้อง extend)
-├── useUIStore.js ✅ มีอยู่แล้ว (ต้อง extend)
-├── useSettingsStore.js ✅ มีอยู่แล้ว
-├── useCharacterStore.js 🆕 ใหม่
-├── usePlaceStore.js 🆕 ใหม่
-└── useBinderStore.js 🆕 ใหม่
-
-components/pages/
-├── HomePage.jsx (extract from App.jsx)
-├── WriterPage.jsx 🆕 (extract from App.jsx)
-├── TagsPage.jsx (extract from App.jsx)
-├── TrashPage.jsx (extract from App.jsx)
-├── CharactersPage.jsx 🆕 (extract from App.jsx)
-├── PlacesPage.jsx 🆕 (extract from App.jsx)
-├── AtlasPage.jsx 🆕 (extract from App.jsx)
-├── LibraryPage.jsx 🆕 (extract from App.jsx)
-├── CanvasPage.jsx ✅ มีอยู่แล้ว
-├── ResearchPage.jsx ✅ มีอยู่แล้ว
-└── SettingsPage.jsx ✅ มีอยู่แล้ว
-
-components/writing/
-├── BinderSidebar.jsx 🆕
-├── WriterToolbar.jsx 🆕
-├── WriterInspector.jsx 🆕
-├── CorkboardView.jsx 🆕
-├── OutlinerView.jsx 🆕
-└── TimelineView.jsx ✅ มีอยู่แล้ว
-
-hooks/ 🆕
-├── useAutoSave.js
-├── useKeyboardShortcuts.js
-├── useDragDrop.js
-├── useContextMenu.js
-└── useResizablePanel.js
-```
+| # | เป้าหมาย | สถานะ | หมายเหตุ |
+|---|---------|-------|---------|
+| 1 | แยก App.jsx ออกเป็น Modular Components | 🟡 45% | ย้าย Pages ออกหมดแล้ว แต่ business logic ยังอยู่ |
+| 2 | ย้าย State ทั้งหมดไปที่ Zustand | 🟡 70% | Stores 7 ตัวใช้งานจริง, useState เหลือ ~16 ตัว |
+| 3 | เพิ่ม Code Splitting / Lazy Loading | ❌ 0% | ยังไม่มี React.lazy() หรือ dynamic import |
+| 4 | เพิ่ม Error Boundaries | ✅ Done | ErrorBoundary.jsx สร้างแล้ว + import ใน App.jsx |
+| 5 | Optimize Re-renders | ❌ 0% | ยังไม่มี React.memo() / useMemo ที่ component level |
+| 6 | Cleanup Memory Leaks | 🟢 80% | useEffect มี cleanup แล้วเกือบหมด |
 
 ---
 
-## 📋 Detailed Refactor Tasks
+## 📁 Current Architecture (ณ 12 ก.พ. 2026)
 
-### Phase 1: State Migration (ความเสี่ยงต่ำ)
-**เวลาประมาณ: 2-3 ชั่วโมง**
+### ✅ สิ่งที่สร้างแล้ว
 
-#### 1.1 ย้าย Character State → useCharacterStore
-```javascript
-// สร้างไฟล์ใหม่: src/stores/useCharacterStore.js
-// ย้ายจาก App.jsx:
-// - dbCharacters, setDbCharacters
-// - editingProjectChar, setEditingProjectChar
-// - deleteCharConfirm, setDeleteCharConfirm
-// - showImportCharModal, setShowImportCharModal
-// - Functions: addProjectCharacter, editProjectCharacter, deleteProjectCharacter, etc.
+```
+App.jsx (3,938 lines) — ยังเป็น Hub แต่ลดลงมาก
+├── Zustand stores ✅
+├── Custom hooks ✅
+├── Page routing ✅
+├── Business logic (ยังเหลือ) ⚠️
+└── Vault I/O functions (ยังเหลือ) ⚠️
+
+stores/ ✅ (7 stores, ใช้งานจริงทั้งหมด)
+├── useDocumentStore.js ✅ ใช้ใน App.jsx
+├── useVaultStore.js ✅ มีอยู่
+├── useUIStore.js ✅ ใช้ใน App.jsx (contextMenu, sidebar, viewMode)
+├── useSettingsStore.js ✅ ใช้ใน App.jsx
+├── useCharacterStore.js ✅ ใช้ใน App.jsx, WriterPage, CharactersPage, CanvasPage
+├── usePlaceStore.js ✅ ใช้ใน App.jsx, WriterPage, PlacesPage, CanvasPage
+└── useBinderStore.js ✅ ใช้ใน App.jsx, WriterPage
+
+components/pages/ ✅ (11 pages extracted)
+├── HomePage.jsx ✅ (37KB)
+├── WriterPage.jsx ✅ (89KB — ใหญ่มาก ⚠️)
+├── TagsPage.jsx ✅ (13KB)
+├── TrashPage.jsx ✅ (28KB)
+├── CharactersPage.jsx ✅ (7KB)
+├── PlacesPage.jsx ✅ (5KB)
+├── AtlasPage.jsx ✅ (4KB)
+├── LibraryPage.jsx ✅ (2KB)
+├── CanvasPage.jsx ✅ (58KB — ใหญ่มาก ⚠️)
+├── ResearchPage.jsx ✅ (140KB — ใหญ่ที่สุด ⚠️)
+└── SettingsPage.jsx ✅ (14KB)
+
+components/writing/ (1 component only)
+└── TimelineView.jsx ✅
+
+components/ui/ ✅ (7 components)
+├── ErrorBoundary.jsx ✅
+├── DeleteConfirmModal.jsx ✅
+├── GlobalSearchModal.jsx ✅
+├── NavItem.jsx ✅
+├── FormatBtn.jsx ✅
+├── NewFolderModal.jsx ✅
+└── NewTagModal.jsx ✅
+
+hooks/ ✅ (4 hooks)
+├── useAutoSave.js ✅ ใช้ใน App.jsx
+├── useKeyboardShortcuts.js ✅ มีอยู่ (ยังไม่ใช้ใน App.jsx — ซ้ำกับ inline useEffect)
+├── useModifierKeys.js ✅ ใช้ใน App.jsx
+└── useResizablePanel.js ✅ ใช้ใน WriterPage (ยังไม่ใช้ใน App.jsx — ซ้ำกับ inline code)
 ```
 
-#### 1.2 ย้าย Place State → usePlaceStore
-```javascript
-// สร้างไฟล์ใหม่: src/stores/usePlaceStore.js
-// ย้ายจาก App.jsx:
-// - quickViewPlace, setQuickViewPlace
-// - deleteProjectPlaceConfirm, setDeleteProjectPlaceConfirm
-// - showImportPlaceModal, setShowImportPlaceModal
-// - Functions: importGlobalPlace, removePlaceFromProject, exportPlaceToGlobal, etc.
-```
+### ❌ สิ่งที่ยังไม่ได้สร้าง
 
-#### 1.3 ย้าย Binder State → useBinderStore
-```javascript
-// สร้างไฟล์ใหม่: src/stores/useBinderStore.js
-// ย้ายจาก App.jsx:
-// - selectedScene, selectedChapter
-// - isRenamingBinder, renameValue
-// - expandedChapters, viewExpandedChapters
-// - deleteConfirm
-// - Functions: selectScene, selectChapter, addChapter, addScene, etc.
 ```
+components/writing/ (ตาม Plan เดิม)
+├── BinderSidebar.jsx ❌ (ยังอยู่ใน WriterPage.jsx)
+├── WriterToolbar.jsx ❌ (อาจไม่จำเป็น — EditorToolbar.jsx มีอยู่แล้ว)
+├── WriterInspector.jsx ❌ (ยังอยู่ใน WriterPage.jsx)
+├── CorkboardView.jsx ❌ (ยังอยู่ใน WriterPage.jsx)
+└── OutlinerView.jsx ❌ (ยังอยู่ใน WriterPage.jsx)
 
-#### 1.4 Extend useDocumentStore
-```javascript
-// เพิ่มไปที่ useDocumentStore:
-// - currentPath, tagPath (ย้ายจาก App.jsx)
-// - selection, clipboard (ย้ายจาก App.jsx)
-// - Project-specific trash functions
+hooks/ (ตาม Plan เดิม)
+├── useDragDrop.js ❌
+└── useContextMenu.js ❌
 ```
 
 ---
 
-### Phase 2: Component Extraction (ความเสี่ยงกลาง)
-**เวลาประมาณ: 4-6 ชั่วโมง**
+## 📋 Detailed Task Status
 
-#### 2.1 Extract HomePage (Priority: High)
-```
-ขนาดโค้ดประมาณ: ~600 บรรทัด
-Features:
-- Banner Area
-- Breadcrumbs
-- Document Grid (Grid/Corkboard/List views)
-- Context menu handlers
-- Drag & drop
-```
+### Phase 1: State Migration ✅ COMPLETED
 
-#### 2.2 Extract WriterPage (Priority: Critical)
-```
-ขนาดโค้ดประมาณ: ~1,500 บรรทัด
-Features:
-- Binder Sidebar
-- View mode switching (Document/Corkboard/Outliner/Timeline)
-- TiptapEditor integration
-- Right Sidebar (Inspector)
-- Character/Place management sidebar
-```
+| Task | สถานะ | หมายเหตุ |
+|------|-------|---------|
+| 1.1 useCharacterStore | ✅ Done | สร้างแล้ว, ใช้ใน 4 files |
+| 1.2 usePlaceStore | ✅ Done | สร้างแล้ว, ใช้ใน 4 files |
+| 1.3 useBinderStore | ✅ Done | สร้างแล้ว, ใช้ใน 2 files |
+| 1.4 Extend useDocumentStore | ✅ Done | มี currentPath, tagPath, selection, clipboard |
 
-#### 2.3 Extract BinderSidebar (Priority: High)
+**⚠️ ข้อสังเกต:** แม้จะย้ายเข้า stores แล้ว แต่ App.jsx ยังมี "wrapper functions" อีก ~20 ตัวที่เรียก store actions แล้วส่ง `currentDoc`/`setCurrentDoc` เข้าไป เช่น:
+```javascript
+const addChapter = async () => addChapterAction(currentDoc, setCurrentDoc);
+const addScene = async (chapterIdx) => addSceneAction(currentDoc, chapterIdx, setCurrentDoc);
 ```
-ขนาดโค้ดประมาณ: ~400 บรรทัด
-Features:
-- Manuscript tree
-- Characters section
-- Places section
-- Trash section
-- Drag & drop reordering
-```
-
-#### 2.4 Extract WriterInspector (Priority: Medium)
-```
-ขนาดโค้ดประมาณ: ~300 บรรทัด
-Features:
-- Scene metadata
-- Notes panel
-- Vocab toolkit
-- Atlas poses
-```
-
-#### 2.5 Extract TagsPage (Priority: Medium)
-```
-Features อยู่ใน App.jsx แล้วบางส่วน
-ต้องแยกออกมาให้สมบูรณ์
-```
+→ **แนวทางปรับปรุง:** ย้าย `currentDoc` เข้าไปใน Store โดยตรง เพื่อไม่ต้องส่ง parameter
 
 ---
 
-### Phase 3: Custom Hooks Extraction (ความเสี่ยงต่ำ)
-**เวลาประมาณ: 2-3 ชั่วโมง**
+### Phase 2: Component Extraction ✅ MOSTLY DONE
 
-#### 3.1 useAutoSave Hook
-```javascript
-// Extract จาก App.jsx useEffect ที่จัดการ auto-save
-// รวม:
-// - autoSaveTimerRef
-// - lastSavedContentRef
-// - SNAPSHOT_INTERVAL
-// - hasUnsavedChanges logic
-```
+| Task | สถานะ | หมายเหตุ |
+|------|-------|---------|
+| 2.1 Extract HomePage | ✅ Done | 37KB — อาจ extract sub-components ได้อีก |
+| 2.2 Extract WriterPage | ✅ Done | 89KB ⚠️ ไฟล์ใหญ่มาก ยังต้อง extract ต่อ |
+| 2.3 Extract BinderSidebar | ❌ Not Done | ยังรวมอยู่ใน WriterPage |
+| 2.4 Extract WriterInspector | ❌ Not Done | ยังรวมอยู่ใน WriterPage |
+| 2.5 Extract TagsPage | ✅ Done | 13KB สมบูรณ์ |
+| 2.6 Extract CharactersPage | ✅ Done (เพิ่มใหม่) | 7KB |
+| 2.7 Extract PlacesPage | ✅ Done (เพิ่มใหม่) | 5KB |
+| 2.8 Extract AtlasPage | ✅ Done (เพิ่มใหม่) | 4KB |
+| 2.9 Extract LibraryPage | ✅ Done (เพิ่มใหม่) | 2KB |
 
-#### 3.2 useKeyboardShortcuts Hook
-```javascript
-// Extract keyboard event listeners ทั้งหมด:
-// - Ctrl+S (Save)
-// - Delete (Delete selected)
-// - F2 (Rename)
-// - Ctrl+A (Select all)
-// - Ctrl+X/V (Cut/Paste)
-```
-
-#### 3.3 useResizablePanel Hook
-```javascript
-// Extract resize logic ที่ซ้ำกัน:
-// - notesPanelHeight logic
-// - rightSidebarWidth logic
-// - Mouse event handlers
-```
-
-#### 3.4 useContextMenu Hook
-```javascript
-// Extract context menu logic:
-// - showContextMenu / hideContextMenu
-// - binderContextMenu handlers
-// - Icon submenu logic
-```
+**⚠️ ปัญหาใหม่ที่ไม่ได้อยู่ในแผนเดิม:**
+- `WriterPage.jsx` (89KB) → ใหญ่กว่า App.jsx เดิมบางส่วน ต้อง extract ต่อ
+- `ResearchPage.jsx` (140KB) → ไฟล์ใหญ่ที่สุดในโปรเจค ⚠️
+- `CanvasPage.jsx` (58KB) → ค่อนข้างใหญ่
 
 ---
 
-### Phase 4: Performance Optimization (ความเสี่ยงต่ำ)
-**เวลาประมาณ: 2-3 ชั่วโมง**
+### Phase 3: Custom Hooks Extraction 🟡 PARTIAL
 
-#### 4.1 Add React.lazy() for Pages
-```javascript
-// App.jsx
-const HomePage = React.lazy(() => import('./components/pages/HomePage'));
-const WriterPage = React.lazy(() => import('./components/pages/WriterPage'));
-const CanvasPage = React.lazy(() => import('./components/pages/CanvasPage'));
-// etc.
-```
-
-#### 4.2 Add React.memo() for Heavy Components
-```javascript
-// Wrap components ที่ re-render บ่อย:
-// - Document cards
-// - Binder items
-// - Tag cards
-```
-
-#### 4.3 Optimize useCallback/useMemo
-```javascript
-// ใส่ useCallback สำหรับ:
-// - Event handlers ที่ pass ลง children
-// - Functions ที่ใช้ใน dependency arrays
-
-// ใส่ useMemo สำหรับ:
-// - Computed values (getVisibleDocs, getManuscript)
-// - Filtered/sorted arrays
-```
-
-#### 4.4 Add Error Boundaries
-```javascript
-// สร้าง ErrorBoundary component
-// Wrap แต่ละ Page เพื่อป้องกัน full app crash
-```
+| Task | สถานะ | หมายเหตุ |
+|------|-------|---------|
+| 3.1 useAutoSave | ✅ Done | สร้างแล้ว ใช้ใน App.jsx |
+| 3.2 useKeyboardShortcuts | 🟡 Created but Not Used | ไฟล์มีอยู่ แต่ App.jsx ยังใช้ inline useEffect แทน |
+| 3.3 useResizablePanel | 🟡 Created, Partially Used | ใช้ใน WriterPage แต่ App.jsx ยังมี inline resize logic |
+| 3.4 useContextMenu | ❌ Not Created | ยังไม่มี |
+| 3.5 useDragDrop | ❌ Not Created | ยังไม่มี |
 
 ---
 
-### Phase 5: Code Quality (ความเสี่ยงต่ำ)
-**เวลาประมาณ: 1-2 ชั่วโมง**
+### Phase 4: Performance Optimization ❌ MOSTLY NOT DONE
 
-#### 5.1 ลบ Dead Code
-- ลบ functions ที่ไม่ได้ใช้
-- ลบ commented code เก่า
-- ลบ console.log ที่ไม่จำเป็น
-
-#### 5.2 Standardize Naming
-- Consistent naming convention
-- Consistent file structure
-
-#### 5.3 Add JSDoc Comments
-- Document complex functions
-- Document store actions
+| Task | สถานะ | หมายเหตุ |
+|------|-------|---------|
+| 4.1 React.lazy() for Pages | ❌ Not Done | ไม่มี lazy loading ใดๆ |
+| 4.2 React.memo() for Heavy Components | ❌ Not Done | ไม่มี memo ใดๆ |
+| 4.3 Optimize useCallback/useMemo | ❌ Not Done | มี useCallback อยู่บ้าง แต่ไม่ครอบคลุม |
+| 4.4 Add Error Boundaries | ✅ Done | ErrorBoundary.jsx สร้างและ import แล้ว |
 
 ---
 
-## 🚨 Risk Assessment
+### Phase 5: Code Quality ❌ NOT STARTED
 
-### High Risk Areas (ต้องระวังมาก)
-1. **WriterPage extraction** - มี state ผูกกันหลายตัว
-2. **Binder drag & drop** - มี DOM manipulation ที่ซับซ้อน
-3. **Auto-save logic** - ต้องไม่ทำให้ data loss
-
-### Mitigation Strategies
-1. **Incremental Migration** - ทำทีละ component/store
-2. **Keep Old Code** - ไม่ลบจนกว่าจะ test เสร็จ
-3. **Feature Flags** - สลับระหว่าง old/new code ได้
-4. **Comprehensive Testing** - ทดสอบทุก feature หลัง refactor
+| Task | สถานะ |
+|------|-------|
+| 5.1 ลบ Dead Code | ❌ |
+| 5.2 Standardize Naming | ❌ |
+| 5.3 Add JSDoc Comments | ❌ |
 
 ---
 
-## 📊 Impact Analysis
+## 🗓️ Updated Implementation Plan (Realistic)
 
-### Performance Improvements Expected
-| Metric | ก่อน | หลัง (คาดการณ์) |
-|--------|-----|----------------|
-| Initial Bundle Size | ~2MB | ~1.2MB (-40%) |
-| Time to Interactive | ~3s | ~1.5s (-50%) |
-| Re-render Count (tab switch) | ~50 | ~5 (-90%) |
-| Memory Usage | ~150MB | ~100MB (-33%) |
+### ⚡ Priority 1: Quick Wins (1-2 ชั่วโมง)
 
-### Maintenance Benefits
-- Code readability: ⬆️ 80%
-- Bug fix speed: ⬆️ 60%
-- New feature development: ⬆️ 50%
-- Test coverage possibility: ⬆️ 90%
+สิ่งที่ทำได้เลยโดยแทบไม่มีความเสี่ยง:
+
+- [ ] **4.1 React.lazy() for Pages** — ทุก page ถูก extract แล้ว สามารถ wrap ด้วย `React.lazy()` ได้ทันที
+  ```javascript
+  const WriterPage = React.lazy(() => import('./components/pages/WriterPage'));
+  const ResearchPage = React.lazy(() => import('./components/pages/ResearchPage'));
+  // etc.
+  ```
+- [ ] **3.2 ใช้ useKeyboardShortcuts จริง** — ลบ inline useEffect แล้วใช้ hook ที่สร้างไว้แล้ว
+- [ ] **3.3 ใช้ useResizablePanel ใน App.jsx** — ลบ inline resize logic (~50 บรรทัด)
+
+### 🔧 Priority 2: ลด App.jsx อีก (2-3 ชั่วโมง)
+
+- [ ] **ย้าย `currentDoc`/`setCurrentDoc` เข้า Zustand** — ลบ wrapper functions ทั้งหมดได้ ~80 บรรทัด
+- [ ] **ย้าย Vault I/O ออกจาก App.jsx** → สร้าง `useVaultIO` hook หรือย้ายเข้า `useVaultStore`
+  - `loadVault()`, `loadVaultFast()`, `loadVaultCritical()`, `loadVaultSecondary()`
+  - `saveToVault()`, `openDocument()`
+  - `runOrphanTagCleanup()`
+  - ประมาณ ~300 บรรทัด
+- [ ] **ย้าย remaining useState ออกจาก App.jsx**
+  - `dbDocuments`, `dbLibrary`, `dbAtlas`, `dbIdeas`, `dbResearch`, `dbCanvases` → `useVaultStore`
+  - `dbTags` → `useVaultStore` หรือ `useTagStore` ใหม่
+  - `modals` → `useUIStore`
+  - ประมาณ ~200 บรรทัด
+
+### 🏗️ Priority 3: Extract WriterPage Sub-Components (3-4 ชั่วโมง)
+
+WriterPage.jsx (89KB) ใหญ่เกินไป ควร extract:
+
+- [ ] **BinderSidebar.jsx** — Manuscript tree + drag/drop (~400 บรรทัด)
+- [ ] **WriterInspector.jsx** — Right panel metadata/notes (~300 บรรทัด)
+- [ ] **CorkboardView.jsx** — Corkboard layout (~200 บรรทัด)
+- [ ] **OutlinerView.jsx** — Outline table (~200 บรรทัด)
+
+### 📦 Priority 4: Extract ResearchPage (ความเสี่ยงสูง)
+
+ResearchPage.jsx (140KB) คือไฟล์ที่ใหญ่ที่สุด:
+
+- [ ] **FilePreviewPane.jsx** — Preview panel logic
+- [ ] **ResearchToolbar.jsx** — Search, filter, view toggles
+- [ ] **ResearchGrid.jsx** — Grid/List view
+- [ ] **ResearchContextMenu.jsx** — Right-click menu
+
+### 🎨 Priority 5: Performance Polish (สุดท้าย)
+
+- [ ] **4.2 React.memo()** — Wrap heavy components (BinderItem, DocumentCard, etc.)
+- [ ] **4.3 useMemo/useCallback** — Computed values ที่ re-calculate บ่อย
+- [ ] **5.1 ลบ Dead Code** — console.log, commented code
+- [ ] **5.3 JSDoc** — Document complex functions
 
 ---
 
-## 🗓️ Implementation Timeline
+## 📊 Realistic Impact Analysis (Updated)
 
-### Week 1: Foundation
-- [ ] Phase 1: State Migration (1.1 - 1.4)
-- [ ] Phase 3.1: useAutoSave Hook
-- [ ] Phase 3.2: useKeyboardShortcuts Hook
+### สถานะปัจจุบัน vs เป้าหมาย
 
-### Week 2: Component Extraction
-- [ ] Phase 2.1: Extract HomePage
-- [ ] Phase 2.5: Complete TagsPage extraction
-- [ ] Phase 4.4: Add Error Boundaries
+| Metric | เดิม (v9.9) | ปัจจุบัน | เป้าหมาย | Gap |
+|--------|-------------|---------|-----------|-----|
+| App.jsx Lines | 7,219 | 3,938 | <500 | ยังเหลือ ~3,400 บรรทัด |
+| useState in App | ~50 | ~16 | 0 | ยังเหลือ ~16 ตัว |
+| Page Components | 3 | 11 | 11 | ✅ ครบ |
+| Zustand Stores | 3 | 7 | 7-8 | ✅ เกือบครบ |
+| Custom Hooks | 0 | 4 | 5-6 | 🟡 ใกล้ครบ |
+| React.lazy() | 0 | 0 | 11 pages | ❌ ยังไม่เริ่ม |
+| React.memo() | 0 | 0 | 10+ | ❌ ยังไม่เริ่ม |
 
-### Week 3: Writer Module
-- [ ] Phase 2.2: Extract WriterPage
-- [ ] Phase 2.3: Extract BinderSidebar
-- [ ] Phase 2.4: Extract WriterInspector
+### ⚠️ ปัญหาใหม่ที่ไม่ได้อยู่ในแผนเดิม
 
-### Week 4: Polish & Optimize
-- [ ] Phase 3.3: useResizablePanel Hook
-- [ ] Phase 3.4: useContextMenu Hook
-- [ ] Phase 4.1-4.3: Lazy loading & memoization
-- [ ] Phase 5: Code Quality
+1. **"God Component" Migration** — WriterPage (89KB) และ ResearchPage (140KB) กลายเป็น "God Component" ใหม่
+   - แทนที่จะมี App.jsx 7,219 บรรทัด → ตอนนี้มี 3 ไฟล์ใหญ่ (App 3,938 + Writer 89KB + Research 140KB)
+   - ต้องวาง plan extract ต่อเนื่อง
+
+2. **useKeyboardShortcuts ซ้ำซ้อน** — สร้าง hook แล้วแต่ App.jsx ยังใช้ inline useEffect
+   - ควรลบ inline code แล้วใช้ hook ที่มีอยู่
+
+3. **Vault I/O ยังผูกกับ App.jsx** — loadVault, saveToVault ยังอยู่ใน component
+   - ควรย้ายเข้า store/hook เพื่อให้ทุก component เข้าถึงได้
 
 ---
 
-## ✅ Pre-Refactor Checklist
+## 🚨 Risk Assessment (Updated)
 
-- [ ] Backup current working version
-- [ ] Create new git branch: `refactor/modular-architecture`
-- [ ] Document all current features
-- [ ] Write down all keyboard shortcuts
-- [ ] Note all edge cases in current implementation
-- [ ] Set up testing environment
+### ✅ ความเสี่ยงที่จัดการแล้ว
+1. ~~Auto-save logic~~ → useAutoSave hook ✅
+2. ~~Error Boundary~~ → ErrorBoundary.jsx ✅
+3. ~~State management~~ → Zustand stores ✅
+
+### ⚠️ ความเสี่ยงที่ยังเหลือ
+1. **WriterPage extraction** — มี intertwined state กับ App.jsx (currentDoc ส่งผ่าน props)
+2. **ResearchPage** — ไฟล์ใหญ่ที่สุด มี complex state management ภายใน
+3. **React.lazy migration** — ต้อง test ว่า Suspense fallback ไม่กระทบ UX
 
 ---
 
@@ -373,23 +303,28 @@ const CanvasPage = React.lazy(() => import('./components/pages/CanvasPage'));
 2. **IPC communication patterns** - ไม่เปลี่ยน API
 3. **CSS classes** - รักษา styling ทั้งหมด
 4. **Keyboard shortcuts** - ทุก shortcut ต้องยังทำงาน
-5. **Auto-save behavior** - snapshot interval เดิม
+5. **Auto-save behavior** - debounce 1s, force save on switch
 
-### สิ่งที่สามารถปรับปรุงได้
-1. State management patterns
-2. Component structure
-3. Code organization
-4. Performance optimizations
-5. Error handling
+### สิ่งที่ควรทำเป็นลำดับถัดไป (Action Items)
+1. ✅ ~~State Migration (Phase 1)~~
+2. ✅ ~~Page Extraction (Phase 2 - core pages)~~
+3. 🔴 **React.lazy() สำหรับทุก Page** — Quick win, ไม่มีความเสี่ยง
+4. 🔴 **ย้าย currentDoc เข้า Store** — ลด wrapper functions
+5. 🟡 **Extract WriterPage sub-components** — BinderSidebar, Inspector
+6. 🟡 **ย้าย Vault I/O ออกจาก App.jsx** — สร้าง useVaultIO hook
 
 ---
 
 ## 🔗 Related Files
 
 - Current Report: [REFACTOR_REPORT_v1.md](./REFACTOR_REPORT_v1.md)
-- Stores: [src/stores/](./src/stores/)
-- Components: [src/components/](./src/components/)
+- Roadmap: [ROADMAP_V10.md](./ROADMAP_V10.md)
+- Changelog: [CHANGELOG.md](./CHANGELOG.md)
+- Stores: `src/stores/`
+- Components: `src/components/`
+- Hooks: `src/hooks/`
 
 ---
 
-*สร้างโดย: GitHub Copilot - 31 มกราคม 2026*
+*สร้างโดย: GitHub Copilot - 31 มกราคม 2026*  
+*อัปเดตโดย: Antigravity AI - 12 กุมภาพันธ์ 2026*

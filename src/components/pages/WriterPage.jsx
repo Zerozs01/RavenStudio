@@ -10,8 +10,9 @@
  * Phase 2: (Future) Connect directly to Zustand stores
  */
 
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useDocumentStore, useCharacterStore, usePlaceStore, useBinderStore, useUIStore } from '../../stores';
+import { useResizablePanel } from '../../hooks';
 import {
   Book, FolderOpen, ChevronRight, ChevronDown, Plus, Users, MapPin,
   ArrowLeft, Download, Edit3, Trash2, Share2, FileText, Layers,
@@ -110,12 +111,8 @@ const WriterPage = ({
   // Right sidebar state
   isRightSidebarOpen,
   setRightSidebarOpen,
-  rightSidebarWidth,
-  setRightSidebarWidth,
   toolkitTab,
   setToolkitTab,
-  notesPanelHeight,
-  setNotesPanelHeight,
   
   // Editor state  
   editorRef,
@@ -355,49 +352,51 @@ const WriterPage = ({
       },
     });
   }, [currentDoc, setCurrentDoc, setResearchBrowserModal, ipcRenderer]);
-  // Local refs for resizing
-  const rightSidebarResizeRef = useRef(null);
-  const notesResizeRef = useRef(null);
-  const [isResizingRightSidebar, setIsResizingRightSidebar] = useState(false);
-  const [isResizingNotes, setIsResizingNotes] = useState(false);
+
+  // === RESIZABLE PANELS (Self-contained state + localStorage) ===
+  const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
+    try {
+      const saved = localStorage.getItem('raven-right-sidebar-width');
+      return saved ? parseInt(saved, 10) : 450;
+    } catch { return 450; }
+  });
+  const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
+    try {
+      const saved = localStorage.getItem('raven-notes-panel-height');
+      return saved ? parseInt(saved, 10) : 150;
+    } catch { return 150; }
+  });
+
+  // Persist to localStorage
+  useEffect(() => {
+    localStorage.setItem('raven-right-sidebar-width', String(rightSidebarWidth));
+  }, [rightSidebarWidth]);
+  useEffect(() => {
+    localStorage.setItem('raven-notes-panel-height', String(notesPanelHeight));
+  }, [notesPanelHeight]);
+
+  const rightSidebarResize = useResizablePanel({
+    axis: 'x',
+    min: 200,
+    max: 600,
+    size: rightSidebarWidth,
+    onResize: setRightSidebarWidth,
+    cursor: 'col-resize',
+  });
+
+  const notesResize = useResizablePanel({
+    axis: 'y',
+    min: 80,
+    max: 400,
+    size: notesPanelHeight,
+    onResize: setNotesPanelHeight,
+    cursor: 'ns-resize',
+  });
   
   // View mode for outline/corkboard
   const [viewExpandedChapters, setViewExpandedChapters] = useState({});
   const [expandedOutlineChapters, setExpandedOutlineChapters] = useState({});
   const [researchPreviewItem, setResearchPreviewItem] = useState(null);
-
-  // Handle resize for right sidebar
-  useEffect(() => {
-    const handleMouseMove = (e) => {
-      if (isResizingRightSidebar && rightSidebarResizeRef.current) {
-        const delta = rightSidebarResizeRef.current.startX - e.clientX;
-        const newWidth = Math.min(600, Math.max(200, rightSidebarResizeRef.current.startWidth + delta));
-        setRightSidebarWidth(newWidth);
-      }
-      if (isResizingNotes && notesResizeRef.current) {
-        const delta = notesResizeRef.current.startY - e.clientY;
-        const newHeight = Math.min(400, Math.max(80, notesResizeRef.current.startHeight + delta));
-        setNotesPanelHeight(newHeight);
-      }
-    };
-    
-    const handleMouseUp = () => {
-      setIsResizingRightSidebar(false);
-      setIsResizingNotes(false);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-
-    if (isResizingRightSidebar || isResizingNotes) {
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-    }
-    
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isResizingRightSidebar, isResizingNotes, setRightSidebarWidth, setNotesPanelHeight]);
 
   // Show "Select Project" if no currentDoc
   if (!currentDoc) {
@@ -647,9 +646,8 @@ const WriterPage = ({
       {isRightSidebarOpen && (
         <RightInspector
           rightSidebarWidth={rightSidebarWidth}
-          rightSidebarResizeRef={rightSidebarResizeRef}
-          isResizingRightSidebar={isResizingRightSidebar}
-          setIsResizingRightSidebar={setIsResizingRightSidebar}
+          onRightSidebarResizeStart={rightSidebarResize.onMouseDown}
+          isResizingRightSidebar={rightSidebarResize.isResizing}
           toolkitTab={toolkitTab}
           setToolkitTab={setToolkitTab}
           selectedScene={selectedScene}
@@ -674,9 +672,8 @@ const WriterPage = ({
           setSelectedAftermath={setSelectedAftermath}
           // Notes
           notesPanelHeight={notesPanelHeight}
-          notesResizeRef={notesResizeRef}
-          isResizingNotes={isResizingNotes}
-          setIsResizingNotes={setIsResizingNotes}
+          onNotesResizeStart={notesResize.onMouseDown}
+          isResizingNotes={notesResize.isResizing}
           docNotes={docNotes}
           setDocNotes={setDocNotes}
         />
@@ -1853,9 +1850,8 @@ const CorkboardView = ({
  */
 const RightInspector = ({
   rightSidebarWidth,
-  rightSidebarResizeRef,
+  onRightSidebarResizeStart,
   isResizingRightSidebar,
-  setIsResizingRightSidebar,
   toolkitTab,
   setToolkitTab,
   selectedScene,
@@ -1880,9 +1876,8 @@ const RightInspector = ({
   setSelectedAftermath,
   // Notes
   notesPanelHeight,
-  notesResizeRef,
+  onNotesResizeStart,
   isResizingNotes,
-  setIsResizingNotes,
   docNotes,
   setDocNotes,
 }) => {
@@ -1896,13 +1891,7 @@ const RightInspector = ({
         className={`absolute left-0 top-0 bottom-0 w-1 cursor-col-resize z-50 transition-colors ${
           isResizingRightSidebar ? 'bg-indigo-500' : 'hover:bg-indigo-500/50'
         }`}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          rightSidebarResizeRef.current = { startX: e.clientX, startWidth: rightSidebarWidth };
-          setIsResizingRightSidebar(true);
-          document.body.style.cursor = 'col-resize';
-          document.body.style.userSelect = 'none';
-        }}
+        onMouseDown={onRightSidebarResizeStart}
       />
       
       {/* Tab Icons Row */}
@@ -1989,13 +1978,7 @@ const RightInspector = ({
           className={`px-3 py-2 flex items-center justify-between bg-[#080808] cursor-ns-resize select-none transition-colors ${
             isResizingNotes ? 'bg-indigo-950/30' : 'hover:bg-[#0c0c0c]'
           }`}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            notesResizeRef.current = { startY: e.clientY, startHeight: notesPanelHeight };
-            setIsResizingNotes(true);
-            document.body.style.cursor = 'ns-resize';
-            document.body.style.userSelect = 'none';
-          }}
+          onMouseDown={onNotesResizeStart}
         >
           <div className="flex items-center gap-2">
             <div className="flex flex-col gap-0.5 opacity-40">
