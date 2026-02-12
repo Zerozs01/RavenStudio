@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react
 import TiptapEditor from './components/TiptapEditor';
 import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './components/TagInput';
 // === ZUSTAND STORES (Phase 2) ===
-import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore } from './stores';
+import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore, useVaultStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys, useAutoSave, useVaultIO } from './hooks';
+import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -32,7 +32,18 @@ const ResearchPage = React.lazy(() => import('./components/pages/ResearchPage'))
 import ResearchBrowserModal from './components/ResearchBrowserModal';
 
 // === UI COMPONENTS (Extracted from App.jsx) ===
-import { NavItem, FormatBtn, NewFolderModal, NewTagModal, GlobalSearchModal, ErrorBoundary } from './components/ui';
+import {
+  NavItem,
+  FormatBtn,
+  NewFolderModal,
+  NewTagModal,
+  GlobalSearchModal,
+  ErrorBoundary,
+  ImportCharacterModal,
+  ImportPlaceModal,
+  DeleteEntityConfirmModal,
+  DeleteGlobalItemModal,
+} from './components/ui';
 import {
   Home, Book, Flame, Shield, Settings, Trash2, Plus, Save, Zap, Layers, Wind, FolderOpen, 
   Volume2, Maximize2, Eye, EyeOff, ChevronRight, ChevronLeft, Lock, 
@@ -70,6 +81,7 @@ const App = () => {
     atlasCat, setAtlasCat,
     contextMenu, showContextMenu, hideContextMenu, updateContextMenuTarget,
     binderContextMenu, showBinderContextMenu, hideBinderContextMenu,
+    modals, setModals, closeModals,
   } = useUIStore();
 
   // === ZUSTAND: Character/Place/Binder/Document (Phase 1) ===
@@ -84,13 +96,14 @@ const App = () => {
     setDeleteGlobalCharConfirm,
     showImportCharModal,
     setShowImportCharModal,
-    addProjectCharacter: addProjectCharacterAction,
-    editProjectCharacter: editProjectCharacterAction,
-    deleteProjectCharacter: deleteProjectCharacterAction,
-    importGlobalCharacter: importGlobalCharacterAction,
-    exportToGlobalCharacter: exportToGlobalCharacterAction,
-    removeFromProject: removeFromProjectAction,
+    addProjectCharacter,
+    editProjectCharacter,
+    deleteProjectCharacter,
+    importGlobalCharacter,
+    exportToGlobalCharacter,
+    removeFromProject,
     deleteGlobalCharacter: deleteGlobalCharacterAction,
+    getActiveCharacters,
   } = useCharacterStore();
 
   const {
@@ -104,10 +117,11 @@ const App = () => {
     setDeleteGlobalPlaceConfirm,
     deleteProjectPlaceConfirm,
     setDeleteProjectPlaceConfirm,
-    importGlobalPlace: importGlobalPlaceAction,
-    removePlaceFromProject: removePlaceFromProjectAction,
-    exportPlaceToGlobal: exportPlaceToGlobalAction,
+    importGlobalPlace,
+    removePlaceFromProject,
+    exportPlaceToGlobal,
     deleteGlobalPlace: deleteGlobalPlaceAction,
+    getActivePlaces,
   } = usePlaceStore();
 
   const {
@@ -127,16 +141,16 @@ const App = () => {
     setAlchemyModal,
     getManuscript: getManuscriptAction,
     getSelectedSceneObj: getSelectedSceneObjAction,
-    addChapter: addChapterAction,
-    addScene: addSceneAction,
-    renameChapter: renameChapterAction,
-    renameScene: renameSceneAction,
-    moveChapter: moveChapterAction,
-    moveScene: moveSceneAction,
+    addChapter,
+    addScene,
+    renameChapter,
+    renameScene,
+    moveChapter,
+    moveScene,
     requestDelete: requestDeleteAction,
-    restoreFromProjectTrash: restoreFromProjectTrashAction,
-    deleteFromProjectTrash: deleteFromProjectTrashAction,
-    updateSceneMetadata: updateSceneMetadataAction,
+    restoreFromProjectTrash,
+    deleteFromProjectTrash,
+    updateSceneMetadata,
   } = useBinderStore();
 
   const {
@@ -160,22 +174,24 @@ const App = () => {
     setEditingTitleValue,
   } = useDocumentStore();
 
-  const [selectedAftermath, setSelectedAftermath] = useState([]);
-  
-  // Real Database State
-  const [dbLibrary, setDbLibrary] = useState([]);
-  const [dbAtlas, setDbAtlas] = useState({ standing: [], sitting: [], laying_down: [] });
-  const [dbIdeas, setDbIdeas] = useState([]);
-  const [dbResearch, setDbResearch] = useState([]);
-  const [dbDocuments, setDbDocuments] = useState([]);
-  const [dbCanvases, setDbCanvases] = useState([]);
-  
-  // Tags System State
-  const [dbTags, setDbTags] = useState([]); // { id, title, color, parentId }
+  const {
+    dbLibrary,
+    setDbLibrary,
+    dbAtlas,
+    setDbAtlas,
+    dbIdeas,
+    setDbIdeas,
+    dbResearch,
+    setDbResearch,
+    dbDocuments,
+    setDbDocuments,
+    dbCanvases,
+    setDbCanvases,
+    dbTags,
+    setDbTags,
+  } = useVaultStore();
 
-  // Advanced Modal State
-  const [modals, setModals] = useState({ active: null, data: null });
-  const closeModals = useCallback(() => setModals({ active: null, data: null }), []);
+  const [selectedAftermath, setSelectedAftermath] = useState([]);
 
   // === ZUSTAND: Settings (Phase 2) ===
   // Settings are now managed by Zustand with automatic localStorage persistence
@@ -254,12 +270,12 @@ const App = () => {
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
-    return getSelectedSceneObjAction(currentDoc);
+    return getSelectedSceneObjAction();
   };
 
   const getManuscript = useCallback(
-    () => getManuscriptAction(currentDoc),
-    [getManuscriptAction, currentDoc]
+    () => getManuscriptAction(),
+    [getManuscriptAction]
   );
 
   const {
@@ -280,64 +296,6 @@ const App = () => {
 
   // NOTE: Settings localStorage persistence is now handled by Zustand persist middleware
 
-  // Keyboard shortcuts for saving (Ctrl+S)
-  useEffect(() => {
-    const handleKeyDown = async (e) => {
-      // Ctrl+K - Global Search (v11 FTS5)
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault();
-        setIsSearchOpen(true);
-        return;
-      }
-      
-      // Ctrl+S - Save
-      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-        e.preventDefault();
-        if (selectedScene && currentDoc) {
-          await saveSceneContent();
-          setLastSavedContent(contentRef.current);
-          setHasUnsavedChanges(false);
-        } else if (currentDoc) {
-          const updated = { ...currentDoc, content, updatedAt: new Date().toISOString() };
-          await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updated });
-          setLastSavedContent(content);
-          setHasUnsavedChanges(false);
-        }
-      }
-      
-      // Delete key - request delete for selected scene/chapter
-      if (e.key === 'Delete' && activeTab === 'writing' && !isRenamingBinder) {
-        e.preventDefault();
-        if (selectedScene) {
-          requestDelete('scene', selectedScene.chapterIdx, selectedScene.sceneIdx);
-        } else if (selectedChapter !== null) {
-          requestDelete('chapter', selectedChapter);
-        }
-      }
-      
-      // F2 - Rename selected scene/chapter
-      if (e.key === 'F2' && activeTab === 'writing' && !isRenamingBinder) {
-        e.preventDefault();
-        const manuscript = getManuscript();
-        if (selectedScene) {
-          const scene = manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
-          if (scene) {
-            setRenameValue(scene.title);
-            setIsRenamingBinder({ type: 'scene', chapterIdx: selectedScene.chapterIdx, sceneIdx: selectedScene.sceneIdx });
-          }
-        } else if (selectedChapter !== null) {
-          const chapter = manuscript[selectedChapter];
-          if (chapter) {
-            setRenameValue(chapter.title);
-            setIsRenamingBinder({ type: 'chapter', chapterIdx: selectedChapter });
-          }
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedScene, selectedChapter, currentDoc, content, activeTab, isRenamingBinder]);
-
   // Track Ctrl/Shift key state globally (e.g., for drag-and-drop modifiers)
   const { isCtrlPressedRef, isShiftPressedRef } = useModifierKeys();
 
@@ -351,8 +309,19 @@ const App = () => {
     loadVault,
     loadVaultFast,
     saveToVault,
+    saveVaultItem,
+    deleteVaultItem,
+    getFullVaultItem,
+    exportVaultData,
     openDocument,
     runOrphanTagCleanup: runOrphanTagCleanupIO,
+    getAllProjectsTrash,
+    restoreFromMainTrash,
+    restoreAllFromProject,
+    deleteFromMainTrash,
+    deleteAllFromProject,
+    updateDocumentById,
+    deleteGlobalItemWithCleanup,
   } = useVaultIO({
     ipcRenderer,
     setDbDocuments,
@@ -375,6 +344,82 @@ const App = () => {
     setActiveTab,
     closeModals,
   });
+
+  useKeyboardShortcuts(
+    [
+      {
+        key: 'k',
+        ctrl: true,
+        handler: () => {
+          setIsSearchOpen(true);
+        },
+      },
+      {
+        key: 's',
+        ctrl: true,
+        handler: async () => {
+          if (selectedScene && currentDoc) {
+            await saveSceneContent();
+            setLastSavedContent(contentRef.current);
+            setHasUnsavedChanges(false);
+          } else if (currentDoc) {
+            await updateDocumentById(currentDoc.id, (fullDoc) => ({
+              ...fullDoc,
+              content,
+              updatedAt: new Date().toISOString(),
+            }));
+            setLastSavedContent(content);
+            setHasUnsavedChanges(false);
+          }
+        },
+      },
+      {
+        key: 'Delete',
+        condition: () => activeTab === 'writing' && !isRenamingBinder,
+        handler: () => {
+          if (selectedScene) {
+            requestDelete('scene', selectedScene.chapterIdx, selectedScene.sceneIdx);
+          } else if (selectedChapter !== null) {
+            requestDelete('chapter', selectedChapter);
+          }
+        },
+      },
+      {
+        key: 'F2',
+        condition: () => activeTab === 'writing' && !isRenamingBinder,
+        handler: () => {
+          const manuscript = getManuscript();
+          if (selectedScene) {
+            const scene = manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
+            if (scene) {
+              setRenameValue(scene.title);
+              setIsRenamingBinder({
+                type: 'scene',
+                chapterIdx: selectedScene.chapterIdx,
+                sceneIdx: selectedScene.sceneIdx,
+              });
+            }
+          } else if (selectedChapter !== null) {
+            const chapter = manuscript[selectedChapter];
+            if (chapter) {
+              setRenameValue(chapter.title);
+              setIsRenamingBinder({ type: 'chapter', chapterIdx: selectedChapter });
+            }
+          }
+        },
+      },
+    ],
+    [
+      activeTab,
+      isRenamingBinder,
+      selectedScene,
+      selectedChapter,
+      currentDoc,
+      content,
+      getManuscript,
+      updateDocumentById,
+    ]
+  );
 
   // Listen for vault refresh requests from other components
   useEffect(() => {
@@ -408,84 +453,12 @@ const App = () => {
   const handleConfirmDeleteGlobal = async () => {
     const target = modals.data;
     if (!target) return;
-
-    const isTag = target._type === 'tag';
-    const isCanvas = target.type === 'canvas'; 
-
-    try {
-        if (isTag) {
-            const deletedTagId = target.id;
-                      
-            // Delete the tag itself
-            await ipcRenderer.invoke('vault:delete', { category: 'tags', id: deletedTagId });
-                      
-            // Also remove this tag from all documents that have it
-            const docsWithTag = dbDocuments.filter(d => (d.tags || []).includes(deletedTagId));
-            for (const doc of docsWithTag) {
-                const updatedDoc = {
-                    ...doc,
-                    tags: (doc.tags || []).filter(t => t !== deletedTagId),
-                    updatedAt: new Date().toISOString()
-                };
-                await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: updatedDoc });
-            }
-                      
-            // Also delete child tags recursively
-            const childTags = dbTags.filter(t => t.parentId === deletedTagId);
-            for (const child of childTags) {
-                await ipcRenderer.invoke('vault:delete', { category: 'tags', id: child.id });
-            }
-                      
-            setDbTags(dbTags.filter(t => t.id !== deletedTagId && t.parentId !== deletedTagId));
-        } else if (isCanvas) {
-             // Soft Delete Canvas - Move to Trash
-             const trashedCanvas = {
-                 ...target,
-                 isTrashed: true,
-                 trashedAt: new Date().toISOString()
-             };
-             await ipcRenderer.invoke('vault:save', { category: 'canvases', id: target.id, data: trashedCanvas });
-             window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
-        } else if (target._type === 'place') {
-             // Soft Delete Place - Move to Trash
-             const trashedPlace = {
-                 ...target,
-                 isTrashed: true,
-                 trashedAt: new Date().toISOString()
-             };
-             await ipcRenderer.invoke('vault:save', { category: 'places', id: target.id, data: trashedPlace });
-             setDbPlaces(prev => prev.map(p => p.id === target.id ? trashedPlace : p));
-        } else if (target._type === 'character') {
-             // Soft Delete Character - Move to Trash
-             const trashedChar = {
-                 ...target,
-                 isTrashed: true,
-                 trashedAt: new Date().toISOString()
-             };
-             await ipcRenderer.invoke('vault:save', { category: 'characters', id: target.id, data: trashedChar });
-             setDbCharacters(prev => prev.map(c => c.id === target.id ? trashedChar : c));
-        } else {
-            // Move doc to trash - PRESERVE original parentId for restore
-            const newDocs = [...dbDocuments];
-            const idx = newDocs.findIndex(d => d.id === target.id);
-            if (idx !== -1) {
-                newDocs[idx] = { 
-                    ...newDocs[idx], 
-                    isTrashed: true, 
-                    trashedAt: new Date().toISOString(),
-                    originalParentId: newDocs[idx].parentId // Save original location
-                };
-                await saveToVault('documents', newDocs[idx]);
-                setDbDocuments(newDocs);
-            }
-        }
-        
-        loadVault();
-        if (notifyVaultChange) notifyVaultChange();
-
-    } catch (err) {
-        console.error("Delete failed:", err);
-    }
+    await deleteGlobalItemWithCleanup({
+      target,
+      documents: dbDocuments,
+      tags: dbTags,
+      notifyVaultChange,
+    });
 
     setModals({ active: null, data: null });
     setDeleteInputName('');
@@ -498,8 +471,16 @@ const App = () => {
       ...(dbCanvases || []).map(c => ({...c, _source: 'canvas', title: c.name, type: 'canvas'}))
   ];
 
-  const activeGlobalCharacters = dbCharacters.filter((char) => !char.isTrashed);
-  const activeGlobalPlaces = dbPlaces.filter((place) => !place.isTrashed);
+  const deleteModalTarget = modals.active === 'deleteItem' ? modals.data : null;
+  const deleteModalUsageCount =
+    deleteModalTarget?._type === 'tag'
+      ? allTaggableItems.filter((item) =>
+          (item.tags || []).includes(deleteModalTarget.id)
+        ).length
+      : 0;
+
+  const activeGlobalCharacters = getActiveCharacters();
+  const activeGlobalPlaces = getActivePlaces();
 
   // Navigate to file location in Research page and highlight it
   // Like Chrome's "Show in folder" functionality
@@ -544,59 +525,38 @@ const App = () => {
     console.timeEnd('⚡ Vault Initial Load');
   }, [loadVaultFast]);
   
-  // Manuscript Helper Functions (Project-specific)
-  const addChapter = async () => addChapterAction();
-  
-  const addScene = async (chapterIdx) =>
-    addSceneAction(chapterIdx);
-  
-  const renameChapter = async (chapterIdx, newTitle) =>
-    renameChapterAction(chapterIdx, newTitle);
-  
-  const renameScene = async (chapterIdx, sceneIdx, newTitle) =>
-    renameSceneAction(chapterIdx, sceneIdx, newTitle);
-  
   // Request delete - DIRECT delete (no confirmation for move to trash)
   const requestDelete = async (type, chapterIdx, sceneIdx = null) => {
     setDeleteConfirm({ show: false, type, chapterIdx, sceneIdx });
-    await requestDeleteAction(type, chapterIdx, sceneIdx, currentDoc, setCurrentDoc);
+    await requestDeleteAction(type, chapterIdx, sceneIdx);
   };
   
   // Confirm delete - move to PROJECT-SPECIFIC Trash (inside currentDoc.trash)
   const confirmDelete = async () => {
     const { type, chapterIdx, sceneIdx } = deleteConfirm;
-    await requestDeleteAction(type, chapterIdx, sceneIdx, currentDoc, setCurrentDoc);
+    await requestDeleteAction(type, chapterIdx, sceneIdx);
     setDeleteConfirm({ show: false, type: null, chapterIdx: null, sceneIdx: null });
   };
-  
-  // Restore from project trash
-  const restoreFromProjectTrash = async (trashItem) =>
-    restoreFromProjectTrashAction(currentDoc, trashItem, setCurrentDoc);
-  
-  // Permanently delete from project trash
-  const deleteFromProjectTrash = async (trashItem) =>
-    deleteFromProjectTrashAction(currentDoc, trashItem, setCurrentDoc);
   
   // Delete research file from project
   const deleteResearchFile = async (researchId) => {
     if (!currentDoc) return;
-    
-    const updatedResearch = (currentDoc.research || []).filter((item, idx) => {
-      // Support both id-based and index-based deletion
-      if (typeof researchId === 'number') {
-        return idx !== researchId;
-      }
-      return item.id !== researchId;
+
+    await updateDocumentById(currentDoc.id, (fullDoc) => {
+      const updatedResearch = (fullDoc.research || []).filter((item, idx) => {
+        // Support both id-based and index-based deletion
+        if (typeof researchId === 'number') {
+          return idx !== researchId;
+        }
+        return item.id !== researchId;
+      });
+
+      return {
+        ...fullDoc,
+        research: updatedResearch,
+        updatedAt: new Date().toISOString(),
+      };
     });
-    
-    const updatedDoc = {
-      ...currentDoc,
-      research: updatedResearch,
-      updatedAt: new Date().toISOString()
-    };
-    
-    setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: currentDoc.id, data: updatedDoc });
   };
   
   // Insert research image into editor at current cursor position
@@ -619,190 +579,6 @@ const App = () => {
       .run();
       
     console.log('✅ Image inserted:', imageSrc);
-  };
-  
-  // === MAIN TRASH PAGE FUNCTIONS ===
-  
-  // Get all trash items from all projects (for Main Trash Page)
-  const getAllProjectsTrash = () => {
-    const result = [];
-    dbDocuments.forEach(doc => {
-      if (doc.trash && doc.trash.length > 0 && !doc.isTrashed) {
-        result.push({
-          projectId: doc.id,
-          projectTitle: doc.title,
-          projectIcon: doc.icon || '📄',
-          trashItems: doc.trash
-        });
-      }
-    });
-    return result;
-  };
-  
-  // Restore item from Main Trash Page (works on any project)
-  const restoreFromMainTrash = async (projectId, trashItemId) => {
-    // CRITICAL: Must fetch FULL document from vault, not cached metadata from dbDocuments
-    // dbDocuments only contains metadata, not the full content/manuscript
-    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
-    if (!fullProject) return;
-    
-    const manuscript = fullProject.manuscript ? [...fullProject.manuscript] : [];
-    const projectTrash = fullProject.trash ? [...fullProject.trash] : [];
-    const trashIdx = projectTrash.findIndex(t => t.id === trashItemId);
-    
-    if (trashIdx === -1) return;
-    
-    const trashItem = projectTrash[trashIdx];
-    
-    if (trashItem.type === 'chapter') {
-      // Restore chapter
-      const insertIdx = trashItem.originalIndex !== undefined && trashItem.originalIndex <= manuscript.length 
-        ? trashItem.originalIndex 
-        : manuscript.length;
-      manuscript.splice(insertIdx, 0, trashItem.data);
-      
-    } else if (trashItem.type === 'scene') {
-      // Find chapter by title or use first chapter
-      let chapterIdx = manuscript.findIndex(c => c.title === trashItem.originalChapterTitle);
-      if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
-      
-      if (chapterIdx !== -1) {
-        if (!manuscript[chapterIdx].scenes) manuscript[chapterIdx].scenes = [];
-        manuscript[chapterIdx].scenes.push(trashItem.data);
-      } else {
-        // Create recovery chapter
-        manuscript.push({
-          id: crypto.randomUUID(),
-          title: 'Restored Items',
-          scenes: [trashItem.data]
-        });
-      }
-    }
-    
-    // Remove from trash
-    projectTrash.splice(trashIdx, 1);
-    
-    // Save
-    const updatedDoc = {
-      ...fullProject,
-      manuscript: manuscript,
-      trash: projectTrash,
-      updatedAt: new Date().toISOString()
-    };
-    
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
-    
-    // Update currentDoc if same project
-    if (currentDoc?.id === projectId) {
-      setCurrentDoc(updatedDoc);
-    }
-    
-    loadVault();
-  };
-  
-  // Restore ALL items from a project's trash in SINGLE operation (prevents data loss from stale loops)
-  const restoreAllFromProject = async (projectId) => {
-    // CRITICAL: Must fetch FULL document from vault
-    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
-    if (!fullProject) return;
-    
-    const manuscript = fullProject.manuscript ? [...fullProject.manuscript] : [];
-    const projectTrash = fullProject.trash ? [...fullProject.trash] : [];
-    
-    if (projectTrash.length === 0) return;
-    
-    // Restore ALL items at once
-    for (const trashItem of projectTrash) {
-      if (trashItem.type === 'chapter') {
-        const insertIdx = trashItem.originalIndex !== undefined && trashItem.originalIndex <= manuscript.length 
-          ? trashItem.originalIndex 
-          : manuscript.length;
-        manuscript.splice(insertIdx, 0, trashItem.data);
-        
-      } else if (trashItem.type === 'scene') {
-        let chapterIdx = manuscript.findIndex(c => c.title === trashItem.originalChapterTitle);
-        if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
-        
-        if (chapterIdx !== -1) {
-          if (!manuscript[chapterIdx].scenes) manuscript[chapterIdx].scenes = [];
-          manuscript[chapterIdx].scenes.push(trashItem.data);
-        } else {
-          manuscript.push({
-            id: crypto.randomUUID(),
-            title: 'Restored Items',
-            scenes: [trashItem.data]
-          });
-        }
-      }
-    }
-    
-    // Clear trash completely
-    const updatedDoc = {
-      ...fullProject,
-      manuscript: manuscript,
-      trash: [],
-      updatedAt: new Date().toISOString()
-    };
-    
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
-    
-    if (currentDoc?.id === projectId) {
-      setCurrentDoc(updatedDoc);
-    }
-    
-    loadVault();
-  };
-  
-  // Delete item permanently from Main Trash Page
-  const deleteFromMainTrash = async (projectId, trashItemId) => {
-    // CRITICAL: Must fetch FULL document from vault, not cached metadata from dbDocuments
-    // dbDocuments only contains metadata, not the full content/manuscript
-    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
-    if (!fullProject) return;
-    
-    const projectTrash = fullProject.trash ? [...fullProject.trash] : [];
-    const trashIdx = projectTrash.findIndex(t => t.id === trashItemId);
-    
-    if (trashIdx === -1) return;
-    
-    projectTrash.splice(trashIdx, 1);
-    
-    const updatedDoc = {
-      ...fullProject,
-      trash: projectTrash,
-      updatedAt: new Date().toISOString()
-    };
-    
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
-    
-    // Update currentDoc if same project
-    if (currentDoc?.id === projectId) {
-      setCurrentDoc(updatedDoc);
-    }
-    
-    loadVault();
-  };
-
-  // Delete ALL items from a project's trash in SINGLE operation (prevents data loss from stale loops)
-  const deleteAllFromProject = async (projectId) => {
-    // CRITICAL: Must fetch FULL document from vault
-    const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectId });
-    if (!fullProject) return;
-    
-    // Clear trash completely
-    const updatedDoc = {
-      ...fullProject,
-      trash: [],
-      updatedAt: new Date().toISOString()
-    };
-    
-    await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectId, data: updatedDoc });
-    
-    if (currentDoc?.id === projectId) {
-      setCurrentDoc(updatedDoc);
-    }
-    
-    loadVault();
   };
 
   
@@ -854,10 +630,7 @@ const App = () => {
       console.log('🎯 Canvas navigation:', { docId, chapterIdx, sceneIdx });
       
       // Load the document from vault
-      const fullDoc = await ipcRenderer.invoke('vault:getFullItem', {
-        category: 'documents',
-        id: docId
-      });
+      const fullDoc = await getFullVaultItem('documents', docId);
       
       if (!fullDoc) {
         console.error('Document not found:', docId);
@@ -891,14 +664,6 @@ const App = () => {
     }
   };
   
-  // Drag and Drop for chapters
-  const moveChapter = async (fromIdx, toIdx) =>
-    moveChapterAction(fromIdx, toIdx);
-  
-  // Drag and Drop for scenes
-  const moveScene = async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) =>
-    moveSceneAction(fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx);
-  
   const updateSceneContent = (newContent) => {
     if (!selectedScene) return;
     const manuscript = [...getManuscript()];
@@ -913,18 +678,12 @@ const App = () => {
   // Save current scene content to manuscript
   const saveSceneContent = async () => {
     if (!selectedScene || !currentDoc) return;
-    await updateSceneMetadataAction(
-      currentDoc,
+    await updateSceneMetadata(
       selectedScene.chapterIdx,
       selectedScene.sceneIdx,
-      { content },
-      setCurrentDoc
+      { content }
     );
   };
-  
-  // Update scene metadata (label, status, synopsis, etc.)
-  const updateSceneMetadata = async (chapterIdx, sceneIdx, updates) =>
-    updateSceneMetadataAction(currentDoc, chapterIdx, sceneIdx, updates, setCurrentDoc);
   
   const updateSceneLabel = async (chapterIdx, sceneIdx, label) => {
     await updateSceneMetadata(chapterIdx, sceneIdx, { label });
@@ -932,66 +691,6 @@ const App = () => {
   
   const updateSceneStatus = async (chapterIdx, sceneIdx, status) => {
     await updateSceneMetadata(chapterIdx, sceneIdx, { status });
-  };
-
-  // ========== PROJECT CHARACTER MANAGEMENT (Zustand wrappers) ==========
-
-  const addProjectCharacter = async (charData) =>
-    addProjectCharacterAction(currentDoc, charData, setCurrentDoc);
-
-  const editProjectCharacter = async (charId, charData) =>
-    editProjectCharacterAction(currentDoc, charId, charData, setCurrentDoc);
-
-  const deleteProjectCharacter = async (charId) =>
-    deleteProjectCharacterAction(currentDoc, charId, setCurrentDoc);
-
-  const removeFromProject = async (charId) =>
-    removeFromProjectAction(currentDoc, charId, setCurrentDoc);
-
-  const importGlobalCharacter = async (globalChar) =>
-    importGlobalCharacterAction(currentDoc, globalChar, setCurrentDoc);
-
-  const exportToGlobalCharacter = async (projChar) => {
-    const exported = await exportToGlobalCharacterAction(
-      currentDoc,
-      projChar,
-      setCurrentDoc
-    );
-    if (exported) {
-      try {
-        const refreshed = await ipcRenderer.invoke("vault:list", {
-          category: "characters",
-          force: true,
-        });
-        setDbCharacters(refreshed || []);
-      } catch (err) {
-        console.error("Refresh characters failed:", err);
-      }
-    }
-    return exported;
-  };
-
-  // ========== PROJECT PLACE MANAGEMENT (Zustand wrappers) ==========
-
-  const importGlobalPlace = async (globalPlace) =>
-    importGlobalPlaceAction(currentDoc, globalPlace, setCurrentDoc);
-
-  const removePlaceFromProject = async (placeId) =>
-    removePlaceFromProjectAction(currentDoc, placeId, setCurrentDoc);
-
-  const exportPlaceToGlobal = async (projPlace) =>
-    exportPlaceToGlobalAction(currentDoc, projPlace, setCurrentDoc);
-
-  // ========== GLOBAL DELETE WRAPPERS ==========
-
-  const deleteGlobalCharacter = async (charId) => {
-    await deleteGlobalCharacterAction(charId);
-    await loadVault();
-  };
-
-  const deleteGlobalPlace = async (placeId) => {
-    await deleteGlobalPlaceAction(placeId);
-    await loadVault();
   };
 
   const handleTabSwitch = async (newTab) => {
@@ -1316,7 +1015,7 @@ const App = () => {
 
     // Execute Save
     try {
-        await ipcRenderer.invoke('vault:export', { filename, content: bundle });
+        await exportVaultData(filename, bundle);
         alert(`Export Dossier Complete: ${filename}`);
         closeModals();
     } catch (err) {
@@ -1349,35 +1048,29 @@ const App = () => {
         currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
 
       if (hasSelectedScene) {
-        const manuscript = [...getManuscript()];
         const { chapterIdx, sceneIdx } = selectedScene;
-        manuscript[chapterIdx].scenes[sceneIdx].content = content;
+        await updateDocumentById(currentDoc.id, (fullDoc) => {
+          const manuscript = [...(fullDoc.manuscript || [])];
+          if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+            manuscript[chapterIdx].scenes[sceneIdx] = {
+              ...manuscript[chapterIdx].scenes[sceneIdx],
+              content,
+            };
+          }
 
-        const updatedDoc = {
-          ...currentDoc,
-          manuscript,
-          updatedAt: new Date().toISOString(),
-        };
-
-        await ipcRenderer.invoke('vault:save', {
-          category: 'documents',
-          id: currentDoc.id,
-          data: updatedDoc
+          return {
+            ...fullDoc,
+            manuscript,
+            updatedAt: new Date().toISOString(),
+          };
         });
-        setCurrentDoc(updatedDoc);
         setLastSavedContent(content);
       } else {
-        const updatedDoc = { 
-          ...currentDoc, 
-          content: content, 
-          updatedAt: new Date().toISOString() 
-        };
-        await ipcRenderer.invoke('vault:save', { 
-          category: 'documents', 
-          id: currentDoc.id, 
-          data: updatedDoc 
-        });
-        setCurrentDoc(updatedDoc);
+        await updateDocumentById(currentDoc.id, (fullDoc) => ({
+          ...fullDoc,
+          content,
+          updatedAt: new Date().toISOString(),
+        }));
         setLastSavedContent(content);
       }
       setHasUnsavedChanges(false);
@@ -1414,20 +1107,18 @@ const App = () => {
       if (e.ctrlKey && e.key === 'v') {
         if (clipboard.items.length === 0 || !clipboard.op) return;
         const targetParentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-        
-        // Process move
-        const newDocs = [...dbDocuments];
+
         for (const itemId of clipboard.items) {
-             const docIndex = newDocs.findIndex(d => d.id === itemId);
-             if (docIndex !== -1) {
-                 newDocs[docIndex] = { ...newDocs[docIndex], parentId: targetParentId, updatedAt: new Date().toISOString() };
-                 await saveToVault('documents', newDocs[docIndex]);
-             }
+          await updateDocumentById(itemId, (fullDoc) => ({
+            ...fullDoc,
+            parentId: targetParentId,
+            updatedAt: new Date().toISOString(),
+          }));
         }
-        setDbDocuments(newDocs);
+
         setClipboard({ op: null, items: [] });
         setSelection([]);
-        loadVault();
+        await loadVault();
       }
 
       // Delete (Del or Shift+Del)
@@ -1436,25 +1127,25 @@ const App = () => {
          
          const isPerm = e.shiftKey;
          if (await ipcRenderer.invoke('dialog:confirm', { message: isPerm ? `Permanently delete ${selection.length} items?` : `Move ${selection.length} items to Trash?` })) {
-             const newDocs = [...dbDocuments];
              for (const itemId of selection) {
                  if (isPerm) {
-                     // In real app, call delete api
-                     await ipcRenderer.invoke('vault:delete', { category: 'documents', id: itemId });
-                     const idx = newDocs.findIndex(d => d.id === itemId);
-                     if (idx !== -1) newDocs.splice(idx, 1);
-                 } else {
-                     // Soft delete
-                     const docIndex = newDocs.findIndex(d => d.id === itemId);
-                     if (docIndex !== -1) {
-                         newDocs[docIndex] = { ...newDocs[docIndex], isTrashed: true, parentId: 'trash' };
-                         await saveToVault('documents', newDocs[docIndex]);
-                     }
-                 }
+                      await deleteVaultItem('documents', itemId);
+                  } else {
+                      await updateDocumentById(itemId, (fullDoc) => ({
+                        ...fullDoc,
+                        isTrashed: true,
+                        trashedAt: new Date().toISOString(),
+                        originalParentId:
+                          fullDoc.originalParentId !== undefined
+                            ? fullDoc.originalParentId
+                            : fullDoc.parentId ?? null,
+                        parentId: 'trash',
+                        updatedAt: new Date().toISOString(),
+                      }));
+                  }
              }
-             setDbDocuments(newDocs);
              setSelection([]);
-             loadVault();
+             await loadVault();
          }
          // Restore focus after native confirm dialog
          ipcRenderer.invoke('window:focus');
@@ -1463,7 +1154,7 @@ const App = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, selection, clipboard, currentPath, dbDocuments]);
+  }, [activeTab, selection, clipboard, currentPath, updateDocumentById, deleteVaultItem, loadVault]);
 
   // Helper to get visible docs based on path
   const getVisibleDocs = () => {
@@ -1494,8 +1185,8 @@ const App = () => {
         updatedAt: new Date().toISOString(),
       };
       
-      await saveToVault('documents', newPage);
-      loadVault();
+      await saveVaultItem('documents', newPageId, newPage);
+      await loadVault();
       
       // Insert link to the new page in the editor
       if (editorRef) {
@@ -1616,10 +1307,10 @@ const App = () => {
                 onChange={(e) => setEditingTitleValue(e.target.value)}
                 onBlur={async () => {
                   if (editingTitleValue.trim() && currentDoc && editingTitleValue !== currentDoc.title) {
-                    const updatedDoc = { ...currentDoc, title: editingTitleValue.trim(), updatedAt: new Date().toISOString() };
-                    await saveToVault('documents', updatedDoc);
-                    setCurrentDoc(updatedDoc);
-                    loadVault();
+                    await updateDocumentById(currentDoc.id, {
+                      title: editingTitleValue.trim(),
+                      updatedAt: new Date().toISOString(),
+                    });
                   }
                   setEditingTitle(false);
                 }}
@@ -1703,7 +1394,6 @@ const App = () => {
               {activeTab === 'home' && (
                 <HomePage
                   dbDocuments={dbDocuments}
-                  setDbDocuments={setDbDocuments}
                   dbTags={dbTags}
                   currentDoc={currentDoc}
                   currentPath={currentPath}
@@ -1720,8 +1410,7 @@ const App = () => {
                   showContextMenu={showContextMenu}
                   getVisibleDocs={getVisibleDocs}
                   openDocument={openDocument}
-                  saveToVault={saveToVault}
-                  loadVault={loadVault}
+                  updateDocumentById={updateDocumentById}
                 />
               )}
 
@@ -1758,7 +1447,7 @@ const App = () => {
                   currentDoc={currentDoc}
                   setCurrentDoc={setCurrentDoc}
                   loadVault={loadVault}
-                  getAllProjectsTrash={getAllProjectsTrash}
+                  getAllProjectsTrash={() => getAllProjectsTrash(dbDocuments)}
                   restoreFromMainTrash={restoreFromMainTrash}
                   restoreAllFromProject={restoreAllFromProject}
                   deleteFromMainTrash={deleteFromMainTrash}
@@ -1813,11 +1502,10 @@ const App = () => {
                 // Project trash functions
                 deleteResearchFile={deleteResearchFile}
                 insertResearchImage={insertResearchImage}
+                updateDocumentById={updateDocumentById}
                   
                   // Misc
                   ipcRenderer={ipcRenderer}
-                  saveToVault={saveToVault}
-                  loadVault={loadVault}
                   settings={settings}
                   setActiveTab={setActiveTab}
                   hasUnsavedChanges={hasUnsavedChanges}
@@ -1892,392 +1580,6 @@ const App = () => {
 
             </Suspense>
             </ErrorBoundary>
-
-            {/* OLD TRASH PAGE - DISABLED (duplicated with new one at line 3179) */}
-            {false && (
-               <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in pb-40 p-12">
-                  <div className="flex justify-between items-center border-l-4 border-red-600 pl-6">
-                    <div>
-                       <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Trash</h3>
-                       <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Deleted Items • Shift+Del to Permanently Delete</p>
-                    </div>
-                    <button 
-                      onClick={async () => {
-                        if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete ALL items in trash? This cannot be undone!' })) {
-                          // 1. Delete all globally trashed items (documents with isTrashed=true)
-                          const trashedDocs = dbDocuments.filter(d => d.isTrashed);
-                          const trashedIdeas = dbIdeas.filter(i => i.isTrashed);
-                          const trashedTags = dbTags.filter(t => t.isTrashed);
-                          
-                          for (const doc of trashedDocs) {
-                            await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
-                          }
-                          for (const idea of trashedIdeas) {
-                            await ipcRenderer.invoke('vault:delete', { category: 'ideas', id: idea.id });
-                          }
-                          for (const tag of trashedTags) {
-                            await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
-                          }
-                          
-                          // 2. Clear project-specific trash arrays
-                          // CRITICAL: Must fetch FULL document to avoid data loss!
-                          const projectsWithTrash = dbDocuments.filter(d => d.trash && d.trash.length > 0 && !d.isTrashed);
-                          for (const projectMeta of projectsWithTrash) {
-                            const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectMeta.id });
-                            if (fullProject) {
-                              const clearedProject = { ...fullProject, trash: [], updatedAt: new Date().toISOString() };
-                              await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectMeta.id, data: clearedProject });
-                              // Update currentDoc if same project
-                              if (currentDoc?.id === projectMeta.id) {
-                                setCurrentDoc(clearedProject);
-                              }
-                            }
-                          }
-                          
-                          await loadVault();
-                        }
-                      }}
-                      className="bg-red-900/30 hover:bg-red-600 px-5 py-2.5 rounded-xl text-red-400 hover:text-white font-black text-[10px] border border-red-800/30 hover:border-red-500 transition-all"
-                    >
-                      <Trash2 size={14} className="inline mr-2"/> Empty Trash
-                    </button>
-                  </div>
-
-                  {/* === PROJECT TRASH SECTION === */}
-                  {getAllProjectsTrash().length > 0 && (
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3 px-2">
-                        <Book size={16} className="text-amber-500"/>
-                        <span className="text-xs font-black text-amber-400 uppercase tracking-widest">
-                          Project Trash ({getAllProjectsTrash().reduce((acc, p) => acc + p.trashItems.length, 0)} items)
-                        </span>
-                      </div>
-                      
-                      {getAllProjectsTrash().map(project => (
-                        <div key={project.projectId} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
-                          <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3 bg-[#0a0a0a]">
-                            <span className="text-lg">{project.projectIcon}</span>
-                            <div className="flex-1">
-                              <p className="text-sm font-bold text-white">{project.projectTitle}</p>
-                              <p className="text-[9px] text-gray-600">{project.trashItems.length} deleted items</p>
-                            </div>
-                            {/* Project Actions */}
-                            <div className="flex items-center gap-2">
-                              <button 
-                                onClick={async () => {
-                                  // Restore all items in this project (SINGLE operation)
-                                  await restoreAllFromProject(project.projectId);
-                                }}
-                                className="px-2 py-1 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[8px] font-bold rounded border border-green-800/30 transition-all flex items-center gap-1"
-                                title="Restore All"
-                              >
-                                <RefreshCw size={10}/> Restore All
-                              </button>
-                              <button 
-                                onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Permanently delete all ${project.trashItems.length} items from "${project.projectTitle}"?` })) {
-                                    await deleteAllFromProject(project.projectId);
-                                  }
-                                }}
-                                className="px-2 py-1 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[8px] font-bold rounded border border-red-800/30 transition-all flex items-center gap-1"
-                                title="Delete All"
-                              >
-                                <Trash2 size={10}/> Delete All
-                              </button>
-                            </div>
-                          </div>
-                          <div className="divide-y divide-[#1a1a1a]">
-                            {project.trashItems.map(item => (
-                              <div key={item.id} className="px-6 py-3 flex items-center justify-between hover:bg-white/5 transition-colors group">
-                                <div className="flex items-center gap-3">
-                                  <span className="text-sm opacity-60">{item.type === 'chapter' ? '📁' : '📄'}</span>
-                                  <div>
-                                    <p className="text-sm text-gray-400 line-through decoration-gray-700">
-                                      {item.data?.title || 'Untitled'}
-                                    </p>
-                                    <p className="text-[9px] text-gray-700">
-                                      {item.type === 'chapter' ? 'Chapter' : 'Scene'} • 
-                                      Deleted {item.trashedAt ? new Date(item.trashedAt).toLocaleDateString('th-TH') : 'recently'}
-                                      {item.type === 'scene' && item.originalChapterTitle && (
-                                        <span className="text-gray-600"> • from "{item.originalChapterTitle}"</span>
-                                      )}
-                                    </p>
-                                  </div>
-                                </div>
-                                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <button 
-                                    onClick={() => restoreFromMainTrash(project.projectId, item.id)}
-                                    className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
-                                  >
-                                    Restore
-                                  </button>
-                                  <button 
-                                    onClick={async () => {
-                                      if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this item?' })) {
-                                        await deleteFromMainTrash(project.projectId, item.id);
-                                      }
-                                    }}
-                                    className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
-                                  >
-                                    Delete
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-
-                  {/* Trashed Documents */}
-                  {dbDocuments.filter(d => d.isTrashed).length > 0 && (
-                    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
-                      <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
-                        <FileText size={16} className="text-gray-500"/>
-                        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Documents ({dbDocuments.filter(d => d.isTrashed).length})</span>
-                      </div>
-                      <div className="divide-y divide-[#1a1a1a]">
-                        {dbDocuments.filter(d => d.isTrashed).map(doc => (
-                          <div key={doc.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                            <div className="flex items-center gap-3">
-                              <FileText size={16} className="text-gray-600"/>
-                              <div>
-                                <p className="text-sm font-bold text-gray-300">{doc.title}</p>
-                                <p className="text-[9px] text-gray-600">Deleted {doc.trashedAt ? new Date(doc.trashedAt).toLocaleDateString('th-TH') : 'recently'}</p>
-                              </div>
-                            </div>
-                            <div className="flex gap-2">
-                              <button 
-                                onClick={async () => {
-                                  // --- Smart Restore Logic ---
-                                  if ((doc.type === 'manuscript-chapter' || doc.type === 'manuscript-scene') && doc.sourceProjectId) {
-                                      const project = dbDocuments.find(d => d.id === doc.sourceProjectId && !d.isTrashed);
-                                      
-                                      // DEBUG: Show what we're looking for
-                                      console.log('Smart Restore Debug:', {
-                                          docType: doc.type,
-                                          sourceProjectId: doc.sourceProjectId,
-                                          projectFound: !!project,
-                                          projectTitle: project?.title
-                                      });
-                                      
-                                      if (project) {
-                                          try {
-                                              let manuscript = [];
-                                              try { manuscript = JSON.parse(project.content || '[]'); } catch(e) { console.error('Parse error:', e); }
-                                              
-                                              if (doc.type === 'manuscript-chapter') {
-                                                  const chapterData = JSON.parse(doc.content);
-                                                  manuscript.push(chapterData); // Append to end
-                                              } else if (doc.type === 'manuscript-scene') {
-                                                  let chapterIdx = -1;
-                                                  if (doc.sourceChapterIdx !== undefined && manuscript[doc.sourceChapterIdx]) {
-                                                      chapterIdx = doc.sourceChapterIdx;
-                                                  } else {
-                                                      chapterIdx = manuscript.findIndex(c => c.title === doc.sourceChapterTitle);
-                                                  }
-
-                                                  if (chapterIdx !== -1) {
-                                                      const sceneData = {
-                                                          id: crypto.randomUUID(),
-                                                          title: doc.title.replace('[Scene] ', ''),
-                                                          content: doc.content,
-                                                          synopsis: doc.synopsis || '',
-                                                          status: doc.status || 'draft',
-                                                          label: doc.label || 'none'
-                                                      };
-                                                      manuscript[chapterIdx].scenes.push(sceneData);
-                                                  } else {
-                                                      // Create recovery chapter
-                                                      manuscript.push({
-                                                          id: crypto.randomUUID(),
-                                                          title: `Restored Scenes - ${doc.sourceChapterTitle || 'Unknown'}`,
-                                                          scenes: [{
-                                                              id: crypto.randomUUID(),
-                                                              title: doc.title.replace('[Scene] ', ''),
-                                                              content: doc.content,
-                                                              status: doc.status,
-                                                              label: doc.label
-                                                          }]
-                                                      });
-                                                  }
-                                              }
-                                              
-                                              // Save Project & Delete Trash
-                                              const updatedProject = { ...project, content: JSON.stringify(manuscript), updatedAt: new Date().toISOString() };
-                                              await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: updatedProject });
-                                              await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
-                                              
-                                              // CRITICAL: Update currentDoc if it's the same project being viewed
-                                              if (currentDoc?.id === project.id) {
-                                                  setCurrentDoc(updatedProject);
-                                              }
-                                              
-                                              loadVault();
-                                              alert(`Restored to project: ${project.title}`);
-                                              return;
-                                          } catch (err) {
-                                              console.error("Smart Restore Failed:", err);
-                                              alert('Smart Restore failed: ' + err.message);
-                                          }
-                                      } else {
-                                          // Project not found - show message
-                                          alert(`Original project "${doc.sourceProjectTitle}" not found or was deleted. Will restore as standalone document.`);
-                                      }
-                                  }
-
-                                  // Default Restore (Fallback: Create as new Standalone Document)
-                                  // Use originalParentId if available, otherwise use parentId
-                                  const restoreParentId = doc.originalParentId !== undefined ? doc.originalParentId : doc.parentId;
-                                  const parentExists = restoreParentId ? dbDocuments.find(d => d.id === restoreParentId && !d.isTrashed) : true;
-                                  
-                                  const restored = { 
-                                      ...doc, 
-                                      type: (doc.type === 'manuscript-chapter' || doc.type === 'manuscript-scene') ? 'document' : doc.type, 
-                                      isTrashed: false, 
-                                      trashedAt: null,
-                                      parentId: parentExists ? restoreParentId : null // Restore to original path if possible
-                                  };
-                                  // Remove tracking properties
-                                  delete restored.sourceProjectId;
-                                  delete restored.sourceProjectTitle;
-                                  delete restored.sourceChapterIdx;
-                                  delete restored.originalParentId; // Clean up
-                                  
-                                  await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: restored });
-                                  loadVault();
-                                  if (!parentExists && restoreParentId) {
-                                      alert('Original folder not found. Restored to Home (Root).');
-                                  }
-                                }}
-                                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
-                              >
-                                Restore
-                              </button>
-                              <button 
-                                onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this document?' })) {
-                                    await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
-                                    loadVault();
-                                  }
-                                }}
-                                className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Trashed Ideas */}
-                  {dbIdeas.filter(i => i.isTrashed).length > 0 && (
-                    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
-                      <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
-                        <Lightbulb size={16} className="text-yellow-500"/>
-                        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Ideas ({dbIdeas.filter(i => i.isTrashed).length})</span>
-                      </div>
-                      <div className="divide-y divide-[#1a1a1a]">
-                        {dbIdeas.filter(i => i.isTrashed).map(idea => (
-                          <div key={idea.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                            <div className="flex items-center gap-3">
-                              <Lightbulb size={16} className="text-yellow-600"/>
-                              <div>
-                                <p className="text-sm font-bold text-gray-300">{idea.title}</p>
-                                <p className="text-[9px] text-gray-600">Deleted {idea.trashedAt ? new Date(idea.trashedAt).toLocaleDateString('th-TH') : 'recently'}</p>
-                              </div>
-                            </div>
-                            <div className="flex gap-2">
-                              <button 
-                                onClick={async () => {
-                                  const restored = { ...idea, isTrashed: false, trashedAt: null };
-                                  await ipcRenderer.invoke('vault:save', { category: 'ideas', id: idea.id, data: restored });
-                                  loadVault();
-                                }}
-                                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
-                              >
-                                Restore
-                              </button>
-                              <button 
-                                onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this idea?' })) {
-                                    await ipcRenderer.invoke('vault:delete', { category: 'ideas', id: idea.id });
-                                    loadVault();
-                                  }
-                                }}
-                                className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Trashed Tags */}
-                  {dbTags.filter(t => t.isTrashed).length > 0 && (
-                    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
-                      <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
-                        <Hash size={16} className="text-purple-500"/>
-                        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Tags ({dbTags.filter(t => t.isTrashed).length})</span>
-                      </div>
-                      <div className="divide-y divide-[#1a1a1a]">
-                        {dbTags.filter(t => t.isTrashed).map(tag => (
-                          <div key={tag.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                            <div className="flex items-center gap-3">
-                              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: tag.color || '#8b5cf6' }}></div>
-                              <div>
-                                <p className="text-sm font-bold text-gray-300">#{tag.title}</p>
-                                <p className="text-[9px] text-gray-600">Deleted {tag.trashedAt ? new Date(tag.trashedAt).toLocaleDateString('th-TH') : 'recently'}</p>
-                              </div>
-                            </div>
-                            <div className="flex gap-2">
-                              <button 
-                                onClick={async () => {
-                                  const restored = { ...tag, isTrashed: false, trashedAt: null };
-                                  await ipcRenderer.invoke('vault:save', { category: 'tags', id: tag.id, data: restored });
-                                  loadVault();
-                                }}
-                                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
-                              >
-                                Restore
-                              </button>
-                              <button 
-                                onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this tag?' })) {
-                                    await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
-                                    loadVault();
-                                  }
-                                }}
-                                className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Empty State */}
-                  {dbDocuments.filter(d => d.isTrashed).length === 0 && 
-                   dbIdeas.filter(i => i.isTrashed).length === 0 && 
-                   dbTags.filter(t => t.isTrashed).length === 0 && (
-                    <div className="text-center py-20">
-                      <Trash2 size={64} className="mx-auto text-gray-800 mb-6"/>
-                      <p className="text-lg font-black text-gray-600 uppercase tracking-widest">Trash is Empty</p>
-                      <p className="text-xs text-gray-700 mt-2">Items you delete will appear here</p>
-                    </div>
-                  )}
-               </div>
-            )}
           </div>
         </div>
       </main>
@@ -2502,21 +1804,20 @@ const App = () => {
                         if (isProjectPlace) {
                           // PROJECT-SPECIFIC PLACE: Save only to currentDoc.places (not to Global)
                           if (currentDoc && currentDoc.id === projectId) {
-                            const places = currentDoc.places || [];
-                            // Only match by ID (each place has unique ID now)
-                            const idx = places.findIndex(p => p.id === saveData.id);
-                            let newPlaces;
-                            if (idx === -1) {
-                              // Add new place
-                              newPlaces = [...places, saveData];
-                            } else {
-                              // Update existing place
-                              newPlaces = places.map((p, i) => i === idx ? saveData : p);
-                            }
-                            
-                            const updatedDoc = { ...currentDoc, places: newPlaces };
-                            setCurrentDoc(updatedDoc);
-                            await saveToVault('documents', updatedDoc);
+                            await updateDocumentById(projectId, (fullDoc) => {
+                              const places = fullDoc.places || [];
+                              const idx = places.findIndex((p) => p.id === saveData.id);
+                              const newPlaces =
+                                idx === -1
+                                  ? [...places, saveData]
+                                  : places.map((p, i) => (i === idx ? saveData : p));
+
+                              return {
+                                ...fullDoc,
+                                places: newPlaces,
+                                updatedAt: new Date().toISOString(),
+                              };
+                            });
                           }
                         } else {
                           // GLOBAL PLACE: Save to Global database
@@ -2533,10 +1834,10 @@ const App = () => {
 
                {/* addResearch / editResearch */}
                {(modals.active === 'addResearch' || modals.active === 'editResearch') && (
-                 <form onSubmit={async (e) => {
-                     e.preventDefault();
-                     const fd = new FormData(e.target);
-                     const data = {
+                <form onSubmit={async (e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.target);
+                    const data = {
                          id: modals.data?.id || 'res_' + Date.now(),
                          title: fd.get('title'),
                          link: fd.get('link'),
@@ -2652,7 +1953,7 @@ const App = () => {
 
                             {/* newDocument */}
               {modals.active === 'newDocument' && (
-                <form onSubmit={(e) => {
+                <form onSubmit={async (e) => {
                     e.preventDefault();
                     const fd = new FormData(e.target);
                     const data = {
@@ -2666,7 +1967,7 @@ const App = () => {
                         updatedAt: new Date().toISOString(),
                         parentId: currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null,
                     };
-                    saveToVault('documents', data);
+                    await saveVaultItem('documents', data.id, data);
                     const newDocs = [...dbDocuments, data];
                     setDbDocuments(newDocs); // Optimistic update
                     setCurrentDoc(data);
@@ -2674,7 +1975,8 @@ const App = () => {
                     setHasUnsavedChanges(false);
                     setLastSavedContent("");
                     setActiveTab('writing');
-                    loadVault(); // Sync
+                    closeModals();
+                    await loadVault(); // Sync
                 }} className="space-y-10 animate-in slide-in-from-bottom-4">
                   <div className="grid grid-cols-4 gap-6">
                     <div className="col-span-1">
@@ -2711,9 +2013,9 @@ const App = () => {
                         parentId: currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null,
                         createdAt: new Date().toISOString(),
                     };
-                    await saveToVault('documents', folder);
+                    await saveVaultItem('documents', folder.id, folder);
                     setDbDocuments([...dbDocuments, folder]);
-                    loadVault();
+                    await loadVault();
                     closeModals();
                   }}
                 />
@@ -2725,19 +2027,11 @@ const App = () => {
                     e.preventDefault();
                     const fd = new FormData(e.target);
                     const newTitle = fd.get('title') || modals.data.title;
-                    const newDocs = [...dbDocuments];
-                    const idx = newDocs.findIndex(d => d.id === modals.data.id);
-                    if (idx !== -1) {
-                      // CRITICAL: Load FULL content!
-                      const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: modals.data.id });
-                      if (fullDoc) {
-                          const updatedDoc = { ...fullDoc, title: newTitle, updatedAt: new Date().toISOString() };
-                          await saveToVault('documents', updatedDoc);
-                          
-                          newDocs[idx] = { ...newDocs[idx], title: newTitle, updatedAt: updatedDoc.updatedAt };
-                          setDbDocuments(newDocs);
-                          loadVault();
-                      }
+                    if (modals.data?.id) {
+                      await updateDocumentById(modals.data.id, {
+                        title: newTitle,
+                        updatedAt: new Date().toISOString(),
+                      });
                     }
                     closeModals();
                 }} className="space-y-8 animate-in slide-in-from-bottom-4">
@@ -2907,13 +2201,11 @@ const App = () => {
                         <button 
                           key={emoji}
                           onClick={async () => {
-                            const newDocs = [...dbDocuments];
-                            const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                            if (idx !== -1) {
-                              newDocs[idx] = { ...newDocs[idx], icon: emoji, updatedAt: new Date().toISOString() };
-                              await saveToVault('documents', newDocs[idx]);
-                              setDbDocuments(newDocs);
-                              loadVault();
+                            if (contextMenu.target?.id) {
+                              await updateDocumentById(contextMenu.target.id, {
+                                icon: emoji,
+                                updatedAt: new Date().toISOString(),
+                              });
                             }
                             hideContextMenu();
                           }}
@@ -2932,13 +2224,11 @@ const App = () => {
                             <button 
                               key={i}
                               onClick={async () => {
-                                const newDocs = [...dbDocuments];
-                                const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                                if (idx !== -1) {
-                                  newDocs[idx] = { ...newDocs[idx], folderColor: color, updatedAt: new Date().toISOString() };
-                                  await saveToVault('documents', newDocs[idx]);
-                                  setDbDocuments(newDocs);
-                                  loadVault();
+                                if (contextMenu.target?.id) {
+                                  await updateDocumentById(contextMenu.target.id, {
+                                    folderColor: color,
+                                    updatedAt: new Date().toISOString(),
+                                  });
                                 }
                                 hideContextMenu();
                               }}
@@ -2991,25 +2281,18 @@ const App = () => {
                <div className="p-2 border-t border-white/5">
                  <label className="text-[8px] text-gray-600 uppercase font-bold px-2">Project Label</label>
                  <div className="flex gap-1 p-2">
-                   {['red', 'yellow', 'green', 'blue', 'purple', null].map((label, i) => (
-                     <button 
-                       key={i}
-                       onClick={async () => {
-                         const newDocs = [...dbDocuments];
-                         const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                         if (idx !== -1) {
-                           newDocs[idx] = { ...newDocs[idx], label: label || 'gray', updatedAt: new Date().toISOString() };
-                           setDbDocuments(newDocs);
-                           
-                           const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: contextMenu.target.id });
-                           if (fullDoc) {
-                             const updatedDoc = { ...fullDoc, label: label || 'gray', updatedAt: new Date().toISOString() };
-                             await saveToVault('documents', updatedDoc);
-                             loadVault();
-                           }
-                         }
-                         hideContextMenu();
-                       }}
+                    {['red', 'yellow', 'green', 'blue', 'purple', null].map((label, i) => (
+                      <button 
+                        key={i}
+                        onClick={async () => {
+                          if (contextMenu.target?.id) {
+                            await updateDocumentById(contextMenu.target.id, {
+                              label: label || 'gray',
+                              updatedAt: new Date().toISOString(),
+                            });
+                          }
+                          hideContextMenu();
+                        }}
                        className={`w-5 h-5 rounded-full border border-white/20 hover:scale-125 transition-transform ${
                          !label ? 'bg-gray-700' : 
                          label === 'red' ? 'bg-red-500' :
@@ -3037,25 +2320,18 @@ const App = () => {
                      { id: 'revised_draft', label: 'REVISED', color: 'text-blue-400 bg-blue-900/30' },
                      { id: 'final_draft', label: 'FINAL', color: 'text-emerald-400 bg-emerald-900/30' },
                      { id: 'done', label: 'DONE', color: 'text-green-400 bg-green-900/30' }
-                   ].map(status => (
-                     <button
-                       key={status.id}
-                       onClick={async () => {
-                         const newDocs = [...dbDocuments];
-                         const idx = newDocs.findIndex(d => d.id === contextMenu.target?.id);
-                         if (idx !== -1) {
-                           newDocs[idx] = { ...newDocs[idx], status: status.id, updatedAt: new Date().toISOString() };
-                           setDbDocuments(newDocs);
-                           
-                           const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: contextMenu.target.id });
-                           if (fullDoc) {
-                             const updatedDoc = { ...fullDoc, status: status.id, updatedAt: new Date().toISOString() };
-                             await saveToVault('documents', updatedDoc);
-                             loadVault();
-                           }
-                         }
-                         hideContextMenu();
-                       }}
+                    ].map(status => (
+                      <button
+                        key={status.id}
+                        onClick={async () => {
+                          if (contextMenu.target?.id) {
+                            await updateDocumentById(contextMenu.target.id, {
+                              status: status.id,
+                              updatedAt: new Date().toISOString(),
+                            });
+                          }
+                          hideContextMenu();
+                        }}
                        className={`text-[9px] font-bold px-2 py-1.5 rounded text-center transition-all hover:brightness-125 border border-white/5 ${status.color} ${contextMenu.target?.status === status.id ? 'ring-1 ring-white/50' : ''}`}
                      >
                        {status.label}
@@ -3075,30 +2351,22 @@ const App = () => {
                        return (
                           <button
                              key={tag.id}
-                             onClick={async (e) => {
-                                 e.stopPropagation();
-                                 const target = contextMenu.target;
-                                 const currentTags = target.tags || [];
-                                 const newTags = isApplied 
-                                     ? currentTags.filter(t => t !== tag.id)
-                                     : [...currentTags, tag.id];
-                                 
-                                 const newDocs = [...dbDocuments];
-                                 const idx = newDocs.findIndex(d => d.id === target.id);
-                                 if (idx !== -1) {
-                                     // CRITICAL: Load FULL content!
-                                     const fullDoc = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: target.id });
-                                     if (fullDoc) {
-                                         const updatedDoc = { ...fullDoc, tags: newTags, updatedAt: new Date().toISOString() };
-                                         await saveToVault('documents', updatedDoc);
-                                         
-                                         // Update local metadata state
-                                         newDocs[idx] = { ...newDocs[idx], tags: newTags, updatedAt: updatedDoc.updatedAt };
-                                         setDbDocuments(newDocs);
-                                     }
-                                 }
-                                 updateContextMenuTarget({ tags: newTags }); 
-                             }}
+                              onClick={async (e) => {
+                                  e.stopPropagation();
+                                  const target = contextMenu.target;
+                                  const currentTags = target.tags || [];
+                                  const newTags = isApplied 
+                                      ? currentTags.filter(t => t !== tag.id)
+                                      : [...currentTags, tag.id];
+
+                                  if (target?.id) {
+                                    await updateDocumentById(target.id, {
+                                      tags: newTags,
+                                      updatedAt: new Date().toISOString(),
+                                    });
+                                  }
+                                  updateContextMenuTarget({ tags: newTags }); 
+                              }}
                              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-[10px] transition-colors ${isApplied ? 'bg-indigo-900/20 text-indigo-300' : 'text-gray-400 hover:bg-white/5'}`}
                           >
                              <div className={`w-3 h-3 rounded-sm border flex items-center justify-center transition-colors ${isApplied ? 'border-indigo-500 bg-indigo-500' : 'border-gray-700'}`}>
@@ -3259,537 +2527,124 @@ const App = () => {
         </>
       )}
 
-      {/* Import Character from Global Modal */}
-      {showImportCharModal && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
-            onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }}
-          />
-          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-xl w-full rounded-3xl p-8 shadow-2xl max-h-[70vh] overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
-                <Download size={20}/> นำเข้าตัวละครจาก Global
-              </h2>
-              <button onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }} className="text-gray-600 hover:text-white">
-                <EyeOff size={20}/>
-              </button>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {activeGlobalCharacters.length === 0 ? (
-                <div className="text-center py-10 text-gray-600">
-                  <Users size={48} className="mx-auto mb-4 opacity-50"/>
-                  <p className="text-sm">ยังไม่มีตัวละครใน Global Database</p>
-                  <p className="text-xs text-gray-700 mt-1">ไปที่หน้า "ตัวละคร" เพื่อสร้างตัวละคร Global ก่อน</p>
-                </div>
-              ) : (
-                activeGlobalCharacters.map(char => {
-                  const alreadyImported = (currentDoc?.characters || []).some(c => c.sourceGlobalId === char.id);
-                  return (
-                    <div 
-                      key={char.id}
-                      className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${
-                        alreadyImported 
-                          ? 'bg-green-950/20 border-green-900/30 opacity-60' 
-                          : 'bg-[#111] border-white/5 hover:border-indigo-500 cursor-pointer'
-                      }`}
-                      onClick={() => {
-                        if (alreadyImported) return;
-                        importGlobalCharacter(char);
-                        setShowImportCharModal(false);
-                        setTimeout(() => window.focus(), 100);
-                      }}
-                    >
-                      {/* Avatar */}
-                      {char.avatar ? (
-                        <img src={char.avatar} className="w-12 h-12 rounded-lg object-cover border border-white/10"/>
-                      ) : (
-                        <div className="w-12 h-12 rounded-lg bg-indigo-900/20 flex items-center justify-center">
-                          <User size={24} className="text-indigo-400"/>
-                        </div>
-                      )}
-                      
-                      {/* Info */}
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-white truncate">{char.name}</h4>
-                        <p className="text-xs text-gray-500 truncate">{char.role || 'ไม่ระบุบทบาท'}</p>
-                      </div>
-                      
-                      {/* Status */}
-                      {alreadyImported ? (
-                        <span className="text-[9px] font-bold text-green-400 uppercase">นำเข้าแล้ว</span>
-                      ) : (
-                        <span className="text-xs text-indigo-400 font-bold">+ เลือก</span>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-            
-            <div className="mt-4 pt-4 border-t border-white/5 text-center">
-              <button 
-                onClick={() => { setShowImportCharModal(false); setTimeout(() => window.focus(), 100); }}
-                className="px-6 py-2 text-gray-500 hover:text-white text-sm font-bold"
-              >
-                ปิด
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      <ImportCharacterModal
+        isOpen={showImportCharModal}
+        characters={activeGlobalCharacters}
+        currentDoc={currentDoc}
+        onImport={importGlobalCharacter}
+        onClose={() => setShowImportCharModal(false)}
+      />
 
-      {/* Import Place from Global Modal */}
-      {showImportPlaceModal && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[300]" 
-            onClick={() => { setShowImportPlaceModal(false); setTimeout(() => window.focus(), 100); }}
-          />
-          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-xl w-full rounded-3xl p-8 shadow-2xl max-h-[70vh] overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
-                <Download size={20}/> นำเข้าสถานที่จาก Global
-              </h2>
-              <button onClick={() => { setShowImportPlaceModal(false); setTimeout(() => window.focus(), 100); }} className="text-gray-600 hover:text-white">
-                <EyeOff size={20}/>
-              </button>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {activeGlobalPlaces.length === 0 ? (
-                <div className="text-center py-10 text-gray-600">
-                  <MapPin size={48} className="mx-auto mb-4 opacity-50"/>
-                  <p className="text-sm">ยังไม่มีสถานที่ใน Global Database</p>
-                  <p className="text-xs text-gray-700 mt-1">ไปที่หน้า "Places" เพื่อสร้างสถานที่ Global ก่อน</p>
-                </div>
-              ) : (
-                activeGlobalPlaces.map(place => {
-                  const alreadyImported = (currentDoc?.places || []).some(p => p.sourceGlobalId === place.id);
-                  return (
-                    <div 
-                      key={place.id}
-                      className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${
-                        alreadyImported 
-                          ? 'bg-green-950/20 border-green-900/30 opacity-60' 
-                          : 'bg-[#111] border-white/5 hover:border-emerald-500 cursor-pointer'
-                      }`}
-                      onClick={() => {
-                        if (alreadyImported) return;
-                        importGlobalPlace(place);
-                        setShowImportPlaceModal(false);
-                        setTimeout(() => window.focus(), 100);
-                      }}
-                    >
-                      {/* Cover */}
-                      {place.cover ? (
-                        <img src={place.cover} className="w-12 h-12 rounded-lg object-cover border border-white/10"/>
-                      ) : (
-                        <div className="w-12 h-12 rounded-lg bg-emerald-900/20 flex items-center justify-center">
-                          <MapPin size={24} className="text-emerald-400"/>
-                        </div>
-                      )}
-                      
-                      {/* Info */}
-                      <div className="flex-1 min-w-0">
-                        <h4 className="font-bold text-white truncate">{place.name}</h4>
-                        <p className="text-xs text-gray-500 truncate">{place.type || 'ไม่ระบุประเภท'}</p>
-                      </div>
-                      
-                      {/* Status */}
-                      {alreadyImported ? (
-                        <span className="text-[9px] font-bold text-green-400 uppercase">นำเข้าแล้ว</span>
-                      ) : (
-                        <span className="text-xs text-emerald-400 font-bold">+ เลือก</span>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-            
-            <div className="mt-4 pt-4 border-t border-white/5 text-center">
-              <button 
-                onClick={() => { setShowImportPlaceModal(false); setTimeout(() => window.focus(), 100); }}
-                className="px-6 py-2 text-gray-500 hover:text-white text-sm font-bold"
-              >
-                ปิด
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-      {deleteCharConfirm && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
-            onClick={() => { setDeleteCharConfirm(null); setTimeout(() => window.focus(), 100); }}
-          />
-          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
-                <AlertCircle size={32} className="text-red-500"/>
-              </div>
-              <h2 className="text-xl font-black text-white mb-2">ยืนยันการลบตัวละคร</h2>
-              <p className="text-sm text-gray-500">การกระทำนี้ไม่สามารถย้อนกลับได้</p>
-            </div>
-            
-            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
-              <div className="flex items-center gap-3 mb-3">
-                {deleteCharConfirm.char.avatar ? (
-                  <img src={deleteCharConfirm.char.avatar} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
-                ) : (
-                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
-                    <User size={20} className="text-red-400"/>
-                  </div>
-                )}
-                <div>
-                  <h4 className="font-bold text-white">{deleteCharConfirm.char.name}</h4>
-                  <p className="text-xs text-gray-500">{deleteCharConfirm.char.role || 'ไม่ระบุบทบาท'}</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <label className="text-xs text-gray-500 block mb-2">
-                พิมพ์ <span className="font-bold text-red-400">"{deleteCharConfirm.char.name}"</span> เพื่อยืนยัน
-              </label>
-              <input 
-                type="text"
-                value={deleteCharConfirm.inputValue || ''}
-                onChange={(e) => setDeleteCharConfirm(prev => ({ ...prev, inputValue: e.target.value }))}
-                className="w-full bg-black border border-white/10 rounded-xl p-3 text-white outline-none focus:border-red-600 text-center font-bold"
-                placeholder="พิมพ์ชื่อตัวละครที่นี่..."
-                autoFocus
-              />
-            </div>
-            
-            <div className="flex gap-3">
-              <button 
-                onClick={() => { setDeleteCharConfirm(null); setTimeout(() => window.focus(), 100); }}
-                className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
-              >
-                ยกเลิก
-              </button>
-              <button 
-                onClick={async () => {
-                  if (deleteCharConfirm.inputValue === deleteCharConfirm.char.name) {
-                    await deleteProjectCharacter(deleteCharConfirm.char.id);
-                    setDeleteCharConfirm(null);
-                    // Restore focus to app window after modal closes
-                    setTimeout(() => window.focus(), 100);
-                  }
-                }}
-                disabled={deleteCharConfirm.inputValue !== deleteCharConfirm.char.name}
-                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
-                  deleteCharConfirm.inputValue === deleteCharConfirm.char.name
-                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
-                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
-                }`}
-              >
-                <Trash2 size={16}/> ลบถาวร
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      <ImportPlaceModal
+        isOpen={showImportPlaceModal}
+        places={activeGlobalPlaces}
+        currentDoc={currentDoc}
+        onImport={importGlobalPlace}
+        onClose={() => setShowImportPlaceModal(false)}
+      />
+      <DeleteEntityConfirmModal
+        isOpen={!!deleteCharConfirm}
+        title="ยืนยันการลบตัวละคร"
+        subtitle="การกระทำนี้ไม่สามารถย้อนกลับได้"
+        entityName={deleteCharConfirm?.char?.name || ""}
+        entityMeta={deleteCharConfirm?.char?.role || "ไม่ระบุบทบาท"}
+        imageSrc={deleteCharConfirm?.char?.avatar}
+        fallbackIcon={<User size={20} className="text-red-400" />}
+        inputValue={deleteCharConfirm?.inputValue || ""}
+        onInputChange={(value) =>
+          setDeleteCharConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+        }
+        promptLabel={`พิมพ์ "${deleteCharConfirm?.char?.name || ""}" เพื่อยืนยัน`}
+        placeholder="พิมพ์ชื่อตัวละครที่นี่..."
+        onCancel={() => setDeleteCharConfirm(null)}
+        onConfirm={async () => {
+          if (!deleteCharConfirm?.char?.id) return;
+          await deleteProjectCharacter(deleteCharConfirm.char.id);
+          setDeleteCharConfirm(null);
+        }}
+      />
 
-      {/* Delete GLOBAL Character Confirmation Modal (Type Name to Confirm) */}
-      {deleteGlobalCharConfirm && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
-            onClick={() => { setDeleteGlobalCharConfirm(null); setTimeout(() => window.focus(), 100); }}
-          />
-          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
-                <AlertCircle size={32} className="text-red-500"/>
-              </div>
-              <h2 className="text-xl font-black text-white mb-2">ลบตัวละครจาก Global</h2>
-              <p className="text-sm text-red-400 font-bold">⚠️ การกระทำนี้จะลบถาวรจากทุกโปรเจค!</p>
-              <p className="text-xs text-gray-500 mt-1">ตัวละครจะถูกลบออกจากฐานข้อมูลหลัก</p>
-            </div>
-            
-            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
-              <div className="flex items-center gap-3">
-                {deleteGlobalCharConfirm.char.avatar ? (
-                  <img src={deleteGlobalCharConfirm.char.avatar} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
-                ) : (
-                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
-                    <User size={20} className="text-red-400"/>
-                  </div>
-                )}
-                <div>
-                  <h4 className="font-bold text-white">{deleteGlobalCharConfirm.char.name}</h4>
-                  <p className="text-xs text-gray-500">{deleteGlobalCharConfirm.char.role || 'ไม่ระบุบทบาท'}</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <label className="text-xs text-gray-500 block mb-2">
-                พิมพ์ <span className="font-bold text-red-400">"{deleteGlobalCharConfirm.char.name}"</span> เพื่อยืนยัน
-              </label>
-              <input 
-                type="text"
-                value={deleteGlobalCharConfirm.inputValue || ''}
-                onChange={(e) => setDeleteGlobalCharConfirm(prev => ({ ...prev, inputValue: e.target.value }))}
-                className="w-full bg-black border border-white/10 rounded-xl p-3 text-white outline-none focus:border-red-600 text-center font-bold"
-                placeholder="พิมพ์ชื่อตัวละครที่นี่..."
-                autoFocus
-              />
-            </div>
-            
-            <div className="flex gap-3">
-              <button 
-                onClick={() => { setDeleteGlobalCharConfirm(null); setTimeout(() => window.focus(), 100); }}
-                className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors"
-              >
-                ยกเลิก
-              </button>
-              <button 
-                onClick={async () => {
-                  if (deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name) {
-                    await deleteGlobalCharacter(deleteGlobalCharConfirm.char.id);
-                    setDeleteGlobalCharConfirm(null);
-                    // Restore focus to app window after modal closes
-                    setTimeout(() => window.focus(), 100);
-                  }
-                }}
-                disabled={deleteGlobalCharConfirm.inputValue !== deleteGlobalCharConfirm.char.name}
-                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
-                  deleteGlobalCharConfirm.inputValue === deleteGlobalCharConfirm.char.name
-                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
-                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
-                }`}
-              >
-                <Trash2 size={16}/> ลบถาวร
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-      
-      {/* Delete GLOBAL Place Confirmation Modal (Type Name to Confirm) */}
-      {deleteGlobalPlaceConfirm && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
-            onClick={() => { setDeleteGlobalPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
-          />
-          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
-                <AlertCircle size={32} className="text-red-500"/>
-              </div>
-              <h2 className="text-xl font-black text-white mb-2">ลบสถานที่จาก Global</h2>
-              <p className="text-sm text-red-400 font-bold">⚠️ การกระทำนี้จะลบถาวรจากทุกโปรเจค!</p>
-              <p className="text-xs text-gray-500 mt-1">สถานที่จะถูกลบออกจากฐานข้อมูลหลัก</p>
-            </div>
-            
-            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
-              <div className="flex items-center gap-3">
-                {deleteGlobalPlaceConfirm.place.cover ? (
-                  <img src={deleteGlobalPlaceConfirm.place.cover} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
-                ) : (
-                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
-                    <MapPin size={20} className="text-red-400"/>
-                  </div>
-                )}
-                <div>
-                  <h4 className="font-bold text-white">{deleteGlobalPlaceConfirm.place.name}</h4>
-                  <p className="text-xs text-gray-500">{deleteGlobalPlaceConfirm.place.type || 'ไม่ระบุประเภท'}</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <label className="block text-xs text-gray-400 mb-2">พิมพ์ชื่อสถานที่เพื่อยืนยัน:</label>
-              <input 
-                type="text"
-                value={deleteGlobalPlaceConfirm.inputValue}
-                onChange={(e) => setDeleteGlobalPlaceConfirm({...deleteGlobalPlaceConfirm, inputValue: e.target.value})}
-                placeholder={deleteGlobalPlaceConfirm.place.name}
-                className="w-full bg-[#111] border border-red-900/30 rounded-lg px-4 py-3 text-white outline-none focus:border-red-500 transition-colors"
-              />
-            </div>
-            
-            <div className="flex gap-3">
-              <button 
-                onClick={() => { setDeleteGlobalPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
-                className="flex-1 py-3 rounded-xl font-bold text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
-              >
-                ยกเลิก
-              </button>
-              <button 
-                onClick={async () => {
-                  if (deleteGlobalPlaceConfirm.inputValue === deleteGlobalPlaceConfirm.place.name) {
-                    await deleteGlobalPlace(deleteGlobalPlaceConfirm.place.id);
-                    setDeleteGlobalPlaceConfirm(null);
-                    setTimeout(() => window.focus(), 100);
-                  }
-                }}
-                disabled={deleteGlobalPlaceConfirm.inputValue !== deleteGlobalPlaceConfirm.place.name}
-                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
-                  deleteGlobalPlaceConfirm.inputValue === deleteGlobalPlaceConfirm.place.name
-                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
-                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
-                }`}
-              >
-                <Trash2 size={16}/> ลบถาวร
-              </button>
-            </div>
-          </div>
-        </>
-      )}
-      
-      {/* Delete PROJECT Place Confirmation Modal (Type Name to Confirm) */}
-      {deleteProjectPlaceConfirm && (
-        <>
-          <div 
-            className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400]" 
-            onClick={() => { setDeleteProjectPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
-          />
-          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[401] bg-[#0d0d0d] border border-red-900/30 max-w-md w-full rounded-2xl p-6 shadow-2xl">
-            <div className="text-center mb-6">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-950/30 border border-red-900/30 flex items-center justify-center">
-                <AlertCircle size={32} className="text-red-500"/>
-              </div>
-              <h2 className="text-xl font-black text-white mb-2">ลบสถานที่จากโปรเจค</h2>
-              <p className="text-sm text-red-400 font-bold">⚠️ ไม่มีสำเนาใน Global - จะลบถาวร!</p>
-              <p className="text-xs text-gray-500 mt-1">การกระทำนี้ไม่สามารถย้อนกลับได้</p>
-            </div>
-            
-            <div className="bg-red-950/10 border border-red-900/20 rounded-xl p-4 mb-6">
-              <div className="flex items-center gap-3">
-                {deleteProjectPlaceConfirm.place.cover ? (
-                  <img src={deleteProjectPlaceConfirm.place.cover} className="w-10 h-10 rounded-lg object-cover border border-white/10"/>
-                ) : (
-                  <div className="w-10 h-10 rounded-lg bg-red-900/30 flex items-center justify-center">
-                    <MapPin size={20} className="text-red-400"/>
-                  </div>
-                )}
-                <div>
-                  <h4 className="font-bold text-white">{deleteProjectPlaceConfirm.place.name}</h4>
-                  <p className="text-xs text-gray-500">{deleteProjectPlaceConfirm.place.type || 'ไม่ระบุประเภท'}</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="mb-6">
-              <label className="block text-xs text-gray-400 mb-2">พิมพ์ชื่อสถานที่เพื่อยืนยัน:</label>
-              <input 
-                type="text"
-                value={deleteProjectPlaceConfirm.inputValue}
-                onChange={(e) => setDeleteProjectPlaceConfirm({...deleteProjectPlaceConfirm, inputValue: e.target.value})}
-                placeholder={deleteProjectPlaceConfirm.place.name}
-                className="w-full bg-[#111] border border-red-900/30 rounded-lg px-4 py-3 text-white outline-none focus:border-red-500 transition-colors"
-                autoFocus
-              />
-            </div>
-            
-            <div className="flex gap-3">
-              <button 
-                onClick={() => { setDeleteProjectPlaceConfirm(null); setTimeout(() => window.focus(), 100); }}
-                className="flex-1 py-3 rounded-xl font-bold text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
-              >
-                ยกเลิก
-              </button>
-              <button 
-                onClick={async () => {
-                  if (deleteProjectPlaceConfirm.inputValue === deleteProjectPlaceConfirm.place.name) {
-                    removePlaceFromProject(deleteProjectPlaceConfirm.place.id);
-                    setDeleteProjectPlaceConfirm(null);
-                    setTimeout(() => window.focus(), 100);
-                  }
-                }}
-                disabled={deleteProjectPlaceConfirm.inputValue !== deleteProjectPlaceConfirm.place.name}
-                className={`flex-1 py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 ${
-                  deleteProjectPlaceConfirm.inputValue === deleteProjectPlaceConfirm.place.name
-                    ? 'bg-red-600 text-white hover:bg-red-500 cursor-pointer'
-                    : 'bg-gray-800 text-gray-600 cursor-not-allowed'
-                }`}
-              >
-                <Trash2 size={16}/> ลบถาวร
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      <DeleteEntityConfirmModal
+        isOpen={!!deleteGlobalCharConfirm}
+        title="ลบตัวละครจาก Global"
+        warningText="⚠️ การกระทำนี้จะลบถาวรจากทุกโปรเจค!"
+        subtitle="ตัวละครจะถูกลบออกจากฐานข้อมูลหลัก"
+        entityName={deleteGlobalCharConfirm?.char?.name || ""}
+        entityMeta={deleteGlobalCharConfirm?.char?.role || "ไม่ระบุบทบาท"}
+        imageSrc={deleteGlobalCharConfirm?.char?.avatar}
+        fallbackIcon={<User size={20} className="text-red-400" />}
+        inputValue={deleteGlobalCharConfirm?.inputValue || ""}
+        onInputChange={(value) =>
+          setDeleteGlobalCharConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+        }
+        promptLabel={`พิมพ์ "${deleteGlobalCharConfirm?.char?.name || ""}" เพื่อยืนยัน`}
+        placeholder="พิมพ์ชื่อตัวละครที่นี่..."
+        onCancel={() => setDeleteGlobalCharConfirm(null)}
+        onConfirm={async () => {
+          if (!deleteGlobalCharConfirm?.char?.id) return;
+          await deleteGlobalCharacterAction(deleteGlobalCharConfirm.char.id);
+          setDeleteGlobalCharConfirm(null);
+        }}
+      />
+
+      <DeleteEntityConfirmModal
+        isOpen={!!deleteGlobalPlaceConfirm}
+        title="ลบสถานที่จาก Global"
+        warningText="⚠️ การกระทำนี้จะลบถาวรจากทุกโปรเจค!"
+        subtitle="สถานที่จะถูกลบออกจากฐานข้อมูลหลัก"
+        entityName={deleteGlobalPlaceConfirm?.place?.name || ""}
+        entityMeta={deleteGlobalPlaceConfirm?.place?.type || "ไม่ระบุประเภท"}
+        imageSrc={deleteGlobalPlaceConfirm?.place?.cover}
+        fallbackIcon={<MapPin size={20} className="text-red-400" />}
+        inputValue={deleteGlobalPlaceConfirm?.inputValue || ""}
+        onInputChange={(value) =>
+          setDeleteGlobalPlaceConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+        }
+        promptLabel="พิมพ์ชื่อสถานที่เพื่อยืนยัน:"
+        onCancel={() => setDeleteGlobalPlaceConfirm(null)}
+        onConfirm={async () => {
+          if (!deleteGlobalPlaceConfirm?.place?.id) return;
+          await deleteGlobalPlaceAction(deleteGlobalPlaceConfirm.place.id);
+          setDeleteGlobalPlaceConfirm(null);
+        }}
+      />
+
+      <DeleteEntityConfirmModal
+        isOpen={!!deleteProjectPlaceConfirm}
+        title="ลบสถานที่จากโปรเจค"
+        warningText="⚠️ ไม่มีสำเนาใน Global - จะลบถาวร!"
+        subtitle="การกระทำนี้ไม่สามารถย้อนกลับได้"
+        entityName={deleteProjectPlaceConfirm?.place?.name || ""}
+        entityMeta={deleteProjectPlaceConfirm?.place?.type || "ไม่ระบุประเภท"}
+        imageSrc={deleteProjectPlaceConfirm?.place?.cover}
+        fallbackIcon={<MapPin size={20} className="text-red-400" />}
+        inputValue={deleteProjectPlaceConfirm?.inputValue || ""}
+        onInputChange={(value) =>
+          setDeleteProjectPlaceConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+        }
+        promptLabel="พิมพ์ชื่อสถานที่เพื่อยืนยัน:"
+        onCancel={() => setDeleteProjectPlaceConfirm(null)}
+        onConfirm={async () => {
+          if (!deleteProjectPlaceConfirm?.place?.id) return;
+          await removePlaceFromProject(deleteProjectPlaceConfirm.place.id);
+          setDeleteProjectPlaceConfirm(null);
+        }}
+      />
 
 
       {/* GLOBAL DELETE ITEM MODAL */}
-      {modals.active === 'deleteItem' && modals.data && (() => {
-         const target = modals.data;
-         const isTag = target._type === 'tag';
-         const isCanvas = target.type === 'canvas';
-         const name = target.title || target.name;
-         
-         // Calculate Tag Usage if applicable
-         let usageCount = 0;
-         if (isTag) {
-             usageCount = allTaggableItems.filter(item => (item.tags || []).includes(target.id)).length;
-         }
-
-         return (
-            <>
-                <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-[300]" onClick={() => { setModals({ active: null, data: null }); setDeleteInputName(''); }} />
-                <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-red-900/50 rounded-2xl p-6 w-full max-w-sm shadow-2xl shadow-red-900/20">
-                    <div className="text-center mb-6">
-                        <div className="w-16 h-16 bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-900/20 text-red-500">
-                            <Trash2 size={32}/>
-                        </div>
-                        <h3 className="text-white font-bold text-lg mb-2">Delete {isTag ? 'Tag' : (isCanvas ? 'Canvas' : 'Item')}?</h3>
-                        
-                        {isTag && (
-                            <div className="mb-4 p-3 bg-red-950/30 rounded-lg border border-red-900/30">
-                                <p className="text-red-300 text-xs font-bold uppercase mb-1">Impact Warning</p>
-                                <p className="text-gray-400 text-xs">
-                                    Used by <span className="text-white font-bold">{usageCount}</span> items. 
-                                    Deleting this tag will remove it from all these files.
-                                </p>
-                            </div>
-                        )}
-
-                        <p className="text-gray-400 text-sm mb-4">
-                            This action cannot be undone. <br/>
-                            Please type <span className="text-red-400 font-mono font-bold select-all">{name}</span> to confirm.
-                        </p>
-                        
-                        <input 
-                            value={deleteInputName}
-                            onChange={(e) => setDeleteInputName(e.target.value)}
-                            className="w-full bg-black border border-red-900/30 rounded-xl p-3 text-white text-center outline-none focus:border-red-500 font-bold placeholder-gray-700"
-                            placeholder={`Type "${name}" here`}
-                            autoFocus
-                        />
-                    </div>
-                    
-                    <div className="flex gap-3">
-                        <button 
-                            onClick={() => { setModals({ active: null, data: null }); setDeleteInputName(''); }}
-                            className="flex-1 py-3 rounded-xl bg-[#1a1a1a] text-gray-400 hover:text-white hover:bg-[#252525] font-bold transition-colors"
-                        >
-                            Cancel
-                        </button>
-                        <button 
-                            onClick={handleConfirmDeleteGlobal}
-                            disabled={deleteInputName !== name}
-                            className={`flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${
-                                deleteInputName === name
-                                ? 'bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/40'
-                                : 'bg-red-900/10 text-red-900/50 cursor-not-allowed'
-                            }`}
-                        >
-                            <Trash2 size={16}/> Delete
-                        </button>
-                    </div>
-                </div>
-            </>
-         );
-      })()}
+      <DeleteGlobalItemModal
+        isOpen={modals.active === 'deleteItem' && !!deleteModalTarget}
+        target={deleteModalTarget}
+        usageCount={deleteModalUsageCount}
+        inputValue={deleteInputName}
+        onInputChange={setDeleteInputName}
+        onCancel={() => {
+          setModals({ active: null, data: null });
+          setDeleteInputName('');
+        }}
+        onConfirm={handleConfirmDeleteGlobal}
+      />
       
       {/* === RESEARCH BROWSER MODAL (For /image slash command) === */}
       <ResearchBrowserModal
@@ -3813,28 +2668,22 @@ const App = () => {
         onSave={async (alchemySettings) => {
           // Save alchemy settings back to the scene
           if (currentDoc && alchemyModal.chapterIdx !== null && alchemyModal.sceneIdx !== null) {
-            const updatedManuscript = [...(currentDoc.manuscript || [])];
-            const chapter = updatedManuscript[alchemyModal.chapterIdx];
-            if (chapter?.scenes?.[alchemyModal.sceneIdx]) {
+            await updateDocumentById(currentDoc.id, (fullDoc) => {
+              const updatedManuscript = [...(fullDoc.manuscript || [])];
+              const chapter = updatedManuscript[alchemyModal.chapterIdx];
+              if (!chapter?.scenes?.[alchemyModal.sceneIdx]) return fullDoc;
+
               chapter.scenes[alchemyModal.sceneIdx] = {
                 ...chapter.scenes[alchemyModal.sceneIdx],
-                ...alchemySettings
+                ...alchemySettings,
               };
-              
-              const updatedDoc = {
-                ...currentDoc,
+
+              return {
+                ...fullDoc,
                 manuscript: updatedManuscript,
-                updatedAt: new Date().toISOString()
+                updatedAt: new Date().toISOString(),
               };
-              
-              await ipcRenderer.invoke('vault:save', { 
-                category: 'documents', 
-                id: currentDoc.id, 
-                data: updatedDoc 
-              });
-              
-              setCurrentDoc(updatedDoc);
-            }
+            });
           }
         }}
       />

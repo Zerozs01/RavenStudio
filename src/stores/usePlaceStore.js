@@ -12,8 +12,22 @@
  */
 
 import { create } from "zustand";
+import { useDocumentStore } from "./useDocumentStore";
 
 const { ipcRenderer } = window.require("electron");
+
+const getDocumentBindings = () => {
+  const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
+  return { currentDoc, setCurrentDoc };
+};
+
+const isPlaceActive = (place) => {
+  if (!place) return false;
+  if (place.isTrashed === true || place.isTrashed === "true") return false;
+  if (place.isDeleted === true || place.isDeleted === "true") return false;
+  if (place.trashedAt || place.deletedAt) return false;
+  return true;
+};
 
 export const usePlaceStore = create((set, get) => ({
   // === GLOBAL PLACES ===
@@ -65,7 +79,8 @@ export const usePlaceStore = create((set, get) => ({
   /**
    * Import global place to project
    */
-  importGlobalPlace: async (currentDoc, globalPlace, setCurrentDoc) => {
+  importGlobalPlace: async (globalPlace) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const importedPlace = {
@@ -93,7 +108,8 @@ export const usePlaceStore = create((set, get) => ({
   /**
    * Remove place from project (keeps Global copy if exists)
    */
-  removePlaceFromProject: async (currentDoc, placeId, setCurrentDoc) => {
+  removePlaceFromProject: async (placeId) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const updatedDoc = {
@@ -113,7 +129,8 @@ export const usePlaceStore = create((set, get) => ({
   /**
    * Export project place to Global database
    */
-  exportPlaceToGlobal: async (currentDoc, projPlace, setCurrentDoc) => {
+  exportPlaceToGlobal: async (projPlace) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc || (!projPlace?.id && !projPlace?.name)) {
       console.error("exportPlaceToGlobal: missing data", projPlace);
       return null;
@@ -198,12 +215,11 @@ export const usePlaceStore = create((set, get) => ({
         id: placeId,
         data: trashedPlace,
       });
-
-      set((state) => ({
-        dbPlaces: state.dbPlaces.map((p) =>
-          p.id === placeId ? trashedPlace : p
-        ),
-      }));
+      const refreshed = await ipcRenderer.invoke("vault:list", {
+        category: "places",
+        force: true,
+      });
+      set({ dbPlaces: refreshed || [] });
     } catch (err) {
       console.error("Failed to trash place:", err);
     }
@@ -218,10 +234,14 @@ export const usePlaceStore = create((set, get) => ({
     const { dbPlaces } = get();
 
     if (place.sourceGlobalId) {
-      return dbPlaces.some((g) => g.id === place.sourceGlobalId && !g.isTrashed);
+      return dbPlaces.some(
+        (g) => g.id === place.sourceGlobalId && isPlaceActive(g)
+      );
     }
     if (place.exportedGlobalId) {
-      return dbPlaces.some((g) => g.id === place.exportedGlobalId && !g.isTrashed);
+      return dbPlaces.some(
+        (g) => g.id === place.exportedGlobalId && isPlaceActive(g)
+      );
     }
     return false;
   },
@@ -232,7 +252,9 @@ export const usePlaceStore = create((set, get) => ({
   isExportedPlaceStillExists: (place) => {
     const { dbPlaces } = get();
     if (!place.wasExported || !place.exportedGlobalId) return false;
-    return dbPlaces.some((g) => g.id === place.exportedGlobalId && !g.isTrashed);
+    return dbPlaces.some(
+      (g) => g.id === place.exportedGlobalId && isPlaceActive(g)
+    );
   },
 
   /**
@@ -255,7 +277,7 @@ export const usePlaceStore = create((set, get) => ({
    */
   getActivePlaces: () => {
     const { dbPlaces } = get();
-    return dbPlaces.filter((p) => !p.isTrashed);
+    return dbPlaces.filter((p) => isPlaceActive(p));
   },
 
   /**
@@ -263,7 +285,7 @@ export const usePlaceStore = create((set, get) => ({
    */
   getTrashedPlaces: () => {
     const { dbPlaces } = get();
-    return dbPlaces.filter((p) => p.isTrashed);
+    return dbPlaces.filter((p) => !isPlaceActive(p));
   },
 }));
 

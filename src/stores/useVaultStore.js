@@ -24,6 +24,7 @@ export const useVaultStore = create((set, get) => ({
   dbIdeas: [],
   dbPlaces: [],
   dbResearch: [],
+  dbCanvases: [],
   dbTags: [],
 
   // === NAVIGATION ===
@@ -44,7 +45,7 @@ export const useVaultStore = create((set, get) => ({
     set({ isLoading: true });
 
     try {
-      const [chars, library, atlasItems, ideas, places, research, docs, tags] =
+      const [chars, library, atlasItems, ideas, places, research, docs, canvases, tags] =
         await Promise.all([
           ipcRenderer.invoke("vault:list", { category: "characters" }),
           ipcRenderer.invoke("vault:list", { category: "archive" }),
@@ -53,6 +54,7 @@ export const useVaultStore = create((set, get) => ({
           ipcRenderer.invoke("vault:list", { category: "places" }),
           ipcRenderer.invoke("vault:list", { category: "research" }),
           ipcRenderer.invoke("vault:list", { category: "documents" }),
+          ipcRenderer.invoke("vault:list", { category: "canvases" }),
           ipcRenderer.invoke("vault:list", { category: "tags" }),
         ]);
 
@@ -72,6 +74,7 @@ export const useVaultStore = create((set, get) => ({
         dbPlaces: places || [],
         dbResearch: research || [],
         dbDocuments: docs || [],
+        dbCanvases: canvases || [],
         dbTags: tags || [],
         isLoading: false,
       });
@@ -97,6 +100,41 @@ export const useVaultStore = create((set, get) => ({
     await ipcRenderer.invoke("vault:delete", { category, id });
     await get().loadVault();
   },
+
+  // === DIRECT SETTERS (App migration helpers) ===
+
+  setDbDocuments: (value) =>
+    set((state) => ({
+      dbDocuments:
+        typeof value === "function" ? value(state.dbDocuments) : value,
+    })),
+  setDbLibrary: (value) =>
+    set((state) => ({
+      dbLibrary:
+        typeof value === "function" ? value(state.dbLibrary) : value,
+    })),
+  setDbAtlas: (value) =>
+    set((state) => ({
+      dbAtlas: typeof value === "function" ? value(state.dbAtlas) : value,
+    })),
+  setDbIdeas: (value) =>
+    set((state) => ({
+      dbIdeas: typeof value === "function" ? value(state.dbIdeas) : value,
+    })),
+  setDbResearch: (value) =>
+    set((state) => ({
+      dbResearch:
+        typeof value === "function" ? value(state.dbResearch) : value,
+    })),
+  setDbCanvases: (value) =>
+    set((state) => ({
+      dbCanvases:
+        typeof value === "function" ? value(state.dbCanvases) : value,
+    })),
+  setDbTags: (value) =>
+    set((state) => ({
+      dbTags: typeof value === "function" ? value(state.dbTags) : value,
+    })),
 
   // === NAVIGATION ===
 

@@ -219,7 +219,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Request delete - moves to project trash
    */
-  requestDelete: async (type, chapterIdx, sceneIdx, currentDoc, setCurrentDoc) => {
+  requestDelete: async (type, chapterIdx, sceneIdx = null) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const { selectedScene, selectedChapter } = get();
@@ -281,7 +282,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Restore item from project trash
    */
-  restoreFromProjectTrash: async (currentDoc, trashItem, setCurrentDoc) => {
+  restoreFromProjectTrash: async (trashItem) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
@@ -334,7 +336,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Permanently delete from project trash
    */
-  deleteFromProjectTrash: async (currentDoc, trashItem, setCurrentDoc) => {
+  deleteFromProjectTrash: async (trashItem) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
@@ -415,7 +418,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Update scene metadata (label, status, synopsis, etc.)
    */
-  updateSceneMetadata: async (currentDoc, chapterIdx, sceneIdx, updates, setCurrentDoc) => {
+  updateSceneMetadata: async (chapterIdx, sceneIdx, updates) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
@@ -483,7 +487,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Get manuscript from currentDoc
    */
-  getManuscript: (currentDoc) => {
+  getManuscript: () => {
+    const { currentDoc } = getDocumentBindings();
     if (!currentDoc) return [];
     return (
       currentDoc.manuscript || [
@@ -499,7 +504,8 @@ export const useBinderStore = create((set, get) => ({
   /**
    * Get currently selected scene object
    */
-  getSelectedSceneObj: (currentDoc) => {
+  getSelectedSceneObj: () => {
+    const { currentDoc } = getDocumentBindings();
     const { selectedScene } = get();
     if (!selectedScene || !currentDoc) return null;
 

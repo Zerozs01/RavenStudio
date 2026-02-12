@@ -13,7 +13,6 @@ import {
 const HomePage = ({
     // Data
     dbDocuments,
-    setDbDocuments,
     dbTags,
     currentDoc,
     currentPath,
@@ -31,9 +30,24 @@ const HomePage = ({
     showContextMenu,
     getVisibleDocs,
     openDocument,
-    saveToVault,
-    loadVault
+    updateDocumentById,
 }) => {
+    const moveDocumentToParent = async (draggedId, targetParentId) => {
+        if (!draggedId) return;
+
+        const draggedDoc = dbDocuments.find((doc) => doc.id === draggedId);
+        if (!draggedDoc) return;
+
+        const fromParentId = draggedDoc.parentId ?? null;
+        const normalizedTargetParentId = targetParentId ?? null;
+        if (fromParentId === normalizedTargetParentId) return;
+
+        await updateDocumentById(draggedId, {
+            parentId: normalizedTargetParentId,
+            updatedAt: new Date().toISOString(),
+        });
+    };
+
     return (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
                 {/* Banner Area */}
@@ -63,14 +77,7 @@ const HomePage = ({
                          const draggedId = e.dataTransfer.getData("application/raven-doc");
                          if (!draggedId) return;
                          // Move to Root (null parent)
-                         const newDocs = [...dbDocuments];
-                         const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                         if (docIndex !== -1 && newDocs[docIndex].parentId !== null) {
-                             newDocs[docIndex] = { ...newDocs[docIndex], parentId: null, updatedAt: new Date().toISOString() };
-                             await saveToVault('documents', newDocs[docIndex]);
-                             setDbDocuments(newDocs);
-                             loadVault();
-                         }
+                         await moveDocumentToParent(draggedId, null);
                     }}
                   >
                     <button 
@@ -93,14 +100,7 @@ const HomePage = ({
                              if (!draggedId) return;
                              // Move to this folder ID
                              const targetId = folder.id;
-                             const newDocs = [...dbDocuments];
-                             const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                             if (docIndex !== -1 && newDocs[docIndex].parentId !== targetId) {
-                                 newDocs[docIndex] = { ...newDocs[docIndex], parentId: targetId, updatedAt: new Date().toISOString() };
-                                 await saveToVault('documents', newDocs[docIndex]);
-                                 setDbDocuments(newDocs);
-                                 loadVault();
-                             }
+                             await moveDocumentToParent(draggedId, targetId);
                         }}
                       >
                         <button 
@@ -187,14 +187,7 @@ const HomePage = ({
                            if (!data) return;
                            const draggedId = data;
                            const currentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-                           const newDocs = [...dbDocuments];
-                           const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                           if (docIndex !== -1 && newDocs[docIndex].parentId !== currentId) {
-                               newDocs[docIndex] = { ...newDocs[docIndex], parentId: currentId, updatedAt: new Date().toISOString() };
-                               await saveToVault('documents', newDocs[docIndex]);
-                               setDbDocuments(newDocs);
-                               loadVault();
-                           }
+                           await moveDocumentToParent(draggedId, currentId);
                          }}
                     >
                       <FileText size={48} className="mx-auto text-gray-800 mb-4"/>
@@ -247,14 +240,7 @@ const HomePage = ({
                               if (!draggedId || draggedId === doc.id) return;
                               
                               if (doc.type === 'folder') {
-                                  const newDocs = [...dbDocuments];
-                                  const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                                  if (docIndex !== -1) {
-                                       newDocs[docIndex] = { ...newDocs[docIndex], parentId: doc.id, updatedAt: new Date().toISOString() };
-                                       await saveToVault('documents', newDocs[docIndex]);
-                                       setDbDocuments(newDocs);
-                                       loadVault();
-                                  }
+                                  await moveDocumentToParent(draggedId, doc.id);
                               }
                           }}
                           onClick={(e) => {
@@ -491,14 +477,7 @@ const HomePage = ({
                                       e.currentTarget.classList.remove('bg-indigo-900/20');
                                       const data = e.dataTransfer.getData("application/raven-doc");
                                       if (!data || data === doc.id) return;
-                                      const newDocs = [...dbDocuments];
-                                      const index = newDocs.findIndex(d => d.id === data);
-                                      if (index !== -1) {
-                                          newDocs[index] = { ...newDocs[index], parentId: doc.id, updatedAt: new Date().toISOString() };
-                                          await saveToVault('documents', newDocs[index]);
-                                          setDbDocuments(newDocs);
-                                          loadVault();
-                                      }
+                                      await moveDocumentToParent(data, doc.id);
                                   }
                               }}
                               onClick={(e) => {

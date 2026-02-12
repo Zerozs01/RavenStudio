@@ -497,14 +497,32 @@ const CanvasPage = ({
   if (activeCanvas) {
     const allCharacters = [
       ...(currentDoc?.characters || []),
-      ...dbCharacters.filter((char) => !char.isTrashed)
+      ...dbCharacters.filter(
+        (char) =>
+          char &&
+          char.isTrashed !== true &&
+          char.isTrashed !== 'true' &&
+          char.isDeleted !== true &&
+          char.isDeleted !== 'true' &&
+          !char.trashedAt &&
+          !char.deletedAt
+      )
     ].filter((char, index, self) => 
       index === self.findIndex(c => c.id === char.id)
     );
 
     const allPlaces = [
       ...(currentDoc?.places || []),
-      ...dbPlaces.filter((place) => !place.isTrashed)
+      ...dbPlaces.filter(
+        (place) =>
+          place &&
+          place.isTrashed !== true &&
+          place.isTrashed !== 'true' &&
+          place.isDeleted !== true &&
+          place.isDeleted !== 'true' &&
+          !place.trashedAt &&
+          !place.deletedAt
+      )
     ].filter((place, index, self) => 
       index === self.findIndex(p => p.id === place.id)
     );

@@ -3,7 +3,7 @@ import {
   Folder, FileText, Image as ImageIcon, Film, File,
   ChevronRight, ChevronDown, Search, Plus, Grid, List as ListIcon,
   Download, Trash2, ExternalLink, FolderPlus, Scissors, X,
-  ZoomIn, ZoomOut, Hash, Filter, Star, SlidersHorizontal,
+  ZoomIn, ZoomOut, Hash, Filter, Star,
   Pin, Link, Bookmark, MessageSquare, Eye, PanelRightOpen, PanelRightClose,
   Upload, Inbox, Archive
 } from 'lucide-react';
@@ -13,11 +13,12 @@ import { useSettingsStore } from '../../stores';
 import { useVaultStore } from '../../stores';
 import { TagInputWithAutocomplete } from '../TagInput';
 import MediaPreviewModal from '../MediaPreviewModal';
-import FilePreviewPane from '../research/FilePreviewPane';
 import ResearchToolbar from '../research/ResearchToolbar';
 import ResearchBreadcrumbBar from '../research/ResearchBreadcrumbBar';
 import ResearchContentArea from '../research/ResearchContentArea';
 import ResearchContextMenu from '../research/ResearchContextMenu';
+import ResearchPreviewPanel from '../research/ResearchPreviewPanel';
+import ResearchFilterPanel from '../research/ResearchFilterPanel';
 
 /**
  * ResearchPage - The Alchemist's Library
@@ -62,8 +63,6 @@ const ResearchPage = () => {
   const [previewPanelOpen, setPreviewPanelOpen] = useState(true); // Default open
   const [panelWidth, setPanelWidth] = useState(500); // Increased default width
   const [compareSplit, setCompareSplit] = useState(50); // 50:50 equal split
-  const [previewZoom, setPreviewZoom] = useState(1);
-  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
   const [pinnedItems, setPinnedItems] = useState([]); // Max 2 items for compare mode
   const [propertiesPopup, setPropertiesPopup] = useState({ 
     visible: false, 
@@ -485,45 +484,6 @@ const ResearchPage = () => {
         // Revert on error could be implemented here, but ignoring for now
     }
   };
-
-  // === IMAGE ZOOM/PAN HANDLERS ===
-  const [isPanning, setIsPanning] = useState(false);
-  const [startPan, setStartPan] = useState({ x: 0, y: 0 });
-
-  const handleWheelZoom = (e) => {
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setPreviewZoom(prev => Math.min(Math.max(0.5, prev * delta), 5));
-  };
-  
-  const handleStartPan = (e) => {
-    e.preventDefault();
-    setIsPanning(true);
-    setStartPan({ x: e.clientX - previewPan.x, y: e.clientY - previewPan.y });
-  };
-  
-  const handlePanImage = (e) => {
-    if (!isPanning) return;
-    e.preventDefault();
-    setPreviewPan({
-      x: e.clientX - startPan.x,
-      y: e.clientY - startPan.y
-    });
-  };
-  
-  const handleStopPan = () => {
-    setIsPanning(false);
-  };
-  
-  const resetZoom = () => {
-    setPreviewZoom(1);
-    setPreviewPan({ x: 0, y: 0 });
-  };
-  
-  // Reset zoom when item changes
-  useEffect(() => {
-    resetZoom();
-  }, [selectedId]);
 
   // Pin/Unpin item for compare mode
   const handlePinItem = (item) => {
@@ -2005,209 +1965,13 @@ const ResearchPage = () => {
         </div>
       )}
 
-
-      {/* === FILTER PANEL === */}
-      {filterPanelOpen && (
-        <>
-          <div className="fixed inset-0 z-[190]" onClick={() => setFilterPanelOpen(false)} />
-          <div className="fixed right-6 top-20 z-[200] w-80 bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-2xl shadow-black/80 animate-in slide-in-from-right-5 duration-200">
-            <div className="p-4 border-b border-white/10 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <SlidersHorizontal size={16} className="text-indigo-400" /> Filters
-              </h3>
-              <button 
-                onClick={() => setCurrentFilters({
-                  sortBy: 'name_asc', rating: 0, ratingMin: 0, ratingMax: 5,
-                  unratedOnly: false, includedTags: [], excludedTags: [], fileTypes: []
-                })}
-                className="text-xs text-red-400 hover:text-red-300"
-              >
-                Reset All
-              </button>
-            </div>
-            
-            <div className="p-4 space-y-5 max-h-[70vh] overflow-y-auto custom-scrollbar">
-              {/* SORT BY */}
-              <div>
-                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Sort By</p>
-                <div className="grid grid-cols-4 gap-1">
-                  {[
-                    { id: 'name_asc', label: 'A→Z' },
-                    { id: 'name_desc', label: 'Z→A' },
-                    { id: 'newest', label: 'New' },
-                    { id: 'oldest', label: 'Old' }
-                  ].map(s => (
-                    <button
-                      key={s.id}
-                      onClick={() => setCurrentFilters(f => ({ ...f, sortBy: s.id }))}
-                      className={`px-2 py-1.5 text-[10px] font-bold rounded-lg border transition-all ${
-                        currentFilters.sortBy === s.id
-                          ? 'bg-indigo-600 border-indigo-500 text-white'
-                          : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-1 mt-1">
-                  {[
-                    { id: 'rating_high', label: '⭐ High' },
-                    { id: 'rating_low', label: '⭐ Low' }
-                  ].map(s => (
-                    <button
-                      key={s.id}
-                      onClick={() => setCurrentFilters(f => ({ ...f, sortBy: s.id }))}
-                      className={`px-2 py-1.5 text-[10px] font-bold rounded-lg border transition-all ${
-                        currentFilters.sortBy === s.id
-                          ? 'bg-indigo-600 border-indigo-500 text-white'
-                          : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              
-              {/* RATING FILTER */}
-              <div>
-                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Rating</p>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs text-gray-500">Only:</span>
-                  <div className="flex gap-1">
-                    {[1, 2, 3, 4, 5].map(star => (
-                      <button
-                        key={star}
-                        onClick={() => setCurrentFilters(f => ({ ...f, rating: f.rating === star ? 0 : star, unratedOnly: false }))}
-                        className={`text-lg transition-colors ${currentFilters.rating >= star ? 'text-yellow-400' : 'text-gray-700 hover:text-yellow-600'}`}
-                      >
-                        ★
-                      </button>
-                    ))}
-                    <button
-                      onClick={() => setCurrentFilters(f => ({ ...f, unratedOnly: !f.unratedOnly, rating: 0 }))}
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded border ml-2 ${
-                        currentFilters.unratedOnly
-                          ? 'bg-amber-600 border-amber-500 text-white'
-                          : 'bg-white/5 border-white/10 text-gray-500 hover:text-white'
-                      }`}
-                    >
-                      ☆ None
-                    </button>
-                  </div>
-                </div>
-              </div>
-              
-              {/* FILE TYPES */}
-              <div>
-                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">File Types</p>
-                <div className="flex flex-wrap gap-1">
-                  {['jpg', 'png', 'webp', 'gif', 'mp4', 'pdf', 'zip', 'rar'].map(ext => (
-                    <button
-                      key={ext}
-                      onClick={() => setCurrentFilters(f => ({
-                        ...f,
-                        fileTypes: f.fileTypes.includes(ext)
-                          ? f.fileTypes.filter(t => t !== ext)
-                          : [...f.fileTypes, ext]
-                      }))}
-                      className={`px-2 py-1 text-[10px] font-bold uppercase rounded-lg border transition-all ${
-                        currentFilters.fileTypes.includes(ext)
-                          ? 'bg-emerald-600 border-emerald-500 text-white'
-                          : 'bg-white/5 border-white/10 text-gray-500 hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      {ext}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              
-              {/* TAGS (Include/Exclude) */}
-              <div>
-                <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">
-                  Tags <span className="text-gray-700">({dbTags.length} available)</span>
-                </p>
-                {currentFilters.includedTags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {currentFilters.includedTags.map(tag => (
-                      <span 
-                        key={tag} 
-                        onClick={() => setCurrentFilters(f => ({ ...f, includedTags: f.includedTags.filter(t => t !== tag) }))}
-                        className="px-2 py-0.5 text-[10px] font-bold bg-emerald-900/30 text-emerald-400 rounded-full border border-emerald-800 cursor-pointer hover:bg-emerald-800"
-                      >
-                        ✓ {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {currentFilters.excludedTags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-2">
-                    {currentFilters.excludedTags.map(tag => (
-                      <span 
-                        key={tag} 
-                        onClick={() => setCurrentFilters(f => ({ ...f, excludedTags: f.excludedTags.filter(t => t !== tag) }))}
-                        className="px-2 py-0.5 text-[10px] font-bold bg-red-900/30 text-red-400 rounded-full border border-red-800 cursor-pointer hover:bg-red-800"
-                      >
-                        ✕ {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="max-h-32 overflow-y-auto space-y-1">
-                  {dbTags.filter(t => !t.isTrashed).slice(0, 20).map(tag => (
-                    <div key={tag.id} className="flex items-center justify-between py-1 px-2 rounded hover:bg-white/5 group">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tag.color || '#6366f1' }} />
-                        <span className="text-xs text-gray-300">{tag.title}</span>
-                      </div>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => {
-                            if (!currentFilters.includedTags.includes(tag.title)) {
-                              setCurrentFilters(f => ({
-                                ...f,
-                                includedTags: [...f.includedTags, tag.title],
-                                excludedTags: f.excludedTags.filter(t => t !== tag.title)
-                              }));
-                            }
-                          }}
-                          className={`p-1 rounded text-[10px] ${
-                            currentFilters.includedTags.includes(tag.title)
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-white/10 text-gray-400 hover:bg-emerald-600 hover:text-white'
-                          }`}
-                        >
-                          ✓
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (!currentFilters.excludedTags.includes(tag.title)) {
-                              setCurrentFilters(f => ({
-                                ...f,
-                                excludedTags: [...f.excludedTags, tag.title],
-                                includedTags: f.includedTags.filter(t => t !== tag.title)
-                              }));
-                            }
-                          }}
-                          className={`p-1 rounded text-[10px] ${
-                            currentFilters.excludedTags.includes(tag.title)
-                              ? 'bg-red-600 text-white'
-                              : 'bg-white/10 text-gray-400 hover:bg-red-600 hover:text-white'
-                          }`}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+      <ResearchFilterPanel
+        filterPanelOpen={filterPanelOpen}
+        setFilterPanelOpen={setFilterPanelOpen}
+        currentFilters={currentFilters}
+        setCurrentFilters={setCurrentFilters}
+        dbTags={dbTags}
+      />
 
       {/* === CONTEXT MENU (Folder / File) === */}
       <ResearchContextMenu
@@ -2459,121 +2223,24 @@ const ResearchPage = () => {
           />
 
         {/* === PREVIEW PANEL === */}
-        {previewPanelOpen && (selectedItem || pinnedItems.length > 0) && (() => {
-          // Calculate if we're comparing 2 items
-          const isComparing = pinnedItems.length === 2 || 
-            (pinnedItems.length === 1 && selectedItem && selectedItem.id !== pinnedItems[0].id);
-          
-          // Use larger width when comparing (60% of window or panelWidth, whichever is bigger)
-          const effectiveWidth = isComparing 
-            ? Math.max(panelWidth, Math.min(window.innerWidth * 0.65, 900)) 
-            : panelWidth;
-            
-          return (
-          <div 
-            className="border-l border-white/10 bg-[#0a0a0a] flex flex-col relative"
-            style={{ 
-              width: effectiveWidth, 
-              minWidth: isComparing ? 600 : 320, 
-              maxWidth: '90%',
-              transition: isPanning ? 'none' : 'width 0.2s ease-out' 
-            }}
-          >
-            {/* Panel Resizer Handle (Left) */}
-            <div 
-              className="absolute left-0 top-0 bottom-0 w-1.5 -ml-1 cursor-col-resize hover:bg-indigo-500/50 z-[100] transition-colors"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const startX = e.clientX;
-                const startWidth = panelWidth;
-                const onMouseMove = (moveEvent) => {
-                  requestAnimationFrame(() => {
-                    const newWidth = startWidth + (startX - moveEvent.clientX);
-                    setPanelWidth(Math.max(320, Math.min(window.innerWidth - 300, newWidth)));
-                  });
-                };
-                const onMouseUp = () => {
-                  document.removeEventListener('mousemove', onMouseMove);
-                  document.removeEventListener('mouseup', onMouseUp);
-                };
-                document.addEventListener('mousemove', onMouseMove);
-                document.addEventListener('mouseup', onMouseUp);
-              }}
-            />
-
-            <div className="flex-1 flex overflow-hidden relative" onMouseMove={(e) => e.preventDefault()}>
-              {/* Determine items to display */}
-              {(() => {
-                 // Pin order: Selected item LEFT, Pinned item RIGHT
-                 const itemsToDisplay = pinnedItems.length === 2 
-                    ? pinnedItems 
-                    : (pinnedItems.length === 1 && selectedItem && selectedItem.id !== pinnedItems[0].id)
-                        ? [selectedItem, pinnedItems[0]] // Selected LEFT, Pinned RIGHT
-                        : (pinnedItems.length > 0 ? [pinnedItems[0]] : (selectedItem ? [selectedItem] : []));
-                 
-                 const isComparing = itemsToDisplay.length === 2;
-
-                 return itemsToDisplay.map((item, idx) => (
-                    <div 
-                      key={item.id}
-                      className="h-full flex flex-col transition-[flex-basis]"
-                      style={{ 
-                        flexBasis: isComparing
-                          ? (idx === 0 ? `${compareSplit}%` : `${100 - compareSplit}%`) 
-                          : '100%' 
-                      }}
-                    >
-                       <FilePreviewPane 
-                          item={item}
-                          isPinned={pinnedItems.some(p => p.id === item.id)}
-                          onPin={handlePinItem}
-                          onUnpin={(it) => setPinnedItems(prev => prev.filter(p => p.id !== it.id))}
-                          onClose={(it) => {
-                             if (pinnedItems.some(p => p.id === it.id)) {
-                                setPinnedItems(prev => prev.filter(p => p.id !== it.id));
-                             } else {
-                                setPreviewPanelOpen(false);
-                             }
-                          }}
-                          onRate={handleUpdateRating}
-                          onOpenProperties={openPropertiesPopup}
-                          onOpenTags={(it) => setTagEditorModal({ visible: true, file: it, tags: it.tags || [] })}
-                          onOpenLink={handleOpenLink}
-                          dbTags={dbTags}
-                       />
-                    </div>
-                 ));
-              })()}
-
-              {/* Splitter Handle (Only visible if 2 items) */}
-              {(pinnedItems.length === 2 || (pinnedItems.length === 1 && selectedItem && selectedItem.id !== pinnedItems[0].id)) && (
-                <div 
-                  className="absolute top-0 bottom-0 w-1.5 bg-indigo-500/20 hover:bg-indigo-500 cursor-col-resize z-30 transition-colors"
-                  style={{ left: `calc(${compareSplit}% - 3px)` }}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    const panelRect = e.currentTarget.parentElement.getBoundingClientRect();
-                    const onMouseMove = (moveEvent) => {
-                       requestAnimationFrame(() => {
-                          const relativeX = moveEvent.clientX - panelRect.left;
-                          const percentage = Math.min(90, Math.max(10, (relativeX / panelRect.width) * 100));
-                          setCompareSplit(percentage);
-                       });
-                    };
-                    const onMouseUp = () => {
-                      document.removeEventListener('mousemove', onMouseMove);
-                      document.removeEventListener('mouseup', onMouseUp);
-                    };
-                    document.addEventListener('mousemove', onMouseMove);
-                    document.addEventListener('mouseup', onMouseUp);
-                  }}
-                />
-              )}
-            </div>
-          </div>
-        );})()}
+        {previewPanelOpen && (selectedItem || pinnedItems.length > 0) && (
+          <ResearchPreviewPanel
+            selectedItem={selectedItem}
+            pinnedItems={pinnedItems}
+            panelWidth={panelWidth}
+            setPanelWidth={setPanelWidth}
+            compareSplit={compareSplit}
+            setCompareSplit={setCompareSplit}
+            setPreviewPanelOpen={setPreviewPanelOpen}
+            setPinnedItems={setPinnedItems}
+            handlePinItem={handlePinItem}
+            handleUpdateRating={handleUpdateRating}
+            openPropertiesPopup={openPropertiesPopup}
+            setTagEditorModal={setTagEditorModal}
+            handleOpenLink={handleOpenLink}
+            dbTags={dbTags}
+          />
+        )}
       </div>
       </div>
     </div>

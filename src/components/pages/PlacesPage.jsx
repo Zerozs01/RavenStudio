@@ -9,8 +9,8 @@ import { usePlaceStore } from '../../stores';
 import { Plus, Edit3, Trash2 } from 'lucide-react';
 
 const PlacesPage = ({ setModals }) => {
-  const { dbPlaces, setDeleteGlobalPlaceConfirm } = usePlaceStore();
-  const activePlaces = dbPlaces.filter(p => !p.isTrashed);
+  const { getActivePlaces, setDeleteGlobalPlaceConfirm } = usePlaceStore();
+  const activePlaces = getActivePlaces();
 
   return (
     <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">

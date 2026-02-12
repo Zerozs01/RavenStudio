@@ -11,8 +11,22 @@
  */
 
 import { create } from "zustand";
+import { useDocumentStore } from "./useDocumentStore";
 
 const { ipcRenderer } = window.require("electron");
+
+const getDocumentBindings = () => {
+  const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
+  return { currentDoc, setCurrentDoc };
+};
+
+const isCharacterActive = (char) => {
+  if (!char) return false;
+  if (char.isTrashed === true || char.isTrashed === "true") return false;
+  if (char.isDeleted === true || char.isDeleted === "true") return false;
+  if (char.trashedAt || char.deletedAt) return false;
+  return true;
+};
 
 export const useCharacterStore = create((set, get) => ({
   // === GLOBAL CHARACTERS ===
@@ -78,7 +92,8 @@ export const useCharacterStore = create((set, get) => ({
    * @param {Object} charData - Character data to add
    * @param {Function} setCurrentDoc - Setter for currentDoc
    */
-  addProjectCharacter: async (currentDoc, charData, setCurrentDoc) => {
+  addProjectCharacter: async (charData) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return null;
     
     const newId = "proj_char_" + Date.now() + "_" + Math.random().toString(36).substr(2, 9);
@@ -108,7 +123,8 @@ export const useCharacterStore = create((set, get) => ({
   /**
    * Edit existing project character
    */
-  editProjectCharacter: async (currentDoc, charId, charData, setCurrentDoc) => {
+  editProjectCharacter: async (charId, charData) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
     
     const updatedChars = (currentDoc.characters || []).map((c) =>
@@ -134,7 +150,8 @@ export const useCharacterStore = create((set, get) => ({
   /**
    * Delete project character (requires confirmation for local chars)
    */
-  deleteProjectCharacter: async (currentDoc, charId, setCurrentDoc) => {
+  deleteProjectCharacter: async (charId) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc || !charId) {
       console.error("deleteProjectCharacter: missing currentDoc or charId");
       return;
@@ -159,7 +176,8 @@ export const useCharacterStore = create((set, get) => ({
   /**
    * Remove imported character from project (no confirmation needed)
    */
-  removeFromProject: async (currentDoc, charId, setCurrentDoc) => {
+  removeFromProject: async (charId) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
     
     const updatedChars = (currentDoc.characters || []).filter((c) => c.id !== charId);
@@ -185,7 +203,8 @@ export const useCharacterStore = create((set, get) => ({
   /**
    * Import global character to project
    */
-  importGlobalCharacter: async (currentDoc, globalChar, setCurrentDoc) => {
+  importGlobalCharacter: async (globalChar) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
     
     const importedChar = {
@@ -213,7 +232,8 @@ export const useCharacterStore = create((set, get) => ({
   /**
    * Export project character to Global database
    */
-  exportToGlobalCharacter: async (currentDoc, projChar, setCurrentDoc) => {
+  exportToGlobalCharacter: async (projChar) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc || !projChar?.id) {
       console.error("exportToGlobalCharacter: missing data", projChar);
       return null;
@@ -304,12 +324,12 @@ export const useCharacterStore = create((set, get) => ({
         id: charId,
         data: trashedChar,
       });
-      
-      set((state) => ({
-        dbCharacters: state.dbCharacters.map((c) =>
-          c.id === charId ? trashedChar : c
-        ),
-      }));
+
+      const refreshed = await ipcRenderer.invoke("vault:list", {
+        category: "characters",
+        force: true,
+      });
+      set({ dbCharacters: refreshed || [] });
     } catch (err) {
       console.error("Failed to trash character:", err);
     }
@@ -325,11 +345,15 @@ export const useCharacterStore = create((set, get) => ({
     
     // Check exportedGlobalId first (most recent)
     if (char.exportedGlobalId) {
-      return dbCharacters.some((g) => g.id === char.exportedGlobalId && !g.isTrashed);
+      return dbCharacters.some(
+        (g) => g.id === char.exportedGlobalId && isCharacterActive(g)
+      );
     }
     // Then check sourceGlobalId (imported)
     if (char.sourceGlobalId) {
-      return dbCharacters.some((g) => g.id === char.sourceGlobalId && !g.isTrashed);
+      return dbCharacters.some(
+        (g) => g.id === char.sourceGlobalId && isCharacterActive(g)
+      );
     }
     return false;
   },
@@ -339,7 +363,7 @@ export const useCharacterStore = create((set, get) => ({
    */
   getActiveCharacters: () => {
     const { dbCharacters } = get();
-    return dbCharacters.filter((c) => !c.isTrashed);
+    return dbCharacters.filter((c) => isCharacterActive(c));
   },
 
   /**
@@ -347,7 +371,7 @@ export const useCharacterStore = create((set, get) => ({
    */
   getTrashedCharacters: () => {
     const { dbCharacters } = get();
-    return dbCharacters.filter((c) => c.isTrashed);
+    return dbCharacters.filter((c) => !isCharacterActive(c));
   },
 }));
 
