@@ -1,24 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  Folder, FileText, Image as ImageIcon, Film, File,
-  ChevronRight, ChevronDown, Search, Plus, Grid, List as ListIcon,
-  Download, Trash2, ExternalLink, FolderPlus, Scissors, X,
-  ZoomIn, ZoomOut, Hash, Filter, Star,
-  Pin, Link, Bookmark, MessageSquare, Eye, PanelRightOpen, PanelRightClose,
-  Upload, Inbox, Archive
-} from 'lucide-react';
 
 const { ipcRenderer } = window.require('electron');
 import { useSettingsStore } from '../../stores';
 import { useVaultStore } from '../../stores';
-import { TagInputWithAutocomplete } from '../TagInput';
-import MediaPreviewModal from '../MediaPreviewModal';
+import useResearchContextActions from '../../hooks/useResearchContextActions';
+import useResearchFilters from '../../hooks/useResearchFilters';
+import useResearchImportWorkflow from '../../hooks/useResearchImportWorkflow';
+import useResearchPreviewState from '../../hooks/useResearchPreviewState';
+import useResearchSelectionDnD from '../../hooks/useResearchSelectionDnD';
+import useResearchStructureActions from '../../hooks/useResearchStructureActions';
 import ResearchToolbar from '../research/ResearchToolbar';
 import ResearchBreadcrumbBar from '../research/ResearchBreadcrumbBar';
 import ResearchContentArea from '../research/ResearchContentArea';
 import ResearchContextMenu from '../research/ResearchContextMenu';
 import ResearchPreviewPanel from '../research/ResearchPreviewPanel';
 import ResearchFilterPanel from '../research/ResearchFilterPanel';
+import ResearchModals from '../research/ResearchModals';
+import ResearchImportOverlays from '../research/ResearchImportOverlays';
 
 /**
  * ResearchPage - The Alchemist's Library
@@ -36,78 +34,9 @@ const ResearchPage = () => {
   
   // === CONTEXT MENU STATE ===
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, target: null, targetType: null }); // targetType: 'folder' | 'file'
-  const [renameModal, setRenameModal] = useState({ visible: false, folder: null, newName: '' });
-  const [fileRenameModal, setFileRenameModal] = useState({ visible: false, file: null, newName: '' }); // For file display name
-  const [propertiesModal, setPropertiesModal] = useState({ visible: false, folder: null, stats: null });
-  const [subFolderModal, setSubFolderModal] = useState({ visible: false, parentFolder: null, name: '' });
   
-  // === TAG EDITOR STATE ===
-  const [tagEditorModal, setTagEditorModal] = useState({ visible: false, file: null, tags: [] });
+  // Preview-related state is managed by useResearchPreviewState hook.
   
-  // === COLOR PICKER STATE ===
-  const [colorPickerModal, setColorPickerModal] = useState({ visible: false, folder: null, color: null });
-  
-  // === FILTER STATE ===
-  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const [currentFilters, setCurrentFilters] = useState({
-    sortBy: 'name_asc', // 'name_asc' | 'name_desc' | 'newest' | 'oldest' | 'rating_high' | 'rating_low'
-    rating: 0, // Filter by exact rating (0 = disabled)
-    ratingMin: 0, // Min rating range
-    ratingMax: 5, // Max rating range
-    unratedOnly: false, // Show only unrated items
-    includedTags: [], // Must have ALL these tags (AND logic)
-    excludedTags: [], // Must NOT have any of these tags
-    fileTypes: [] // Filter by extensions, empty = all
-  });
-  
-  const [previewPanelOpen, setPreviewPanelOpen] = useState(true); // Default open
-  const [panelWidth, setPanelWidth] = useState(500); // Increased default width
-  const [compareSplit, setCompareSplit] = useState(50); // 50:50 equal split
-  const [pinnedItems, setPinnedItems] = useState([]); // Max 2 items for compare mode
-  const [propertiesPopup, setPropertiesPopup] = useState({ 
-    visible: false, 
-    item: null,
-    sourceUrl: '',
-    artistUrl: '',
-    notes: ''
-  });
-  
-  // === SELECTION & DRAG STATE ===
-  const [selectedId, setSelectedId] = useState(null);  // For single preview focus
-  const [selectedIds, setSelectedIds] = useState(new Set()); // Multi-selection (Set for O(1) lookup)
-  const [lastClickedIndex, setLastClickedIndex] = useState(null); // For Shift+Click range
-  const [dragOverTarget, setDragOverTarget] = useState(null); // 'root' | index (0,1,...)
-  const [clipboard, setClipboard] = useState({ action: null, items: [] }); // { action: 'cut'|'copy', items: [path] }
-  
-  // === 🌑 GHOST PREVIEW: External Drag & Drop Import ===
-  const [ghostPreview, setGhostPreview] = useState({
-    active: false,           // Is external file being dragged over?
-    targetFolder: null,      // Which folder is being hovered? null = root/uncategorized
-    fileCount: 0,            // Number of files being dragged
-    fileTypes: []            // Array of file extensions
-  });
-  const [importProgress, setImportProgress] = useState({
-    active: false,
-    current: 0,
-    total: 0,
-    currentFile: ''
-  });
-  
-  // === EXPORT OPTIONS MODAL ===
-  const [exportModal, setExportModal] = useState({
-    visible: false,
-    items: [],      // Array of items to export (files/folders)
-    type: 'file'    // 'file' | 'folder'
-  });
-  
-  // === 🌐 QUICK LINK SAVE ===
-  const [quickLinkInput, setQuickLinkInput] = useState('');
-  const [linkSaving, setLinkSaving] = useState(false);
-  
-  // Hidden input ref
-  const fileInputRef = React.useRef(null);
-  const dragCounter = React.useRef(0); // Track nested drag events
-
   // Notify App.jsx to refresh vault data (Tags Page sync)
   const notifyVaultChange = () => {
       window.dispatchEvent(new CustomEvent('raven:refresh-vault'));
@@ -181,20 +110,6 @@ const ResearchPage = () => {
     };
   }, []);
 
-  // ESC key to clear multi-selection
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (selectedIds.size > 0) {
-          clearSelection();
-        }
-      }
-    };
-    
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedIds.size]);
-
   // Compute current directory contents based on currentPath
   const currentContent = useMemo(() => {
     if (currentPath.length === 0) return files;
@@ -212,451 +127,94 @@ const ResearchPage = () => {
     return currentLevel;
   }, [files, currentPath]);
 
-  // === FILTERED & SORTED CONTENT ===
-  const filteredContent = useMemo(() => {
-    let result = [...currentContent];
-    
-    // 1. Filter by File Types (only for non-folders)
-    if (currentFilters.fileTypes.length > 0) {
-      result = result.filter(item => {
-        if (item.type === 'folder') return true; // Always show folders
-        const ext = item.name.split('.').pop()?.toLowerCase() || '';
-        return currentFilters.fileTypes.includes(ext);
-      });
-    }
-    
-    // 2. Filter by Rating
-    if (currentFilters.unratedOnly) {
-      result = result.filter(item => item.type === 'folder' || !item.rating || item.rating === 0);
-    } else if (currentFilters.rating > 0) {
-      result = result.filter(item => item.type === 'folder' || item.rating === currentFilters.rating);
-    } else if (currentFilters.ratingMin > 0 || currentFilters.ratingMax < 5) {
-      result = result.filter(item => {
-        if (item.type === 'folder') return true;
-        const r = item.rating || 0;
-        return r >= currentFilters.ratingMin && r <= currentFilters.ratingMax;
-      });
-    }
-    
-    // 3. Filter by Included Tags (AND logic - item must have ALL these tags)
-    // ✓ = Show items that have ALL selected tags (more tags = fewer results)
-    if (currentFilters.includedTags.length > 0) {
-      // Convert tag titles to IDs using dbTags lookup
-      const includedTagIds = currentFilters.includedTags.map(tagTitle => {
-        const found = dbTags.find(t => t.title === tagTitle || t.title?.toLowerCase() === tagTitle.toLowerCase());
-        return found?.id || tagTitle; // fallback to title if not found
-      });
-      
-      result = result.filter(item => {
-        if (item.type === 'folder') return true;
-        const itemTags = item.tags || [];
-        // item.tags contains tag IDs, includedTagIds are also IDs
-        // AND logic: show only if item has ALL of the included tags
-        return includedTagIds.every(tagId => itemTags.includes(tagId));
-      });
-    }
-    
-    // 4. Filter by Excluded Tags (item must NOT have ANY of these tags)
-    // ✕ = HIDE items that have this tag
-    if (currentFilters.excludedTags.length > 0) {
-      // Convert tag titles to IDs using dbTags lookup
-      const excludedTagIds = currentFilters.excludedTags.map(tagTitle => {
-        const found = dbTags.find(t => t.title === tagTitle || t.title?.toLowerCase() === tagTitle.toLowerCase());
-        return found?.id || tagTitle; // fallback to title if not found
-      });
-      
-      result = result.filter(item => {
-        if (item.type === 'folder') return true;
-        const itemTags = item.tags || [];
-        // Return true only if item has NONE of the excluded tags
-        return !excludedTagIds.some(tagId => itemTags.includes(tagId));
-      });
-    }
-    
-    // 5. Sort
-    const getTimestamp = (item) => {
-      // Try multiple date fields that might exist
-      if (item.mtime) return new Date(item.mtime).getTime();
-      if (item.createdAt) return new Date(item.createdAt).getTime();
-      if (item.modifiedAt) return new Date(item.modifiedAt).getTime();
-      if (item.importedAt) return new Date(item.importedAt).getTime();
-      // Fallback: use file name (often has date/time info in research files)
-      return 0;
-    };
-    
-    const sortFn = (a, b) => {
-      // Folders always first
-      if (a.type === 'folder' && b.type !== 'folder') return -1;
-      if (a.type !== 'folder' && b.type === 'folder') return 1;
-      
-      switch (currentFilters.sortBy) {
-        case 'name_asc':
-          return a.name.localeCompare(b.name);
-        case 'name_desc':
-          return b.name.localeCompare(a.name);
-        case 'newest':
-          return getTimestamp(b) - getTimestamp(a);
-        case 'oldest':
-          return getTimestamp(a) - getTimestamp(b);
-        case 'rating_high':
-          return (b.rating || 0) - (a.rating || 0);
-        case 'rating_low':
-          return (a.rating || 0) - (b.rating || 0);
-        default:
-          return 0;
-      }
-    };
-    
-    return result.sort(sortFn);
-  }, [currentContent, currentFilters, dbTags]);
+  const {
+    filterPanelOpen,
+    setFilterPanelOpen,
+    currentFilters,
+    setCurrentFilters,
+    filteredContent,
+    hasActiveFilters,
+  } = useResearchFilters({
+    currentContent,
+    dbTags,
+  });
 
-  // Get selected item from filteredContent
-  const selectedItem = useMemo(() => {
-    if (!selectedId) return null;
-    // Search recursively in all files
-    const findItem = (items) => {
-      for (const item of items) {
-        if (item.id === selectedId) return item;
-        if (item.type === 'folder' && item.children) {
-          const found = findItem(item.children);
-          if (found) return found;
-        }
-      }
-      return null;
-    };
-    return findItem(files) || filteredContent.find(i => i.id === selectedId);
-  }, [selectedId, files, filteredContent]);
+  const {
+    selectedId,
+    setSelectedId,
+    selectedIds,
+    dragOverTarget,
+    clipboard,
+    previewItem,
+    setPreviewItem,
+    clearSelection,
+    getSelectedItems,
+    handleItemClick,
+    handleDragOver,
+    handleDragStart,
+    handleDropOnFolder,
+    handleDragEnterBreadcrumb,
+    handleDropBreadcrumbFinal,
+    openPreview,
+  } = useResearchSelectionDnD({
+    ipcRenderer,
+    filteredContent,
+    currentContent,
+    currentPath,
+    loadFiles,
+    notifyVaultChange,
+  });
 
-  // === SYNC PINNED ITEMS ===
-  // Fix: Sync pinned items with files state when files change (e.g. rating/tags update)
-  useEffect(() => {
-    if (pinnedItems.length === 0) return;
-    
-    const findInArray = (arr, id) => {
-        for (const item of arr) {
-            if (item.id === id) return item;
-            if (item.children) {
-                const found = findInArray(item.children, id);
-                if (found) return found;
-            }
-        }
-        return null;
-    };
+  const {
+    previewPanelOpen,
+    setPreviewPanelOpen,
+    panelWidth,
+    setPanelWidth,
+    compareSplit,
+    setCompareSplit,
+    pinnedItems,
+    setPinnedItems,
+    propertiesPopup,
+    setPropertiesPopup,
+    selectedItem,
+    handleUpdateRating,
+    handlePinItem,
+    openPropertiesPopup,
+    saveProperties,
+  } = useResearchPreviewState({
+    ipcRenderer,
+    files,
+    setFiles,
+    selectedId,
+    filteredContent,
+    loadFiles,
+    notifyVaultChange,
+  });
 
-    setPinnedItems(prev => prev.map(p => {
-        const found = findInArray(files, p.id);
-        return found ? found : p;
-    }));
-  }, [files]); // Intentionally not including pinnedItems to avoid loops, only when source data changes
-
-  // === 🎯 MULTI-SELECTION SYSTEM ===
-  
-  // Helper: Check if item is selected
-  const isSelected = (itemId) => selectedIds.has(itemId);
-  
-  // Helper: Get array of selected items from filteredContent
-  const getSelectedItems = () => {
-    const flattenItems = (items) => {
-      let result = [];
-      for (const item of items) {
-        result.push(item);
-        if (item.children) result = result.concat(flattenItems(item.children));
-      }
-      return result;
-    };
-    const allItems = flattenItems(filteredContent);
-    return allItems.filter(item => selectedIds.has(item.id));
-  };
-  
-  // Helper: Get flat array of visible items (respects current folder)
-  const getVisibleItems = () => {
-    // If inside a folder, use that folder's children
-    // Otherwise use root filteredContent (excluding nested children for selection purposes)
-    return filteredContent; // Top-level items only
-  };
-  
-  // Clear all selection
-  const clearSelection = () => {
-    setSelectedIds(new Set());
-    setLastClickedIndex(null);
-  };
-  
-  // Handle item click with Shift/Ctrl modifiers
-  const handleItemClick = (e, item, index) => {
-    e.stopPropagation();
-    
-    const itemId = item.id;
-    const visibleItems = getVisibleItems();
-    
-    if (e.shiftKey && lastClickedIndex !== null) {
-      // === SHIFT+CLICK: Range Selection ===
-      const start = Math.min(lastClickedIndex, index);
-      const end = Math.max(lastClickedIndex, index);
-      
-      const newSelection = new Set(selectedIds);
-      for (let i = start; i <= end; i++) {
-        if (visibleItems[i]) {
-          newSelection.add(visibleItems[i].id);
-        }
-      }
-      setSelectedIds(newSelection);
-      
-    } else if (e.ctrlKey || e.metaKey) {
-      // === CTRL+CLICK: Toggle Single Item ===
-      const newSelection = new Set(selectedIds);
-      if (newSelection.has(itemId)) {
-        newSelection.delete(itemId);
-      } else {
-        newSelection.add(itemId);
-      }
-      setSelectedIds(newSelection);
-      setLastClickedIndex(index);
-      
-    } else {
-      // === NORMAL CLICK: Single Selection ===
-      setSelectedIds(new Set([itemId]));
-      setLastClickedIndex(index);
-    }
-    
-    // Also update single selectedId for preview panel
-    setSelectedId(item.type === 'folder' ? null : itemId);
-  };
-  
-  // Ghost Selection Prevention: Remove hidden items from selection when filter changes
-  useEffect(() => {
-    if (selectedIds.size === 0) return;
-    
-    const flattenIds = (items) => {
-      let ids = new Set();
-      for (const item of items) {
-        ids.add(item.id);
-        if (item.children) {
-          const childIds = flattenIds(item.children);
-          childIds.forEach(id => ids.add(id));
-        }
-      }
-      return ids;
-    };
-    
-    const visibleIds = flattenIds(filteredContent);
-    const newSelection = new Set();
-    
-    selectedIds.forEach(id => {
-      if (visibleIds.has(id)) {
-        newSelection.add(id);
-      }
-    });
-    
-    if (newSelection.size !== selectedIds.size) {
-      setSelectedIds(newSelection);
-    }
-  }, [filteredContent]); // When filter changes, clean up ghost selections
-  
-  // === PREVIEW PANEL HANDLERS ===
-  
-  // Update item rating (with Optimistic UI)
-  const handleUpdateRating = async (item, newRating) => {
-    if (!item) return;
-    
-    // 1. Optimistic Update (Recursive)
-    const updateRecursive = (items) => {
-        return items.map(f => {
-            if (f.id === item.id) return { ...f, rating: newRating };
-            if (f.type === 'folder' && f.children) return { ...f, children: updateRecursive(f.children) };
-            return f;
-        });
-    };
-    
-    setFiles(prev => updateRecursive(prev));
-
-    // 2. Persist to Disk
-    try {
-        console.log(`Saving rating ${newRating} for ${item.id}`);
-        const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: item.id }) || {};
-        const newMeta = { ...existingMeta, rating: newRating };
-        await ipcRenderer.invoke('vault:saveResearchMeta', { itemPath: item.id, meta: newMeta });
-        
-        console.log('Rating saved successfully');
-        // 3. Sync
-        notifyVaultChange();
-    } catch (err) {
-        console.error("Failed to save rating:", err);
-        // Revert on error could be implemented here, but ignoring for now
-    }
-  };
-
-  // Pin/Unpin item for compare mode
-  const handlePinItem = (item) => {
-    if (pinnedItems.some(p => p.id === item.id)) {
-      // Unpin
-      setPinnedItems(prev => prev.filter(p => p.id !== item.id));
-    } else if (pinnedItems.length < 2) {
-      // Pin (max 2)
-      setPinnedItems(prev => [...prev, item]);
-    }
-  };
-
-  // Open properties popup
-  const openPropertiesPopup = async (item) => {
-    const meta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: item.id }) || {};
-    setPropertiesPopup({
-      visible: true,
-      item,
-      sourceUrl: meta.sourceUrl || '',
-      artistUrl: meta.artistUrl || '',
-      notes: meta.notes || ''
-    });
-  };
-
-  // Save properties
-  const saveProperties = async () => {
-    if (!propertiesPopup.item) return;
-    
-    const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: propertiesPopup.item.id }) || {};
-    const newMeta = {
-      ...existingMeta,
-      sourceUrl: propertiesPopup.sourceUrl,
-      artistUrl: propertiesPopup.artistUrl,
-      notes: propertiesPopup.notes
-    };
-    
-    await ipcRenderer.invoke('vault:saveResearchMeta', { itemPath: propertiesPopup.item.id, meta: newMeta });
-    setPropertiesPopup({ visible: false, item: null, sourceUrl: '', artistUrl: '', notes: '' });
-    loadFiles();
-    notifyVaultChange();
-  };
-
-  // Handle File Import - Using Electron Dialog + Intelligent Import Service
-  // This approach:
-  // 1. Sends file PATHS (not Base64) to main process - prevents RAM overflow
-  // 2. Uses partition-aware move/copy - preserves original timestamps
-  // 3. Extracts EXIF/IPTC tags automatically
-  const handleImportClick = async () => {
-    try {
-      // Use Electron dialog to get absolute file paths
-      const result = await ipcRenderer.invoke('dialog:openFiles');
-      if (!result || result.length === 0) return;
-
-      // Construct target folder path
-      const targetFolder = currentPath.map(f => f.name).join('/');
-      
-      // Call intelligent import service
-      const importResult = await ipcRenderer.invoke('vault:importFiles', {
-        sourcePaths: result,
-        targetFolder: targetFolder,
-        options: {
-          preserveOriginal: false, // Move files into vault (delete original)
-          useUUID: true // Rename files with UUID for privacy
-        }
-      });
-
-      if (importResult.success || importResult.imported?.length > 0) {
-        console.log(`✅ Imported ${importResult.summary?.success || 0} files`);
-        
-        // Sync extracted tags with vault tag database
-        const allExtractedTags = importResult.imported?.flatMap(f => f.extractedTags || []) || [];
-        if (allExtractedTags.length > 0) {
-          const uniqueTags = [...new Set(allExtractedTags)];
-          await ipcRenderer.invoke('vault:syncTags', { extractedTags: uniqueTags });
-          console.log(`📋 Synced ${uniqueTags.length} tags from EXIF metadata`);
-        }
-        
-        // Reload files
-        loadFiles();
-        notifyVaultChange();
-      }
-
-      if (importResult.failed?.length > 0) {
-        console.warn(`⚠️ Failed to import ${importResult.failed.length} files:`, importResult.failed);
-      }
-    } catch (err) {
-      console.error('Import error:', err);
-    }
-  };
-
-  // === 🌐 QUICK SAVE LINK HANDLER ===
-  // Smart handler: tries to download as image first if URL looks like one
-  const handleQuickSaveLink = async (url) => {
-    if (!url?.trim()) return;
-    
-    const trimmedUrl = url.trim();
-    
-    // Validate URL
-    try {
-      new URL(trimmedUrl);
-    } catch {
-      console.warn('Invalid URL:', url);
-      return;
-    }
-    
-    setLinkSaving(true);
-    try {
-      const targetFolder = currentPath.map(f => f.name).join('/');
-      
-      // === Check if URL is likely an image ===
-      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
-      const imageHosts = [
-        'static.wikia.nocookie.net',
-        'i.imgur.com',
-        'pbs.twimg.com',
-        'media.discordapp.net',
-        'cdn.discordapp.com',
-        'i.pinimg.com',
-        'images.unsplash.com',
-        'googleusercontent.com',
-        'ggpht.com',
-        'gstatic.com',
-        'pixiv.net',
-        'artstation.com',
-        'deviantart.com',
-        'pximg.net',
-      ];
-      
-      const isLikelyImage = 
-        imageExtensions.some(ext => trimmedUrl.toLowerCase().includes(ext)) ||
-        imageHosts.some(host => trimmedUrl.toLowerCase().includes(host));
-      
-      if (isLikelyImage) {
-        // Try to download as image first
-        console.log(`📥 URL looks like image, trying download: ${trimmedUrl}`);
-        const downloadResult = await ipcRenderer.invoke('vault:downloadImage', {
-          url: trimmedUrl,
-          targetFolder
-        });
-        
-        if (downloadResult?.success) {
-          console.log(`✅ Image downloaded: ${downloadResult.filename}`);
-          setQuickLinkInput('');
-          loadFiles();
-          notifyVaultChange();
-          return; // Success! Exit early
-        }
-        
-        // Download failed, fall through to save as link
-        console.warn('Image download failed, saving as link instead:', downloadResult?.error);
-      }
-      
-      // Save as link (either not an image, or download failed)
-      const result = await ipcRenderer.invoke('vault:saveLink', {
-        url: trimmedUrl,
-        targetFolder,
-        options: { autoFetch: true }
-      });
-      
-      if (result.success) {
-        console.log(`🔗 Saved link: ${result.metadata?.title || url}`);
-        setQuickLinkInput('');
-        loadFiles();
-        notifyVaultChange();
-      } else {
-        console.error('Failed to save link:', result.error);
-      }
-    } catch (err) {
-      console.error('Save link error:', err);
-    } finally {
-      setLinkSaving(false);
-    }
-  };
+  const {
+    quickLinkInput,
+    setQuickLinkInput,
+    linkSaving,
+    ghostPreview,
+    importProgress,
+    fileInputRef,
+    handleQuickSaveLink,
+    handleImportClick,
+    handleFileChange,
+    handleExternalDragEnter,
+    handleExternalDragLeave,
+    handleExternalDragOver,
+    handleExternalDropOnFolder,
+    handleExternalDropOnPage,
+    handleFolderDragEnterForGhost,
+    handleFolderDragLeaveForGhost,
+  } = useResearchImportWorkflow({
+    ipcRenderer,
+    currentPath,
+    loadFiles,
+    loadVault,
+    notifyVaultChange,
+  });
 
   // === 🌐 OPEN LINK IN BROWSER ===
   const handleOpenLink = async (url) => {
@@ -667,989 +225,71 @@ const ResearchPage = () => {
     }
   };
 
-  // Legacy handler for drag-drop (still uses file input as fallback)
-  // TODO: Convert drag-drop to also use file paths if possible
-  const handleFileChange = async (e) => {
-    const selectedFiles = Array.from(e.target.files || []);
-    if (selectedFiles.length === 0) return;
+  const {
+    showFolderModal,
+    setShowFolderModal,
+    newFolderName,
+    setNewFolderName,
+    handleNewFolderClick,
+    confirmNewFolder,
+    handleDelete,
+    enterFolder,
+    navigateUp,
+    handleContextMenu,
+  } = useResearchStructureActions({
+    ipcRenderer,
+    currentPath,
+    setCurrentPath,
+    loadFiles,
+    notifyVaultChange,
+    setContextMenu,
+  });
 
-    // In Electron, File objects have a 'path' property with the absolute file path
-    const filePaths = selectedFiles.map(f => f.path).filter(Boolean);
-    
-    if (filePaths.length > 0) {
-      // Use intelligent import (preferred)
-      const targetFolder = currentPath.map(f => f.name).join('/');
-      const importResult = await ipcRenderer.invoke('vault:importFiles', {
-        sourcePaths: filePaths,
-        targetFolder: targetFolder,
-        options: { preserveOriginal: false, useUUID: true }
-      });
-
-      if (importResult.imported?.length > 0) {
-        const allExtractedTags = importResult.imported.flatMap(f => f.extractedTags || []);
-        if (allExtractedTags.length > 0) {
-          await ipcRenderer.invoke('vault:syncTags', { extractedTags: [...new Set(allExtractedTags)] });
-        }
-      }
-      
-      loadFiles();
-      notifyVaultChange();
-    } else {
-      // Fallback: If no path available (web context), use old Base64 method
-      console.warn('⚠️ No file paths available, falling back to Base64 import');
-      const pathString = currentPath.map(f => f.name).join('/');
-      
-      for (const file of selectedFiles) {
-        const reader = new FileReader();
-        reader.onload = async (event) => {
-          const content = event.target.result;
-          const finalPath = pathString ? `${pathString}/${file.name}` : file.name;
-          
-          await ipcRenderer.invoke('vault:save', {
-             category: 'research',
-             id: finalPath, 
-             data: { content: content } 
-          });
-          
-          if (file === selectedFiles[selectedFiles.length - 1]) {
-             loadFiles();
-          }
-        };
-        reader.readAsDataURL(file);
-      }
-    }
-  };
-
-  // Modal State
-  const [showFolderModal, setShowFolderModal] = useState(false);
-  const [newFolderName, setNewFolderName] = useState('');
-
-  // Handle New Folder
-  const handleNewFolderClick = () => {
-     setNewFolderName('');
-     setShowFolderModal(true);
-  };
-
-  const confirmNewFolder = async () => {
-    if (!newFolderName.trim()) return;
-    
-    const pathString = currentPath.map(f => f.name).join('/');
-    const finalPath = pathString ? `${pathString}/${newFolderName.trim()}` : newFolderName.trim();
-    
-    await ipcRenderer.invoke('vault:save', {
-        category: 'research',
-        id: finalPath,
-        data: { isFolder: true }
-    });
-    
-    setShowFolderModal(false);
-    loadFiles();
-  };
-  
-
-
-  // Drag Over Breadcrumb Indicators
-  const handleDragEnterBreadcrumb = (e, target) => {
-      e.preventDefault();
-      setDragOverTarget(target);
-  };
-  
-  const handleDropBreadcrumbFinal = async (e, idx) => {
-      setDragOverTarget(null);
-      handleDropOnBreadcrumb(e, idx);
-  }
-  
-  // Helper: Move Item
-  const moveItem = async (sourceId, targetFolderId) => {
-      // sourceId: "folder/file.png"
-      // targetFolderId: "folder2"
-      // New Id: "folder2/file.png"
-      
-      const fileName = sourceId.split('/').pop();
-      const newId = targetFolderId ? `${targetFolderId}/${fileName}` : fileName;
-      
-      if (sourceId === newId) return; // Same location
-      
-      
-      await ipcRenderer.invoke('vault:move', {
-          category: 'research',
-          oldId: sourceId,
-          newId: newId
-      });
-  };
-
-  const [previewItem, setPreviewItem] = useState(null);
-
-  const openPreview = (item) => {
-      setPreviewItem(item);
-  };
-
-  // Close preview on Esc
-  useEffect(() => {
-      const handleEsc = (e) => {
-          if (e.key === 'Escape') setPreviewItem(null);
-      };
-      window.addEventListener('keydown', handleEsc);
-      return () => window.removeEventListener('keydown', handleEsc);
-  }, []);
-
-  // Keyboard Shortcuts (Ctrl+X, Ctrl+V, Space)
-  useEffect(() => {
-     const handleKeyDown = async (e) => {
-         // Space: Toggle Preview
-         if (e.code === 'Space' && !e.target.matches('input, textarea')) {
-            e.preventDefault(); // Prevent scrolling
-            if (previewItem) {
-                setPreviewItem(null);
-            } else if (selectedId) {
-                const item = currentContent.find(i => i.id === selectedId);
-                if (item) setPreviewItem(item);
-            }
-            return;
-         }
-
-         // Cut (Ctrl+X)
-         if ((e.ctrlKey || e.metaKey) && (e.key === 'x')) {
-             if (selectedId) {
-                 setClipboard({ action: 'cut', items: [selectedId] });
-             }
-         }
-         
-         // Paste (Ctrl+V)
-         if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
-             if (clipboard.items.length > 0 && clipboard.action === 'cut') {
-                 const targetPath = currentPath.map(f => f.name).join('/');
-                 for (const itemPath of clipboard.items) {
-                     await moveItem(itemPath, targetPath);
-                 }
-                 setClipboard({ action: null, items: [] });
-                 loadFiles();
-                 notifyVaultChange();
-             }
-         }
-     };
-     
-     window.addEventListener('keydown', handleKeyDown);
-     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [clipboard, currentPath, selectedId, previewItem, currentContent]);
-
-  // Handle Cut (via Button/Icon)
-  const handleCut = (e, item) => {
-      e.stopPropagation();
-      setClipboard({ action: 'cut', items: [item.id] });
-  };
-
-  // Drag Over
-  const handleDragOver = (e) => {
-      e.preventDefault(); // Allow Drop
-      e.dataTransfer.dropEffect = 'move';
-  };
-
-  // Drag Start - Supports multi-selection
-  const handleDragStart = (e, item) => {
-      // If the dragged item is part of a multi-selection, drag all selected items
-      const itemsToMove = selectedIds.has(item.id) && selectedIds.size > 1
-          ? getSelectedItems()
-          : [item];
-      
-      // Store the items for drop handler (NEW: items array for bulk move)
-      const payload = {
-          items: itemsToMove.map(i => ({ id: i.id, name: i.name, type: i.type, path: i.path })),
-          // Legacy single-item support (for backward compatibility)
-          id: itemsToMove[0].id,
-          name: itemsToMove[0].name,
-          type: itemsToMove[0].type
-      };
-      
-      e.dataTransfer.setData('application/raven-research', JSON.stringify(payload));
-      e.dataTransfer.effectAllowed = 'move';
-      
-      // Canvas/TiptapEditor Image support
-      const firstItem = itemsToMove[0];
-      
-      // Check if it's a Link item with image URL
-      const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
-      const isLinkWithImageUrl = firstItem.type === 'link' && firstItem.url && 
-        imageExtensions.some(ext => firstItem.url.toLowerCase().includes(ext));
-      
-      if (isLinkWithImageUrl) {
-          // Link with image URL - send the remote URL
-          e.dataTransfer.setData('text/uri-list', firstItem.url);
-          e.dataTransfer.setData('application/raven-image-url', firstItem.url);
-      } else if (firstItem.path) {
-          // Regular file - send vault:// path
-          e.dataTransfer.setData('text/uri-list', firstItem.path);
-          e.dataTransfer.setData('application/raven-image-url', firstItem.path);
-      }
-      e.dataTransfer.setData('text/plain', itemsToMove.map(i => i.name).join(', '));
-  };
-
-  // Drop on Folder (Supports bulk move)
-  const handleDropOnFolder = async (e, targetFolder) => {
-      e.preventDefault();
-      e.stopPropagation();
-      
-      try {
-          const data = e.dataTransfer.getData('application/raven-research');
-          if (data) {
-              const payload = JSON.parse(data);
-              
-              // Support both new multi-item and legacy single-item format
-              const itemsToMove = payload.items || [{ id: payload.id, name: payload.name }];
-              
-              // Move all items
-              for (const item of itemsToMove) {
-                  await moveItem(item.id, targetFolder.id);
-              }
-              
-              console.log(`📦 Moved ${itemsToMove.length} item(s) to ${targetFolder.name}`);
-              loadFiles();
-              notifyVaultChange();
-              clearSelection(); // Clear selection after move
-          }
-      } catch (err) {
-          console.error("Drop Error:", err);
-      }
-  };
-
-  // Drop on Breadcrumb (Move Up - Supports bulk move)
-  const handleDropOnBreadcrumb = async (e, targetIndex) => {
-      e.preventDefault();
-      try {
-          const data = e.dataTransfer.getData('application/raven-research');
-          if (data) {
-              const payload = JSON.parse(data);
-              
-              // Construct target path from breadcrumb index
-              // breadcrumb: [FolderA, FolderB, FolderC]
-              // targetIndex: 1 (FolderB) -> path is "FolderA/FolderB"
-              const targetPathObj = currentPath.slice(0, targetIndex + 1);
-              const targetPath = targetPathObj.map(f => f.name).join('/');
-              
-              // Special case: Root (navigateUp -1)
-              const finalTarget = targetIndex === -1 ? '' : targetPath;
-              
-              // Support both new multi-item and legacy single-item format
-              const itemsToMove = payload.items || [{ id: payload.id, name: payload.name }];
-              
-              // Move all items
-              for (const item of itemsToMove) {
-                  await moveItem(item.id, finalTarget);
-              }
-              
-              console.log(`📦 Moved ${itemsToMove.length} item(s) to ${finalTarget || 'Root'}`);
-              loadFiles();
-              notifyVaultChange();
-              clearSelection(); // Clear selection after move
-          }
-      } catch (err) {
-          console.error("Drop Breadcrumb Error:", err);
-      }
-  };
-  
-  // Handle Delete
-  const handleDelete = async (e, item) => {
-    if (e) e.stopPropagation();
-    const confirmed = await ipcRenderer.invoke('dialog:confirm', { 
-      message: `Move '${item.name}' to Trash?\n\n(You can restore it later from Trash)` 
-    });
-    if (confirmed) {
-       // Move to trash instead of permanent delete
-       const result = await ipcRenderer.invoke('vault:moveToTrash', { itemPath: item.id });
-       if (result.success) {
-         console.log(`🗑️ Moved to trash: ${item.id}`);
-         loadFiles();
-         notifyVaultChange();
-       } else {
-         console.error('Failed to move to trash:', result.error);
-       }
-    }
-  };
-
-  // === 🌑 GHOST PREVIEW: External Drag & Drop Handlers ===
-  
-  // Check if drag event contains external files (not internal vault items)
-  const isExternalFileDrag = (e) => {
-    // If it has our custom type, it's internal
-    if (e.dataTransfer.types.includes('application/raven-research')) return false;
-    // Check for file drag
-    return e.dataTransfer.types.includes('Files');
-  };
-  
-  // Check if drag event contains URL (text/uri-list or text/plain with http)
-  const isExternalUrlDrag = (e) => {
-    // If it has our custom type, it's internal
-    if (e.dataTransfer.types.includes('application/raven-research')) return false;
-    // Check for URI list (browser link drag)
-    return e.dataTransfer.types.includes('text/uri-list');
-  };
-
-  // Handle external drag enter on page
-  const handleExternalDragEnter = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    const isFileDrag = isExternalFileDrag(e);
-    const isUrlDrag = isExternalUrlDrag(e);
-    
-    if (!isFileDrag && !isUrlDrag) return;
-    
-    dragCounter.current++;
-    
-    if (dragCounter.current === 1) {
-      if (isUrlDrag) {
-        // URL Drag - show link ghost preview
-        setGhostPreview({
-          active: true,
-          targetFolder: null,
-          fileCount: 1,
-          fileTypes: ['🔗 Link']
-        });
-      } else {
-        // File Drag - show file ghost preview
-        const files = e.dataTransfer.items;
-        const fileCount = files.length;
-        const fileTypes = [];
-        
-        for (let i = 0; i < files.length; i++) {
-          if (files[i].kind === 'file') {
-            const ext = files[i].type?.split('/')[1] || 'unknown';
-            if (!fileTypes.includes(ext)) fileTypes.push(ext);
-          }
-        }
-        
-        setGhostPreview({
-          active: true,
-          targetFolder: null,
-          fileCount,
-          fileTypes
-        });
-      }
-    }
-  };
-
-  // Handle external drag leave on page
-  const handleExternalDragLeave = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    dragCounter.current--;
-    
-    if (dragCounter.current === 0) {
-      setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
-    }
-  };
-
-  // Handle drag over for external files
-  const handleExternalDragOver = (e) => {
-    if (!isExternalFileDrag(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = 'copy';
-  };
-
-  // Handle external file drop on folder
-  const handleExternalDropOnFolder = async (e, folder) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCounter.current = 0;
-    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
-    
-    if (!isExternalFileDrag(e)) return;
-    
-    // Get files from drop
-    const files = Array.from(e.dataTransfer.files);
-    if (files.length === 0) return;
-    
-    await processExternalImport(files, folder?.id || '');
-  };
-
-  // Handle external file drop on empty area (uncategorized)
-  const handleExternalDropOnPage = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCounter.current = 0;
-    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
-    
-    const targetPath = currentPath.map(f => f.name).join('/');
-    
-    // === PRIORITY 1: FILE DROP (actual files from drag) ===
-    // Check Files FIRST - if dragging from Google Images, it may have both Files AND uri-list
-    if (isExternalFileDrag(e)) {
-      const files = Array.from(e.dataTransfer.files);
-      if (files.length > 0) {
-        // Check if we have actual file paths (not just blob references)
-        const hasValidPaths = files.some(f => f.path);
-        if (hasValidPaths) {
-          await processExternalImport(files, targetPath);
-          return;
-        }
-      }
-    }
-    
-    // === PRIORITY 2: URL DROP (dragged links/images from browser) ===
-    if (isExternalUrlDrag(e)) {
-      const uriList = e.dataTransfer.getData('text/uri-list');
-      const urls = uriList.split('\n').filter(u => u.startsWith('http'));
-      
-      if (urls.length > 0) {
-        for (const url of urls) {
-          const trimmedUrl = url.trim();
-          
-          // Known image hosting domains / patterns that definitely contain images
-          const imageHosts = [
-            'static.wikia.nocookie.net',
-            'i.imgur.com',
-            'pbs.twimg.com',
-            'media.discordapp.net',
-            'cdn.discordapp.com',
-            'i.pinimg.com',
-            'images.unsplash.com',
-            'googleusercontent.com',
-            'ggpht.com',
-            'gstatic.com',
-            'pixiv.net/img',
-            'artstation.com/p/assets',
-          ];
-          
-          // Check if URL is likely an image
-          const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
-          const isLikelyImage = 
-            imageExtensions.some(ext => trimmedUrl.toLowerCase().includes(ext)) ||
-            trimmedUrl.toLowerCase().includes('image/') ||
-            imageHosts.some(host => trimmedUrl.toLowerCase().includes(host));
-          
-          if (isLikelyImage) {
-            // Try to download as image
-            console.log(`📥 Attempting to download image: ${trimmedUrl}`);
-            try {
-              const result = await ipcRenderer.invoke('vault:downloadImage', {
-                url: trimmedUrl,
-                targetFolder: targetPath
-              });
-              if (result?.success) {
-                console.log(`✅ Image downloaded: ${result.filename}`);
-              } else {
-                // Fallback to link if download fails (server returned non-image)
-                console.warn('Download failed or not an image, saving as link:', result?.error);
-                await handleQuickSaveLink(trimmedUrl);
-              }
-            } catch (err) {
-              console.error('Download error:', err);
-              await handleQuickSaveLink(trimmedUrl);
-            }
-          } else {
-            // Definitely not an image URL - save as link
-            await handleQuickSaveLink(trimmedUrl);
-          }
-        }
-        
-        loadFiles();
-        notifyVaultChange();
-        return;
-      }
-    }
-    
-    // === FALLBACK: Check text/plain for pasted URLs ===
-    const plainText = e.dataTransfer.getData('text/plain');
-    if (plainText && plainText.startsWith('http')) {
-      await handleQuickSaveLink(plainText.trim());
-      loadFiles();
-      notifyVaultChange();
-    }
-  };
-
-  // Process external file import with intelligent move and auto-tagging
-  const processExternalImport = async (files, targetFolder) => {
-    setImportProgress({
-      active: true,
-      current: 0,
-      total: files.length,
-      currentFile: ''
-    });
-    
-    try {
-      // Get file paths (Electron gives us full paths!)
-      const sourcePaths = files.map(f => f.path).filter(p => p);
-      
-      if (sourcePaths.length === 0) {
-        console.error('No file paths available - might be browser security restriction');
-        setImportProgress({ active: false, current: 0, total: 0, currentFile: '' });
-        return;
-      }
-      
-      // Call intelligent import
-      const result = await ipcRenderer.invoke('vault:importFiles', {
-        sourcePaths,
-        targetFolder,
-        options: { preserveOriginal: false, useUUID: true }
-      });
-      
-      if (result.success || result.imported?.length > 0) {
-        console.log(`✅ Imported ${result.imported?.length || 0} files`);
-        
-        // Sync extracted tags with vault tag database
-        const allExtractedTags = [];
-        result.imported?.forEach(item => {
-          item.extractedTags?.forEach(tag => {
-            if (!allExtractedTags.includes(tag)) allExtractedTags.push(tag);
-          });
-        });
-        
-        if (allExtractedTags.length > 0) {
-          console.log(`📋 Syncing ${allExtractedTags.length} extracted tags...`);
-          const tagMapping = await ipcRenderer.invoke('vault:syncTags', { extractedTags: allExtractedTags });
-          
-          // Update imported items' metadata with tag IDs
-          for (const imported of result.imported || []) {
-            if (imported.extractedTags?.length > 0) {
-              const tagIds = imported.extractedTags
-                .map(tagName => tagMapping.find(t => t.name === tagName)?.id)
-                .filter(Boolean);
-              
-              // Save tags to item metadata
-              const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: imported.id }) || {};
-              await ipcRenderer.invoke('vault:saveResearchMeta', {
-                itemPath: imported.id,
-                meta: { ...existingMeta, tags: tagIds }
-              });
-            }
-          }
-          
-          // ✅ FIX: Reload vault to sync new tags immediately
-          await loadVault();
-        }
-        
-        // Refresh file list
-        loadFiles();
-        notifyVaultChange();
-      }
-      
-      if (result.failed?.length > 0) {
-        console.warn(`⚠️ Failed to import ${result.failed.length} files:`, result.failed);
-      }
-    } catch (err) {
-      console.error('Import error:', err);
-    } finally {
-      setImportProgress({ active: false, current: 0, total: 0, currentFile: '' });
-    }
-  };
-
-  // Update ghost preview target when hovering over folders
-  const handleFolderDragEnterForGhost = (e, folder) => {
-    if (!ghostPreview.active) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setGhostPreview(prev => ({ ...prev, targetFolder: folder }));
-  };
-
-  const handleFolderDragLeaveForGhost = (e) => {
-    if (!ghostPreview.active) return;
-    e.preventDefault();
-    e.stopPropagation();
-    // Don't reset target here as we might be entering a child element
-  };
-  
-  // Navigate
-  const enterFolder = (folder) => {
-    setCurrentPath([...currentPath, { name: folder.name, id: folder.id }]);
-  };
-  
-  const navigateUp = (index) => {
-     // If index is -1, go to root. If index is 0, go to first folder.
-     if (index === -1) {
-       setCurrentPath([]);
-     } else {
-       setCurrentPath(currentPath.slice(0, index + 1));
-     }
-  };
-
-  // === CONTEXT MENU HANDLERS ===
-  const handleContextMenu = (e, item) => {
-      e.preventDefault();
-      e.stopPropagation();
-      setContextMenu({ 
-          visible: true, 
-          x: e.clientX, 
-          y: e.clientY, 
-          target: item,
-          targetType: item.type // 'folder' or 'file'
-      });
-  };
-
-  // Legacy alias for folder context menu
-  const handleFolderContextMenu = (e, folder) => handleContextMenu(e, folder);
-
-  const closeContextMenu = () => setContextMenu({ visible: false, x: 0, y: 0, target: null, targetType: null });
-
-  // Close context menu on outside click
-  useEffect(() => {
-      const handleClick = () => closeContextMenu();
-      if (contextMenu.visible) {
-          window.addEventListener('click', handleClick);
-          window.addEventListener('contextmenu', handleClick);
-      }
-      return () => {
-          window.removeEventListener('click', handleClick);
-          window.removeEventListener('contextmenu', handleClick);
-      };
-  }, [contextMenu.visible]);
-
-  // --- Rename ---
-  const openRenameModal = () => {
-      if (contextMenu.target) {
-          setRenameModal({ visible: true, folder: contextMenu.target, newName: contextMenu.target.name });
-      }
-      closeContextMenu();
-  };
-
-  const handleRename = async () => {
-      if (!renameModal.folder || !renameModal.newName.trim()) return;
-      
-      const oldPath = renameModal.folder.id; // e.g., "parent/oldfolder"
-      const pathParts = oldPath.split('/');
-      pathParts[pathParts.length - 1] = renameModal.newName.trim();
-      const newPath = pathParts.join('/');
-      
-      await ipcRenderer.invoke('vault:move', { category: 'research', oldId: oldPath, newId: newPath });
-      setRenameModal({ visible: false, folder: null, newName: '' });
-      loadFiles();
-      notifyVaultChange();
-  };
-
-  // --- File Rename (Display Name Only - saved in metadata) ---
-  const openFileRenameModal = async () => {
-      if (!contextMenu.target) return;
-      
-      // Load current display name from metadata
-      const meta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: contextMenu.target.id }) || {};
-      const currentName = meta.displayName || contextMenu.target.name;
-      
-      setFileRenameModal({ 
-          visible: true, 
-          file: contextMenu.target, 
-          newName: currentName 
-      });
-      closeContextMenu();
-  };
-  
-  const handleFileRename = async () => {
-      if (!fileRenameModal.file || !fileRenameModal.newName.trim()) return;
-      
-      const file = fileRenameModal.file;
-      
-      // Load existing meta to preserve other properties
-      const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: file.id }) || {};
-      
-      // Update displayName in metadata (preserve createdAt)
-      const newMeta = {
-          ...existingMeta,
-          displayName: fileRenameModal.newName.trim()
-          // NOTE: createdAt is NOT changed - preserved from original
-      };
-      
-      // Save to sidecar file
-      await ipcRenderer.invoke('vault:saveResearchMeta', {
-          itemPath: file.id,
-          meta: newMeta
-      });
-      
-      setFileRenameModal({ visible: false, file: null, newName: '' });
-      loadFiles();
-      notifyVaultChange();
-  };
-
-  // --- New Sub-folder (Modal-based) ---
-  const handleNewSubFolder = () => {
-      if (!contextMenu.target) return;
-      setSubFolderModal({ visible: true, parentFolder: contextMenu.target, name: '' });
-      closeContextMenu();
-  };
-
-  const confirmNewSubFolder = async () => {
-      if (!subFolderModal.parentFolder || !subFolderModal.name.trim()) return;
-      
-      const parentPath = subFolderModal.parentFolder.id;
-      const newFolderPath = `${parentPath}/${subFolderModal.name.trim()}`;
-      
-      await ipcRenderer.invoke('vault:save', {
-          category: 'research',
-          id: newFolderPath,
-          data: { isFolder: true }
-      });
-      
-      setSubFolderModal({ visible: false, parentFolder: null, name: '' });
-      loadFiles();
-      notifyVaultChange();
-  };
-
-  // --- Properties ---
-  const openPropertiesModal = async () => {
-      if (!contextMenu.target) return;
-      
-      // Calculate folder stats
-      const folder = contextMenu.target;
-      const countItems = (items) => {
-          let count = 0;
-          for (const item of items) {
-              count++;
-              if (item.type === 'folder' && item.children) {
-                  count += countItems(item.children);
-              }
-          }
-          return count;
-      };
-      
-      const stats = {
-          name: folder.name,
-          path: folder.id,
-          itemCount: folder.children ? countItems(folder.children) : 0,
-          type: 'Folder',
-      };
-      
-      setPropertiesModal({ visible: true, folder, stats });
-      closeContextMenu();
-  };
-
-  // --- Delete Folder ---
-  const handleDeleteFolder = async () => {
-      if (!contextMenu.target) return;
-      
-      const confirmed = await ipcRenderer.invoke('dialog:confirm', { 
-          message: `Move folder "${contextMenu.target.name}" to Trash?\n\n(All contents will be moved. You can restore it later.)` 
-      });
-      
-      if (confirmed) {
-          const result = await ipcRenderer.invoke('vault:moveToTrash', { 
-            itemPath: contextMenu.target.id 
-          });
-          if (result.success) {
-            console.log(`🗑️ Folder moved to trash: ${contextMenu.target.id}`);
-            loadFiles();
-            notifyVaultChange();
-          } else {
-            console.error('Failed to move folder to trash:', result.error);
-          }
-      }
-      closeContextMenu();
-  };
-
-  // --- Export Folder (Open Modal) ---
-  const handleExportFolder = () => {
-      if (!contextMenu.target) {
-          closeContextMenu();
-          return;
-      }
-      
-      setExportModal({
-        visible: true,
-        items: [contextMenu.target],
-        type: 'folder'
-      });
-      closeContextMenu();
-  };
-
-  // --- Export File (from context menu) ---
-  const handleExportFile = () => {
-      if (!contextMenu.target) {
-          closeContextMenu();
-          return;
-      }
-      
-      // If clicked item is part of multi-selection, export all selected
-      if (selectedIds.has(contextMenu.target.id) && selectedIds.size > 1) {
-          handleExportSelected();
-          return;
-      }
-      
-      setExportModal({
-        visible: true,
-        items: [contextMenu.target],
-        type: 'file'
-      });
-      closeContextMenu();
-  };
-  
-  // --- Export All Selected Items (Bulk Export) ---
-  const handleExportSelected = () => {
-      const items = getSelectedItems();
-      if (items.length === 0) return;
-      
-      // Determine type based on if any folders are included
-      const hasFolder = items.some(item => item.type === 'folder');
-      
-      setExportModal({
-        visible: true,
-        items: items,
-        type: hasFolder ? 'mixed' : 'file'
-      });
-      closeContextMenu();
-  };
-
-  // --- Perform Export with Tag Option (Supports Bulk Export) ---
-  const performExport = async (withTags) => {
-      if (exportModal.items.length === 0) {
-          setExportModal({ visible: false, items: [], type: 'file' });
-          return;
-      }
-      
-      // Open directory picker
-      const destination = await ipcRenderer.invoke('dialog:openDirectory');
-      if (!destination) {
-          setExportModal({ visible: false, items: [], type: 'file' });
-          return; // User cancelled
-      }
-      
-      const itemsToExport = exportModal.items;
-      const exportedIds = []; // Track successful exports for optimistic removal
-      
-      // Close modal immediately (Optimistic UX)
-      setExportModal({ visible: false, items: [], type: 'file' });
-      
-      try {
-          // Export all items
-          for (const item of itemsToExport) {
-              const isFolder = item.type === 'folder';
-              
-              let result;
-              if (isFolder) {
-                  result = await ipcRenderer.invoke('vault:exportFolder', {
-                      category: 'research',
-                      folderPath: item.id,
-                      destination,
-                      withTags
-                  });
-              } else {
-                  result = await ipcRenderer.invoke('vault:exportFile', {
-                      category: 'research',
-                      filePath: item.id,
-                      destination,
-                      withTags
-                  });
-              }
-              
-              if (result.success) {
-                  // Delete from vault after successful export
-                  await ipcRenderer.invoke('vault:delete', { 
-                    category: 'research', 
-                    id: item.id 
-                  });
-                  exportedIds.push(item.id);
-              }
-          }
-          
-          if (exportedIds.length > 0) {
-              console.log(`📤 Exported ${exportedIds.length} items`);
-              loadFiles();
-              notifyVaultChange();
-              clearSelection(); // Clear selection after bulk export
-          }
-      } catch (err) {
-          console.error("Bulk export error:", err);
-      }
-  };
-
-  // === TAG SYSTEM HANDLERS ===
-  
-  // Create new tag (callback for TagInputWithAutocomplete)
-  const handleCreateTag = async (tagData) => {
-      const newTag = {
-          ...tagData,
-          id: 'tag_' + Date.now(),
-      };
-      await saveToVault('tags', newTag);
-      await loadVault(); // Refresh tags
-      return newTag;
-  };
-
-  // Open Tag Editor for a file or folder
-  const openTagEditor = () => {
-      if (!contextMenu.target) {
-          closeContextMenu();
-          return;
-      }
-      
-      const item = contextMenu.target;
-      setTagEditorModal({ 
-          visible: true, 
-          file: item, // works for both file and folder
-          tags: item.tags || [] // Load existing tags
-      });
-      closeContextMenu();
-  };
-
-  // Save Tags to file or folder (uses sidecar .meta.json)
-  const saveFileTags = async () => {
-      if (!tagEditorModal.file) return;
-      
-      const item = tagEditorModal.file;
-      
-      // Load existing meta first (to preserve color if exists)
-      const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: item.id });
-      
-      // Merge with new tags
-      const newMeta = {
-          ...existingMeta,
-          tags: tagEditorModal.tags
-      };
-      
-      // Save to sidecar file
-      await ipcRenderer.invoke('vault:saveResearchMeta', {
-          itemPath: item.id,
-          meta: newMeta
-      });
-      
-      setTagEditorModal({ visible: false, file: null, tags: [] });
-      loadFiles();
-      notifyVaultChange();
-  };
-
-  // === FOLDER COLOR HANDLERS ===
-  const openColorPicker = () => {
-      if (!contextMenu.target || contextMenu.targetType !== 'folder') {
-          closeContextMenu();
-          return;
-      }
-      
-      setColorPickerModal({ 
-          visible: true, 
-          folder: contextMenu.target,
-          color: contextMenu.target.color || null
-      });
-      closeContextMenu();
-  };
-
-  const saveFolderColor = async (color) => {
-      if (!colorPickerModal.folder) return;
-      
-      const folder = colorPickerModal.folder;
-      
-      // Load existing meta
-      const existingMeta = await ipcRenderer.invoke('vault:loadResearchMeta', { itemPath: folder.id }) || {};
-      
-      // Merge with new color
-      const newMeta = {
-          ...existingMeta,
-          color
-      };
-      
-      // Save to sidecar file
-      await ipcRenderer.invoke('vault:saveResearchMeta', {
-          itemPath: folder.id,
-          meta: newMeta
-      });
-      
-      setColorPickerModal({ visible: false, folder: null, color: null });
-      loadFiles();
-      notifyVaultChange();
-  };
-
-  // Predefined color palette
-  const FOLDER_COLORS = [
-      '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e',
-      '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1',
-      '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#6b7280'
-  ];
+  const {
+    renameModal,
+    setRenameModal,
+    fileRenameModal,
+    setFileRenameModal,
+    propertiesModal,
+    setPropertiesModal,
+    subFolderModal,
+    setSubFolderModal,
+    tagEditorModal,
+    setTagEditorModal,
+    colorPickerModal,
+    setColorPickerModal,
+    exportModal,
+    setExportModal,
+    closeContextMenu,
+    openRenameModal,
+    handleRename,
+    openFileRenameModal,
+    handleFileRename,
+    handleNewSubFolder,
+    confirmNewSubFolder,
+    openPropertiesModal,
+    handleDeleteFolder,
+    handleExportFolder,
+    handleExportFile,
+    performExport,
+    handleCreateTag,
+    openTagEditor,
+    saveFileTags,
+    openColorPicker,
+    saveFolderColor,
+    folderColors,
+  } = useResearchContextActions({
+    ipcRenderer,
+    saveToVault,
+    loadVault,
+    loadFiles,
+    notifyVaultChange,
+    contextMenu,
+    setContextMenu,
+    selectedIds,
+    getSelectedItems,
+    clearSelection,
+  });
 
   return (
     <div 
@@ -1659,311 +299,47 @@ const ResearchPage = () => {
       onDragOver={handleExternalDragOver}
       onDrop={handleExternalDropOnPage}
     >
+      <ResearchImportOverlays
+        ghostPreview={ghostPreview}
+        currentPath={currentPath}
+        importProgress={importProgress}
+      />
       
-      {/* === 🌑 GHOST PREVIEW OVERLAY === */}
-      {ghostPreview.active && (
-        <div className="absolute inset-0 z-[300] pointer-events-none animate-in fade-in duration-150">
-          {/* Background blur overlay */}
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
-          
-          {/* Center content */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="flex flex-col items-center gap-4 text-center">
-              {/* Icon */}
-              <div className={`
-                p-6 rounded-3xl 
-                ${ghostPreview.targetFolder 
-                  ? 'bg-gradient-to-br from-emerald-500/30 to-teal-600/30 border-2 border-emerald-400/50' 
-                  : 'bg-gradient-to-br from-indigo-500/30 to-purple-600/30 border-2 border-indigo-400/50'
-                }
-                shadow-2xl shadow-indigo-500/20
-                animate-pulse
-              `}>
-                {ghostPreview.targetFolder ? (
-                  <Folder size={48} className="text-emerald-300" />
-                ) : (
-                  <Upload size={48} className="text-indigo-300" />
-                )}
-              </div>
-              
-              {/* Target text */}
-              <div>
-                <h2 className={`text-2xl font-bold mb-2 ${ghostPreview.targetFolder ? 'text-emerald-300' : 'text-indigo-300'}`}>
-                  {ghostPreview.targetFolder 
-                    ? `Drop to "${ghostPreview.targetFolder.name}"` 
-                    : currentPath.length > 0 
-                      ? `Import to "${currentPath[currentPath.length - 1].name}"`
-                      : 'Import to Uncategorized Evidence'
-                  }
-                </h2>
-                <p className="text-gray-400 text-sm">
-                  {ghostPreview.fileCount} file{ghostPreview.fileCount > 1 ? 's' : ''} ready to import
-                  {ghostPreview.fileTypes.length > 0 && (
-                    <span className="text-gray-500 ml-1">
-                      ({ghostPreview.fileTypes.slice(0, 3).join(', ')}{ghostPreview.fileTypes.length > 3 ? '...' : ''})
-                    </span>
-                  )}
-                </p>
-              </div>
-              
-              {/* Features info */}
-              <div className="flex gap-4 mt-4 text-xs text-gray-500">
-                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
-                  <Archive size={12} className="text-purple-400" />
-                  <span>UUID Obfuscation</span>
-                </div>
-                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
-                  <Hash size={12} className="text-cyan-400" />
-                  <span>Auto-Tag from EXIF</span>
-                </div>
-                <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-full">
-                  <Star size={12} className="text-amber-400" />
-                  <span>Preserve Timestamps</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* === IMPORT PROGRESS OVERLAY === */}
-      {importProgress.active && (
-        <div className="absolute inset-0 z-[310] flex items-center justify-center bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#111] border border-white/10 rounded-2xl p-8 shadow-2xl min-w-[320px]">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="animate-spin">
-                <Upload size={24} className="text-indigo-400" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-white">Importing Files...</h3>
-                <p className="text-sm text-gray-500">
-                  {importProgress.current} / {importProgress.total} complete
-                </p>
-              </div>
-            </div>
-            
-            {/* Progress bar */}
-            <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300"
-                style={{ width: `${importProgress.total > 0 ? (importProgress.current / importProgress.total) * 100 : 0}%` }}
-              />
-            </div>
-            
-            {importProgress.currentFile && (
-              <p className="text-xs text-gray-600 mt-2 truncate">
-                {importProgress.currentFile}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-      
-      {/* Preview Modal */}
-      {/* Preview Modal */}
-      {previewItem && (
-         <MediaPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} />
-      )}
-
-      {/* === PROPERTIES POPUP === */}
-      {propertiesPopup.visible && (
-        <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Link size={16} className="text-indigo-400" /> Properties
-              </h3>
-              <button 
-                onClick={() => setPropertiesPopup({ visible: false, item: null, sourceUrl: '', artistUrl: '', notes: '' })}
-                className="p-1 hover:bg-white/10 rounded"
-              >
-                <X size={14} className="text-gray-500" />
-              </button>
-            </div>
-            <p className="text-xs text-gray-500 mb-4 truncate">File: {propertiesPopup.item?.name}</p>
-            
-            <div className="space-y-4">
-              {/* Source URL */}
-              <div>
-                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1">Source URL</label>
-                <input 
-                  type="url"
-                  value={propertiesPopup.sourceUrl}
-                  onChange={(e) => setPropertiesPopup(p => ({ ...p, sourceUrl: e.target.value }))}
-                  placeholder="https://pixiv.net/..."
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-              
-              {/* Artist URL */}
-              <div>
-                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1">Artist / Contact</label>
-                <input 
-                  type="url"
-                  value={propertiesPopup.artistUrl}
-                  onChange={(e) => setPropertiesPopup(p => ({ ...p, artistUrl: e.target.value }))}
-                  placeholder="https://twitter.com/..."
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-              
-              {/* Secret Notes */}
-              <div>
-                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1 flex items-center gap-1">
-                  <MessageSquare size={10} /> Secret Notes
-                </label>
-                <textarea 
-                  value={propertiesPopup.notes}
-                  onChange={(e) => setPropertiesPopup(p => ({ ...p, notes: e.target.value }))}
-                  placeholder="Prompts, passwords, thoughts..."
-                  rows={3}
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 resize-none"
-                />
-              </div>
-            </div>
-            
-            <div className="flex gap-2 justify-end mt-6">
-              <button 
-                onClick={() => setPropertiesPopup({ visible: false, item: null, sourceUrl: '', artistUrl: '', notes: '' })}
-                className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={saveProperties}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold"
-              >
-                Save Properties
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* === FILE RENAME MODAL === */}
-      {fileRenameModal.visible && (
-        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-indigo-500/20 rounded-lg">
-                <FileText size={18} className="text-indigo-400" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white">Rename File</h3>
-                <p className="text-[10px] text-gray-500">Change display name (doesn't rename physical file)</p>
-              </div>
-            </div>
-            
-            <input
-              type="text"
-              value={fileRenameModal.newName}
-              onChange={(e) => setFileRenameModal(m => ({ ...m, newName: e.target.value }))}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleFileRename();
-                if (e.key === 'Escape') setFileRenameModal({ visible: false, file: null, newName: '' });
-              }}
-              placeholder="New display name..."
-              className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500"
-              autoFocus
-            />
-            
-            <p className="text-[9px] text-gray-600 mt-2 mb-4">
-              💡 This changes the display name in RavenStudio and will be used when exporting.
-            </p>
-            
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setFileRenameModal({ visible: false, file: null, newName: '' })}
-                className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleFileRename}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold"
-              >
-                Rename
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* === EXPORT OPTIONS MODAL === */}
-      {exportModal.visible && (
-        <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#0a0a12] border border-white/10 rounded-2xl shadow-2xl w-[420px] overflow-hidden">
-            {/* Header */}
-            <div className="p-6 pb-4 flex items-center gap-4">
-              <div className="p-3 bg-gradient-to-br from-indigo-500/30 to-purple-500/30 rounded-xl">
-                <Download size={28} className="text-indigo-400" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-white">Export Options</h2>
-                <p className="text-sm text-gray-500">
-                  {exportModal.items.length} {exportModal.type === 'folder' ? 'folder' : 'file'}{exportModal.items.length > 1 ? 's' : ''} selected
-                </p>
-              </div>
-            </div>
-            
-            {/* Content */}
-            <div className="px-6 py-4 border-t border-b border-white/5 bg-white/[0.02]">
-              <p className="text-sm text-gray-300 mb-1">
-                Do you want to include tags in the exported files?
-              </p>
-              <p className="text-xs text-gray-500">
-                Tags will be embedded as IPTC/XMP metadata (Keywords), readable by Windows Explorer, Lightroom, etc.
-              </p>
-            </div>
-            
-            {/* Ghost Mode Notice */}
-            <div className="mx-6 my-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-              <div className="flex items-start gap-3">
-                <div className="p-1 bg-amber-500/20 rounded">
-                  <Eye size={14} className="text-amber-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-amber-300">Ghost Mode Notice</p>
-                  <p className="text-xs text-amber-400/70 mt-0.5">
-                    "No Tags" keeps files clean with no trace of your organization system.
-                  </p>
-                </div>
-              </div>
-            </div>
-            
-            {/* Buttons */}
-            <div className="p-6 pt-2 space-y-3">
-              {/* No Tags Button */}
-              <button
-                onClick={() => performExport(false)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-gray-300 hover:text-white transition-all group"
-              >
-                <X size={18} className="text-red-400 group-hover:scale-110 transition-transform" />
-                <span className="font-medium">No Tags</span>
-                <span className="text-xs text-gray-500 ml-1">(Clean Export)</span>
-              </button>
-              
-              {/* With Tags Button */}
-              <button
-                onClick={() => performExport(true)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-gradient-to-r from-indigo-600 to-blue-500 hover:from-indigo-500 hover:to-blue-400 rounded-xl text-white font-medium transition-all shadow-lg shadow-indigo-500/20 group"
-              >
-                <Hash size={18} className="group-hover:rotate-12 transition-transform" />
-                <span>With Tags</span>
-                <span className="text-xs text-indigo-200 ml-1">(Embed Metadata)</span>
-              </button>
-              
-              {/* Cancel */}
-              <button
-                onClick={() => setExportModal({ visible: false, items: [], type: 'file' })}
-                className="w-full py-2 text-sm text-gray-500 hover:text-gray-300 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ResearchModals
+        previewItem={previewItem}
+        setPreviewItem={setPreviewItem}
+        propertiesPopup={propertiesPopup}
+        setPropertiesPopup={setPropertiesPopup}
+        saveProperties={saveProperties}
+        fileRenameModal={fileRenameModal}
+        setFileRenameModal={setFileRenameModal}
+        handleFileRename={handleFileRename}
+        exportModal={exportModal}
+        setExportModal={setExportModal}
+        performExport={performExport}
+        renameModal={renameModal}
+        setRenameModal={setRenameModal}
+        handleRename={handleRename}
+        propertiesModal={propertiesModal}
+        setPropertiesModal={setPropertiesModal}
+        subFolderModal={subFolderModal}
+        setSubFolderModal={setSubFolderModal}
+        confirmNewSubFolder={confirmNewSubFolder}
+        tagEditorModal={tagEditorModal}
+        setTagEditorModal={setTagEditorModal}
+        dbTags={dbTags}
+        handleCreateTag={handleCreateTag}
+        saveFileTags={saveFileTags}
+        colorPickerModal={colorPickerModal}
+        setColorPickerModal={setColorPickerModal}
+        folderColors={folderColors}
+        saveFolderColor={saveFolderColor}
+        showFolderModal={showFolderModal}
+        setShowFolderModal={setShowFolderModal}
+        newFolderName={newFolderName}
+        setNewFolderName={setNewFolderName}
+        confirmNewFolder={confirmNewFolder}
+      />
 
       <ResearchFilterPanel
         filterPanelOpen={filterPanelOpen}
@@ -1991,167 +367,6 @@ const ResearchPage = () => {
         handleDeleteFolder={handleDeleteFolder}
       />
 
-      {/* === RENAME MODAL === */}
-      {renameModal.visible && (
-          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
-                  <h3 className="text-sm font-bold text-white mb-4">Rename Folder</h3>
-                  <input 
-                      type="text"
-                      value={renameModal.newName}
-                      onChange={(e) => setRenameModal(m => ({...m, newName: e.target.value}))}
-                      onKeyDown={(e) => e.key === 'Enter' && handleRename()}
-                      className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500 mb-4"
-                      autoFocus
-                  />
-                  <div className="flex gap-2 justify-end">
-                      <button onClick={() => setRenameModal({ visible: false, folder: null, newName: '' })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
-                      <button onClick={handleRename} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold">Rename</button>
-                  </div>
-              </div>
-          </div>
-      )}
-
-      {/* === PROPERTIES MODAL === */}
-      {propertiesModal.visible && propertiesModal.stats && (
-          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
-                  <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                      <Folder size={16} className="text-yellow-500" /> Folder Properties
-                  </h3>
-                  <div className="space-y-3 text-sm">
-                      <div className="flex justify-between">
-                          <span className="text-gray-500">Name</span>
-                          <span className="text-white font-medium">{propertiesModal.stats.name}</span>
-                      </div>
-                      <div className="flex justify-between">
-                          <span className="text-gray-500">Path</span>
-                          <span className="text-white font-mono text-xs truncate max-w-[150px]">{propertiesModal.stats.path}</span>
-                      </div>
-                      <div className="flex justify-between">
-                          <span className="text-gray-500">Items Inside</span>
-                          <span className="text-white">{propertiesModal.stats.itemCount}</span>
-                      </div>
-                  </div>
-                  <div className="mt-6 flex justify-end">
-                      <button onClick={() => setPropertiesModal({ visible: false, folder: null, stats: null })} className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-sm">Close</button>
-                  </div>
-              </div>
-          </div>
-      )}
-
-      {/* === NEW SUB-FOLDER MODAL === */}
-      {subFolderModal.visible && (
-          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
-                  <h3 className="text-sm font-bold text-white mb-1">New Sub-folder</h3>
-                  <p className="text-xs text-gray-500 mb-4">Inside: {subFolderModal.parentFolder?.name}</p>
-                  <input 
-                      type="text"
-                      value={subFolderModal.name}
-                      onChange={(e) => setSubFolderModal(m => ({...m, name: e.target.value}))}
-                      onKeyDown={(e) => e.key === 'Enter' && confirmNewSubFolder()}
-                      placeholder="Folder name..."
-                      className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500 mb-4"
-                      autoFocus
-                  />
-                  <div className="flex gap-2 justify-end">
-                      <button onClick={() => setSubFolderModal({ visible: false, parentFolder: null, name: '' })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
-                      <button onClick={confirmNewSubFolder} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold">Create</button>
-                  </div>
-              </div>
-          </div>
-      )}
-
-      {/* === TAG EDITOR MODAL === */}
-      {tagEditorModal.visible && (
-          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
-                  <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
-                      <Hash size={16} className="text-indigo-400" /> Manage Tags
-                  </h3>
-                  <p className="text-xs text-gray-500 mb-4 truncate">File: {tagEditorModal.file?.name}</p>
-                  
-                  <div className="mb-4">
-                      <TagInputWithAutocomplete
-                          value={tagEditorModal.tags}
-                          onChange={(newTags) => setTagEditorModal(m => ({...m, tags: newTags}))}
-                          allTags={dbTags}
-                          onCreateTag={handleCreateTag}
-                          placeholder="Search or create tags..."
-                      />
-                  </div>
-                  
-                  <div className="flex gap-2 justify-end">
-                      <button onClick={() => setTagEditorModal({ visible: false, file: null, tags: [] })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
-                      <button onClick={saveFileTags} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold">Save Tags</button>
-                  </div>
-              </div>
-          </div>
-      )}
-
-      {/* === COLOR PICKER MODAL === */}
-      {colorPickerModal.visible && (
-          <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-              <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80">
-                  <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
-                      🎨 Change Folder Color
-                  </h3>
-                  <p className="text-xs text-gray-500 mb-4 truncate">Folder: {colorPickerModal.folder?.name}</p>
-                  
-                  <div className="grid grid-cols-6 gap-2 mb-4">
-                      {FOLDER_COLORS.map(color => (
-                          <button
-                              key={color}
-                              onClick={() => saveFolderColor(color)}
-                              className={`w-8 h-8 rounded-lg transition-transform hover:scale-110 ${colorPickerModal.color === color ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111]' : ''}`}
-                              style={{ backgroundColor: color }}
-                          />
-                      ))}
-                  </div>
-                  
-                  <div className="flex gap-2 justify-end">
-                      <button onClick={() => setColorPickerModal({ visible: false, folder: null, color: null })} className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm">Cancel</button>
-                      <button onClick={() => saveFolderColor(null)} className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm">Reset</button>
-                  </div>
-              </div>
-          </div>
-      )}
-
-      {/* New Folder Modal */}
-      {showFolderModal && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-           <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-80 transform scale-100 animate-in zoom-in-95 duration-200">
-              <h3 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-                 <FolderPlus size={16} className="text-yellow-500"/> New Folder
-              </h3>
-              <input 
-                 autoFocus
-                 type="text" 
-                 placeholder="Enter folder name..." 
-                 value={newFolderName}
-                 onChange={(e) => setNewFolderName(e.target.value)}
-                 onKeyDown={(e) => e.key === 'Enter' && confirmNewFolder()}
-                 className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:border-indigo-500 outline-none mb-4"
-              />
-              <div className="flex justify-end gap-2">
-                 <button 
-                    onClick={() => setShowFolderModal(false)}
-                    className="px-3 py-1.5 text-xs text-gray-400 hover:text-white transition-colors"
-                 >
-                    Cancel
-                 </button>
-                 <button 
-                    onClick={confirmNewFolder}
-                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition-colors"
-                 >
-                    Create
-                 </button>
-              </div>
-           </div>
-        </div>
-      )}
-
       {/* Hidden Input */}
       <input 
         type="file" 
@@ -2171,11 +386,7 @@ const ResearchPage = () => {
         onQuickSaveLink={handleQuickSaveLink}
         linkSaving={linkSaving}
         filterPanelOpen={filterPanelOpen}
-        hasActiveFilters={
-          currentFilters.fileTypes.length > 0 ||
-          currentFilters.includedTags.length > 0 ||
-          currentFilters.rating > 0
-        }
+        hasActiveFilters={hasActiveFilters}
         onToggleFilterPanel={() => setFilterPanelOpen(!filterPanelOpen)}
         viewMode={viewMode}
         setViewMode={setViewMode}
