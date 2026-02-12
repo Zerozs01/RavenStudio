@@ -498,6 +498,9 @@ const App = () => {
       ...(dbCanvases || []).map(c => ({...c, _source: 'canvas', title: c.name, type: 'canvas'}))
   ];
 
+  const activeGlobalCharacters = dbCharacters.filter((char) => !char.isTrashed);
+  const activeGlobalPlaces = dbPlaces.filter((place) => !place.isTrashed);
+
   // Navigate to file location in Research page and highlight it
   // Like Chrome's "Show in folder" functionality
   const navigateToResearchFile = (item) => {
@@ -3274,14 +3277,14 @@ const App = () => {
             </div>
             
             <div className="flex-1 overflow-y-auto space-y-2">
-              {dbCharacters.length === 0 ? (
+              {activeGlobalCharacters.length === 0 ? (
                 <div className="text-center py-10 text-gray-600">
                   <Users size={48} className="mx-auto mb-4 opacity-50"/>
                   <p className="text-sm">ยังไม่มีตัวละครใน Global Database</p>
                   <p className="text-xs text-gray-700 mt-1">ไปที่หน้า "ตัวละคร" เพื่อสร้างตัวละคร Global ก่อน</p>
                 </div>
               ) : (
-                dbCharacters.map(char => {
+                activeGlobalCharacters.map(char => {
                   const alreadyImported = (currentDoc?.characters || []).some(c => c.sourceGlobalId === char.id);
                   return (
                     <div 
@@ -3355,14 +3358,14 @@ const App = () => {
             </div>
             
             <div className="flex-1 overflow-y-auto space-y-2">
-              {dbPlaces.length === 0 ? (
+              {activeGlobalPlaces.length === 0 ? (
                 <div className="text-center py-10 text-gray-600">
                   <MapPin size={48} className="mx-auto mb-4 opacity-50"/>
                   <p className="text-sm">ยังไม่มีสถานที่ใน Global Database</p>
                   <p className="text-xs text-gray-700 mt-1">ไปที่หน้า "Places" เพื่อสร้างสถานที่ Global ก่อน</p>
                 </div>
               ) : (
-                dbPlaces.map(place => {
+                activeGlobalPlaces.map(place => {
                   const alreadyImported = (currentDoc?.places || []).some(p => p.sourceGlobalId === place.id);
                   return (
                     <div 

@@ -497,14 +497,14 @@ const CanvasPage = ({
   if (activeCanvas) {
     const allCharacters = [
       ...(currentDoc?.characters || []),
-      ...dbCharacters
+      ...dbCharacters.filter((char) => !char.isTrashed)
     ].filter((char, index, self) => 
       index === self.findIndex(c => c.id === char.id)
     );
 
     const allPlaces = [
       ...(currentDoc?.places || []),
-      ...dbPlaces
+      ...dbPlaces.filter((place) => !place.isTrashed)
     ].filter((place, index, self) => 
       index === self.findIndex(p => p.id === place.id)
     );

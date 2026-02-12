@@ -142,6 +142,12 @@ export const useBinderStore = create((set, get) => ({
       id: currentDoc.id,
       data: updatedDoc,
     });
+
+    return {
+      chapterIdx,
+      sceneIdx: (manuscript[chapterIdx].scenes || []).length - 1,
+      scene: newScene,
+    };
   },
 
   /**
