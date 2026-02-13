@@ -66,20 +66,56 @@ const HomePage = ({
     const showContextMenu = showContextMenuProp ?? showContextMenuStore;
     const getVisibleDocs = getVisibleDocsProp ?? getVisibleDocsStore;
 
-    const moveDocumentToParent = async (draggedId, targetParentId) => {
-        if (!draggedId) return;
+    const DRAG_MULTI_DOC_MIME = "application/raven-doc-ids";
 
-        const draggedDoc = dbDocuments.find((doc) => doc.id === draggedId);
-        if (!draggedDoc) return;
-
-        const fromParentId = draggedDoc.parentId ?? null;
+    const moveDocumentsToParent = async (draggedIds, targetParentId, { excludeId } = {}) => {
         const normalizedTargetParentId = targetParentId ?? null;
-        if (fromParentId === normalizedTargetParentId) return;
+        const uniqueIds = [...new Set((draggedIds || []).filter(Boolean))]
+            .filter((id) => id !== excludeId);
 
-        await updateDocumentById(draggedId, {
-            parentId: normalizedTargetParentId,
-            updatedAt: new Date().toISOString(),
-        });
+        for (const draggedId of uniqueIds) {
+            const draggedDoc = dbDocuments.find((doc) => doc.id === draggedId);
+            if (!draggedDoc) continue;
+
+            const fromParentId = draggedDoc.parentId ?? null;
+            if (fromParentId === normalizedTargetParentId) continue;
+
+            await updateDocumentById(draggedId, {
+                parentId: normalizedTargetParentId,
+                updatedAt: new Date().toISOString(),
+            });
+        }
+    };
+
+    const getDraggedDocumentIds = (e) => {
+        const rawMultiIds = e.dataTransfer.getData(DRAG_MULTI_DOC_MIME);
+        if (rawMultiIds) {
+            try {
+                const parsed = JSON.parse(rawMultiIds);
+                if (Array.isArray(parsed)) {
+                    const ids = parsed.filter((id) => typeof id === "string" && id.length > 0);
+                    if (ids.length > 0) return ids;
+                }
+            } catch {
+                // Fallback to single-id payload below.
+            }
+        }
+
+        const singleId = e.dataTransfer.getData("application/raven-doc");
+        return singleId ? [singleId] : [];
+    };
+
+    const setDocumentDragPayload = (e, draggedId) => {
+        const draggedIds = selection.includes(draggedId) ? selection : [draggedId];
+        const uniqueIds = [...new Set(draggedIds)];
+
+        e.dataTransfer.setData("application/raven-doc", draggedId);
+        e.dataTransfer.setData(DRAG_MULTI_DOC_MIME, JSON.stringify(uniqueIds));
+        e.dataTransfer.effectAllowed = "move";
+
+        if (!selection.includes(draggedId)) {
+            setSelection([draggedId]);
+        }
     };
 
     return (
@@ -108,10 +144,10 @@ const HomePage = ({
                     onDrop={async (e) => {
                          e.preventDefault();
                          e.currentTarget.classList.remove('text-indigo-400');
-                         const draggedId = e.dataTransfer.getData("application/raven-doc");
-                         if (!draggedId) return;
+                         const draggedIds = getDraggedDocumentIds(e);
+                         if (draggedIds.length === 0) return;
                          // Move to Root (null parent)
-                         await moveDocumentToParent(draggedId, null);
+                         await moveDocumentsToParent(draggedIds, null);
                     }}
                   >
                     <button 
@@ -130,11 +166,11 @@ const HomePage = ({
                         onDrop={async (e) => {
                              e.preventDefault();
                              e.currentTarget.classList.remove('text-indigo-400');
-                             const draggedId = e.dataTransfer.getData("application/raven-doc");
-                             if (!draggedId) return;
+                             const draggedIds = getDraggedDocumentIds(e);
+                             if (draggedIds.length === 0) return;
                              // Move to this folder ID
                              const targetId = folder.id;
-                             await moveDocumentToParent(draggedId, targetId);
+                             await moveDocumentsToParent(draggedIds, targetId, { excludeId: targetId });
                         }}
                       >
                         <button 
@@ -217,11 +253,10 @@ const HomePage = ({
                        }}
                        onDrop={async (e) => {
                          e.preventDefault();
-                         const data = e.dataTransfer.getData("application/raven-doc");
-                           if (!data) return;
-                           const draggedId = data;
+                         const draggedIds = getDraggedDocumentIds(e);
+                           if (draggedIds.length === 0) return;
                            const currentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-                           await moveDocumentToParent(draggedId, currentId);
+                           await moveDocumentsToParent(draggedIds, currentId);
                          }}
                     >
                       <FileText size={48} className="mx-auto text-gray-800 mb-4"/>
@@ -250,11 +285,7 @@ const HomePage = ({
                           key={doc.id}
                           draggable
                           onDragStart={(e) => {
-                              e.dataTransfer.setData("application/raven-doc", doc.id);
-                              e.dataTransfer.effectAllowed = "move";
-                              if (!selection.includes(doc.id)) {
-                                  setSelection([doc.id]);
-                              }
+                              setDocumentDragPayload(e, doc.id);
                           }}
                           onDragOver={(e) => {
                               if (doc.type === 'folder') {
@@ -270,11 +301,11 @@ const HomePage = ({
                           onDrop={async (e) => {
                               e.preventDefault();
                               e.currentTarget.classList.remove('border-indigo-500', 'bg-indigo-900/20');
-                              const draggedId = e.dataTransfer.getData("application/raven-doc");
-                              if (!draggedId || draggedId === doc.id) return;
+                              const draggedIds = getDraggedDocumentIds(e);
+                              if (draggedIds.length === 0) return;
                               
                               if (doc.type === 'folder') {
-                                  await moveDocumentToParent(draggedId, doc.id);
+                                  await moveDocumentsToParent(draggedIds, doc.id, { excludeId: doc.id });
                               }
                           }}
                           onClick={(e) => {
@@ -385,8 +416,7 @@ const HomePage = ({
                             key={doc.id}
                             draggable
                             onDragStart={(e) => {
-                                e.dataTransfer.setData("application/raven-doc", doc.id);
-                                e.dataTransfer.effectAllowed = "move";
+                                setDocumentDragPayload(e, doc.id);
                             }}
                             onClick={(e) => {
                                 if (settings.singleClickNav && !e.ctrlKey) {
@@ -488,11 +518,7 @@ const HomePage = ({
                               key={doc.id}
                               draggable
                               onDragStart={(e) => {
-                                  e.dataTransfer.setData("application/raven-doc", doc.id);
-                                  e.dataTransfer.effectAllowed = "move";
-                                  if (!selection.includes(doc.id)) {
-                                      setSelection([doc.id]);
-                                  }
+                                  setDocumentDragPayload(e, doc.id);
                               }}
                               onDragOver={(e) => {
                                   if (doc.type === 'folder') {
@@ -509,9 +535,9 @@ const HomePage = ({
                                   if (doc.type === 'folder') {
                                       e.preventDefault();
                                       e.currentTarget.classList.remove('bg-indigo-900/20');
-                                      const data = e.dataTransfer.getData("application/raven-doc");
-                                      if (!data || data === doc.id) return;
-                                      await moveDocumentToParent(data, doc.id);
+                                      const draggedIds = getDraggedDocumentIds(e);
+                                      if (draggedIds.length === 0) return;
+                                      await moveDocumentsToParent(draggedIds, doc.id, { excludeId: doc.id });
                                   }
                               }}
                               onClick={(e) => {
