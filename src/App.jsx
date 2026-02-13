@@ -312,6 +312,7 @@ const App = () => {
     saveToVault,
     saveVaultItem,
     deleteVaultItem,
+    getFullVaultItem,
     exportVaultData,
     openDocument,
     runOrphanTagCleanup: runOrphanTagCleanupIO,
@@ -1428,6 +1429,9 @@ const App = () => {
                   dbTags={dbTags}
                   dbCanvases={dbCanvases}
                   loadVault={loadVault}
+                  saveVaultItem={saveVaultItem}
+                  deleteVaultItem={deleteVaultItem}
+                  getFullVaultItem={getFullVaultItem}
                   getAllProjectsTrash={() => getAllProjectsTrash(dbDocuments)}
                   restoreFromMainTrash={restoreFromMainTrash}
                   restoreAllFromProject={restoreAllFromProject}

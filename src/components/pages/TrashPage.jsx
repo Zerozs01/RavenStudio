@@ -16,6 +16,9 @@ const TrashPage = ({
     dbIdeas,
     dbTags,
     loadVault,
+    saveVaultItem,
+    deleteVaultItem,
+    getFullVaultItem,
     getAllProjectsTrash,
     restoreFromMainTrash,
     restoreAllFromProject,
@@ -40,23 +43,23 @@ const TrashPage = ({
                           const trashedTags = dbTags.filter(t => t.isTrashed);
                           
                           for (const doc of trashedDocs) {
-                            await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                            await deleteVaultItem('documents', doc.id);
                           }
                           for (const idea of trashedIdeas) {
-                            await ipcRenderer.invoke('vault:delete', { category: 'ideas', id: idea.id });
+                            await deleteVaultItem('ideas', idea.id);
                           }
                           for (const tag of trashedTags) {
-                            await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
+                            await deleteVaultItem('tags', tag.id);
                           }
                           
                           // 2. Clear project-specific trash arrays
                           // CRITICAL: Must fetch FULL document to avoid data loss!
                           const projectsWithTrash = dbDocuments.filter(d => d.trash && d.trash.length > 0 && !d.isTrashed);
                           for (const projectMeta of projectsWithTrash) {
-                            const fullProject = await ipcRenderer.invoke('vault:getFullItem', { category: 'documents', id: projectMeta.id });
+                            const fullProject = await getFullVaultItem('documents', projectMeta.id);
                             if (fullProject) {
                               const clearedProject = { ...fullProject, trash: [], updatedAt: new Date().toISOString() };
-                              await ipcRenderer.invoke('vault:save', { category: 'documents', id: projectMeta.id, data: clearedProject });
+                              await saveVaultItem('documents', projectMeta.id, clearedProject);
                               // Update currentDoc if same project
                               if (currentDoc?.id === projectMeta.id) {
                                 setCurrentDoc(clearedProject);
@@ -239,8 +242,8 @@ const TrashPage = ({
                                               
                                               // Save Project & Delete Trash
                                               const updatedProject = { ...project, content: JSON.stringify(manuscript), updatedAt: new Date().toISOString() };
-                                              await ipcRenderer.invoke('vault:save', { category: 'documents', id: project.id, data: updatedProject });
-                                              await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                                              await saveVaultItem('documents', project.id, updatedProject);
+                                              await deleteVaultItem('documents', doc.id);
                                               
                                               // CRITICAL: Update currentDoc if it's the same project being viewed
                                               if (currentDoc?.id === project.id) {
@@ -278,7 +281,7 @@ const TrashPage = ({
                                   delete restored.sourceChapterIdx;
                                   delete restored.originalParentId; // Clean up
                                   
-                                  await ipcRenderer.invoke('vault:save', { category: 'documents', id: doc.id, data: restored });
+                                  await saveVaultItem('documents', doc.id, restored);
                                   loadVault();
                                   if (!parentExists && restoreParentId) {
                                       alert('Original folder not found. Restored to Home (Root).');
@@ -291,7 +294,7 @@ const TrashPage = ({
                               <button 
                                 onClick={async () => {
                                   if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this document?' })) {
-                                    await ipcRenderer.invoke('vault:delete', { category: 'documents', id: doc.id });
+                                    await deleteVaultItem('documents', doc.id);
                                     loadVault();
                                     // Fix: Restore focus after confirm dialog
                                     ipcRenderer.invoke('window:focus');
@@ -329,7 +332,7 @@ const TrashPage = ({
                               <button 
                                 onClick={async () => {
                                   const restored = { ...idea, isTrashed: false, trashedAt: null };
-                                  await ipcRenderer.invoke('vault:save', { category: 'ideas', id: idea.id, data: restored });
+                                  await saveVaultItem('ideas', idea.id, restored);
                                   loadVault();
                                 }}
                                 className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
@@ -339,7 +342,7 @@ const TrashPage = ({
                               <button 
                                 onClick={async () => {
                                   if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this idea?' })) {
-                                    await ipcRenderer.invoke('vault:delete', { category: 'ideas', id: idea.id });
+                                    await deleteVaultItem('ideas', idea.id);
                                     loadVault();
                                     // Fix: Restore focus after confirm dialog
                                     ipcRenderer.invoke('window:focus');
@@ -377,7 +380,7 @@ const TrashPage = ({
                               <button 
                                 onClick={async () => {
                                   const restored = { ...tag, isTrashed: false, trashedAt: null };
-                                  await ipcRenderer.invoke('vault:save', { category: 'tags', id: tag.id, data: restored });
+                                  await saveVaultItem('tags', tag.id, restored);
                                   loadVault();
                                 }}
                                 className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
@@ -387,7 +390,7 @@ const TrashPage = ({
                               <button 
                                 onClick={async () => {
                                   if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this tag?' })) {
-                                    await ipcRenderer.invoke('vault:delete', { category: 'tags', id: tag.id });
+                                    await deleteVaultItem('tags', tag.id);
                                     loadVault();
                                     // Fix: Restore focus after confirm dialog
                                     ipcRenderer.invoke('window:focus');
