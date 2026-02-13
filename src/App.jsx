@@ -4,7 +4,7 @@ import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './compo
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore, useVaultStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useVisibleDocs, useHomeFileManagerHotkeys } from './hooks';
+import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useVisibleDocs, useHomeFileManagerHotkeys, useCreateSubpageCommand } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -1057,34 +1057,12 @@ const App = () => {
   // --- EDITOR TOOLBAR LOGIC (TIPTAP) ---
   const [editorRef, setEditorRef] = useState(null);
 
-  // Handle /page slash command - create sub-document
-  useEffect(() => {
-    const handleCreateSubpage = async () => {
-      if (!currentDoc) return;
-      
-      const newPageId = crypto.randomUUID();
-      const newPage = {
-        id: newPageId,
-        title: 'Untitled Page',
-        content: '',
-        type: 'document',
-        parentId: currentDoc.id, // Child of current doc
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      
-      await saveVaultItem('documents', newPageId, newPage);
-      await loadVault();
-      
-      // Insert link to the new page in the editor
-      if (editorRef) {
-        editorRef.chain().focus().insertContent(`📄 ${newPage.title} `).run();
-      }
-    };
-    
-    window.addEventListener('raven:create-subpage', handleCreateSubpage);
-    return () => window.removeEventListener('raven:create-subpage', handleCreateSubpage);
-  }, [currentDoc, editorRef]);
+  useCreateSubpageCommand({
+    currentDoc,
+    editorRef,
+    saveVaultItem,
+    loadVault,
+  });
 
   const applyFormat = (type, val) => {
     if (!editorRef) return;
