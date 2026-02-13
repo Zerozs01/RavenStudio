@@ -4,7 +4,7 @@ import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './compo
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore, useVaultStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO } from './hooks';
+import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -591,38 +591,26 @@ const App = () => {
   const deleteScene = async (chapterIdx, sceneIdx) => {
     requestDelete('scene', chapterIdx, sceneIdx);
   };
-  
-  const selectChapter = async (chapterIdx) => {
-    if (
-      currentDoc &&
-      selectedScene &&
-      contentRef.current !== lastSavedContentRef.current
-    ) {
-      await flushPendingSave();
-    }
-    setSelectedChapter(chapterIdx);
-    setSelectedScene(null);
-    setViewMode('document'); // Switch to document view
-  };
-  
-  const selectScene = async (chapterIdx, sceneIdx) => {
-    if (
-      currentDoc &&
-      selectedScene &&
-      contentRef.current !== lastSavedContentRef.current
-    ) {
-      await flushPendingSave();
-    }
-    const manuscript = getManuscript();
-    const scene = manuscript[chapterIdx]?.scenes?.[sceneIdx];
-    if (scene) {
-      setSelectedChapter(null);
-      setSelectedScene({ chapterIdx, sceneIdx });
-      setContentSilent(scene.content || '');
-      setHasUnsavedChanges(false);
-      setViewMode('document'); // Switch to document view
-    }
-  };
+
+  const {
+    selectChapter,
+    selectScene,
+    saveSceneContent,
+  } = useWriterSelection({
+    currentDoc,
+    selectedScene,
+    content,
+    getManuscript,
+    contentRef,
+    lastSavedContentRef,
+    flushPendingSave,
+    setSelectedChapter,
+    setSelectedScene,
+    setContentSilent,
+    setHasUnsavedChanges,
+    setViewMode,
+    updateSceneMetadata,
+  });
   
   // Special function for Canvas navigation - handles everything atomically
   // This bypasses the async state issue by using the loaded doc directly
@@ -662,24 +650,6 @@ const App = () => {
     }
   };
   
-  // Save current scene content to manuscript
-  const saveSceneContent = async () => {
-    if (!selectedScene || !currentDoc) return;
-    await updateSceneMetadata(
-      selectedScene.chapterIdx,
-      selectedScene.sceneIdx,
-      { content }
-    );
-  };
-  
-  const updateSceneLabel = async (chapterIdx, sceneIdx, label) => {
-    await updateSceneMetadata(chapterIdx, sceneIdx, { label });
-  };
-  
-  const updateSceneStatus = async (chapterIdx, sceneIdx, status) => {
-    await updateSceneMetadata(chapterIdx, sceneIdx, { status });
-  };
-
   const handleTabSwitch = async (newTab) => {
     if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
       await flushPendingSave();

@@ -19,3 +19,4 @@ export { useResearchStructureActions } from './useResearchStructureActions';
 export { useWriterPanelLayout } from './useWriterPanelLayout';
 export { useWriterBinderActions } from './useWriterBinderActions';
 export { useWriterTimelineLayout } from './useWriterTimelineLayout';
+export { useWriterSelection } from './useWriterSelection';
