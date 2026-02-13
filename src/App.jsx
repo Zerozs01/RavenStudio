@@ -4,7 +4,7 @@ import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './compo
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore, useVaultStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection } from './hooks';
+import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useVisibleDocs, useHomeFileManagerHotkeys } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -1038,87 +1038,21 @@ const App = () => {
   };
 
   // --- FILE MANAGER LOGIC ---
+  const getVisibleDocs = useVisibleDocs({ dbDocuments, currentPath });
 
-  // Keyboard Shortcuts
-  useEffect(() => {
-    const handleKeyDown = async (e) => {
-      if (activeTab !== 'home') return;
-      
-      // Select All (Ctrl+A)
-      if (e.ctrlKey && e.key === 'a') {
-        e.preventDefault();
-        const info = getVisibleDocs();
-        setSelection(info.map(d => d.id));
-      }
-
-      // Cut (Ctrl+X)
-      if (e.ctrlKey && e.key === 'x') {
-        if (selection.length === 0) return;
-        setClipboard({ op: 'cut', items: [...selection] });
-      }
-
-      // Paste (Ctrl+V)
-      if (e.ctrlKey && e.key === 'v') {
-        if (clipboard.items.length === 0 || !clipboard.op) return;
-        const targetParentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-
-        for (const itemId of clipboard.items) {
-          await updateDocumentById(itemId, (fullDoc) => ({
-            ...fullDoc,
-            parentId: targetParentId,
-            updatedAt: new Date().toISOString(),
-          }));
-        }
-
-        setClipboard({ op: null, items: [] });
-        setSelection([]);
-        await loadVault();
-      }
-
-      // Delete (Del or Shift+Del)
-      if (e.key === 'Delete') {
-         if (selection.length === 0) return;
-         
-         const isPerm = e.shiftKey;
-         if (await ipcRenderer.invoke('dialog:confirm', { message: isPerm ? `Permanently delete ${selection.length} items?` : `Move ${selection.length} items to Trash?` })) {
-             for (const itemId of selection) {
-                 if (isPerm) {
-                      await deleteVaultItem('documents', itemId);
-                  } else {
-                      await updateDocumentById(itemId, (fullDoc) => ({
-                        ...fullDoc,
-                        isTrashed: true,
-                        trashedAt: new Date().toISOString(),
-                        originalParentId:
-                          fullDoc.originalParentId !== undefined
-                            ? fullDoc.originalParentId
-                            : fullDoc.parentId ?? null,
-                        parentId: 'trash',
-                        updatedAt: new Date().toISOString(),
-                      }));
-                  }
-             }
-             setSelection([]);
-             await loadVault();
-         }
-         // Restore focus after native confirm dialog
-         ipcRenderer.invoke('window:focus');
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, selection, clipboard, currentPath, updateDocumentById, deleteVaultItem, loadVault]);
-
-  // Helper to get visible docs based on path
-  const getVisibleDocs = () => {
-      const currentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-      return dbDocuments.filter(d => {
-          if (d.isTrashed || d.isTrashed === 'true') return false;
-          // Loose equality for null/undefined check if needed, but safe to be strict if we manage well
-          return d.parentId === currentId || (!d.parentId && currentId === null);
-      });
-  };
+  useHomeFileManagerHotkeys({
+    activeTab,
+    selection,
+    clipboard,
+    currentPath,
+    getVisibleDocs,
+    setSelection,
+    setClipboard,
+    updateDocumentById,
+    deleteVaultItem,
+    loadVault,
+    ipcRenderer,
+  });
 
   // --- EDITOR TOOLBAR LOGIC (TIPTAP) ---
   const [editorRef, setEditorRef] = useState(null);
@@ -1737,7 +1671,7 @@ const App = () => {
                                 places: newPlaces,
                                 updatedAt: new Date().toISOString(),
                               };
-                            });
+                            }, { refreshVault: true });
                           }
                         } else {
                           // GLOBAL PLACE: Save to Global database
@@ -1746,8 +1680,6 @@ const App = () => {
                           return;
                         }
 
-                        // Force a reload of the vault to see changes immediately
-                        loadVault();
                         setQuickViewPlace(null); // Close any open quick view
                         closeModals();
                     }}
@@ -1885,12 +1817,8 @@ const App = () => {
                         updatedAt: new Date().toISOString(),
                         parentId: currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null,
                     };
-                    await saveVaultItem('documents', data.id, data);
-                    const newDocs = [...dbDocuments, data];
-                    setDbDocuments(newDocs); // Optimistic update
+                    await saveToVault('documents', data);
                     await openDocument(data);
-                    closeModals();
-                    await loadVault(); // Sync
                 }} className="space-y-10 animate-in slide-in-from-bottom-4">
                   <div className="grid grid-cols-4 gap-6">
                     <div className="col-span-1">
@@ -1927,10 +1855,7 @@ const App = () => {
                         parentId: currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null,
                         createdAt: new Date().toISOString(),
                     };
-                    await saveVaultItem('documents', folder.id, folder);
-                    setDbDocuments([...dbDocuments, folder]);
-                    await loadVault();
-                    closeModals();
+                    await saveToVault('documents', folder);
                   }}
                 />
               )}
@@ -1977,7 +1902,6 @@ const App = () => {
                         createdAt: new Date().toISOString(),
                     };
                     await saveToVault('tags', tag);
-                    setDbTags([...dbTags, tag]);
                   }}
                 />
               )}
@@ -2005,7 +1929,6 @@ const App = () => {
                      if (idx !== -1) {
                        newTags[idx] = { ...newTags[idx], title: updatedTag.title, updatedAt: new Date().toISOString() };
                        await saveToVault('tags', newTags[idx]);
-                       setDbTags(newTags);
                      }
                    }}
                  />
@@ -2171,7 +2094,6 @@ const App = () => {
                         if (idx !== -1) {
                           newTags[idx] = { ...newTags[idx], color: color, updatedAt: new Date().toISOString() };
                           await saveToVault('tags', newTags[idx]);
-                          setDbTags(newTags);
                         }
                         hideContextMenu();
                       }}
