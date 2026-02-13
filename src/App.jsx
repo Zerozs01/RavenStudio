@@ -168,6 +168,7 @@ const App = () => {
     setContentSilent,
     hasUnsavedChanges,
     setHasUnsavedChanges,
+    closeDocument,
     isEditingTitle,
     editingTitleValue,
     setEditingTitle,
@@ -311,7 +312,6 @@ const App = () => {
     saveToVault,
     saveVaultItem,
     deleteVaultItem,
-    getFullVaultItem,
     exportVaultData,
     openDocument,
     runOrphanTagCleanup: runOrphanTagCleanupIO,
@@ -628,21 +628,18 @@ const App = () => {
   const navigateToSceneFromCanvas = async (docId, chapterIdx, sceneIdx) => {
     try {
       console.log('🎯 Canvas navigation:', { docId, chapterIdx, sceneIdx });
-      
-      // Load the document from vault
-      const fullDoc = await getFullVaultItem('documents', docId);
-      
+
+      // Reuse centralized open logic so currentDoc/session state stays consistent.
+      const fullDoc = await openDocument({ id: docId });
+
       if (!fullDoc) {
         console.error('Document not found:', docId);
         return false;
       }
-      
-      // Set the document
-      setCurrentDoc(fullDoc);
-      
+
       // Get scene content directly from fullDoc (not from state!)
       const scene = fullDoc.manuscript?.[chapterIdx]?.scenes?.[sceneIdx];
-      
+
       if (scene) {
         setSelectedChapter(null);
         setSelectedScene({ chapterIdx, sceneIdx });
@@ -661,17 +658,6 @@ const App = () => {
     } catch (err) {
       console.error('Failed to navigate:', err);
       return false;
-    }
-  };
-  
-  const updateSceneContent = (newContent) => {
-    if (!selectedScene) return;
-    const manuscript = [...getManuscript()];
-    const { chapterIdx, sceneIdx } = selectedScene;
-    if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      manuscript[chapterIdx].scenes[sceneIdx].content = newContent;
-      // Don't await here - will be saved on explicit save
-      setCurrentDoc(prev => ({ ...prev, manuscript }));
     }
   };
   
@@ -698,12 +684,9 @@ const App = () => {
       await flushPendingSave();
 
       // Auto-close document (Hides Writer tab)
-      setCurrentDoc(null);
+      closeDocument();
       setSelectedScene(null);
       setSelectedChapter(null);
-      setContentSilent('');
-      setHasUnsavedChanges(false);
-      setLastSavedContent("");
     }
     
     // Switch Tab AFTER Save
@@ -713,7 +696,7 @@ const App = () => {
     
     // Check if going to Home -> ensure currentDoc is cleared and refresh data
     if (newTab === 'home') {
-        setCurrentDoc(null);
+        closeDocument();
         await loadVault();
         setTimeout(() => window.focus(), 100);
     }
@@ -1480,7 +1463,6 @@ const App = () => {
                   
                   // Editor functions
                   insertText={insertText}
-                  handleExport={handleExport}
                   
                   // Vocabulary state
                   isRawMode={isRawMode}
@@ -1497,7 +1479,6 @@ const App = () => {
                   
                   // Modals
                   setModals={setModals}
-                  setAlchemyModal={setAlchemyModal}
                   
                 // Project trash functions
                 deleteResearchFile={deleteResearchFile}
@@ -1506,36 +1487,11 @@ const App = () => {
                   
                   // Misc
                   ipcRenderer={ipcRenderer}
-                  settings={settings}
-                  setActiveTab={setActiveTab}
-                  hasUnsavedChanges={hasUnsavedChanges}
-                  setHasUnsavedChanges={setHasUnsavedChanges}
-                  saveCurrentDoc={saveCurrentDoc}
-                  saveStatus={saveStatus}
                   isIncognito={isIncognito}
-                  toggleIncognito={toggleIncognito}
                   setResearchBrowserModal={setResearchBrowserModal}
                 />
               )}
             
-            {/* Writer Tab - No Project Selected */}
-            {activeTab === 'writing' && !currentDoc && (
-              <div className="max-w-2xl mx-auto py-20 text-center animate-in fade-in">
-                <div className="mb-8">
-                  <Layers size={80} className="mx-auto text-gray-700 mb-6"/>
-                  <h2 className="text-3xl font-black text-white italic uppercase tracking-tighter mb-3">Select a Project</h2>
-                  <p className="text-gray-500 text-sm">Choose a document from the Home tab to start writing.</p>
-                  <p className="text-gray-600 text-xs mt-2">Each document is a separate project with its own manuscript, characters, places, and notes.</p>
-                </div>
-                <button 
-                  onClick={() => setActiveTab('home')}
-                  className="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-sm uppercase tracking-wider transition-all"
-                >
-                  <Home size={16} className="inline mr-2"/> Go to Home
-                </button>
-              </div>
-            )}
-
             {activeTab === 'library' && (
               <LibraryPage 
                 dbLibrary={dbLibrary}
@@ -1970,11 +1926,7 @@ const App = () => {
                     await saveVaultItem('documents', data.id, data);
                     const newDocs = [...dbDocuments, data];
                     setDbDocuments(newDocs); // Optimistic update
-                    setCurrentDoc(data);
-                    setContentSilent('');
-                    setHasUnsavedChanges(false);
-                    setLastSavedContent("");
-                    setActiveTab('writing');
+                    await openDocument(data);
                     closeModals();
                     await loadVault(); // Sync
                 }} className="space-y-10 animate-in slide-in-from-bottom-4">
@@ -2692,12 +2644,11 @@ const App = () => {
       <GlobalSearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        onSelectResult={(result) => {
+        onSelectResult={async (result) => {
           // Navigate to the selected item
           const cat = result._category || result._source || result.type;
           if (cat === 'documents' || result.manuscript) {
-            setCurrentDoc(result);
-            setActiveTab('writing');
+            await openDocument(result);
           } else if (cat === 'characters') {
             setActiveTab('characters');
             setModals({ active: 'editChar', data: result });
@@ -2712,33 +2663,6 @@ const App = () => {
           }
         }}
       />
-    </div>
-  );
-};
-
-// BinderSection (Scrivener-style collapsible) - kept here as it uses React.useState pattern
-const BinderSection = ({ icon, label, count, isOpen, children }) => {
-  const [expanded, setExpanded] = React.useState(false);
-  return (
-    <div className="mb-1">
-      <button 
-        onClick={() => setExpanded(!expanded)} 
-        className="w-full flex items-center gap-2 px-2 py-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition-all group"
-      >
-        <span className="text-sm">{icon}</span>
-        {isOpen && (
-          <>
-            <span className="flex-1 text-left text-[11px] font-bold uppercase tracking-wider">{label}</span>
-            {count > 0 && <span className="text-[9px] bg-white/5 px-1.5 py-0.5 rounded text-gray-600">{count}</span>}
-            <ChevronRight size={12} className={`text-gray-600 transition-transform ${expanded ? 'rotate-90' : ''}`}/>
-          </>
-        )}
-      </button>
-      {expanded && isOpen && children && (
-        <div className="ml-2 border-l border-white/5 animate-in slide-in-from-top-2 duration-200">
-          {children}
-        </div>
-      )}
     </div>
   );
 };
