@@ -285,10 +285,8 @@ const App = () => {
     flushPendingSave,
   } = useAutoSave({
     content,
-    currentDoc,
     selectedScene,
     getManuscript,
-    setCurrentDoc,
     setHasUnsavedChanges,
     hasUnsavedChanges,
     ipcRenderer,
@@ -324,25 +322,8 @@ const App = () => {
     deleteGlobalItemWithCleanup,
   } = useVaultIO({
     ipcRenderer,
-    setDbDocuments,
-    setDbCharacters,
-    setDbTags,
-    setDbLibrary,
-    setDbIdeas,
-    setDbPlaces,
-    setDbResearch,
-    setDbAtlas,
-    setDbCanvases,
-    currentDoc,
-    setCurrentDoc,
     flushPendingSave,
-    setContentSilent,
-    setHasUnsavedChanges,
     setLastSavedContent,
-    setSelectedScene,
-    setSelectedChapter,
-    setActiveTab,
-    closeModals,
   });
 
   useKeyboardShortcuts(
@@ -596,7 +577,6 @@ const App = () => {
     selectScene,
     saveSceneContent,
   } = useWriterSelection({
-    currentDoc,
     selectedScene,
     content,
     getManuscript,
@@ -684,7 +664,6 @@ const App = () => {
   // === EXPORT DOSSIER LOGIC (Raven Dossier Protocol) ===
   
   const { executeExport, handleExport } = useExportDossier({
-    currentDoc,
     selectedScene,
     content,
     getManuscript,
@@ -700,7 +679,6 @@ const App = () => {
   };
 
   const { saveStatus, saveCurrentDoc } = useManualDocumentSave({
-    currentDoc,
     selectedScene,
     content,
     updateDocumentById,
@@ -729,7 +707,6 @@ const App = () => {
   const [editorRef, setEditorRef] = useState(null);
 
   useCreateSubpageCommand({
-    currentDoc,
     editorRef,
     saveVaultItem,
     loadVault,

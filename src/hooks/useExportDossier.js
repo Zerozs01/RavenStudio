@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { useDocumentStore } from "../stores";
 import { convertHtmlToMarkdown } from "../utils/markdownConverter";
 import {
   extractMetadata,
@@ -8,7 +9,6 @@ import {
 } from "../utils/exportDossier";
 
 export const useExportDossier = ({
-  currentDoc,
   selectedScene,
   content,
   getManuscript,
@@ -16,6 +16,8 @@ export const useExportDossier = ({
   closeModals,
   setModals,
 }) => {
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+
   const executeExport = useCallback(
     async (mode) => {
       const timestamp = new Date().toISOString().split("T")[0];

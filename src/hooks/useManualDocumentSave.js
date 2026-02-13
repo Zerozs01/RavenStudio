@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDocumentStore } from "../stores";
 
 export const useManualDocumentSave = ({
-  currentDoc,
   selectedScene,
   content,
   updateDocumentById,
   setLastSavedContent,
   setHasUnsavedChanges,
 }) => {
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
   const [saveStatus, setSaveStatus] = useState(null);
   const statusTimerRef = useRef(null);
 

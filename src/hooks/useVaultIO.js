@@ -5,31 +5,40 @@
  */
 
 import { useCallback } from "react";
+import {
+  useBinderStore,
+  useCharacterStore,
+  useDocumentStore,
+  usePlaceStore,
+  useUIStore,
+  useVaultStore,
+} from "../stores";
 
 export const useVaultIO = ({
   ipcRenderer,
-  // Vault lists
-  setDbDocuments,
-  setDbCharacters,
-  setDbTags,
-  setDbLibrary,
-  setDbIdeas,
-  setDbPlaces,
-  setDbResearch,
-  setDbAtlas,
-  setDbCanvases,
-  // Document/session state
-  currentDoc,
-  setCurrentDoc,
   flushPendingSave,
-  setContentSilent,
-  setHasUnsavedChanges,
   setLastSavedContent,
-  setSelectedScene,
-  setSelectedChapter,
-  setActiveTab,
-  closeModals,
 }) => {
+  const setDbDocuments = useVaultStore((state) => state.setDbDocuments);
+  const setDbTags = useVaultStore((state) => state.setDbTags);
+  const setDbLibrary = useVaultStore((state) => state.setDbLibrary);
+  const setDbIdeas = useVaultStore((state) => state.setDbIdeas);
+  const setDbResearch = useVaultStore((state) => state.setDbResearch);
+  const setDbAtlas = useVaultStore((state) => state.setDbAtlas);
+  const setDbCanvases = useVaultStore((state) => state.setDbCanvases);
+  const setDbCharacters = useCharacterStore((state) => state.setDbCharacters);
+  const setDbPlaces = usePlaceStore((state) => state.setDbPlaces);
+
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+  const setCurrentDoc = useDocumentStore((state) => state.setCurrentDoc);
+  const setContentSilent = useDocumentStore((state) => state.setContentSilent);
+  const setHasUnsavedChanges = useDocumentStore((state) => state.setHasUnsavedChanges);
+
+  const setSelectedScene = useBinderStore((state) => state.setSelectedScene);
+  const setSelectedChapter = useBinderStore((state) => state.setSelectedChapter);
+  const setActiveTab = useUIStore((state) => state.setActiveTab);
+  const closeModals = useUIStore((state) => state.closeModals);
+
   const restoreTrashItemToManuscript = (manuscript, trashItem) => {
     if (!trashItem) return manuscript;
 

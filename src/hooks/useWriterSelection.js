@@ -1,7 +1,7 @@
 import { useCallback } from "react";
+import { useDocumentStore } from "../stores";
 
 export const useWriterSelection = ({
-  currentDoc,
   selectedScene,
   content,
   getManuscript,
@@ -15,6 +15,8 @@ export const useWriterSelection = ({
   setViewMode,
   updateSceneMetadata,
 }) => {
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+
   const flushBeforeSelectionChange = useCallback(async () => {
     if (
       currentDoc &&

@@ -1,11 +1,13 @@
 import { useEffect } from "react";
+import { useDocumentStore } from "../stores";
 
 export const useCreateSubpageCommand = ({
-  currentDoc,
   editorRef,
   saveVaultItem,
   loadVault,
 }) => {
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+
   useEffect(() => {
     const handleCreateSubpage = async () => {
       if (!currentDoc) return;

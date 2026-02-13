@@ -6,19 +6,20 @@
  */
 
 import { useEffect, useRef, useCallback } from "react";
+import { useDocumentStore } from "../stores";
 
 export const useAutoSave = ({
   content,
-  currentDoc,
   selectedScene,
   getManuscript,
-  setCurrentDoc,
   setHasUnsavedChanges,
   hasUnsavedChanges,
   ipcRenderer,
   debounceMs = 1000,
   snapshotIntervalMs = 10 * 60 * 1000,
 }) => {
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+  const setCurrentDoc = useDocumentStore((state) => state.setCurrentDoc);
   const autoSaveTimerRef = useRef(null);
   const lastSavedContentRef = useRef("");
   const lastSnapshotTimeRef = useRef(0);
