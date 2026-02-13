@@ -9,29 +9,63 @@ import React from 'react';
 import { 
     Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus, List
 } from 'lucide-react';
+import { useVisibleDocs } from '../../hooks/useVisibleDocs';
+import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from '../../stores';
 
 const HomePage = ({
-    // Data
-    dbDocuments,
-    dbTags,
-    currentDoc,
-    currentPath,
-    setCurrentPath,
-    selection,
-    setSelection,
-    clipboard,
-    settings,
-    homeViewMode,
-    setHomeViewMode,
-    gridScale,
-    setGridScale,
-    // Functions
-    setModals,
-    showContextMenu,
-    getVisibleDocs,
+    dbDocuments: dbDocumentsProp,
+    dbTags: dbTagsProp,
+    currentDoc: currentDocProp,
+    currentPath: currentPathProp,
+    setCurrentPath: setCurrentPathProp,
+    selection: selectionProp,
+    setSelection: setSelectionProp,
+    clipboard: clipboardProp,
+    settings: settingsProp,
+    homeViewMode: homeViewModeProp,
+    setHomeViewMode: setHomeViewModeProp,
+    gridScale: gridScaleProp,
+    setGridScale: setGridScaleProp,
+    setModals: setModalsProp,
+    showContextMenu: showContextMenuProp,
+    getVisibleDocs: getVisibleDocsProp,
     openDocument,
     updateDocumentById,
 }) => {
+    const dbDocumentsStore = useVaultStore((state) => state.dbDocuments);
+    const dbTagsStore = useVaultStore((state) => state.dbTags);
+    const currentDocStore = useDocumentStore((state) => state.currentDoc);
+    const currentPathStore = useDocumentStore((state) => state.currentPath);
+    const setCurrentPathStore = useDocumentStore((state) => state.setCurrentPath);
+    const selectionStore = useDocumentStore((state) => state.selection);
+    const setSelectionStore = useDocumentStore((state) => state.setSelection);
+    const clipboardStore = useDocumentStore((state) => state.clipboard);
+    const homeViewModeStore = useUIStore((state) => state.homeViewMode);
+    const setHomeViewModeStore = useUIStore((state) => state.setHomeViewMode);
+    const gridScaleStore = useUIStore((state) => state.gridScale);
+    const setGridScaleStore = useUIStore((state) => state.setGridScale);
+    const setModalsStore = useUIStore((state) => state.setModals);
+    const showContextMenuStore = useUIStore((state) => state.showContextMenu);
+    const singleClickNav = useSettingsStore((state) => state.singleClickNav);
+    const getVisibleDocsStore = useVisibleDocs();
+
+    const dbDocuments = dbDocumentsProp ?? dbDocumentsStore;
+    const dbTags = dbTagsProp ?? dbTagsStore;
+    const currentDoc = currentDocProp ?? currentDocStore;
+    const currentPath = currentPathProp ?? currentPathStore;
+    const setCurrentPath = setCurrentPathProp ?? setCurrentPathStore;
+    const selection = selectionProp ?? selectionStore;
+    const setSelection = setSelectionProp ?? setSelectionStore;
+    const clipboard = clipboardProp ?? clipboardStore;
+    const settings = settingsProp ?? { singleClickNav };
+    const homeViewMode = homeViewModeProp ?? homeViewModeStore;
+    const setHomeViewMode = setHomeViewModeProp ?? setHomeViewModeStore;
+    const gridScale = gridScaleProp ?? gridScaleStore;
+    const setGridScale = setGridScaleProp ?? setGridScaleStore;
+    const setModals = setModalsProp ?? setModalsStore;
+    const showContextMenu = showContextMenuProp ?? showContextMenuStore;
+    const getVisibleDocs = getVisibleDocsProp ?? getVisibleDocsStore;
+
     const moveDocumentToParent = async (draggedId, targetParentId) => {
         if (!draggedId) return;
 

@@ -4,7 +4,7 @@ import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './compo
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore, useVaultStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useVisibleDocs, useHomeFileManagerHotkeys, useCreateSubpageCommand, useManualDocumentSave, useExportDossier } from './hooks';
+import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useHomeFileManagerHotkeys, useCreateSubpageCommand, useManualDocumentSave, useExportDossier } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -71,8 +71,6 @@ const App = () => {
     toggleSidebar, toggleRightSidebar, toggleBinder,
     setSidebarOpen, setRightSidebarOpen, setBinderOpen,
     viewMode, setViewMode,
-    homeViewMode, setHomeViewMode,
-    gridScale, setGridScale,
     isIncognito, toggleIncognito,
     isRawMode, toggleRawMode,
     toolkitTab, setToolkitTab,
@@ -86,7 +84,6 @@ const App = () => {
   // === ZUSTAND: Character/Place/Binder/Document (Phase 1) ===
   const {
     dbCharacters,
-    setDbCharacters,
     editingProjectChar,
     setEditingProjectChar,
     deleteCharConfirm,
@@ -107,7 +104,6 @@ const App = () => {
 
   const {
     dbPlaces,
-    setDbPlaces,
     quickViewPlace,
     setQuickViewPlace,
     showImportPlaceModal,
@@ -176,17 +172,11 @@ const App = () => {
 
   const {
     dbLibrary,
-    setDbLibrary,
     dbAtlas,
-    setDbAtlas,
     dbIdeas,
-    setDbIdeas,
     dbResearch,
-    setDbResearch,
     dbDocuments,
-    setDbDocuments,
     dbCanvases,
-    setDbCanvases,
     dbTags,
     setDbTags,
   } = useVaultStore();
@@ -687,16 +677,7 @@ const App = () => {
   });
 
   // --- FILE MANAGER LOGIC ---
-  const getVisibleDocs = useVisibleDocs({ dbDocuments, currentPath });
-
   useHomeFileManagerHotkeys({
-    activeTab,
-    selection,
-    clipboard,
-    currentPath,
-    getVisibleDocs,
-    setSelection,
-    setClipboard,
     updateDocumentById,
     deleteVaultItem,
     loadVault,
@@ -907,22 +888,6 @@ const App = () => {
               {/* --- HOME PAGE --- */}
               {activeTab === 'home' && (
                 <HomePage
-                  dbDocuments={dbDocuments}
-                  dbTags={dbTags}
-                  currentDoc={currentDoc}
-                  currentPath={currentPath}
-                  setCurrentPath={setCurrentPath}
-                  selection={selection}
-                  setSelection={setSelection}
-                  clipboard={clipboard}
-                  settings={settings}
-                  homeViewMode={homeViewMode}
-                  setHomeViewMode={setHomeViewMode}
-                  gridScale={gridScale}
-                  setGridScale={setGridScale}
-                  setModals={setModals}
-                  showContextMenu={showContextMenu}
-                  getVisibleDocs={getVisibleDocs}
                   openDocument={openDocument}
                   updateDocumentById={updateDocumentById}
                 />

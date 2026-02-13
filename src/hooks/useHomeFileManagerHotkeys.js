@@ -1,18 +1,21 @@
 import { useEffect } from "react";
+import { useDocumentStore, useUIStore } from "../stores";
+import { useVisibleDocs } from "./useVisibleDocs";
 
 export const useHomeFileManagerHotkeys = ({
-  activeTab,
-  selection,
-  clipboard,
-  currentPath,
-  getVisibleDocs,
-  setSelection,
-  setClipboard,
   updateDocumentById,
   deleteVaultItem,
   loadVault,
   ipcRenderer,
 }) => {
+  const activeTab = useUIStore((state) => state.activeTab);
+  const selection = useDocumentStore((state) => state.selection);
+  const clipboard = useDocumentStore((state) => state.clipboard);
+  const currentPath = useDocumentStore((state) => state.currentPath);
+  const setSelection = useDocumentStore((state) => state.setSelection);
+  const setClipboard = useDocumentStore((state) => state.setClipboard);
+  const getVisibleDocs = useVisibleDocs();
+
   useEffect(() => {
     const handleKeyDown = async (e) => {
       if (activeTab !== "home") return;
