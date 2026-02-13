@@ -26,7 +26,6 @@ const WriterCenterPane = ({
   isIncognito,
   selectScene,
   selectChapter,
-  setCurrentDoc,
   updateDocumentById,
 }) => {
   const [viewExpandedChapters, setViewExpandedChapters] = useState({});
@@ -34,7 +33,6 @@ const WriterCenterPane = ({
 
   const { handleTimelineLayoutChange } = useWriterTimelineLayout({
     currentDoc,
-    setCurrentDoc,
     updateDocumentById,
   });
 

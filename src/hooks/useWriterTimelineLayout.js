@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
+import { useDocumentStore } from "../stores";
 
-export const useWriterTimelineLayout = ({ currentDoc, setCurrentDoc, updateDocumentById }) => {
+export const useWriterTimelineLayout = ({ currentDoc, updateDocumentById }) => {
   const saveTimerRef = useRef(null);
+  const setCurrentDoc = useDocumentStore((state) => state.setCurrentDoc);
 
   useEffect(() => {
     return () => {

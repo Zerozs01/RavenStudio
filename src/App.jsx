@@ -1427,8 +1427,6 @@ const App = () => {
                   dbIdeas={dbIdeas}
                   dbTags={dbTags}
                   dbCanvases={dbCanvases}
-                  currentDoc={currentDoc}
-                  setCurrentDoc={setCurrentDoc}
                   loadVault={loadVault}
                   getAllProjectsTrash={() => getAllProjectsTrash(dbDocuments)}
                   restoreFromMainTrash={restoreFromMainTrash}
@@ -1441,10 +1439,6 @@ const App = () => {
               {/* === WRITER PAGE (Extracted Component) === */}
               {activeTab === 'writing' && (
                 <WriterPage
-                  // Document state
-                  currentDoc={currentDoc}
-                  setCurrentDoc={setCurrentDoc}
-                  
                 // Binder functions (selection keeps flush/save safety)
                 selectScene={selectScene}
                 selectChapter={selectChapter}
@@ -1699,8 +1693,6 @@ const App = () => {
                           ...data
                         };
                         await saveToVault('characters', saveData);
-                        loadVault();
-                        closeModals();
                     }}
                 />
               )}
@@ -1733,8 +1725,6 @@ const App = () => {
                    }}
                    onSubmit={async (data) => {
                      await saveToVault('ideas', data);
-                     loadVault();
-                     closeModals();
                    }}
                  />
                )}
@@ -1778,6 +1768,8 @@ const App = () => {
                         } else {
                           // GLOBAL PLACE: Save to Global database
                           await saveToVault('places', saveData);
+                          setQuickViewPlace(null);
+                          return;
                         }
 
                         // Force a reload of the vault to see changes immediately
@@ -1801,8 +1793,6 @@ const App = () => {
                          createdAt: new Date().toISOString()
                      };
                      await saveToVault('research', data);
-                     loadVault();
-                     closeModals();
                  }} className="space-y-8 animate-in slide-in-from-bottom-4">
                    <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Title / Topic</label><input name="title" defaultValue={modals.data?.title} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-blue-600 shadow-inner text-lg font-black" required /></div>
                    <div className="grid grid-cols-2 gap-6">
@@ -1815,7 +1805,7 @@ const App = () => {
 
                {/* addDoc */}
                {modals.active === 'addDoc' && (
-                 <form onSubmit={(e) => {
+                 <form onSubmit={async (e) => {
                      e.preventDefault();
                      const fd = new FormData(e.target);
                      const data = {
@@ -1824,9 +1814,7 @@ const App = () => {
                          desc: fd.get('desc'),
                          tags: ['General'] // Default tag for now
                      };
-                     saveToVault('archive', data);
-                     loadVault();
-                     closeModals();
+                     await saveToVault('archive', data);
                  }} className="space-y-10 animate-in slide-in-from-bottom-4">
                    <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Knowledge Document Title</label><input name="title" type="text" placeholder="Artifact Name" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 shadow-inner text-lg font-black" required /></div>
                    <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Abstract Content</label><textarea name="desc" className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-purple-600 h-60 resize-none shadow-inner text-lg italic" /></div>
@@ -1836,7 +1824,7 @@ const App = () => {
 
               {/* editPose / addPose */}
               {(modals.active === 'editPose' || modals.active === 'addPose') && (
-                <form onSubmit={(e) => {
+                <form onSubmit={async (e) => {
                      e.preventDefault();
                      const fd = new FormData(e.target);
                      const data = {
@@ -1847,7 +1835,7 @@ const App = () => {
                          icon: fd.get('icon') || '✨',
                          category: fd.get('category')
                      };
-                     saveToVault('atlas', data);
+                     await saveToVault('atlas', data);
                 }} className="space-y-10 animate-in slide-in-from-bottom-4">
                   <div className="grid grid-cols-2 gap-10">
                     <div><label className="text-[10px] font-black text-gray-600 block mb-3 uppercase tracking-[0.2em]">Pose Identity</label><input name="name" type="text" defaultValue={modals.data?.name || ''} className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black" required /></div>
@@ -2016,8 +2004,6 @@ const App = () => {
                     };
                     await saveToVault('tags', tag);
                     setDbTags([...dbTags, tag]);
-                    loadVault();
-                    closeModals();
                   }}
                 />
               )}
@@ -2046,9 +2032,7 @@ const App = () => {
                        newTags[idx] = { ...newTags[idx], title: updatedTag.title, updatedAt: new Date().toISOString() };
                        await saveToVault('tags', newTags[idx]);
                        setDbTags(newTags);
-                       loadVault();
                      }
-                     closeModals();
                    }}
                  />
                )}
@@ -2214,7 +2198,6 @@ const App = () => {
                           newTags[idx] = { ...newTags[idx], color: color, updatedAt: new Date().toISOString() };
                           await saveToVault('tags', newTags[idx]);
                           setDbTags(newTags);
-                          loadVault();
                         }
                         hideContextMenu();
                       }}

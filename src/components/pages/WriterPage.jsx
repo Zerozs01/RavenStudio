@@ -21,10 +21,6 @@ import WriterCenterPane from '../writing/WriterCenterPane';
 import WriterEmptyState from '../writing/WriterEmptyState';
 
 const WriterPage = ({
-  // Document state
-  currentDoc,
-  setCurrentDoc,
-  
   selectScene,
   selectChapter,
   
@@ -71,7 +67,7 @@ const WriterPage = ({
   // Misc
   ipcRenderer,
   }) => {
-  const { content, setContent, docNotes, setDocNotes } = useDocumentStore();
+  const { currentDoc, content, setContent, docNotes, setDocNotes } = useDocumentStore();
   const {
     setEditingProjectChar,
     setShowImportCharModal,
@@ -240,7 +236,6 @@ const WriterPage = ({
         isIncognito={isIncognito}
         selectScene={selectScene}
         selectChapter={selectChapter}
-        setCurrentDoc={setCurrentDoc}
         updateDocumentById={updateDocumentById}
       />
 

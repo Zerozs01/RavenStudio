@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { Trash2, Book, RefreshCw, FileText, Lightbulb, Hash } from 'lucide-react';
+import { useDocumentStore } from '../../stores';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -14,8 +15,6 @@ const TrashPage = ({
     dbDocuments,
     dbIdeas,
     dbTags,
-    currentDoc,
-    setCurrentDoc,
     loadVault,
     getAllProjectsTrash,
     restoreFromMainTrash,
@@ -23,6 +22,8 @@ const TrashPage = ({
     deleteFromMainTrash,
     deleteAllFromProject
 }) => {
+    const currentDoc = useDocumentStore((state) => state.currentDoc);
+    const setCurrentDoc = useDocumentStore((state) => state.setCurrentDoc);
     return (
                <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in pb-40 p-12">
                   <div className="flex justify-between items-center border-l-4 border-red-600 pl-6">
