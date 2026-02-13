@@ -4,7 +4,7 @@ import { RenameTagModal, TagInputWithAutocomplete, IdeaFormModal } from './compo
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore, useVaultStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
-import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useVisibleDocs, useHomeFileManagerHotkeys, useCreateSubpageCommand } from './hooks';
+import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useVisibleDocs, useHomeFileManagerHotkeys, useCreateSubpageCommand, useManualDocumentSave } from './hooks';
 // === VOCABULARY DATA (Separated for lazy loading) ===
 import { getAllWordCategories, getAftermathTags, VOCABULARY_DATABASE, CATEGORY_DEFINITIONS } from './data/vocabularyData';
 // === VOCABULARY MANAGER COMPONENT ===
@@ -989,53 +989,14 @@ const App = () => {
     }
   };
 
-  // Save notification state
-  const [saveStatus, setSaveStatus] = useState(null); // 'saving' | 'success' | 'error' | null
-
-  // Save current document function
-  const saveCurrentDoc = async () => {
-    if (!currentDoc) return;
-    setSaveStatus('saving');
-    try {
-      const hasSelectedScene =
-        selectedScene &&
-        currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx];
-
-      if (hasSelectedScene) {
-        const { chapterIdx, sceneIdx } = selectedScene;
-        await updateDocumentById(currentDoc.id, (fullDoc) => {
-          const manuscript = [...(fullDoc.manuscript || [])];
-          if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-            manuscript[chapterIdx].scenes[sceneIdx] = {
-              ...manuscript[chapterIdx].scenes[sceneIdx],
-              content,
-            };
-          }
-
-          return {
-            ...fullDoc,
-            manuscript,
-            updatedAt: new Date().toISOString(),
-          };
-        });
-        setLastSavedContent(content);
-      } else {
-        await updateDocumentById(currentDoc.id, (fullDoc) => ({
-          ...fullDoc,
-          content,
-          updatedAt: new Date().toISOString(),
-        }));
-        setLastSavedContent(content);
-      }
-      setHasUnsavedChanges(false);
-      setSaveStatus('success');
-      setTimeout(() => setSaveStatus(null), 2000);
-    } catch (err) {
-      console.error('Save failed:', err);
-      setSaveStatus('error');
-      setTimeout(() => setSaveStatus(null), 3000);
-    }
-  };
+  const { saveStatus, saveCurrentDoc } = useManualDocumentSave({
+    currentDoc,
+    selectedScene,
+    content,
+    updateDocumentById,
+    setLastSavedContent,
+    setHasUnsavedChanges,
+  });
 
   // --- FILE MANAGER LOGIC ---
   const getVisibleDocs = useVisibleDocs({ dbDocuments, currentPath });

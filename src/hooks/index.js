@@ -23,3 +23,4 @@ export { useWriterSelection } from './useWriterSelection';
 export { useVisibleDocs } from './useVisibleDocs';
 export { useHomeFileManagerHotkeys } from './useHomeFileManagerHotkeys';
 export { useCreateSubpageCommand } from './useCreateSubpageCommand';
+export { useManualDocumentSave } from './useManualDocumentSave';
