@@ -5,7 +5,7 @@
  * ⚠️ DO NOT MODIFY UX/UI - This is a direct extraction from App.jsx
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { 
     Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus, List
 } from 'lucide-react';
@@ -65,6 +65,7 @@ const HomePage = ({
     const setModals = setModalsProp ?? setModalsStore;
     const showContextMenu = showContextMenuProp ?? showContextMenuStore;
     const getVisibleDocs = getVisibleDocsProp ?? getVisibleDocsStore;
+    const visibleDocs = useMemo(() => getVisibleDocs(), [getVisibleDocs]);
 
     const DRAG_MULTI_DOC_MIME = "application/raven-doc-ids";
 
@@ -194,7 +195,7 @@ const HomePage = ({
                 >
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em]">
-                      {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({getVisibleDocs().length})
+                      {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({visibleDocs.length})
                     </h3>
                     <div className="flex items-center gap-2">
                        {/* Quick Add Icons */}
@@ -244,7 +245,7 @@ const HomePage = ({
                   </div>
                 </div>
 
-                {getVisibleDocs().length === 0 ? (
+                {visibleDocs.length === 0 ? (
                   <div className="border-2 border-dashed border-[#222] rounded-[2rem] p-16 text-center shadow-inner hover:border-indigo-900/30 transition-colors"
                        onDragOver={(e) => e.preventDefault()}
                        onContextMenu={(e) => {
@@ -278,7 +279,7 @@ const HomePage = ({
                             }
                         }}
                     >
-                      {getVisibleDocs().map(doc => {
+                      {visibleDocs.map(doc => {
                         const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
                         return (
                         <div 
@@ -408,7 +409,7 @@ const HomePage = ({
                   ) : homeViewMode === 'corkboard' ? (
                     /* --- CORKBOARD VIEW (Cards with Synopsis) --- */
                     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                      {getVisibleDocs().map(doc => {
+                      {visibleDocs.map(doc => {
                         const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
                         const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
                         return (
@@ -507,7 +508,7 @@ const HomePage = ({
                       
                       {/* Table Body */}
                       <div className="divide-y divide-[#1a1a1a]">
-                        {getVisibleDocs().map(doc => {
+                        {visibleDocs.map(doc => {
                           const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
                           const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
                           const targetWords = doc.targetWords || 1000;
