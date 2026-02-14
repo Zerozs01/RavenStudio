@@ -1,15 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ChevronDown, ChevronRight, Plus, Search, Sparkles, X } from "lucide-react";
 import { showAlert } from "../utils/dialogs";
 import AddWordModal from "./vocabulary/AddWordModal";
 import VocabWordCard from "./vocabulary/VocabWordCard";
+import useCopyWord from "./vocabulary/useCopyWord";
+import useCustomVocabulary from "./vocabulary/useCustomVocabulary";
 import useFilteredVocabulary from "./vocabulary/useFilteredVocabulary";
 import {
   CATEGORY_ICONS,
-  CUSTOM_WORDS_STORAGE_KEY,
   INTENSITY_COLORS,
   INTENSITY_LABELS,
   TONE_OPTIONS,
+  createVocabularyDraft,
 } from "./vocabulary/vocabularyConstants";
 
 const VocabularyManager = ({
@@ -24,42 +26,18 @@ const VocabularyManager = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [maxIntensity, setMaxIntensity] = useState(5);
   const [expandedSubTypes, setExpandedSubTypes] = useState({});
-  const [copiedWord, setCopiedWord] = useState(null);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingWord, setEditingWord] = useState(null);
-  const [newWord, setNewWord] = useState({
-    word: "",
-    tone: "gold",
-    intensity: 3,
-    category: "actions",
-    subType: "gold",
-    tags: [],
-  });
-  const [customWords, setCustomWords] = useState([]);
+  const [newWord, setNewWord] = useState(() =>
+    createVocabularyDraft({
+      activeTone: initialTone,
+      activeCategory: initialCategory,
+    })
+  );
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(CUSTOM_WORDS_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        setCustomWords(parsed);
-      }
-    } catch (error) {
-      console.error("Failed to load custom vocabulary words", error);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(CUSTOM_WORDS_STORAGE_KEY, JSON.stringify(customWords));
-    } catch (error) {
-      console.error("Failed to persist custom vocabulary words", error);
-    }
-  }, [customWords]);
+  const { copiedWord, copyWord } = useCopyWord();
+  const { customWords, upsertCustomWord } = useCustomVocabulary();
 
   const { categories, filteredVocabulary } = useFilteredVocabulary({
     activeCategory,
@@ -75,31 +53,6 @@ const VocabularyManager = ({
     }
   };
 
-  const handleCopyWord = async (word, event) => {
-    event.stopPropagation();
-
-    try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(word);
-      } else {
-        const tempInput = document.createElement("textarea");
-        tempInput.value = word;
-        tempInput.setAttribute("readonly", "");
-        tempInput.style.position = "absolute";
-        tempInput.style.left = "-9999px";
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand("copy");
-        document.body.removeChild(tempInput);
-      }
-
-      setCopiedWord(word);
-      setTimeout(() => setCopiedWord(null), 1500);
-    } catch (error) {
-      console.error("Failed to copy vocabulary word", error);
-    }
-  };
-
   const toggleSubType = (subType) => {
     setExpandedSubTypes((previous) => ({
       ...previous,
@@ -109,48 +62,25 @@ const VocabularyManager = ({
 
   const handleAddNew = () => {
     setEditingWord(null);
-    setNewWord({
-      word: "",
-      tone: activeTone === "all" ? "gold" : activeTone,
-      intensity: 3,
-      category: activeCategory,
-      subType: activeTone === "all" ? "gold" : activeTone,
-      tags: [],
-    });
+    setNewWord(
+      createVocabularyDraft({
+        activeTone,
+        activeCategory,
+      })
+    );
     setIsAddModalOpen(true);
   };
 
   const handleSaveWord = async () => {
-    const cleanedWord = newWord.word.trim();
-    if (!cleanedWord) return;
-
-    const now = new Date().toISOString();
-    const normalizedWord = {
-      ...newWord,
-      id: editingWord?.id || `custom_vocab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-      word: cleanedWord,
-      tags: Array.isArray(newWord.tags)
-        ? newWord.tags.map((tag) => String(tag).trim()).filter(Boolean)
-        : [],
-      intensity: Number(newWord.intensity) || 3,
-      source: "custom",
-      createdAt: editingWord?.createdAt || now,
-      updatedAt: now,
-    };
-
-    setCustomWords((previous) => {
-      if (editingWord?.id) {
-        return previous.map((item) => (item.id === editingWord.id ? normalizedWord : item));
-      }
-      return [normalizedWord, ...previous];
-    });
+    const savedWord = upsertCustomWord({ draftWord: newWord, editingWord });
+    if (!savedWord) return;
 
     setIsAddModalOpen(false);
     setEditingWord(null);
 
     await showAlert({
       title: "Lexicon Updated",
-      message: `"${cleanedWord}" has been saved to your custom vocabulary.`,
+      message: `"${savedWord.word}" has been saved to your custom vocabulary.`,
       type: "info",
     });
   };
@@ -275,7 +205,7 @@ const VocabularyManager = ({
                       key={`${item.word}-${item.category || "search"}-${index}`}
                       item={item}
                       onInsert={() => handleWordClick(item.word)}
-                      onCopy={(event) => handleCopyWord(item.word, event)}
+                      onCopy={(event) => copyWord(item.word, event)}
                       isCopied={copiedWord === item.word}
                     />
                   ))}
@@ -311,7 +241,7 @@ const VocabularyManager = ({
                               item={item}
                               compact
                               onInsert={() => handleWordClick(item.word)}
-                              onCopy={(event) => handleCopyWord(item.word, event)}
+                              onCopy={(event) => copyWord(item.word, event)}
                               isCopied={copiedWord === item.word}
                             />
                           ))}

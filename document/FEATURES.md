@@ -110,6 +110,8 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/vocabulary/AddWordModal.jsx`
   - `src/components/vocabulary/VocabWordCard.jsx`
   - `src/components/vocabulary/useFilteredVocabulary.js`
+  - `src/components/vocabulary/useCustomVocabulary.js`
+  - `src/components/vocabulary/useCopyWord.js`
   - `src/components/vocabulary/vocabularyConstants.js`
 
 ### Vault I/O Decomposition

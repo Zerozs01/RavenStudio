@@ -41,3 +41,19 @@ export const TONE_OPTIONS = [
   { id: "iron", label: "Iron", color: "text-red-400 bg-red-900/30" },
   { id: "all", label: "All", color: "text-gray-400 bg-gray-800/50" },
 ];
+
+export const createVocabularyDraft = ({
+  activeTone = "gold",
+  activeCategory = "actions",
+} = {}) => {
+  const normalizedTone = activeTone === "all" ? "gold" : activeTone;
+
+  return {
+    word: "",
+    tone: normalizedTone,
+    intensity: 3,
+    category: activeCategory,
+    subType: normalizedTone,
+    tags: [],
+  };
+};
