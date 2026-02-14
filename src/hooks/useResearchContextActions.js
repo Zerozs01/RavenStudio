@@ -1,34 +1,16 @@
 import { useEffect, useState } from "react";
+import {
+  RESEARCH_FOLDER_COLORS,
+  createEmptyColorPickerModal,
+  createEmptyExportModal,
+  createEmptyFileRenameModal,
+  createEmptyPropertiesModal,
+  createEmptyRenameModal,
+  createEmptySubFolderModal,
+  createEmptyTagEditorModal,
+} from "../utils/researchModalDefaults";
 
 const EMPTY_CONTEXT_MENU = { visible: false, x: 0, y: 0, target: null, targetType: null };
-const EMPTY_RENAME_MODAL = { visible: false, folder: null, newName: "" };
-const EMPTY_FILE_RENAME_MODAL = { visible: false, file: null, newName: "" };
-const EMPTY_PROPERTIES_MODAL = { visible: false, folder: null, stats: null };
-const EMPTY_SUB_FOLDER_MODAL = { visible: false, parentFolder: null, name: "" };
-const EMPTY_TAG_EDITOR_MODAL = { visible: false, file: null, tags: [] };
-const EMPTY_COLOR_PICKER_MODAL = { visible: false, folder: null, color: null };
-const EMPTY_EXPORT_MODAL = { visible: false, items: [], type: "file" };
-
-export const RESEARCH_FOLDER_COLORS = [
-  "#ef4444",
-  "#f97316",
-  "#f59e0b",
-  "#eab308",
-  "#84cc16",
-  "#22c55e",
-  "#10b981",
-  "#14b8a6",
-  "#06b6d4",
-  "#0ea5e9",
-  "#3b82f6",
-  "#6366f1",
-  "#8b5cf6",
-  "#a855f7",
-  "#d946ef",
-  "#ec4899",
-  "#f43f5e",
-  "#6b7280",
-];
 
 export const useResearchContextActions = ({
   ipcRenderer,
@@ -42,13 +24,23 @@ export const useResearchContextActions = ({
   getSelectedItems,
   clearSelection,
 }) => {
-  const [renameModal, setRenameModal] = useState(EMPTY_RENAME_MODAL);
-  const [fileRenameModal, setFileRenameModal] = useState(EMPTY_FILE_RENAME_MODAL);
-  const [propertiesModal, setPropertiesModal] = useState(EMPTY_PROPERTIES_MODAL);
-  const [subFolderModal, setSubFolderModal] = useState(EMPTY_SUB_FOLDER_MODAL);
-  const [tagEditorModal, setTagEditorModal] = useState(EMPTY_TAG_EDITOR_MODAL);
-  const [colorPickerModal, setColorPickerModal] = useState(EMPTY_COLOR_PICKER_MODAL);
-  const [exportModal, setExportModal] = useState(EMPTY_EXPORT_MODAL);
+  const [renameModal, setRenameModal] = useState(() => createEmptyRenameModal());
+  const [fileRenameModal, setFileRenameModal] = useState(() =>
+    createEmptyFileRenameModal()
+  );
+  const [propertiesModal, setPropertiesModal] = useState(() =>
+    createEmptyPropertiesModal()
+  );
+  const [subFolderModal, setSubFolderModal] = useState(() =>
+    createEmptySubFolderModal()
+  );
+  const [tagEditorModal, setTagEditorModal] = useState(() =>
+    createEmptyTagEditorModal()
+  );
+  const [colorPickerModal, setColorPickerModal] = useState(() =>
+    createEmptyColorPickerModal()
+  );
+  const [exportModal, setExportModal] = useState(() => createEmptyExportModal());
 
   const closeContextMenu = () => setContextMenu(EMPTY_CONTEXT_MENU);
 
@@ -88,7 +80,7 @@ export const useResearchContextActions = ({
       oldId: oldPath,
       newId: newPath,
     });
-    setRenameModal(EMPTY_RENAME_MODAL);
+    setRenameModal(createEmptyRenameModal());
     loadFiles();
     notifyVaultChange();
   };
@@ -126,7 +118,7 @@ export const useResearchContextActions = ({
       meta: newMeta,
     });
 
-    setFileRenameModal(EMPTY_FILE_RENAME_MODAL);
+    setFileRenameModal(createEmptyFileRenameModal());
     loadFiles();
     notifyVaultChange();
   };
@@ -153,7 +145,7 @@ export const useResearchContextActions = ({
       data: { isFolder: true },
     });
 
-    setSubFolderModal(EMPTY_SUB_FOLDER_MODAL);
+    setSubFolderModal(createEmptySubFolderModal());
     loadFiles();
     notifyVaultChange();
   };
@@ -253,19 +245,19 @@ export const useResearchContextActions = ({
 
   const performExport = async (withTags) => {
     if (exportModal.items.length === 0) {
-      setExportModal(EMPTY_EXPORT_MODAL);
+      setExportModal(createEmptyExportModal());
       return;
     }
 
     const destination = await ipcRenderer.invoke("dialog:openDirectory");
     if (!destination) {
-      setExportModal(EMPTY_EXPORT_MODAL);
+      setExportModal(createEmptyExportModal());
       return;
     }
 
     const itemsToExport = exportModal.items;
     const exportedIds = [];
-    setExportModal(EMPTY_EXPORT_MODAL);
+    setExportModal(createEmptyExportModal());
 
     try {
       for (const item of itemsToExport) {
@@ -346,7 +338,7 @@ export const useResearchContextActions = ({
       meta: newMeta,
     });
 
-    setTagEditorModal(EMPTY_TAG_EDITOR_MODAL);
+    setTagEditorModal(createEmptyTagEditorModal());
     loadFiles();
     notifyVaultChange();
   };
@@ -381,7 +373,7 @@ export const useResearchContextActions = ({
       meta: newMeta,
     });
 
-    setColorPickerModal(EMPTY_COLOR_PICKER_MODAL);
+    setColorPickerModal(createEmptyColorPickerModal());
     loadFiles();
     notifyVaultChange();
   };

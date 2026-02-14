@@ -97,6 +97,14 @@ This document summarizes the current feature set and architecture after the rece
   - `app-modal-system/EntityModalGroup.jsx`
   - `app-modal-system/AtlasModalGroup.jsx`
   - `app-modal-system/ExportModalGroup.jsx`
+- `src/components/research/ResearchModals.jsx` now delegates to focused modal components:
+  - `src/components/research/modals/ResearchFolderRenameModal.jsx`
+  - `src/components/research/modals/ResearchFolderPropertiesModal.jsx`
+  - `src/components/research/modals/ResearchSubFolderModal.jsx`
+  - `src/components/research/modals/ResearchTagEditorModal.jsx`
+  - `src/components/research/modals/ResearchFolderColorModal.jsx`
+  - `src/components/research/modals/ResearchNewFolderModal.jsx`
+  - existing file/export/property modals remain in `src/components/research/modals/`
 
 ### Context Menu Decomposition
 
@@ -159,7 +167,7 @@ Priority hotspots still worth further decomposition:
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
 3. `src/components/pages/HomePage.jsx`
-4. `src/components/research/ResearchModals.jsx`
+4. `src/components/research/ResearchContentArea.jsx`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`
