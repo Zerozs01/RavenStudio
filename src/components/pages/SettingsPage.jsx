@@ -10,6 +10,16 @@ import { useSettingsStore } from '../../stores';
 import db from '../../utils/database';
 
 const { ipcRenderer } = window.require('electron');
+const SQLITE_PREFLIGHT_CATEGORIES = [
+  { key: "documents", label: "Documents" },
+  { key: "characters", label: "Characters" },
+  { key: "atlas", label: "Atlas" },
+  { key: "places", label: "Places" },
+  { key: "archive", label: "Archive" },
+  { key: "ideas", label: "Ideas" },
+  { key: "tags", label: "Tags" },
+  { key: "canvases", label: "Canvases" },
+];
 
 const formatMigrationResults = (results = {}) =>
   Object.entries(results)
@@ -32,6 +42,26 @@ const formatDocumentsPreflightMessage = ({
   }
 
   return `Preflight passed. SQLite documents: ${sqliteDocuments}, JSON vault documents: ${vaultDocuments}. Enable experimental mode?`;
+};
+
+const formatSQLiteEnginePreflightMessage = ({ critical = [], mismatch = [] }) => {
+  if (critical.length > 0) {
+    const details = critical
+      .slice(0, 4)
+      .map((item) => `${item.label} ${item.sqliteCount}/${item.vaultCount}`)
+      .join(", ");
+    return `SQLite is missing data in: ${details}. Run "Re-sync Data" first. Enable SQLite anyway?`;
+  }
+
+  if (mismatch.length > 0) {
+    const details = mismatch
+      .slice(0, 4)
+      .map((item) => `${item.label} ${item.sqliteCount}/${item.vaultCount}`)
+      .join(", ");
+    return `Preflight found count mismatches: ${details}. Enable SQLite anyway?`;
+  }
+
+  return "Preflight passed for all core categories. Enable SQLite now?";
 };
 
 const SettingsPage = () => {
@@ -119,8 +149,72 @@ const SettingsPage = () => {
       }
       return;
     }
-    
-    setUseSQLite(!useSQLite);
+
+    if (useSQLite) {
+      setUseSQLite(false);
+      return;
+    }
+
+    try {
+      const preflight = await runSQLiteEnginePreflight();
+      if (!preflight.ok) {
+        await ipcRenderer.invoke("dialog:alert", {
+          title: "SQLite Engine Preflight Failed",
+          type: "error",
+          message: preflight.error || "Unable to verify SQLite readiness.",
+        });
+        return;
+      }
+
+      setDbStats(preflight.stats);
+
+      const confirmEnable = await ipcRenderer.invoke("dialog:confirm", {
+        title: "Enable SQLite",
+        message: formatSQLiteEnginePreflightMessage(preflight),
+      });
+
+      if (!confirmEnable) return;
+      setUseSQLite(true);
+    } catch (error) {
+      await ipcRenderer.invoke("dialog:alert", {
+        title: "SQLite Engine Preflight Failed",
+        type: "error",
+        message: error?.message || "Unexpected preflight error.",
+      });
+    }
+  };
+
+  const runSQLiteEnginePreflight = async () => {
+    const initResult = await db.init();
+    if (!initResult?.success) {
+      return {
+        ok: false,
+        error: initResult?.error || "Failed to initialize SQLite",
+      };
+    }
+
+    const [stats, ...vaultLists] = await Promise.all([
+      db.stats(),
+      ...SQLITE_PREFLIGHT_CATEGORIES.map((category) =>
+        ipcRenderer.invoke("vault:list", { category: category.key, force: true })
+      ),
+    ]);
+
+    const mismatch = SQLITE_PREFLIGHT_CATEGORIES.map((category, index) => {
+      const vaultItems = vaultLists[index];
+      const vaultCount = Array.isArray(vaultItems) ? vaultItems.length : 0;
+      const sqliteCount = Number(stats?.[category.key] || 0);
+      return { ...category, sqliteCount, vaultCount };
+    }).filter((item) => item.sqliteCount !== item.vaultCount);
+
+    const critical = mismatch.filter((item) => item.sqliteCount < item.vaultCount);
+
+    return {
+      ok: true,
+      stats,
+      mismatch,
+      critical,
+    };
   };
 
   const runSQLiteDocumentsPreflight = async () => {

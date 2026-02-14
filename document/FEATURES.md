@@ -125,6 +125,7 @@ This document summarizes the current feature set and architecture after the rece
 - SQLite save/delete operations for supported categories are mirrored to vault JSON as rollback safety (dual-write).
 - SQLite documents table now carries a `meta` JSON payload for metadata parity groundwork, while documents remain JSON-first at adapter level.
 - Documents-on-SQLite rollout is now guarded by explicit setting flag (`sqliteDocumentsEnabled`) in Settings.
+- Enabling core SQLite engine now runs a category-level preflight (counts across documents/characters/atlas/places/archive/ideas/tags/canvases) before final confirmation.
 - Settings now runs preflight checks (SQLite init + document count comparison) before enabling `sqliteDocumentsEnabled`.
 - Disabling core SQLite engine now automatically resets `sqliteDocumentsEnabled` to prevent stale mixed-state config.
 

@@ -290,6 +290,7 @@ RavenVault/
   - SQLite `documents` now stores a `meta` JSON payload for full metadata preservation (schema version `1.2.0`).
   - Upgrade path auto-adds `documents.meta` for existing databases.
   - `documents` category is guarded by explicit rollout flag (`sqliteDocumentsEnabled`) in Settings before SQLite path is used.
+  - Enabling core SQLite engine now runs a category-level preflight (SQLite vs vault counts) with confirmation before switch.
   - Enabling `sqliteDocumentsEnabled` now runs Settings preflight checks (SQLite init + doc count comparison) with explicit user confirmation.
   - Turning off core SQLite engine now auto-resets `sqliteDocumentsEnabled` for safer fallback behavior.
 
