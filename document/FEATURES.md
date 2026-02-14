@@ -146,11 +146,23 @@ This document summarizes the current feature set and architecture after the rece
 - `src/components/VocabularyManager.jsx` now focuses on orchestration.
 - Supporting modules extracted under:
   - `src/components/vocabulary/AddWordModal.jsx`
+  - `src/components/vocabulary/VocabularyHeader.jsx`
+  - `src/components/vocabulary/VocabularyToolbar.jsx`
+  - `src/components/vocabulary/VocabularyCategorySidebar.jsx`
+  - `src/components/vocabulary/VocabularyResultsPanel.jsx`
+  - `src/components/vocabulary/VocabularyFooter.jsx`
   - `src/components/vocabulary/VocabWordCard.jsx`
   - `src/components/vocabulary/useFilteredVocabulary.js`
   - `src/components/vocabulary/useCustomVocabulary.js`
   - `src/components/vocabulary/useCopyWord.js`
   - `src/components/vocabulary/vocabularyConstants.js`
+
+### Canvas Hook Decomposition
+
+- `src/components/canvas/CanvasWorkspace.jsx` now delegates initialization/shortcut concerns to:
+  - `src/components/canvas/workspace/useCanvasInitialLoadGuard.js`
+  - `src/components/canvas/workspace/useCanvasKeyboardShortcuts.js`
+  - This keeps workspace-level orchestration cleaner while preserving existing keyboard behavior.
 
 ### Vault I/O Decomposition
 
@@ -201,7 +213,7 @@ Priority hotspots still worth further decomposition:
 
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
-3. `src/components/VocabularyManager.jsx`
+3. `src/data/vocabularyData.js`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`

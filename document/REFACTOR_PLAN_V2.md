@@ -15,11 +15,12 @@
 |------|---------------|----------|
 | `App.jsx` | **750 lines** | ลดลงต่อเนื่องจากยุค God Component และเหลือหน้าที่ orchestration เป็นหลัก |
 | `useVaultIO` | ✅ แตกเป็นโมดูลย่อยแล้ว | แยก `loaders`, `document ops`, `trash ops`, `global delete cleanup` + `trashUtils` |
-| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**338 lines**) | แยก `workspace/*` แล้ว (palette/toolbar/modal + history/node-actions/persistence + edge/sync hooks) |
+| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**310 lines**) | แยก `workspace/*` แล้ว (palette/toolbar/modal + history/node-actions/persistence + edge/sync hooks + keyboard/initial-load hooks) |
 | `CanvasPage.jsx` | ✅ ลดขนาดแล้ว (**178 lines**) | แยกส่วนหนักไปที่ `CanvasWorkspaceMode` / `CanvasListMode` / overlays |
 | `useCanvasPageController` | ✅ แตกเป็น hooks ย่อยแล้ว (**154 lines**) | แยกเป็น `useCanvasData`, `useCanvasCrudActions`, `useCanvasEntityActions` |
 | `HomePage.jsx` | ✅ แตกโหมดแสดงผลแล้ว (**330 lines**) | ย้าย empty/grid/corkboard/outliner ไป `pages/home/HomeDocumentViews.jsx` |
 | `useResearchContextActions.js` | ✅ แตก actions แล้ว (**166 lines**) | แยกเป็น menu-auto-close + folder/file/export action hooks |
+| `VocabularyManager.jsx` | ✅ แตก UI sections แล้ว (**138 lines**) | แยกเป็น header/toolbar/sidebar/results/footer components |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
 | `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
 | Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
@@ -87,7 +88,7 @@
 
 ### P0 (แนะนำทำก่อน)
 
-1. `src/components/canvas/CanvasWorkspace.jsx` (**309 lines**)  
+1. `src/components/canvas/CanvasWorkspace.jsx` (**310 lines**)  
    ความคืบหน้า: แตก `workspace/*` + ย้าย autosave/history/node factory/edge/sync ออกแล้ว เหลือ orchestration เป็นหลัก
 
 2. `src/hooks/useCanvasPageController.js` (**154 lines**)  
@@ -95,8 +96,8 @@
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. `src/components/VocabularyManager.jsx` (**285 lines**)  
-   ยังมี orchestration + modal wiring ในไฟล์เดียว แนะนำแยก sections เพิ่มตาม flow
+3. `src/data/vocabularyData.js` (**3616 lines**)  
+   เป็น data-heavy module; ถ้าต้องลด parse/startup cost เพิ่ม ให้พิจารณา split dataset หรือ lazy-load ตาม category
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 

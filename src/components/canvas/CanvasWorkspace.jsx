@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import ReactFlow, {
   Controls,
   MiniMap,
@@ -29,6 +29,8 @@ import useCanvasNodeActions from './workspace/useCanvasNodeActions';
 import useCanvasPersistence from './workspace/useCanvasPersistence';
 import useCanvasEdgeActions from './workspace/useCanvasEdgeActions';
 import useCanvasNodeSync from './workspace/useCanvasNodeSync';
+import useCanvasInitialLoadGuard from './workspace/useCanvasInitialLoadGuard';
+import useCanvasKeyboardShortcuts from './workspace/useCanvasKeyboardShortcuts';
 
 // Define node types
 const nodeTypes = {
@@ -89,14 +91,7 @@ const CanvasWorkspace = ({
   const [showResearchBrowser, setShowResearchBrowser] = useState(false);
 
   // Track if this is the initial load (to prevent marking as changed on load)
-  const isInitialLoadRef = useRef(true);
-  useEffect(() => {
-    // After initial load, set to false
-    const timer = setTimeout(() => {
-      isInitialLoadRef.current = false;
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, []);
+  const isInitialLoadRef = useCanvasInitialLoadGuard();
 
   const { handleUndo, handleRedo } = useCanvasHistory({
     nodes,
@@ -197,37 +192,14 @@ const CanvasWorkspace = ({
     setShowResearchBrowser(true);
   }, []);
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      // Delete selected nodes
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (!editingEdge) deleteSelectedNodes();
-      }
-      // Save
-      if (e.ctrlKey && e.key === 's') {
-        e.preventDefault();
-        handleSave();
-      }
-      // Undo (Ctrl+Z)
-      if (e.ctrlKey && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        handleUndo();
-      }
-      // Redo (Ctrl+Y or Ctrl+Shift+Z)
-      if ((e.ctrlKey && e.key === 'y') || (e.ctrlKey && e.shiftKey && e.key === 'z')) {
-        e.preventDefault();
-        handleRedo();
-      }
-      // Escape
-      if (e.key === 'Escape') {
-        setEditingEdge(null);
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [deleteSelectedNodes, handleSave, editingEdge, handleUndo, handleRedo]);
+  useCanvasKeyboardShortcuts({
+    deleteSelectedNodes,
+    handleSave,
+    handleUndo,
+    handleRedo,
+    editingEdge,
+    clearEditingEdge: () => setEditingEdge(null),
+  });
 
   return (
     <div className="w-full h-full flex bg-[#0a0a0a]">
