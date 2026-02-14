@@ -24,6 +24,7 @@ export const useSettingsStore = create(
       // Keep JSON as safe default until SQLite metadata parity is complete.
       useSQLite: false, // Toggle between SQLite and JSON files
       sqliteMigrated: false, // Track if migration has been done
+      sqliteDocumentsEnabled: false, // Guarded rollout for documents-on-SQLite
 
       // === ACTIONS ===
       setScreenshotProtection: (enabled) =>
@@ -33,6 +34,8 @@ export const useSettingsStore = create(
       // SQLite actions
       setUseSQLite: (enabled) => set({ useSQLite: enabled }),
       setSqliteMigrated: (migrated) => set({ sqliteMigrated: migrated }),
+      setSqliteDocumentsEnabled: (enabled) =>
+        set({ sqliteDocumentsEnabled: enabled }),
 
       toggleScreenshotProtection: () =>
         set((state) => ({

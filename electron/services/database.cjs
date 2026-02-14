@@ -87,6 +87,7 @@ class DatabaseService {
         icon TEXT,
         pinned INTEGER DEFAULT 0,
         manuscript TEXT,
+        meta TEXT,
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       );
@@ -299,7 +300,7 @@ class DatabaseService {
     // Set version
     this.db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)").run(
       "schema_version",
-      "1.1.2"
+      "1.2.0"
     );
 
     console.log("✅ SQLite: Schema created with FTS5 support");
@@ -316,7 +317,7 @@ class DatabaseService {
     ).get();
     
     const currentVersion = versionRow?.value || "1.0.0";
-    const targetVersion = "1.1.2";
+    const targetVersion = "1.2.0";
     
     if (currentVersion !== targetVersion) {
       console.log(`🔄 SQLite: Upgrading schema from ${currentVersion} to ${targetVersion}...`);
@@ -350,6 +351,12 @@ class DatabaseService {
       if (!tagCols.includes("parent_id")) {
         console.log("🔨 Adding parent_id to tags table...");
         this.db.exec(`ALTER TABLE tags ADD COLUMN parent_id TEXT`);
+      }
+
+      const documentCols = getColumns("documents");
+      if (!documentCols.includes("meta")) {
+        console.log("🔨 Adding meta to documents table...");
+        this.db.exec(`ALTER TABLE documents ADD COLUMN meta TEXT`);
       }
 
       if (rebuildCharacters) {
@@ -454,7 +461,7 @@ class DatabaseService {
   _prepareStatements() {
     // === DOCUMENTS ===
     this.statements.listDocuments = this.db.prepare(`
-      SELECT id, title, type, icon, pinned, manuscript, created_at, updated_at
+      SELECT *
       FROM documents 
       ORDER BY pinned DESC, updated_at DESC
     `);
@@ -465,8 +472,8 @@ class DatabaseService {
     
     this.statements.saveDocument = this.db.prepare(`
       INSERT OR REPLACE INTO documents 
-      (id, title, content, type, icon, pinned, manuscript, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+      (id, title, content, type, icon, pinned, manuscript, meta, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
     
     this.statements.deleteDocument = this.db.prepare(
@@ -952,7 +959,7 @@ class DatabaseService {
     
     // Fields that are stored as JSON strings
     const jsonFields = {
-      documents: ["manuscript"],
+      documents: ["manuscript", "meta"],
       characters: ["kinks"],
       atlas: ["tags", "linked_to"],
       places: ["sensory", "hidden_features"],
@@ -971,6 +978,33 @@ class DatabaseService {
         }
       }
     }
+
+    if (category === "documents") {
+      if (result.meta && typeof result.meta === "object" && !Array.isArray(result.meta)) {
+        const docMeta = result.meta;
+        delete result.meta;
+        Object.assign(result, docMeta, result);
+      } else if (typeof result.meta === "string") {
+        delete result.meta;
+      }
+
+      if (result.createdAt === undefined && result.created_at) {
+        result.createdAt = result.created_at;
+      }
+      if (result.updatedAt === undefined && result.updated_at) {
+        result.updatedAt = result.updated_at;
+      }
+      if (result.parentId === undefined && result.parent_id !== undefined) {
+        result.parentId = result.parent_id;
+      }
+      if (typeof result.tags === "string") {
+        try {
+          result.tags = JSON.parse(result.tags);
+        } catch (e) {
+          // Keep as string when invalid JSON.
+        }
+      }
+    }
     
     return result;
   }
@@ -985,16 +1019,31 @@ class DatabaseService {
 
     switch (category) {
       case "documents":
+        {
+        const normalizedDoc = {
+          ...data,
+          id,
+          title: data.title || "Untitled",
+          content: data.content || null,
+          type: data.type || "document",
+          icon: data.icon || null,
+          pinned: data.pinned ? 1 : 0,
+          manuscript: data.manuscript || null,
+          createdAt: data.createdAt || data.created_at || null,
+          updatedAt: data.updatedAt || data.updated_at || null,
+        };
         return [
           id,
-          data.title || "Untitled",
-          data.content || null,
-          data.type || "document",
-          data.icon || null,
-          data.pinned ? 1 : 0,
-          stringify(data.manuscript),
-          data.created_at || null
+          normalizedDoc.title,
+          normalizedDoc.content,
+          normalizedDoc.type,
+          normalizedDoc.icon,
+          normalizedDoc.pinned,
+          stringify(normalizedDoc.manuscript),
+          stringify(normalizedDoc),
+          normalizedDoc.createdAt
         ];
+        }
       
       case "characters":
         return [

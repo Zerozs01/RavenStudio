@@ -15,9 +15,7 @@ const CATEGORY_ALIASES = {
 };
 
 const SQLITE_SUPPORTED_CATEGORIES = new Set([
-  // NOTE: documents stay on JSON for now until SQLite schema reaches
-  // metadata parity (parentId/tags/status/label/trash/originalParentId).
-  // This prevents Home folder structure regression.
+  "documents",
   "characters",
   "atlas",
   "places",
@@ -32,7 +30,11 @@ const normalizeCategory = (category) => {
   return CATEGORY_ALIASES[key] || key;
 };
 
-const canUseSQLite = (category) => SQLITE_SUPPORTED_CATEGORIES.has(category);
+const canUseSQLite = (category, { sqliteDocumentsEnabled = false } = {}) => {
+  if (!SQLITE_SUPPORTED_CATEGORIES.has(category)) return false;
+  if (category === "documents") return sqliteDocumentsEnabled;
+  return true;
+};
 
 const readVaultList = async (category, force = false) =>
   await ipcRenderer.invoke("vault:list", { category, force });
@@ -55,19 +57,24 @@ const isSyntheticTagName = (value) => {
  * Get current storage backend preference
  * @returns {Promise<boolean>} - true if SQLite is enabled
  */
-const getSQLiteEnabled = async () => {
+const getStorageSettings = async () => {
   try {
     // Read from localStorage (same key as Zustand persist)
     const settings = localStorage.getItem("raven-settings");
     if (settings) {
       const parsed = JSON.parse(settings);
       const state = parsed?.state || {};
-      return state.useSQLite === true && state.sqliteMigrated === true;
+      const sqliteEnabled = state.useSQLite === true && state.sqliteMigrated === true;
+      return {
+        sqliteEnabled,
+        sqliteDocumentsEnabled:
+          sqliteEnabled && state.sqliteDocumentsEnabled === true,
+      };
     }
-    return false;
+    return { sqliteEnabled: false, sqliteDocumentsEnabled: false };
   } catch (error) {
     console.warn("Could not read SQLite setting, defaulting to JSON:", error);
-    return false;
+    return { sqliteEnabled: false, sqliteDocumentsEnabled: false };
   }
 };
 
@@ -78,9 +85,14 @@ const getSQLiteEnabled = async () => {
  */
 export const listItems = async (category, { force = false } = {}) => {
   const normalizedCategory = normalizeCategory(category);
-  const useSQLite = await getSQLiteEnabled();
+  const storage = await getStorageSettings();
 
-  if (useSQLite && canUseSQLite(normalizedCategory)) {
+  if (
+    storage.sqliteEnabled &&
+    canUseSQLite(normalizedCategory, {
+      sqliteDocumentsEnabled: storage.sqliteDocumentsEnabled,
+    })
+  ) {
     let rows = [];
     try {
       rows = await ipcRenderer.invoke("db:list", { category: normalizedCategory });
@@ -150,9 +162,14 @@ export const listItems = async (category, { force = false } = {}) => {
  */
 export const getItem = async (category, id) => {
   const normalizedCategory = normalizeCategory(category);
-  const useSQLite = await getSQLiteEnabled();
+  const storage = await getStorageSettings();
 
-  if (useSQLite && canUseSQLite(normalizedCategory)) {
+  if (
+    storage.sqliteEnabled &&
+    canUseSQLite(normalizedCategory, {
+      sqliteDocumentsEnabled: storage.sqliteDocumentsEnabled,
+    })
+  ) {
     let row = null;
     try {
       row = await ipcRenderer.invoke("db:get", { category: normalizedCategory, id });
@@ -194,9 +211,14 @@ export const getItem = async (category, id) => {
  */
 export const saveItem = async (category, id, data) => {
   const normalizedCategory = normalizeCategory(category);
-  const useSQLite = await getSQLiteEnabled();
+  const storage = await getStorageSettings();
 
-  if (useSQLite && canUseSQLite(normalizedCategory)) {
+  if (
+    storage.sqliteEnabled &&
+    canUseSQLite(normalizedCategory, {
+      sqliteDocumentsEnabled: storage.sqliteDocumentsEnabled,
+    })
+  ) {
     const payload = { ...data };
     if (normalizedCategory === "tags") {
       const title = payload.title || payload.name || id;
@@ -250,9 +272,14 @@ export const saveItem = async (category, id, data) => {
  */
 export const deleteItem = async (category, id) => {
   const normalizedCategory = normalizeCategory(category);
-  const useSQLite = await getSQLiteEnabled();
+  const storage = await getStorageSettings();
 
-  if (useSQLite && canUseSQLite(normalizedCategory)) {
+  if (
+    storage.sqliteEnabled &&
+    canUseSQLite(normalizedCategory, {
+      sqliteDocumentsEnabled: storage.sqliteDocumentsEnabled,
+    })
+  ) {
     let sqliteDeleted = false;
     try {
       sqliteDeleted = Boolean(
@@ -286,9 +313,9 @@ export const deleteItem = async (category, id) => {
  */
 export const searchItems = async (query, category = null) => {
   const normalizedCategory = category ? normalizeCategory(category) : null;
-  const useSQLite = await getSQLiteEnabled();
+  const storage = await getStorageSettings();
   
-  if (useSQLite) {
+  if (storage.sqliteEnabled) {
     const results = await ipcRenderer.invoke("db:search", { query });
     const filtered = normalizedCategory
       ? results.filter((r) => normalizeCategory(r._category) === normalizedCategory)
@@ -370,9 +397,14 @@ export const searchItems = async (query, category = null) => {
  */
 export const bulkSave = async (category, items) => {
   const normalizedCategory = normalizeCategory(category);
-  const useSQLite = await getSQLiteEnabled();
+  const storage = await getStorageSettings();
   
-  if (useSQLite && canUseSQLite(normalizedCategory)) {
+  if (
+    storage.sqliteEnabled &&
+    canUseSQLite(normalizedCategory, {
+      sqliteDocumentsEnabled: storage.sqliteDocumentsEnabled,
+    })
+  ) {
     let count = 0;
     for (const item of items) {
       const result = await saveItem(normalizedCategory, item.id, item.data);
@@ -395,9 +427,9 @@ export const bulkSave = async (category, items) => {
  * @returns {Promise<object>}
  */
 export const getStats = async () => {
-  const useSQLite = await getSQLiteEnabled();
+  const storage = await getStorageSettings();
   
-  if (useSQLite) {
+  if (storage.sqliteEnabled) {
     return await ipcRenderer.invoke("db:stats");
   } else {
     // For JSON, return basic stats
@@ -427,8 +459,8 @@ export const getStats = async () => {
  * @returns {Promise<'sqlite' | 'json'>}
  */
 export const getStorageBackend = async () => {
-  const useSQLite = await getSQLiteEnabled();
-  return useSQLite ? "sqlite" : "json";
+  const storage = await getStorageSettings();
+  return storage.sqliteEnabled ? "sqlite" : "json";
 };
 
 // Export convenience object for namespace imports

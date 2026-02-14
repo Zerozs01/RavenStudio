@@ -123,6 +123,8 @@ This document summarizes the current feature set and architecture after the rece
   - `src/hooks/vault-io/trashUtils.js`
 - Storage adapter (`src/utils/storageAdapter.js`) now includes SQLite read-path fallback to vault JSON (dual-read safety net).
 - SQLite save/delete operations for supported categories are mirrored to vault JSON as rollback safety (dual-write).
+- SQLite documents table now carries a `meta` JSON payload for metadata parity groundwork, while documents remain JSON-first at adapter level.
+- Documents-on-SQLite rollout is now guarded by explicit setting flag (`sqliteDocumentsEnabled`) in Settings.
 
 ### Lazy Loading
 

@@ -29,10 +29,12 @@ const SettingsPage = () => {
     singleClickNav, 
     useSQLite,
     sqliteMigrated,
+    sqliteDocumentsEnabled,
     setScreenshotProtection, 
     setSingleClickNav,
     setUseSQLite,
-    setSqliteMigrated
+    setSqliteMigrated,
+    setSqliteDocumentsEnabled
   } = useSettingsStore();
 
   // Migration state
@@ -108,6 +110,11 @@ const SettingsPage = () => {
     }
     
     setUseSQLite(!useSQLite);
+  };
+
+  const handleToggleSQLiteDocuments = async () => {
+    if (!sqliteMigrated || !useSQLite) return;
+    setSqliteDocumentsEnabled(!sqliteDocumentsEnabled);
   };
 
   // Load DB stats on mount
@@ -329,6 +336,35 @@ const SettingsPage = () => {
                 )}
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Documents on SQLite (Guarded Rollout) */}
+        <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 group hover:border-indigo-500/30 transition-colors">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-bold text-white mb-1">Documents on SQLite (Experimental)</h3>
+              <p className="text-sm text-gray-500">
+                Enable SQLite path for document metadata/content with JSON mirror fallback.
+              </p>
+              {!useSQLite && (
+                <p className="text-[10px] text-amber-500 mt-1">⚠️ Enable SQLite engine first</p>
+              )}
+              {useSQLite && !sqliteMigrated && (
+                <p className="text-[10px] text-amber-500 mt-1">⚠️ Migration required first</p>
+              )}
+            </div>
+            <button 
+              onClick={handleToggleSQLiteDocuments}
+              disabled={!sqliteMigrated || !useSQLite}
+              className={`w-14 h-8 rounded-full p-1 transition-colors ${
+                sqliteDocumentsEnabled ? 'bg-indigo-600' : 'bg-[#222]'
+              } ${(!sqliteMigrated || !useSQLite) ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              <div className={`w-6 h-6 rounded-full bg-white shadow-lg transition-transform ${
+                sqliteDocumentsEnabled ? 'translate-x-6' : ''
+              }`}/>
+            </button>
           </div>
         </div>
 

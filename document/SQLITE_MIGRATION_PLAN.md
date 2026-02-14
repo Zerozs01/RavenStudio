@@ -286,7 +286,10 @@ RavenVault/
 - Frontend storage adapter now has:
   - Dual-read fallback: SQLite read miss/error -> vault JSON fallback.
   - Dual-write safety: SQLite save/delete mirrored to vault JSON for rollback safety.
-- `documents` category remains JSON-first intentionally until SQLite schema reaches metadata parity.
+- `documents` schema parity foundation is in progress:
+  - SQLite `documents` now stores a `meta` JSON payload for full metadata preservation (schema version `1.2.0`).
+  - Upgrade path auto-adds `documents.meta` for existing databases.
+  - `documents` category is guarded by explicit rollout flag (`sqliteDocumentsEnabled`) in Settings before SQLite path is used.
 
 ---
 
