@@ -55,21 +55,29 @@ const BinderSceneItem = ({
       onDragOver={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        e.currentTarget.classList.add("border-t-2", "border-indigo-500");
+        const rect = e.currentTarget.getBoundingClientRect();
+        const isAfter = e.clientY > rect.top + rect.height / 2;
+        e.currentTarget.dataset.dropPosition = isAfter ? "after" : "before";
+        e.currentTarget.classList.remove("border-t-2", "border-b-2");
+        e.currentTarget.classList.add(isAfter ? "border-b-2" : "border-t-2", "border-indigo-500");
       }}
       onDragLeave={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        e.currentTarget.classList.remove("border-t-2", "border-indigo-500");
+        delete e.currentTarget.dataset.dropPosition;
+        e.currentTarget.classList.remove("border-t-2", "border-b-2", "border-indigo-500");
       }}
       onDrop={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        e.currentTarget.classList.remove("border-t-2", "border-indigo-500");
+        const dropPosition = e.currentTarget.dataset.dropPosition;
+        delete e.currentTarget.dataset.dropPosition;
+        e.currentTarget.classList.remove("border-t-2", "border-b-2", "border-indigo-500");
         const data = e.dataTransfer.getData("binder-scene");
         if (data) {
           const source = JSON.parse(data);
-          moveScene(source.chapterIdx, source.sceneIdx, chapterIdx, sceneIdx);
+          const targetIdx = dropPosition === "after" ? sceneIdx + 1 : sceneIdx;
+          moveScene(source.chapterIdx, source.sceneIdx, chapterIdx, targetIdx);
         }
       }}
       onClick={(e) => {
