@@ -11,6 +11,7 @@ This document summarizes the current feature set and architecture after the rece
 - Project structure: chapter/scene manuscript hierarchy.
 - Binder navigation for manuscript and related project references.
 - Home page document browser now includes a lightweight filter panel (sort-only: `A→Z`, `Z→A`, `New`, `Old`; default `A→Z`).
+- Home page rendering now uses memoized maps for folder child-count and tag lookup to reduce repeated `filter/find` work per card.
 - Scene metadata support:
   - synopsis
   - status
@@ -153,6 +154,7 @@ This document summarizes the current feature set and architecture after the rece
 - SQLite documents table now carries a `meta` JSON payload for metadata parity groundwork, while documents remain JSON-first at adapter level.
 - Documents-on-SQLite rollout is now guarded by explicit setting flag (`sqliteDocumentsEnabled`) in Settings.
 - Enabling core SQLite engine now runs a category-level preflight (counts across documents/characters/atlas/places/archive/ideas/tags/canvases) before final confirmation.
+- SQLite preflight validation is now centralized in main process (`db:preflight`) using ID-level coverage checks (missing/extra) against JSON vault source-of-truth.
 - Settings now runs preflight checks (SQLite init + document count comparison) before enabling `sqliteDocumentsEnabled`.
 - Disabling core SQLite engine now automatically resets `sqliteDocumentsEnabled` to prevent stale mixed-state config.
 

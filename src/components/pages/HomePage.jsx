@@ -76,6 +76,17 @@ const HomePage = ({
         visibleDocs,
         hasActiveFilters,
     } = useHomeFilters(rawVisibleDocs);
+    const folderChildCountById = useMemo(() => {
+        const countByParentId = new Map();
+        for (const doc of dbDocuments) {
+            const parentId = doc.parentId ?? null;
+            countByParentId.set(parentId, (countByParentId.get(parentId) || 0) + 1);
+        }
+        return countByParentId;
+    }, [dbDocuments]);
+    const tagById = useMemo(() => {
+        return new Map(dbTags.map((tag) => [tag.id, tag]));
+    }, [dbTags]);
 
     const DRAG_MULTI_DOC_MIME = "application/raven-doc-ids";
 
@@ -126,6 +137,19 @@ const HomePage = ({
 
         if (!selection.includes(draggedId)) {
             setSelection([draggedId]);
+        }
+    };
+
+    const toggleDocumentSelection = (docId) => {
+        setSelection((prev) =>
+            prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
+        );
+    };
+
+    const openFolder = (doc, { clearSelectionAfter = false } = {}) => {
+        setCurrentPath([...currentPath, { id: doc.id, title: doc.title }]);
+        if (clearSelectionAfter) {
+            setSelection([]);
         }
     };
 
@@ -343,11 +367,10 @@ const HomePage = ({
                           }}
                           onClick={(e) => {
                               if (e.ctrlKey) {
-                                  setSelection(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id]);
+                                  toggleDocumentSelection(doc.id);
                               } else if (settings.singleClickNav) {
                                   if (doc.type === 'folder') {
-                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                      setSelection([]);
+                                      openFolder(doc, { clearSelectionAfter: true });
                                   } else {
                                       openDocument(doc);
                                   }
@@ -358,8 +381,7 @@ const HomePage = ({
                           onDoubleClick={() => {
                               if (!settings.singleClickNav) {
                                   if (doc.type === 'folder') {
-                                      setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                      setSelection([]);
+                                      openFolder(doc, { clearSelectionAfter: true });
                                   } else {
                                       openDocument(doc);
                                   }
@@ -390,7 +412,7 @@ const HomePage = ({
                             <span className="text-3xl mb-2 drop-shadow-lg" style={doc.folderColor ? {filter: `drop-shadow(0 0 8px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
                             <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none">{doc.title}</h4>
                             {doc.type === 'folder' && (
-                              <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
+                              <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{folderChildCountById.get(doc.id) || 0} items</span>
                             )}
                             
                             {/* Status Badge */}
@@ -409,12 +431,12 @@ const HomePage = ({
                           
                           {/* Tags Footer */}
                           {(() => {
-                            const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
+                            const validTags = (doc.tags || []).filter(tagId => tagById.has(tagId));
                             if (validTags.length === 0) return null;
                             return (
                               <div className="mt-2 mb-3 pt-2 border-t border-white/5 flex flex-wrap gap-1 justify-center pointer-events-none">
                                 {validTags.slice(0, 2).map(tagId => {
-                                  const tag = dbTags.find(t => t.id === tagId);
+                                  const tag = tagById.get(tagId);
                                   return (
                                     <span 
                                       key={tagId}
@@ -454,12 +476,12 @@ const HomePage = ({
                             onClick={(e) => {
                                 if (settings.singleClickNav && !e.ctrlKey) {
                                     if (doc.type === 'folder') {
-                                        setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                        openFolder(doc);
                                     } else {
                                         openDocument(doc);
                                     }
                                 } else if (e.ctrlKey) {
-                                    setSelection(prev => prev.includes(doc.id) ? prev.filter(id => id !== doc.id) : [...prev, doc.id]);
+                                    toggleDocumentSelection(doc.id);
                                 } else {
                                     setSelection([doc.id]);
                                 }
@@ -467,7 +489,7 @@ const HomePage = ({
                             onDoubleClick={() => {
                                 if (!settings.singleClickNav) {
                                     if (doc.type === 'folder') {
-                                        setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
+                                        openFolder(doc);
                                     } else {
                                         openDocument(doc);
                                     }
@@ -576,19 +598,14 @@ const HomePage = ({
                               onClick={(e) => {
                                   if (settings.singleClickNav && !e.ctrlKey && !e.shiftKey) {
                                       if (doc.type === 'folder') {
-                                          setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                          setSelection([]);
+                                          openFolder(doc, { clearSelectionAfter: true });
                                       } else {
                                           openDocument(doc);
                                       }
                                       return;
                                   }
                                   if (e.ctrlKey) {
-                                      if (selection.includes(doc.id)) {
-                                          setSelection(selection.filter(id => id !== doc.id));
-                                      } else {
-                                          setSelection([...selection, doc.id]);
-                                      }
+                                      toggleDocumentSelection(doc.id);
                                   } else {
                                       setSelection([doc.id]);
                                   }
@@ -596,8 +613,7 @@ const HomePage = ({
                               onDoubleClick={() => {
                                   if (!settings.singleClickNav) {
                                       if (doc.type === 'folder') {
-                                          setCurrentPath([...currentPath, {id: doc.id, title: doc.title}]);
-                                          setSelection([]);
+                                          openFolder(doc, { clearSelectionAfter: true });
                                       } else {
                                           openDocument(doc);
                                       }

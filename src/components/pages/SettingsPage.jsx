@@ -193,21 +193,29 @@ const SettingsPage = () => {
       };
     }
 
-    const [stats, ...vaultLists] = await Promise.all([
-      db.stats(),
-      ...SQLITE_PREFLIGHT_CATEGORIES.map((category) =>
-        ipcRenderer.invoke("vault:list", { category: category.key, force: true })
-      ),
-    ]);
+    const preflightResult = await db.preflight();
+    if (!preflightResult?.success) {
+      return {
+        ok: false,
+        error: preflightResult?.error || "Failed to run SQLite preflight",
+      };
+    }
 
-    const mismatch = SQLITE_PREFLIGHT_CATEGORIES.map((category, index) => {
-      const vaultItems = vaultLists[index];
-      const vaultCount = Array.isArray(vaultItems) ? vaultItems.length : 0;
-      const sqliteCount = Number(stats?.[category.key] || 0);
-      return { ...category, sqliteCount, vaultCount };
-    }).filter((item) => item.sqliteCount !== item.vaultCount);
+    const stats = preflightResult.stats || {};
+    const categoryLabelMap = new Map(
+      SQLITE_PREFLIGHT_CATEGORIES.map((category) => [category.key, category.label])
+    );
+    const categoryDetails = (preflightResult.categories || []).map((item) => ({
+      key: item.sourceCategory,
+      label: categoryLabelMap.get(item.sourceCategory) || item.sourceCategory,
+      sqliteCount: Number(item.sqliteCount || 0),
+      vaultCount: Number(item.sourceCount || 0),
+      missingCount: Number(item.missingCount || 0),
+      extraCount: Number(item.extraCount || 0),
+    }));
 
-    const critical = mismatch.filter((item) => item.sqliteCount < item.vaultCount);
+    const mismatch = categoryDetails.filter((item) => item.sqliteCount !== item.vaultCount);
+    const critical = categoryDetails.filter((item) => item.missingCount > 0);
 
     return {
       ok: true,
@@ -226,13 +234,20 @@ const SettingsPage = () => {
       };
     }
 
-    const [stats, vaultDocuments] = await Promise.all([
-      db.stats(),
-      ipcRenderer.invoke("vault:list", { category: "documents", force: true }),
-    ]);
+    const preflightResult = await db.preflight();
+    if (!preflightResult?.success) {
+      return {
+        ok: false,
+        error: preflightResult?.error || "Failed to run SQLite preflight",
+      };
+    }
 
-    const sqliteDocuments = Number(stats?.documents || 0);
-    const vaultCount = Array.isArray(vaultDocuments) ? vaultDocuments.length : 0;
+    const stats = preflightResult.stats || {};
+    const documentCategory = (preflightResult.categories || []).find(
+      (item) => item.sourceCategory === "documents"
+    );
+    const sqliteDocuments = Number(documentCategory?.sqliteCount || stats?.documents || 0);
+    const vaultCount = Number(documentCategory?.sourceCount || 0);
 
     setDbStats(stats);
 

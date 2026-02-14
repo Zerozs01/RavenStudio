@@ -87,6 +87,77 @@ const SQLITE_CATEGORIES = new Set([
   "canvases",
 ]);
 
+const SQLITE_MIGRATION_PLAN = [
+  { source: "documents", target: "documents" },
+  { source: "characters", target: "characters" },
+  { source: "atlas", target: "atlas" },
+  { source: "places", target: "places" },
+  { source: "archive", target: "archive" },
+  { source: "ideas", target: "ideas" },
+  { source: "tags", target: "tags" },
+  { source: "canvases", target: "canvases" },
+];
+
+const SQLITE_PREFLIGHT_ID_SAMPLE_LIMIT = 20;
+
+const getVaultItemIds = (category) => {
+  const items = vault.listItems(category) || [];
+  return [...new Set(items.map((item) => item?.id).filter(Boolean))];
+};
+
+const getSQLiteItemIds = (db, category) => {
+  if (typeof db.listIds === "function") {
+    return db.listIds(category);
+  }
+  const items = db.list(category) || [];
+  return [...new Set(items.map((item) => item?.id).filter(Boolean))];
+};
+
+const buildCategoryIntegrity = ({ db, source, target, includeIdSamples = false }) => {
+  const sourceIds = getVaultItemIds(source);
+  const sourceIdSet = new Set(sourceIds);
+  const sqliteIds = getSQLiteItemIds(db, target);
+  const sqliteIdSet = new Set(sqliteIds);
+
+  const missingIds = sourceIds.filter((id) => !sqliteIdSet.has(id));
+  const extraIds = sqliteIds.filter((id) => !sourceIdSet.has(id));
+  const missingCount = missingIds.length;
+  const extraCount = extraIds.length;
+
+  return {
+    sourceCategory: source,
+    targetCategory: target,
+    sourceCount: sourceIds.length,
+    sqliteCount: sqliteIds.length,
+    missingCount,
+    extraCount,
+    isExactMatch: missingCount === 0 && extraCount === 0,
+    ...(includeIdSamples
+      ? {
+          missingIdsSample: missingIds.slice(0, SQLITE_PREFLIGHT_ID_SAMPLE_LIMIT),
+          extraIdsSample: extraIds.slice(0, SQLITE_PREFLIGHT_ID_SAMPLE_LIMIT),
+        }
+      : {}),
+  };
+};
+
+const runSQLitePreflight = ({ db, includeIdSamples = false } = {}) => {
+  const stats = db.getStats();
+  const categories = SQLITE_MIGRATION_PLAN.map(({ source, target }) =>
+    buildCategoryIntegrity({ db, source, target, includeIdSamples })
+  );
+
+  const mismatch = categories.filter((item) => !item.isExactMatch);
+  const critical = categories.filter((item) => item.missingCount > 0);
+
+  return {
+    stats,
+    categories,
+    mismatch,
+    critical,
+  };
+};
+
 // Initialize database (call this early in app lifecycle)
 ipcMain.handle("db:init", async () => {
   try {
@@ -157,6 +228,18 @@ ipcMain.handle("db:backup", async () => {
   return db.backup(backupDir);
 });
 
+// Validate SQLite coverage against JSON vault source of truth
+ipcMain.handle("db:preflight", async (event, { includeIdSamples = false } = {}) => {
+  try {
+    const db = getDatabase(vault.vaultPath);
+    const result = runSQLitePreflight({ db, includeIdSamples });
+    return { success: true, ...result };
+  } catch (error) {
+    console.error("DB Preflight Error:", error);
+    return { success: false, error: error.message };
+  }
+});
+
 // Migrate data from JSON files to SQLite
 ipcMain.handle("db:migrate", async () => {
   try {
@@ -170,19 +253,8 @@ ipcMain.handle("db:migrate", async () => {
       console.warn("SQLite migration backup warning:", backupError.message);
     }
 
-    const migrationPlan = [
-      { source: "documents", target: "documents" },
-      { source: "characters", target: "characters" },
-      { source: "atlas", target: "atlas" },
-      { source: "places", target: "places" },
-      { source: "archive", target: "archive" },
-      { source: "ideas", target: "ideas" },
-      { source: "tags", target: "tags" },
-      { source: "canvases", target: "canvases" },
-    ];
-
     const results = {};
-    for (const { source, target } of migrationPlan) {
+    for (const { source, target } of SQLITE_MIGRATION_PLAN) {
       const sourceItems = vault.listItems(source) || [];
       const sourceIds = sourceItems.map((item) => item?.id).filter(Boolean);
       const failedIds = [];
@@ -204,25 +276,31 @@ ipcMain.handle("db:migrate", async () => {
         }
       }
 
-      const targetItems = db.list(target) || [];
-      const targetIds = new Set(targetItems.map((item) => item?.id).filter(Boolean));
+      const sourceIdSet = new Set(sourceIds);
+      const targetIds = new Set(getSQLiteItemIds(db, target));
       const missingIds = sourceIds.filter((id) => !targetIds.has(id));
-      const isValid = failedIds.length === 0 && missingIds.length === 0;
+      const extraIds = [...targetIds].filter((id) => !sourceIdSet.has(id));
+      const missingCount = missingIds.length;
+      const extraCount = extraIds.length;
+      const isValid = failedIds.length === 0 && missingCount === 0;
 
       results[source] = {
         sourceCategory: source,
         targetCategory: target,
         sourceCount: sourceIds.length,
         migratedCount,
-        targetCount: targetItems.length,
+        targetCount: targetIds.size,
         skippedItems,
         failedIds,
         missingIds,
+        missingCount,
+        extraCount,
+        extraIdsSample: extraIds.slice(0, SQLITE_PREFLIGHT_ID_SAMPLE_LIMIT),
         isValid,
       };
 
       console.log(
-        `📦 Migrated ${migratedCount}/${sourceIds.length} ${source} -> ${target} (valid=${isValid})`
+        `📦 Migrated ${migratedCount}/${sourceIds.length} ${source} -> ${target} (valid=${isValid}, missing=${missingCount}, extra=${extraCount})`
       );
     }
 
@@ -230,11 +308,18 @@ ipcMain.handle("db:migrate", async () => {
 
     const totalSource = Object.values(results).reduce((sum, item) => sum + item.sourceCount, 0);
     const totalMigrated = Object.values(results).reduce((sum, item) => sum + item.migratedCount, 0);
+    const totalMissing = Object.values(results).reduce((sum, item) => sum + (item.missingCount || 0), 0);
+    const totalFailedIds = Object.values(results).reduce(
+      (sum, item) => sum + (item.failedIds?.length || 0),
+      0
+    );
     const allValid = Object.values(results).every((item) => item.isValid);
     const summary = {
       totalSource,
       totalMigrated,
-      totalFailed: totalSource - totalMigrated,
+      totalFailed: totalFailedIds + totalMissing,
+      totalFailedIds,
+      totalMissing,
       allValid,
     };
 

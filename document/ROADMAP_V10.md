@@ -25,7 +25,7 @@
 
 | Priority | Phase | Focus | Status |
 |---|---|---|---|
-| P0 | Phase 10.2 | SQLite Cutover + Data Integrity Gates | Ready |
+| P0 | Phase 10.2 | SQLite Cutover + Data Integrity Gates | In Progress |
 | P1 | Phase 10.3 | Canvas Performance Refactor | In Progress |
 | P2 | Phase 10.4 | Home/Research Hotspot Refactor | Planned |
 | P3 | Phase 10.5 | Reliability, Test Coverage, Observability | Planned |
@@ -36,6 +36,11 @@
 ## Phase 10.2 (P0): SQLite Cutover + Data Integrity Gates
 
 **Why first:** เป็นคอขวดหลักเรื่อง scale/memory/query ตามข้อเสนอแนะ และเป็นฐานของทุกฟีเจอร์รอบถัดไป
+
+### Progress Snapshot (2026-02-14)
+
+- Added centralized SQLite preflight IPC (`db:preflight`) in main process for ID-level coverage checks (missing/extra) against JSON vault.
+- Settings preflight now consumes centralized preflight result instead of recomputing category counts in renderer.
 
 ### Work Items
 

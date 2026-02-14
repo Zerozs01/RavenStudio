@@ -87,6 +87,15 @@ export const dbBackup = async () => {
 };
 
 /**
+ * Compare SQLite record coverage against JSON vault source of truth
+ * @param {{includeIdSamples?: boolean}} options
+ * @returns {Promise<{success: boolean, stats?: object, categories?: Array, mismatch?: Array, critical?: Array, error?: string}>}
+ */
+export const dbPreflight = async ({ includeIdSamples = false } = {}) => {
+  return await ipcRenderer.invoke("db:preflight", { includeIdSamples });
+};
+
+/**
  * Migrate data from JSON files to SQLite
  * This is a one-time operation during upgrade
  * @returns {Promise<{success: boolean, results?: object, error?: string}>}
@@ -105,5 +114,6 @@ export default {
   search: dbSearch,
   stats: dbStats,
   backup: dbBackup,
+  preflight: dbPreflight,
   migrate: dbMigrate
 };

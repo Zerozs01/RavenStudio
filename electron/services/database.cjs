@@ -666,6 +666,32 @@ class DatabaseService {
   }
 
   /**
+   * List IDs only for a category (lightweight integrity/preflight checks)
+   * @param {string} category - Table name
+   * @returns {Array<string>} Array of IDs
+   */
+  listIds(category) {
+    const allowedCategories = new Set([
+      "documents",
+      "characters",
+      "atlas",
+      "places",
+      "archive",
+      "ideas",
+      "tags",
+      "canvases",
+    ]);
+
+    if (!allowedCategories.has(category)) {
+      console.warn(`SQLite: No listIds support for ${category}`);
+      return [];
+    }
+
+    const rows = this.db.prepare(`SELECT id FROM ${category}`).all();
+    return rows.map((row) => row?.id).filter(Boolean);
+  }
+
+  /**
    * Get a single item by ID
    * @param {string} category - Table name
    * @param {string} id - Item ID
