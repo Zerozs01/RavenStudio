@@ -1,228 +1,123 @@
-# RavenStudio 🪽
+# RavenStudio
 
-<div align="center">
-
-![Version](https://img.shields.io/badge/version-9.5.0-blue.svg)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)
-![License](https://img.shields.io/badge/license-Private-red.svg)
-![Electron](https://img.shields.io/badge/Electron-28-47848F.svg)
-![React](https://img.shields.io/badge/React-18-61DAFB.svg)
-
-**Local-First Novel Writing Studio for Creative Writers**
-
-*Privacy-focused • AI-ready • Censorship-free*
-
-</div>
+Local-first desktop studio for long-form writing, research, and story planning.
 
 ---
 
-## 📖 Overview
+## Overview
 
-RavenStudio is a **local-first, privacy-focused** creative writing application designed for authors who need:
-- 🔒 **Complete Privacy**: All data stays on your machine with AES-256 encryption
-- ✍️ **Structured Writing**: Chapters → Scenes → Content hierarchy
-- 🤖 **AI Integration**: Export structured context for LLMs (Claude, GPT, Gemini)
-- 🚫 **No Censorship**: Full control over your content including NSFW/Dark Romance
+RavenStudio is built for authors who want a private offline workflow with structured project data.
 
----
-
-## ✨ Features
-
-### 📝 Writing Experience
-| Feature | Description |
-|---------|-------------|
-| **Manuscript Editor** | Rich text editor with Tiptap |
-| **Binder Sidebar** | Chapters, Scenes, Characters, Places |
-| **View Modes** | Document / Corkboard / Outliner |
-| **Scene Metadata** | Synopsis, Status, Labels |
-| **Auto-Save** | Content saved automatically on tab switch |
-
-### 🗑️ Smart Trash System (v9.1.0)
-| Feature | Description |
-|---------|-------------|
-| **Project Trash** | Each project has its own trash bin |
-| **Instant Delete** | No confirmation for move-to-trash |
-| **Smart Restore** | Returns items to original position |
-| **Bulk Actions** | Restore All / Delete All buttons |
-| **Main Trash Page** | View all trash grouped by project |
-
-### 📁 File Management
-| Feature | Description |
-|---------|-------------|
-| **Hierarchical Folders** | Organize projects in nested folders |
-| **Custom Icons & Colors** | Personalize folder appearance |
-| **Tags System** | Hierarchical tags with colors |
-| **Path Preservation** | Trash remembers original location |
-
-### 📤 Export & Integration (v9.3.0)
-| Feature | Description |
-|---------|-------------|
-| **Raven Dossier Protocol** | Standardized, prompt-engineered markdown output |
-| **Focus Beam** | Export single scenes with character context for Gacha/AI |
-| **Grand Narrative** | Full project export for archival or long-context AI |
-| **Clean Markdown** | Auto-conversion of HTML to clean Markdown |
-
-### 🕸️ The Plotting Canvas (v9.5.0)
-| Feature | Description |
-|---------|-------------|
-| **Infinite Canvas** | ReactFlow-based pan/zoom canvas for plot mapping |
-| **Custom Nodes** | Character, Place, Scene, Text, Image nodes |
-| **Edge System** | 16 colors, labels, dashed lines for relationships |
-| **Real-time Sync** | Live updates from database to canvas |
-| **Quick Create** | Create Characters/Places directly from Canvas |
+Core goals:
+- Keep writing and project data on your machine.
+- Support long-form structure (project > chapter > scene).
+- Provide planning surfaces (timeline and canvas) alongside the editor.
+- Export AI-ready context bundles when needed.
 
 ---
 
-## 🛠️ Tech Stack
+## Current Status (v11.x)
 
-```
-├── Electron 28      → Desktop shell with file system access
-├── Vite 5           → Fast development and build
-├── React 18         → UI framework
-├── Tailwind CSS 3   → Styling
-├── Tiptap           → Rich text editor
-└── Lucide React     → Icon library
-```
+- Refactor baseline is stabilized.
+- App shell and overlay systems are split into modular orchestrators.
+- Vault I/O logic is separated into focused hooks (`loaders`, `document ops`, `trash ops`, `global cleanup`).
+- Lazy loading is active for major pages and editor-heavy modules.
+- `npm run test` and `npm run build` both pass on the latest snapshot.
+
+Reference:
+- `document/CHANGELOG.md`
+- `document/REFACTOR_PLAN_V2.md`
 
 ---
 
-## 🚀 Getting Started
+## Main Features
 
-### Prerequisites
+- Writer workspace with chapter/scene binder.
+- Multiple writing views: Document, Outliner, Corkboard, Timeline.
+- Global entities: Characters, Places, Atlas, Library, Ideas, Tags.
+- Research workspace for imported reference files.
+- Canvas workspace for visual plotting (node-based).
+- Project trash + global trash with restore and permanent delete flows.
+- Raven Dossier export modes (focused scene or full narrative).
+
+Detailed feature breakdown: `document/FEATURES.md`
+
+---
+
+## Tech Stack
+
+- Electron 28
+- React 18
+- Vite 5
+- Zustand (state)
+- TipTap (editor)
+- ReactFlow (canvas)
+- Vitest (unit tests)
+
+---
+
+## Getting Started
+
+Prerequisites:
 - Node.js 18+
 - npm 9+
 
-### Installation
+Install and run:
 
 ```bash
-# Clone repository
-git clone <repository-url>
-cd RavenStudio
-
-# Install dependencies
 npm install
-
-# Run in development mode
 npm run dev
+```
 
-# Build for production
+Quality gates:
+
+```bash
+npm run test
+npm run build
+```
+
+Packaging:
+
+```bash
 npm run electron:build
 ```
 
 ---
 
-## 📂 Project Structure
+## Project Layout
 
-```
+```text
 RavenStudio/
 ├── electron/
-│   ├── main.cjs         → Electron main process
-│   └── preload.cjs      → IPC bridge
+│   ├── main.cjs
+│   └── preload.cjs
 ├── src/
-│   ├── App.jsx          → Main application component
-│   ├── components/      → React components
-│   │   └── TiptapEditor.jsx
-│   ├── index.css        → Tailwind styles
-│   └── main.jsx         → React entry point
+│   ├── App.jsx
+│   ├── components/
+│   ├── hooks/
+│   ├── stores/
+│   └── utils/
 ├── document/
-│   ├── Readme.md        → This file
-│   ├── CHANGELOG.md     → Version history
-│   └── FEATURES.md      → Detailed features guide
+│   ├── Readme.md
+│   ├── FEATURES.md
+│   ├── CHANGELOG.md
+│   └── REFACTOR_PLAN_V2.md
 └── package.json
 ```
 
 ---
 
-## 📋 Roadmap
+## Documentation Index
 
-| Phase | Description | Status |
-|-------|-------------|--------|
-| **Phase 1** | The Shell - Electron Setup | ✅ Complete |
-| **Phase 2** | The Vault - Database CRUD | ✅ Complete |
-| **Phase 3** | Intelligent Editor | ✅ Complete |
-| **Phase 4** | The Bridge - Export .md | ✅ Complete |
-| **Phase 5** | Polish - UX & Incognito | ✅ Complete |
-| **Phase 6** | Trash System Revamp | ✅ Complete (v9.1.0) |
-| **Phase 7** | Lexicon System (Poetic/Explicit) | ✅ Complete (v9.2.0) |
-| **Phase 8** | The Plotting Canvas | ✅ Complete (v9.5.0) |
-| **Phase 9** | Statistics Dashboard | 🔜 Planned |
+- Product readme: `document/Readme.md`
+- Feature catalog: `document/FEATURES.md`
+- Release history: `document/CHANGELOG.md`
+- Refactor status: `document/REFACTOR_PLAN_V2.md`
+- Roadmap: `document/ROADMAP_V10.md`
 
 ---
 
-## 📚 Documentation
+## Notes
 
-- [📜 Changelog](./CHANGELOG.md) - Version history and updates
-- [🎯 Features Guide](./FEATURES.md) - Detailed feature documentation
-
----
-
-## 🔐 Security
-
-- **Local Storage**: All data stored locally on your machine
-- **AES-256 Encryption**: Sensitive data encrypted at rest
-- **No Cloud**: Zero network communication
-- **No Telemetry**: No usage tracking or analytics
-
----
-
-## 📜 Version History
-
-### v9.5.0 (The Plotting Canvas)
-- 🕸️ **Infinite Canvas**: ReactFlow-based pan/zoom for plot mapping
-- 🎭 **Custom Nodes**: Character, Place, Scene, Text, Image
-- 🔴 **Edge System**: 16 colors, labels, dashed lines
-- ⚡ **Quick Create**: Create Characters/Places from Canvas
-- 🔄 **Real-time Sync**: Live database updates to canvas
-
-### v9.4.0 (Places Management)
-- 🏛️ **Places System**: Full CRUD with import/export
-- ✅ **Delete Confirmation**: Type name to confirm
-- 🔗 **Export Status Sync**: Visual indicators for Global/Project
-
-### v9.3.0 (Raven Dossier Protocol)
-- ✨ **Focus Beam Export**: Export single scenes with context
-- ✨ **Grand Narrative Export**: Full project export
-- ✨ **Clean Markdown**: HTML-to-Markdown conversion
-- ✨ **Raven Dossier Protocol**: Standardized prompt engineering output
-
-### v9.2.0 (RavenVault)
-- ✨ **20 Category Lexicon**: Extensive vocabulary database
-- ✨ **Tone Filtering**: Gold vs Iron tones
-- ✨ **Paradox Sets**: Contrast vocabulary
-
-### v9.1.0
-- ✨ Project-specific trash system
-- ✨ Smart restore functionality
-- ✨ Bulk trash actions (Restore All / Delete All)
-- ✨ Auto-save on tab switch
-- 🐛 Fixed focus loss after delete
-- 🐛 Fixed rename input freeze
-
-### v9.0.0
-- Initial release with core writing features
-- Manuscript structure (Chapters/Scenes)
-- Binder sidebar navigation
-- Tags and Ideas management
-- Markdown export for AI
-
----
-
-## 🤝 Contributing
-
-This is a private project. For feature requests or bug reports, please contact the maintainer.
-
----
-
-## 📄 License
-
-Private - All rights reserved.
-
----
-
-<div align="center">
-
-**Built with ❤️ for Creative Writers**
-
-*RavenStudio v9.5.0 • Local-First • Privacy-Focused • Censorship-Free*
-
-</div>
+- This repository currently uses `document/Readme.md` as the maintained project readme.
+- If you need root-level README for Git hosting display, add a thin wrapper `README.md` that points here.

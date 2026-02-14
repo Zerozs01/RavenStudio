@@ -24,6 +24,7 @@ All notable changes to this project will be documented in this file.
 - `App`, `TrashPage`, `TimelineView`, `CharacterProfileModal`, `PlaceProfileModal`, and `ImageNode` migrated away from direct `alert()` calls.
 - `VocabularyManager` custom-word save flow now persists to local storage (`raven:vocabulary:custom_words`).
 - Updated `document/REFACTOR_PLAN_V2.md` to reflect real current architecture and remaining hotspots.
+- Refreshed `document/Readme.md` and `document/FEATURES.md` to match current v11.x architecture and scripts.
 
 ---
 
