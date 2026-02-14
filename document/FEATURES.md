@@ -76,6 +76,7 @@ This document summarizes the current feature set and architecture after the rece
 - Native informational/error dialogs for notices (`dialog:alert`).
 - Debug logging is gated to development mode.
 - Keyboard shortcut handling is centralized through reusable hooks.
+- Global flush-before-quit now includes writer timeline layout pending debounce saves.
 
 ---
 
@@ -120,6 +121,7 @@ This document summarizes the current feature set and architecture after the rece
   - `src/hooks/vault-io/useVaultTrashOps.js`
   - `src/hooks/vault-io/useVaultGlobalDeleteCleanup.js`
   - `src/hooks/vault-io/trashUtils.js`
+- Storage adapter (`src/utils/storageAdapter.js`) now includes SQLite read-path fallback to vault JSON (dual-read safety net).
 
 ### Lazy Loading
 

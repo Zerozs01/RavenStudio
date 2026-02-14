@@ -34,6 +34,12 @@ const normalizeCategory = (category) => {
 
 const canUseSQLite = (category) => SQLITE_SUPPORTED_CATEGORIES.has(category);
 
+const readVaultList = async (category, force = false) =>
+  await ipcRenderer.invoke("vault:list", { category, force });
+
+const readVaultItem = async (category, id) =>
+  await ipcRenderer.invoke("vault:getFullItem", { category, id });
+
 const isSyntheticTagName = (value) => {
   const text = String(value || "").trim();
   return /^tag_\d+/i.test(text) || /^raven_\d+/i.test(text);
@@ -69,14 +75,29 @@ export const listItems = async (category, { force = false } = {}) => {
   const useSQLite = await getSQLiteEnabled();
 
   if (useSQLite && canUseSQLite(normalizedCategory)) {
-    const rows = await ipcRenderer.invoke("db:list", { category: normalizedCategory });
+    let rows = [];
+    try {
+      rows = await ipcRenderer.invoke("db:list", { category: normalizedCategory });
+    } catch (error) {
+      console.warn(`SQLite list failed for "${normalizedCategory}", falling back to vault:`, error);
+      return await readVaultList(normalizedCategory, force);
+    }
 
     if (normalizedCategory === "tags") {
       // Keep tag labels stable even when older SQLite rows miss title/parent fields.
-      const vaultTags = await ipcRenderer.invoke("vault:list", {
-        category: "tags",
-        force,
-      });
+      const vaultTags = await readVaultList("tags", force);
+      if ((!rows || rows.length === 0) && Array.isArray(vaultTags) && vaultTags.length > 0) {
+        console.warn(
+          `SQLite list returned empty for "tags", using vault fallback (${vaultTags.length} items).`
+        );
+        return vaultTags.map((tag) => ({
+          ...tag,
+          title: tag.title || tag.name || tag.id,
+          name: tag.name || tag.title || tag.id,
+          parentId: tag.parentId ?? null,
+        }));
+      }
+
       const vaultById = new Map((vaultTags || []).map((tag) => [tag.id, tag]));
 
       return (rows || []).map((tag) => {
@@ -99,13 +120,20 @@ export const listItems = async (category, { force = false } = {}) => {
       });
     }
 
+    if (!rows || rows.length === 0) {
+      const fallbackRows = await readVaultList(normalizedCategory, force);
+      if (Array.isArray(fallbackRows) && fallbackRows.length > 0) {
+        console.warn(
+          `SQLite list returned empty for "${normalizedCategory}", using vault fallback (${fallbackRows.length} items).`
+        );
+        return fallbackRows;
+      }
+    }
+
     return rows;
   }
 
-  return await ipcRenderer.invoke("vault:list", {
-    category: normalizedCategory,
-    force,
-  });
+  return await readVaultList(normalizedCategory, force);
 };
 
 /**
@@ -119,7 +147,23 @@ export const getItem = async (category, id) => {
   const useSQLite = await getSQLiteEnabled();
 
   if (useSQLite && canUseSQLite(normalizedCategory)) {
-    const row = await ipcRenderer.invoke("db:get", { category: normalizedCategory, id });
+    let row = null;
+    try {
+      row = await ipcRenderer.invoke("db:get", { category: normalizedCategory, id });
+    } catch (error) {
+      console.warn(`SQLite get failed for "${normalizedCategory}:${id}", falling back to vault:`, error);
+      return await readVaultItem(normalizedCategory, id);
+    }
+
+    if (!row) {
+      const fallback = await readVaultItem(normalizedCategory, id);
+      if (fallback) {
+        console.warn(`SQLite get missed "${normalizedCategory}:${id}", using vault fallback.`);
+        return fallback;
+      }
+      return null;
+    }
+
     if (normalizedCategory !== "tags" || !row) {
       return row;
     }
@@ -132,7 +176,7 @@ export const getItem = async (category, id) => {
     };
   }
 
-  return await ipcRenderer.invoke("vault:getFullItem", { category: normalizedCategory, id });
+  return await readVaultItem(normalizedCategory, id);
 };
 
 /**
