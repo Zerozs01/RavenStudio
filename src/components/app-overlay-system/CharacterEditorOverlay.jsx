@@ -1,6 +1,7 @@
 import React from "react";
 import { EyeOff, Share2 } from "lucide-react";
 import CharacterProfileModal from "../CharacterProfileModal";
+import { debugLog } from "../../utils/debug";
 
 const CharacterEditorOverlay = ({
   editingProjectChar,
@@ -31,7 +32,7 @@ const CharacterEditorOverlay = ({
                 onClick={async () => {
                   const exported = await exportToGlobalCharacter(editingProjectChar);
                   if (exported) {
-                    console.log("Export success:", exported.name);
+                    debugLog("Export success:", exported.name);
                     setEditingProjectChar(null);
                   }
                 }}

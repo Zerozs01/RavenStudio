@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 
 import ResearchBrowserModal from '../ResearchBrowserModal';
+import { debugLog } from '../../utils/debug';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -688,7 +689,7 @@ const CanvasWorkspace = ({
         
         // Fire and forget save
         onSave(canvasData);
-        console.log('Canvas: Auto-saved on page switch');
+        debugLog('Canvas: Auto-saved on page switch');
       }
     };
   }, [canvasId, canvasName, projectId, onSave, reactFlowInstance]);

@@ -8,6 +8,7 @@
     "vite:dev": "vite",
     "dev": "npm run electron:dev",
     "build": "vite build",
+    "test": "vitest run",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"cross-env BROWSER=none npm run vite:dev\" \"wait-on tcp:5173 && electron .\"",
     "electron:build": "vite build && electron-builder",

@@ -2,6 +2,7 @@
 
 import { Extension } from "@tiptap/core";
 import Suggestion from "@tiptap/suggestion";
+import { debugLog } from "../utils/debug";
 
 export const SlashCommands = Extension.create({
   name: "slashCommands",
@@ -411,7 +412,7 @@ export const slashCommandItems = [
             insertCallback: (imageUrl) => {
               if (imageUrl && editor) {
                 editor.chain().focus().setImage({ src: imageUrl }).run();
-                console.log("📸 Inserted image from Research:", imageUrl);
+                debugLog("📸 Inserted image from Research:", imageUrl);
               }
             },
           },

@@ -1,6 +1,7 @@
 import React, { memo, useRef, useState, useEffect } from 'react';
 import { Handle, Position } from 'reactflow';
 import { Image as ImageIcon, X, Upload, Settings2, Maximize, Minimize, Square } from 'lucide-react';
+import { showAlert } from '../../utils/dialogs';
 
 /**
  * ImageNode - Node for mood boarding with images
@@ -32,7 +33,7 @@ const ImageNode = memo(({ data, selected, id }) => {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('กรุณาเลือกไฟล์รูปภาพ');
+      void showAlert({ title: 'ไฟล์ไม่รองรับ', message: 'กรุณาเลือกไฟล์รูปภาพ', type: 'warning' });
       return;
     }
 

@@ -6,6 +6,27 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased] - 2026-02-14 (Refactor Stabilization)
+
+### ✅ Fixed
+- Replaced renderer `alert()` usage with native Electron message dialogs (`dialog:alert`) to keep focus/UX consistent.
+- Reduced noisy runtime logs by moving debug-only logs behind `import.meta.env.DEV`.
+
+### ✨ Added
+- `src/utils/dialogs.js` for centralized info/warning/error dialogs in renderer code.
+- `src/utils/debug.js` as shared debug logger utility.
+- Baseline unit tests for vault trash restore logic:
+  - `src/hooks/vault-io/trashUtils.test.js`
+- `npm run test` script (`vitest run`) in `package.json`.
+
+### 🔧 Changed
+- `useExportDossier` now reports success/failure via native dialogs.
+- `App`, `TrashPage`, `TimelineView`, `CharacterProfileModal`, `PlaceProfileModal`, and `ImageNode` migrated away from direct `alert()` calls.
+- `VocabularyManager` custom-word save flow now persists to local storage (`raven:vocabulary:custom_words`).
+- Updated `document/REFACTOR_PLAN_V2.md` to reflect real current architecture and remaining hotspots.
+
+---
+
 ## [11.0.1] - 2026-02-04 (Auto-Save Responsiveness)
 
 ### ✅ Fixed

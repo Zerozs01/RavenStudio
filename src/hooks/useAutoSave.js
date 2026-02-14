@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { useDocumentStore } from "../stores";
+import { debugLog } from "../utils/debug";
 
 export const useAutoSave = ({
   content,
@@ -69,14 +70,14 @@ export const useAutoSave = ({
               data: updatedDoc,
             });
             lastSnapshotTimeRef.current = now;
-            console.log("Snapshot created at", new Date().toLocaleTimeString());
+            debugLog("Snapshot created at", new Date().toLocaleTimeString());
           }
 
           lastSavedContentRef.current = content;
           setCurrentDoc(updatedDoc);
           setHasUnsavedChanges(false);
 
-          console.log("Auto-saved at", new Date().toLocaleTimeString());
+          debugLog("Auto-saved at", new Date().toLocaleTimeString());
         }
       } catch (err) {
         console.error("Auto-save failed:", err);

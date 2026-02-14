@@ -15,6 +15,7 @@ import {
   GripHorizontal, Plus, Settings, Palette, X, Move,
   ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Maximize2
 } from 'lucide-react';
+import { showAlert } from '../../utils/dialogs';
 
 // Default color palette for lanes
 const LANE_COLORS = [
@@ -445,7 +446,7 @@ const TimelineView = ({
   // Delete lane
   const handleDeleteLane = (laneId) => {
     if (lanes.length <= 1) {
-      alert('ต้องมี lane อย่างน้อย 1 lane');
+      void showAlert({ title: 'ไม่สามารถลบได้', message: 'ต้องมี lane อย่างน้อย 1 lane', type: 'warning' });
       return;
     }
     const newLanes = lanes.filter(l => l.id !== laneId);

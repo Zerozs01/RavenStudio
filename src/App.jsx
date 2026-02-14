@@ -5,6 +5,8 @@ import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePla
 import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useHomeFileManagerHotkeys, useCreateSubpageCommand, useManualDocumentSave, useExportDossier } from './hooks';
 import AppOverlaySystem from './components/AppOverlaySystem';
 import AppMainLayout from './components/AppMainLayout';
+import { showAlert } from './utils/dialogs';
+import { debugLog } from './utils/debug';
 
 // === UTILS ===
 
@@ -136,7 +138,6 @@ const App = () => {
   // Auto-save handled by useAutoSave hook
 
   const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
-  const [tagPreviewItem, setTagPreviewItem] = useState(null); // Preview item from Tags Page
 
   const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
   
@@ -406,14 +407,16 @@ const App = () => {
   // --- MAINTENANCE: Cleanup orphan tags ---
   const runOrphanTagCleanup = async () => {
     const cleanedCount = await runOrphanTagCleanupIO();
-    alert(`Maintenance complete! Cleaned ${cleanedCount} items.`);
+    await showAlert({
+      title: 'Maintenance Complete',
+      message: `Cleaned ${cleanedCount} items.`,
+      type: 'info',
+    });
   };
 
   // === INITIAL LOAD: Use Fast Pattern for Quick UI ===
   useEffect(() => {
-    console.time('⚡ Vault Initial Load');
     loadVaultFast();
-    console.timeEnd('⚡ Vault Initial Load');
   }, [loadVaultFast]);
   
   // Request delete - DIRECT delete (no confirmation for move to trash)
@@ -452,7 +455,7 @@ const App = () => {
   
   // Insert research image into editor at current cursor position
   const insertResearchImage = (imageSrc, imageName) => {
-    console.log('🖼️ insertResearchImage called:', { imageSrc, imageName, editorRef: !!editorRef });
+    debugLog('🖼️ insertResearchImage called:', { imageSrc, imageName, editorRef: !!editorRef });
     
     if (!editorRef) {
       console.warn('Editor not available');
@@ -469,7 +472,7 @@ const App = () => {
       })
       .run();
       
-    console.log('✅ Image inserted:', imageSrc);
+    debugLog('✅ Image inserted:', imageSrc);
   };
 
   
@@ -505,7 +508,7 @@ const App = () => {
   // This bypasses the async state issue by using the loaded doc directly
   const navigateToSceneFromCanvas = async (docId, chapterIdx, sceneIdx) => {
     try {
-      console.log('🎯 Canvas navigation:', { docId, chapterIdx, sceneIdx });
+      debugLog('🎯 Canvas navigation:', { docId, chapterIdx, sceneIdx });
 
       // Reuse centralized open logic so currentDoc/session state stays consistent.
       const fullDoc = await openDocument({ id: docId });
@@ -524,7 +527,7 @@ const App = () => {
         setContentSilent(scene.content || '');
         setHasUnsavedChanges(false);
         setViewMode('document');
-        console.log('✅ Scene loaded:', scene.title, 'content length:', (scene.content || '').length);
+        debugLog('✅ Scene loaded:', scene.title, 'content length:', (scene.content || '').length);
       } else {
         console.warn('Scene not found at:', chapterIdx, sceneIdx);
       }

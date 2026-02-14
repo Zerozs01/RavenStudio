@@ -7,6 +7,7 @@ import {
   generateAtmosphereDossier,
   generateCharacterDossier,
 } from "../utils/exportDossier";
+import { showAlert } from "../utils/dialogs";
 
 export const useExportDossier = ({
   selectedScene,
@@ -94,11 +95,19 @@ export const useExportDossier = ({
 
       try {
         await exportVaultData(filename, bundle);
-        alert(`Export Dossier Complete: ${filename}`);
+        await showAlert({
+          title: "Export Dossier Complete",
+          message: filename,
+          type: "info",
+        });
         closeModals();
       } catch (err) {
         console.error("Export Failed", err);
-        alert("Export Failed: " + err.message);
+        await showAlert({
+          title: "Export Failed",
+          message: err.message,
+          type: "error",
+        });
       }
     },
     [

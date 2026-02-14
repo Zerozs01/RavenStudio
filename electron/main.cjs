@@ -205,6 +205,30 @@ ipcMain.handle("dialog:confirm", async (_, { message, title = "Confirm" }) => {
   return result === 1;
 });
 
+// === ALERT DIALOG ===
+// Use native dialog for informational/error messages instead of browser alert()
+ipcMain.handle(
+  "dialog:alert",
+  async (_, { message, title = "Notice", type = "info" }) => {
+    if (!mainWindow) return false;
+
+    const normalizedType = ["none", "info", "error", "warning", "question"].includes(type)
+      ? type
+      : "info";
+
+    await dialog.showMessageBox(mainWindow, {
+      type: normalizedType,
+      buttons: ["OK"],
+      defaultId: 0,
+      cancelId: 0,
+      title,
+      message,
+    });
+
+    return true;
+  }
+);
+
 // === OPEN DIRECTORY DIALOG ===
 ipcMain.handle("dialog:openDirectory", async () => {
   if (!mainWindow) return null;

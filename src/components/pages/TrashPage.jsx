@@ -8,6 +8,8 @@
 import React from 'react';
 import { Trash2, Book, RefreshCw, FileText, Lightbulb, Hash } from 'lucide-react';
 import { useDocumentStore } from '../../stores';
+import { showAlert } from '../../utils/dialogs';
+import { debugLog } from '../../utils/debug';
 
 const { ipcRenderer } = window.require('electron');
 
@@ -191,7 +193,7 @@ const TrashPage = ({
                                       const project = dbDocuments.find(d => d.id === doc.sourceProjectId && !d.isTrashed);
                                       
                                       // DEBUG: Show what we're looking for
-                                      console.log('Smart Restore Debug:', {
+                                      debugLog('Smart Restore Debug:', {
                                           docType: doc.type,
                                           sourceProjectId: doc.sourceProjectId,
                                           projectFound: !!project,
@@ -251,15 +253,27 @@ const TrashPage = ({
                                               }
                                               
                                               loadVault();
-                                              alert(`Restored to project: ${project.title}`);
+                                              await showAlert({
+                                                title: 'Restore Complete',
+                                                message: `Restored to project: ${project.title}`,
+                                                type: 'info',
+                                              });
                                               return;
                                           } catch (err) {
                                               console.error("Smart Restore Failed:", err);
-                                              alert('Smart Restore failed: ' + err.message);
+                                              await showAlert({
+                                                title: 'Smart Restore Failed',
+                                                message: err.message,
+                                                type: 'error',
+                                              });
                                           }
                                       } else {
                                           // Project not found - show message
-                                          alert(`Original project "${doc.sourceProjectTitle}" not found or was deleted. Will restore as standalone document.`);
+                                          await showAlert({
+                                            title: 'Original Project Not Found',
+                                            message: `Original project "${doc.sourceProjectTitle}" not found or was deleted. Will restore as standalone document.`,
+                                            type: 'warning',
+                                          });
                                       }
                                   }
 
@@ -284,7 +298,11 @@ const TrashPage = ({
                                   await saveVaultItem('documents', doc.id, restored);
                                   loadVault();
                                   if (!parentExists && restoreParentId) {
-                                      alert('Original folder not found. Restored to Home (Root).');
+                                      await showAlert({
+                                        title: 'Folder Not Found',
+                                        message: 'Original folder not found. Restored to Home (Root).',
+                                        type: 'warning',
+                                      });
                                   }
                                 }}
                                 className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"

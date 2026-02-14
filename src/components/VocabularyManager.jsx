@@ -21,6 +21,9 @@ import {
   getByIntensity,
   getAutoTags
 } from '../data/vocabularyData';
+import { showAlert } from '../utils/dialogs';
+
+const CUSTOM_WORDS_STORAGE_KEY = 'raven:vocabulary:custom_words';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // CATEGORY ICONS MAPPING
@@ -86,24 +89,84 @@ const VocabularyManager = ({
     subType: 'gold',
     tags: []
   });
+  const [customWords, setCustomWords] = useState([]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_WORDS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        setCustomWords(parsed);
+      }
+    } catch (err) {
+      console.error('Failed to load custom vocabulary words', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(CUSTOM_WORDS_STORAGE_KEY, JSON.stringify(customWords));
+    } catch (err) {
+      console.error('Failed to persist custom vocabulary words', err);
+    }
+  }, [customWords]);
 
   // === COMPUTED DATA ===
   const categories = useMemo(() => Object.entries(CATEGORY_DEFINITIONS), []);
   
   const filteredVocabulary = useMemo(() => {
     if (searchQuery.trim()) {
-      return searchVocabulary(searchQuery, { 
+      const builtInResults = searchVocabulary(searchQuery, {
         tone: activeTone !== 'all' ? activeTone : undefined,
-        intensity: maxIntensity 
+        intensity: maxIntensity
       });
+
+      const queryLower = searchQuery.toLowerCase();
+      const customResults = customWords
+        .filter((item) => item.word?.toLowerCase().includes(queryLower))
+        .filter((item) => {
+          if (maxIntensity < 5 && item.intensity > maxIntensity) return false;
+          if (activeTone !== 'all') {
+            const tone = item.tone || item.subType;
+            if (tone !== activeTone && tone !== 'neutral' && item.subType !== activeTone) {
+              return false;
+            }
+          }
+          return true;
+        })
+        .map((item) => ({
+          ...item,
+          tone: item.tone || item.subType || 'gold'
+        }));
+
+      return [...builtInResults, ...customResults];
     }
     
-    const categoryData = VOCABULARY_DATABASE[activeCategory];
-    if (!categoryData) return [];
+    const categoryData = VOCABULARY_DATABASE[activeCategory] || {};
+    const customCategoryWords = customWords.filter((item) => item.category === activeCategory);
+    const customBySubType = customCategoryWords.reduce((acc, item) => {
+      const subType = item.subType || item.tone || 'general';
+      if (!acc[subType]) acc[subType] = [];
+      acc[subType].push(item);
+      return acc;
+    }, {});
+
+    const subTypes = Array.from(
+      new Set([...Object.keys(categoryData), ...Object.keys(customBySubType)])
+    );
+    if (subTypes.length === 0) return [];
     
     let results = [];
-    for (const [subType, items] of Object.entries(categoryData)) {
-      const filtered = items.filter(item => {
+    for (const subType of subTypes) {
+      const items = [
+        ...(categoryData[subType] || []),
+        ...(customBySubType[subType] || []),
+      ];
+
+      const filtered = items.filter((item) => {
         if (maxIntensity < 5 && item.intensity > maxIntensity) return false;
         if (activeTone !== 'all') {
           if (item.tone && item.tone !== activeTone && item.tone !== 'neutral') return false;
@@ -120,7 +183,7 @@ const VocabularyManager = ({
     }
     
     return results.filter(group => group.items.length > 0);
-  }, [activeCategory, activeTone, searchQuery, maxIntensity]);
+  }, [activeCategory, activeTone, searchQuery, maxIntensity, customWords]);
 
   // === HANDLERS ===
   const handleWordClick = (word) => {
@@ -156,10 +219,38 @@ const VocabularyManager = ({
     setIsAddModalOpen(true);
   };
 
-  const handleSaveWord = () => {
-    // TODO: Implement saving to persistent storage
-    console.log('Saving word:', newWord);
+  const handleSaveWord = async () => {
+    const cleanedWord = newWord.word.trim();
+    if (!cleanedWord) return;
+
+    const now = new Date().toISOString();
+    const normalizedWord = {
+      ...newWord,
+      id: editingWord?.id || `custom_vocab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      word: cleanedWord,
+      tags: Array.isArray(newWord.tags)
+        ? newWord.tags.map((tag) => String(tag).trim()).filter(Boolean)
+        : [],
+      intensity: Number(newWord.intensity) || 3,
+      source: 'custom',
+      createdAt: editingWord?.createdAt || now,
+      updatedAt: now,
+    };
+
+    setCustomWords((prev) => {
+      if (editingWord?.id) {
+        return prev.map((item) => (item.id === editingWord.id ? normalizedWord : item));
+      }
+      return [normalizedWord, ...prev];
+    });
+
     setIsAddModalOpen(false);
+    setEditingWord(null);
+    await showAlert({
+      title: 'Lexicon Updated',
+      message: `"${cleanedWord}" has been saved to your custom vocabulary.`,
+      type: 'info',
+    });
   };
 
   // === RENDER ===
