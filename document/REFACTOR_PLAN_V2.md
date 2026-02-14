@@ -19,6 +19,7 @@
 | `CanvasPage.jsx` | ✅ ลดขนาดแล้ว (**178 lines**) | แยกส่วนหนักไปที่ `CanvasWorkspaceMode` / `CanvasListMode` / overlays |
 | `useCanvasPageController` | ✅ แตกเป็น hooks ย่อยแล้ว (**154 lines**) | แยกเป็น `useCanvasData`, `useCanvasCrudActions`, `useCanvasEntityActions` |
 | `HomePage.jsx` | ✅ แตกโหมดแสดงผลแล้ว (**330 lines**) | ย้าย empty/grid/corkboard/outliner ไป `pages/home/HomeDocumentViews.jsx` |
+| `useResearchContextActions.js` | ✅ แตก actions แล้ว (**166 lines**) | แยกเป็น menu-auto-close + folder/file/export action hooks |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
 | `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
 | Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
@@ -94,8 +95,8 @@
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. `src/hooks/useResearchContextActions.js` (**349 lines**)  
-   ยังรวม action หลายกลุ่มในไฟล์เดียว แนะนำแยก modals/metadata/export helpers ต่อ
+3. `src/components/VocabularyManager.jsx` (**285 lines**)  
+   ยังมี orchestration + modal wiring ในไฟล์เดียว แนะนำแยก sections เพิ่มตาม flow
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 
