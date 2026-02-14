@@ -11,12 +11,14 @@ import { requireIpcRenderer } from '../../utils/electronBridge';
 import db from '../../utils/database';
 import {
   SQLITE_PREFLIGHT_CATEGORIES,
-  buildSQLiteDocumentsCoverage,
-  buildSQLitePreflightReport,
   formatDocumentsPreflightMessage,
   formatMigrationResults,
   formatSQLiteEnginePreflightMessage,
 } from './settings/preflightUtils';
+import {
+  runSQLiteDocumentsPreflight as runSQLiteDocumentsPreflightAction,
+  runSQLiteEnginePreflight as runSQLiteEnginePreflightAction,
+} from './settings/preflightRunners';
 
 const ipcRenderer = requireIpcRenderer();
 const SQLITE_PREFLIGHT_PREVIEW_LIMIT = 8;
@@ -139,33 +141,10 @@ const SettingsPage = () => {
   };
 
   const runSQLiteEnginePreflight = async () => {
-    const initResult = await db.init();
-    if (!initResult?.success) {
-      return {
-        ok: false,
-        error: initResult?.error || "Failed to initialize SQLite",
-      };
-    }
-
-    const preflightResult = await db.preflight();
-    if (!preflightResult?.success) {
-      return {
-        ok: false,
-        error: preflightResult?.error || "Failed to run SQLite preflight",
-      };
-    }
-
-    const { stats, categories, mismatch, critical } = buildSQLitePreflightReport(
-      preflightResult,
-      SQLITE_PREFLIGHT_CATEGORIES
-    );
-    return {
-      ok: true,
-      stats,
-      categories,
-      mismatch,
-      critical,
-    };
+    return runSQLiteEnginePreflightAction({
+      db,
+      categories: SQLITE_PREFLIGHT_CATEGORIES,
+    });
   };
 
   const runAndStoreSQLitePreflight = async ({ showErrorDialog = false } = {}) => {
@@ -216,31 +195,11 @@ const SettingsPage = () => {
   };
 
   const runSQLiteDocumentsPreflight = async () => {
-    const initResult = await db.init();
-    if (!initResult?.success) {
-      return {
-        ok: false,
-        error: initResult?.error || "Failed to initialize SQLite",
-      };
+    const preflight = await runSQLiteDocumentsPreflightAction({ db });
+    if (preflight.ok) {
+      setDbStats(preflight.stats);
     }
-
-    const preflightResult = await db.preflight();
-    if (!preflightResult?.success) {
-      return {
-        ok: false,
-        error: preflightResult?.error || "Failed to run SQLite preflight",
-      };
-    }
-
-    const { stats, sqliteDocuments, vaultDocuments } =
-      buildSQLiteDocumentsCoverage(preflightResult);
-
-    setDbStats(stats);
-    return {
-      ok: true,
-      sqliteDocuments,
-      vaultDocuments,
-    };
+    return preflight;
   };
 
   const handleToggleSQLiteDocuments = async () => {

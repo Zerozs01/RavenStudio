@@ -12,6 +12,7 @@ import { showAlert } from '../../utils/dialogs';
 import { debugLog } from '../../utils/debug';
 import { requireIpcRenderer } from '../../utils/electronBridge';
 import { confirmTrashAction } from './trash/trashDeleteActions';
+import { performEmptyTrash } from './trash/emptyTrashActions';
 
 const ipcRenderer = requireIpcRenderer();
 
@@ -44,37 +45,17 @@ const TrashPage = ({
                           ipcRenderer,
                           message: 'Permanently delete ALL items in trash? This cannot be undone!',
                           onConfirm: async () => {
-                          // 1. Delete all globally trashed items (documents with isTrashed=true)
-                          const trashedDocs = dbDocuments.filter(d => d.isTrashed);
-                          const trashedIdeas = dbIdeas.filter(i => i.isTrashed);
-                          const trashedTags = dbTags.filter(t => t.isTrashed);
-                          
-                          for (const doc of trashedDocs) {
-                            await deleteVaultItem('documents', doc.id);
-                          }
-                          for (const idea of trashedIdeas) {
-                            await deleteVaultItem('ideas', idea.id);
-                          }
-                          for (const tag of trashedTags) {
-                            await deleteVaultItem('tags', tag.id);
-                          }
-                          
-                          // 2. Clear project-specific trash arrays
-                          // CRITICAL: Must fetch FULL document to avoid data loss!
-                          const projectsWithTrash = dbDocuments.filter(d => d.trash && d.trash.length > 0 && !d.isTrashed);
-                          for (const projectMeta of projectsWithTrash) {
-                            const fullProject = await getFullVaultItem('documents', projectMeta.id);
-                            if (fullProject) {
-                              const clearedProject = { ...fullProject, trash: [], updatedAt: new Date().toISOString() };
-                              await saveVaultItem('documents', projectMeta.id, clearedProject);
-                              // Update currentDoc if same project
-                              if (currentDoc?.id === projectMeta.id) {
-                                setCurrentDoc(clearedProject);
-                              }
-                            }
-                          }
-                          
-                          await loadVault();
+                            await performEmptyTrash({
+                              dbDocuments,
+                              dbIdeas,
+                              dbTags,
+                              deleteVaultItem,
+                              getFullVaultItem,
+                              saveVaultItem,
+                              currentDoc,
+                              setCurrentDoc,
+                              loadVault,
+                            });
                           },
                         });
                       }}

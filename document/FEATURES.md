@@ -80,6 +80,7 @@ This document summarizes the current feature set and architecture after the rece
 - Keyboard shortcut handling is centralized through reusable hooks.
 - Home delete hotkey flow is centralized via helper actions (`home-file-manager/deleteHotkeyActions`) for safer confirm/delete/focus wiring.
 - Trash destructive delete actions now share confirm/focus helper wiring (`pages/trash/trashDeleteActions`).
+- Empty Trash data cleanup now runs via dedicated helper (`pages/trash/emptyTrashActions`) to keep delete/clear flow testable.
 - Global flush-before-quit now includes writer timeline layout pending debounce saves.
 
 ---
@@ -236,8 +237,10 @@ Baseline test coverage includes:
 - `src/hooks/research-context/contextActionUtils.test.js`
 - `src/utils/database.test.js`
 - `src/components/pages/settings/preflightUtils.test.js`
+- `src/components/pages/settings/preflightRunners.test.js`
 - `src/hooks/home-file-manager/deleteHotkeyActions.test.js`
 - `src/components/pages/trash/trashDeleteActions.test.js`
+- `src/components/pages/trash/emptyTrashActions.test.js`
 
 ---
 

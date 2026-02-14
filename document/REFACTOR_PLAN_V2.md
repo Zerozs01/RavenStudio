@@ -30,7 +30,7 @@
 
 ### Build/Test Snapshot (14 ก.พ. 2026)
 
-- `npm run test` ✅ ผ่าน (9 files / 33 tests)
+- `npm run test` ✅ ผ่าน (11 files / 42 tests)
 - `npm run build` ✅ ผ่าน
 - ไม่เจอ warning chunk > 500KB
 
@@ -70,8 +70,10 @@
 - `src/hooks/research-context/contextActionUtils.test.js`
 - `src/utils/database.test.js`
 - `src/components/pages/settings/preflightUtils.test.js`
+- `src/components/pages/settings/preflightRunners.test.js`
 - `src/hooks/home-file-manager/deleteHotkeyActions.test.js`
 - `src/components/pages/trash/trashDeleteActions.test.js`
+- `src/components/pages/trash/emptyTrashActions.test.js`
 
 ### P0/P1 - Component decomposition
 
@@ -108,11 +110,12 @@
 ### P1 (ทำต่อได้หลัง P0)
 
 3. ขยายไปสู่ UI-level integration tests สำหรับเส้นทางสำคัญที่พึ่ง IPC (Settings/Trash page action wiring)  
-   ความคืบหน้า: แยกและเพิ่ม coverage ให้ Home + Trash delete action wiring แล้ว (confirm/delete/focus)
+   ความคืบหน้า: แยกและเพิ่ม coverage ให้ Home + Trash action wiring แล้ว (confirm/delete/focus + empty-trash cleanup)
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 
-6. เติม edge-case tests เพิ่มเติม (tag descendant cycles, mixed restore/delete ordering, db preflight error branches)
+6. เติม edge-case tests เพิ่มเติม (tag descendant cycles, mixed restore/delete ordering, db preflight error branches)  
+   ความคืบหน้า: ครอบคลุมเพิ่มแล้วสำหรับ cyclic tag deletion และ preflight runner init/preflight failure branches
 
 ---
 
