@@ -19,6 +19,7 @@ import tippy from 'tippy.js';
 import 'tippy.js/dist/tippy.css';
 import BlockContextMenu from './BlockContextMenu';
 import FloatingMenu from './FloatingMenu';
+import { debugLog } from '../utils/debug';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
   const [fontSize, setFontSize] = useState(18);
@@ -157,7 +158,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
             if (node) {
               const transaction = view.state.tr.insert(coordinates.pos, node);
               view.dispatch(transaction);
-              console.log('📸 Inserted image from Research:', imageUrl);
+              debugLog('📸 Inserted image from Research:', imageUrl);
               return true; // Prevent default handling
             }
           }

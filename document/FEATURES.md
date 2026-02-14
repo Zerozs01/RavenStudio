@@ -1,312 +1,154 @@
-# 🎯 Features Overview - RavenStudio v9.1.0
+# Features Overview - RavenStudio v11.x
 
-> A comprehensive guide to all features available in RavenStudio - The Local-First Novel Writing Tool
-
----
-
-## 📚 Core Concepts
-
-### What is RavenStudio?
-RavenStudio is a **local-first, privacy-focused** writing application designed for:
-- 📖 Creative writing (novels, stories, scripts)
-- 🔒 NSFW/Dark Romance content without censorship
-- 🤖 AI-assisted writing with exportable context
-- 💾 100% offline operation with encrypted storage
-
-### Key Principles
-| Principle | Description |
-|-----------|-------------|
-| **Local Autonomy** | All data stays on your machine, no cloud sync |
-| **Privacy First** | AES-256 encryption for local storage |
-| **Context Awareness** | Structured data that AI can understand |
-| **Flexible Lexicon** | Switch between Poetic and Explicit modes |
+This document summarizes the current feature set and architecture after the recent refactor stabilization pass.
 
 ---
 
-## 🖥️ Application Structure
+## Core Product Areas
 
-### Navigation Tabs
-```
-├── 🏠 Home          → File explorer (folders, projects, documents)
-├── ✍️ Writer        → Main writing interface (opens when project selected)
-├── 🏷️ Tags          → Tag hierarchy browser
-├── 💡 Ideas         → Idea capture and management
-├── 📚 Library       → Knowledge archive
-├── 🌍 Atlas         → Physicality reference database
-├── 👥 Characters    → Character profiles
-├── 🔬 Research      → External references
-├── ⚙️ Settings      → Maintenance and app info
-└── 🗑️ Trash         → Deleted items management
-```
+### Writing Workspace
 
----
+- Project structure: chapter/scene manuscript hierarchy.
+- Binder navigation for manuscript and related project references.
+- Scene metadata support:
+  - synopsis
+  - status
+  - label/color
+  - notes fields used by inspector/views
+- View modes:
+  - Document (rich text)
+  - Outliner
+  - Corkboard
+  - Timeline
 
-## ✍️ Writer Page Features
+### Editor Capabilities
 
-### 1. Manuscript Structure
-```
-📖 Project
-├── 📁 Chapter 1
-│   ├── 📄 Scene 1.1
-│   ├── 📄 Scene 1.2
-│   └── 📄 Scene 1.3
-├── 📁 Chapter 2
-│   ├── 📄 Scene 2.1
-│   └── 📄 Scene 2.2
-└── 🗑️ Trash
-    └── 📄 Deleted Scene
-```
+- TipTap-based rich text editor.
+- Common formatting controls (headings, emphasis, alignment, color, highlight).
+- Slash commands and editor-side insertion workflows.
+- Manual save + auto-save integration.
 
-### 2. View Modes
+### Planning & Visualization
 
-| Mode | Description |
-|------|-------------|
-| **Document** | Rich text editor with formatting |
-| **Corkboard** | Visual scene cards grouped by chapter |
-| **Outliner** | Table view with status/progress bars |
+- Timeline view for scene-level planning in lanes.
+- Canvas view (ReactFlow) with node-based plotting:
+  - character nodes
+  - place nodes
+  - scene nodes
+  - text nodes
+  - image nodes
 
-### 3. Binder Sidebar
-The left sidebar contains:
-- **Manuscript**: Chapters and scenes list
-- **Characters**: Linked character profiles
-- **Places**: Location references
-- **Front Matter**: Title pages, copyright
-- **Notes**: Project notes
-- **Research**: External links
-- **Trash**: Deleted items (project-specific)
+### Entity & Knowledge Modules
 
-### 4. Scene Metadata
-Each scene has:
-- 📝 **Synopsis**: Brief summary
-- 🔴 **Label**: Color coding (Red/Yellow/Green/Blue/None)
-- 📊 **Status**: TODO → IN_PROGRESS → FIRST_DRAFT → REVISED_DRAFT → FINAL_DRAFT → DONE
-- 📈 **Word Count**: Live tracking with progress bar
+- Characters page and profile workflows.
+- Places page and profile workflows.
+- Atlas page for reference assets.
+- Library page for archived material.
+- Ideas management.
+- Tag system with hierarchy and color.
 
-### 5. Editor Features
-- **Rich Text Formatting**: Bold, Italic, Underline, Strikethrough
-- **Headings**: H1, H2, H3
-- **Lists**: Bullet, Numbered
-- **Alignment**: Left, Center, Right, Justify
-- **Colors**: Text coloring via color picker
-- **Highlight**: Background highlighting
-- **Bubble Menu**: Selection-based quick formatting
+### Research Workspace
+
+- Reference import and organization.
+- Preview and metadata tooling.
+- Context actions for using research assets in writing/canvas.
+
+### Trash & Recovery
+
+- Project trash (inside documents/manuscript context).
+- Main trash page for global restore/delete operations.
+- Bulk restore/delete flows.
+
+### Export
+
+- Dossier export workflows:
+  - focus export (scene-centered)
+  - full narrative export
+- Markdown conversion and metadata extraction utilities.
 
 ---
 
-## 🗑️ Trash System
+## UX and System Behavior (Current)
 
-### Project-Specific Trash (Binder Sidebar)
-```
-🗑️ Trash (3)
-├── 📁 Deleted Chapter     [🔄] [🗑️]
-├── 📄 Old Scene 1         [🔄] [🗑️]
-└── 📄 Old Scene 2         [🔄] [🗑️]
-                     [Restore All] [Delete All]
-```
-
-**Features:**
-- ✅ Instant delete (no confirmation needed for move to trash)
-- ✅ Hover to reveal Restore/Delete buttons
-- ✅ Restore All / Delete All bulk actions
-- ✅ Syncs with Main Trash Page
-
-### Main Trash Page
-```
-🗑️ TRASH
-├── 📁 Project Trash (5 items)
-│   ├── 📖 Project A (3 items) [Restore All] [Delete All]
-│   │   ├── 📁 Chapter X
-│   │   └── 📄 Scene Y
-│   └── 📖 Project B (2 items) [Restore All] [Delete All]
-│       └── 📄 Scene Z
-├── 📄 Documents (global trash)
-├── 💡 Ideas (global trash)
-└── 🏷️ Tags (global trash)
-
-                                        [Empty Trash]
-```
-
-**Features:**
-- ✅ Groups trash by source project
-- ✅ Auto-refresh when opened
-- ✅ Restore/Delete individual items
-- ✅ Restore All / Delete All per project
-- ✅ Empty Trash clears everything (with confirmation)
+- Native confirmation dialogs for destructive actions (`dialog:confirm`).
+- Native informational/error dialogs for notices (`dialog:alert`).
+- Debug logging is gated to development mode.
+- Keyboard shortcut handling is centralized through reusable hooks.
 
 ---
 
-## 🦅 RavenVault Lexicon System (v9.2.0)
+## Architecture Snapshot (v11.x)
 
-> "The Ultimate Weapon for Psychological & Dark Romance Writing"
+### App Composition
 
-RavenVault is a specialized vocabulary database with **20 emotional categories**, designed to help writers find the perfect word to create visceral impact.
+- `src/App.jsx` is now orchestration-focused (significantly reduced from legacy size).
+- Main shell split:
+  - `src/components/AppMainLayout.jsx`
+  - `src/components/AppOverlaySystem.jsx`
 
-### 📚 Category Structure
+### Modal Decomposition
 
-#### 🟢 Core Categories (1-7)
-Foundational elements for every scene.
-- **ANATOMY 🫀**: General, Explicit, and Symbolic body descriptions.
-- **SENSORY 👂**: Sound, Scent, Texture, Taste.
-- **ACTIONS ⚡**: Movement, Gentle, Aggressive.
-- **DIALOGUE 💬**: Pleading, Dirty Talk, Command, Bridges.
-- **ATMOSPHERE 🌙**: Lighting, Mood, Weather.
-- **RESPONSE 💫**: Involuntary, Psychological, Aftermath.
-- **POWER_DYNAMICS 👑**: Dominant, Submissive, Switch.
+- `src/components/AppModalSystem.jsx` delegates to grouped modal modules:
+  - `app-modal-system/DocumentModalGroup.jsx`
+  - `app-modal-system/TagModalGroup.jsx`
+  - `app-modal-system/EntityModalGroup.jsx`
+  - `app-modal-system/AtlasModalGroup.jsx`
+  - `app-modal-system/ExportModalGroup.jsx`
 
-#### 🟡 Advanced Categories (8-10)
-Specific themes for specialized scenes.
-- **KINKS 🔞**: Bondage, Voyeurism, CNC, Breeding.
-- **METAPHORS 🖋️**: Elevated imagery and symbolic comparisons.
-- **TOOLS 🛠️**: Ritual implements and sensory objects.
+### Context Menu Decomposition
 
-#### 🟠 Extreme Categories (11-13)
-High-intensity concepts for breaking points.
-- **EXTREME_DEGRADATION ⛓️**: Objectification and animalization.
-- **VISCERAL_CARNALITY 🔥**: Raw sounds and deep penetration.
-- **MIND_BREAK 🧠**: Psychological shattering and body betrayal.
+- `src/components/AppContextMenu.jsx` split by sections under:
+  - `src/components/app-context-menu/`
 
-#### 🔴 Forbidden Categories (14-16)
-Paradoxical concepts where pleasure meets pain.
-- **BODY_TREASON 💔**: Conflict between mind and instinct.
-- **SENSORY_OVERLOAD 🌊**: When senses happen all at once.
-- **SACRED_PROFANITY 🌑**: Mixing religious/holiness with corruption.
+### Vault I/O Decomposition
 
-#### 🟣 Ultimate Categories (17-20)
-The final touches for a masterpiece.
-- **UNVEILING 👗**: The art of undressing and texture.
-- **CHEMICAL_SIGNALS 🧪**: Pheromones and biological reactions.
-- **AFTERCARE ❤️**: Tenderness after the storm.
-- **TABOO_NUANCE 🥀**: The subtle shades of moral corruption.
+- Central orchestrator: `src/hooks/useVaultIO.js`
+- Specialized modules:
+  - `src/hooks/vault-io/useVaultLoaders.js`
+  - `src/hooks/vault-io/useVaultDocumentOps.js`
+  - `src/hooks/vault-io/useVaultTrashOps.js`
+  - `src/hooks/vault-io/useVaultGlobalDeleteCleanup.js`
+  - `src/hooks/vault-io/trashUtils.js`
 
-### 🎭 Tone System
-Every word in RavenVault is tagged with a tone to help you match the scene's mood:
-- **GOLD Tone 🌟**: Poetic, elevated, psychological, "The Art".
-- **IRON Tone ⛓️**: Raw, explicit, degradation, "The Carnal".
+### Lazy Loading
+
+- Major page-level lazy loading is enabled in:
+  - `src/components/app-main-layout/AppPageContent.jsx`
+- Writer editor-heavy area uses lazy loading in:
+  - `src/components/writing/WriterCenterPane.jsx`
 
 ---
 
+## Quality Gates
 
-## 💾 Auto-Save System
+Available scripts:
 
-### When Does Auto-Save Trigger?
-1. **Tab Switch**: When leaving Writer tab
-2. **Document Close**: When closing current project
-3. **Manual Save**: Ctrl+S (if implemented)
+- `npm run test` -> `vitest run`
+- `npm run build` -> production build
 
-### Technical Details
-```javascript
-// Uses React ref for latest content
-const contentRef = useRef("");
-useEffect(() => { contentRef.current = content; }, [content]);
-
-// Saves on tab switch
-handleTabSwitch → saves manuscript → calls loadVault()
-```
+Baseline test coverage includes:
+- `src/hooks/vault-io/trashUtils.test.js`
 
 ---
 
-## 🏠 Home Page
+## Known Hotspots (Before Next Major Feature Batch)
 
-### File Structure
-```
-🏠 Home
-├── 📁 Folder A/
-│   ├── 📄 Document 1
-│   └── 📁 Subfolder/
-│       └── 📄 Document 2
-├── 📖 Project Novel
-├── 📄 Standalone Doc
-└── ➕ New Folder / New Document
-```
+Priority hotspots still worth further decomposition:
 
-### Features
-- **Create Folder**: With custom icon and glow color
-- **Create Document**: Plain document or project
-- **Context Menu**: Right-click for actions
-- **Tag Assignment**: Apply tags to items
-- **Move to Trash**: Preserves original location for restore
+1. `src/components/canvas/CanvasWorkspace.jsx`
+2. `src/hooks/useCanvasPageController.js`
+3. `src/components/pages/HomePage.jsx`
+4. `src/components/VocabularyManager.jsx`
+5. `src/components/research/ResearchModals.jsx`
+
+For the detailed refactor queue and latest measurements, see:
+- `document/REFACTOR_PLAN_V2.md`
 
 ---
 
-## 🏷️ Tags & Ideas
+## Related Docs
 
-### Tag System
-```
-🏷️ Tags
-├── 📁 Category (parent tag)
-│   ├── 🏷️ Subtag 1
-│   └── 🏷️ Subtag 2
-└── 🏷️ Standalone Tag
-```
-
-- Hierarchical structure
-- Custom colors
-- Apply to documents and ideas
-- Filter items by tag
-
-### Ideas Capture
-```
-💡 Ideas
-├── 💡 "What if the villain was the hero all along?"
-│   └── Tags: [Plot Twist] [Character Arc]
-├── 💡 "Scene at the midnight garden"
-│   └── Tags: [Setting] [Romance]
-```
-
----
-
-## 📤 Export System
-
-### Markdown Export
-Exports project as `.md` file containing:
-- Project metadata
-- All chapters and scenes content
-- Character profiles
-- Place descriptions
-- Notes and research
-
-**Purpose**: Feed to AI (Claude, GPT, Gemini) for context-aware assistance
-
----
-
-## ⚙️ Settings & Maintenance
-
-### Cleanup Tools
-- **Orphan Tag Cleanup**: Remove invalid tag references
-
-### App Info
-- Version: 9.0.0 → 9.1.0
-- Encryption: AES-256
-- Document count
-- Tag count
-
----
-
-## ⌨️ Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `F2` | Rename selected item |
-| `Enter` | Add new scene (when scene selected) |
-| `Delete` | Move to trash |
-| `Ctrl+B` | Bold |
-| `Ctrl+I` | Italic |
-| `Ctrl+U` | Underline |
-
----
-
-## 🛠️ Technical Stack
-
-| Component | Technology |
-|-----------|------------|
-| **Shell** | Electron 28 |
-| **Build** | Vite 5 |
-| **Frontend** | React 18 |
-| **Styling** | Tailwind CSS 3 |
-| **Editor** | Tiptap |
-| **Icons** | Lucide React |
-
----
-
-*Documentation Version: 9.1.0*
-*Last Updated: 2024-12-27*
+- Changelog: `document/CHANGELOG.md`
+- Refactor plan: `document/REFACTOR_PLAN_V2.md`
+- Refactor report: `document/REFACTOR_REPORT_v1.md`
+- Roadmap: `document/ROADMAP_V10.md`

@@ -20,6 +20,7 @@ export const useDocumentStore = create((set, get) => ({
   currentDoc: null,
   content: "",
   hasUnsavedChanges: false,
+  docNotes: "",
 
   // === SELECTION ===
   selectedScene: null, // { chapterIdx, sceneIdx }
@@ -32,21 +33,25 @@ export const useDocumentStore = create((set, get) => ({
   renameValue: "",
   expandedChapters: {}, // { [chapterIdx]: boolean }
 
+  // === FILE MANAGER STATE ===
+  currentPath: [], // Array of folder objects
+  tagPath: [], // Breadcrumb for tags navigation
+  selection: [], // Array of IDs
+  clipboard: { op: null, items: [] }, // { op: 'cut'|'copy', items: [] }
+
   // === REFS (stored as simple values) ===
   lastSavedContent: "",
 
   // === ACTIONS ===
 
-  // Set current document (loads full content)
-  setCurrentDoc: (doc) =>
-    set({
-      currentDoc: doc,
-      content: "",
-      selectedScene: null,
-      selectedChapter: null,
-      lastSavedContent: "",
-      hasUnsavedChanges: false,
-    }),
+  // Set current document (React setState-compatible)
+  setCurrentDoc: (valueOrUpdater) =>
+    set((state) => ({
+      currentDoc:
+        typeof valueOrUpdater === "function"
+          ? valueOrUpdater(state.currentDoc)
+          : valueOrUpdater,
+    })),
 
   // Open document (async - loads from vault)
   openDocument: async (docMeta) => {
@@ -97,6 +102,12 @@ export const useDocumentStore = create((set, get) => ({
 
   // Set content
   setContent: (content) => set({ content, hasUnsavedChanges: true }),
+  setContentSilent: (content) => set({ content }),
+  setHasUnsavedChanges: (value) =>
+    set((state) =>
+      state.hasUnsavedChanges === value ? state : { hasUnsavedChanges: value }
+    ),
+  setDocNotes: (docNotes) => set({ docNotes }),
 
   // Mark as saved
   markAsSaved: () =>
@@ -245,6 +256,35 @@ export const useDocumentStore = create((set, get) => ({
     set((state) => ({
       expandedChapters: { ...state.expandedChapters, [chapterIdx]: expanded },
     })),
+
+  // === FILE MANAGER ACTIONS ===
+
+  setCurrentPath: (value) =>
+    set((state) => ({
+      currentPath:
+        typeof value === "function" ? value(state.currentPath) : value,
+    })),
+
+  setTagPath: (value) =>
+    set((state) => ({
+      tagPath: typeof value === "function" ? value(state.tagPath) : value,
+    })),
+
+  setSelection: (value) =>
+    set((state) => ({
+      selection:
+        typeof value === "function" ? value(state.selection) : value,
+    })),
+
+  clearSelection: () => set({ selection: [] }),
+
+  setClipboard: (value) =>
+    set((state) => ({
+      clipboard:
+        typeof value === "function" ? value(state.clipboard) : value,
+    })),
+
+  clearClipboard: () => set({ clipboard: { op: null, items: [] } }),
 }));
 
 export default useDocumentStore;

@@ -6,6 +6,207 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased] - 2026-02-14 (Refactor Stabilization)
+
+### ✅ Fixed
+- Replaced renderer `alert()` usage with native Electron message dialogs (`dialog:alert`) to keep focus/UX consistent.
+- Reduced noisy runtime logs by moving debug-only logs behind `import.meta.env.DEV`.
+
+### ✨ Added
+- `src/utils/dialogs.js` for centralized info/warning/error dialogs in renderer code.
+- `src/utils/debug.js` as shared debug logger utility.
+- Baseline unit tests for vault trash restore logic:
+  - `src/hooks/vault-io/trashUtils.test.js`
+- `npm run test` script (`vitest run`) in `package.json`.
+
+### 🔧 Changed
+- `useExportDossier` now reports success/failure via native dialogs.
+- `App`, `TrashPage`, `TimelineView`, `CharacterProfileModal`, `PlaceProfileModal`, and `ImageNode` migrated away from direct `alert()` calls.
+- `VocabularyManager` custom-word save flow now persists to local storage (`raven:vocabulary:custom_words`).
+- Updated `document/REFACTOR_PLAN_V2.md` to reflect real current architecture and remaining hotspots.
+- Refreshed `document/Readme.md` and `document/FEATURES.md` to match current v11.x architecture and scripts.
+
+---
+
+## [11.0.1] - 2026-02-04 (Auto-Save Responsiveness)
+
+### ✅ Fixed
+- Save button now writes scene content back into `manuscript` when a scene is selected
+- Opening a document restores `content` for non-manuscript documents (no more blank editor on reopen)
+
+### 🔧 Changed
+- Auto-save debounce reduced to 1 second
+- Force-save on writer exit, document switch, and scene/chapter switch to prevent loss before cooldown
+
+---
+
+## [11.0.0] - 2026-02-04 (SQLite + Global Search Stabilization)
+
+### ✅ Fixed
+- Global Search now returns **Characters** and **Places** via FTS5 (SQLite)
+- Schema upgrade path added for existing SQLite databases (v1.1.1)
+- Search result routing opens Character/Place edit modals correctly
+- Research files searchable via fallback scan when SQLite is enabled
+
+### ✨ Added
+- FTS5 tables for `characters_fts` and `places_fts`
+- FTS rebuild/upgrade logic to support older DBs
+
+### 🔧 Changed
+- Global Search category mapping preserves `_category`
+- Research search uses vault tree scan when SQLite is active
+
+---
+
+## [10.1.0] - 2026-02-04 (Phase 2 Component Extraction)
+
+### 🏗️ Continued Component Extraction
+
+#### ✨ New Page Components
+
+**Extracted from App.jsx:**
+- **CharactersPage.jsx** (~160 lines) - Global character profiles management
+  - Character grid with avatar, role, tags, sensory info
+  - Integrated with delete confirmation modal
+  
+- **PlacesPage.jsx** (~115 lines) - World setting/locations management
+  - Place cards with cover image, type badge
+  - Hover reveal description effect
+  
+- **AtlasPage.jsx** (~100 lines) - Physicality atlas/pose library
+  - Categorized pose display with icons
+  - Apply to editor functionality
+  
+- **LibraryPage.jsx** (~75 lines) - Knowledge archive/documents
+  - Document cards with tags and descriptions
+
+#### 🔧 New Reusable UI Components
+
+**DeleteConfirmModal.jsx** - Generic type-to-confirm delete modal
+- Supports character, place, document types
+- Configurable title, warning, placeholder
+- Reusable across all delete confirmations
+
+#### 🪝 New Custom Hooks
+
+**src/hooks/** - New hooks folder for reusable logic
+
+- **useModifierKeys.js** (~55 lines) - Track Ctrl/Shift/Alt key states globally
+  - Used for drag-and-drop modifiers
+  - Auto-resets on window blur
+  
+- **useKeyboardShortcuts.js** (~195 lines) - Centralized keyboard shortcut handler
+  - Configurable shortcuts with conditions
+  - Pre-built factory for common shortcuts (save, delete, rename, etc.)
+  - Supports Ctrl/Shift/Alt combinations
+
+#### 📊 App.jsx Line Count Progress
+
+| Version | Lines | Reduction |
+|---------|-------|-----------|
+| Original | 7,219 | - |
+| v10.0.0 | 4,632 | 36% |
+| **v10.1.0** | **4,569** | **37%** |
+
+#### 📁 New File Structure
+
+```
+src/components/pages/
+├── CharactersPage.jsx   NEW
+├── PlacesPage.jsx       NEW
+├── AtlasPage.jsx        NEW
+├── LibraryPage.jsx      NEW
+├── HomePage.jsx
+├── TagsPage.jsx
+├── TrashPage.jsx
+├── WriterPage.jsx
+├── CanvasPage.jsx
+└── ResearchPage.jsx
+
+src/components/ui/
+├── DeleteConfirmModal.jsx   NEW
+├── NavItem.jsx
+├── FormatBtn.jsx
+├── NewFolderModal.jsx
+└── NewTagModal.jsx
+
+src/hooks/               NEW FOLDER
+├── index.js
+├── useModifierKeys.js   NEW
+└── useKeyboardShortcuts.js   NEW
+```
+
+---
+
+## [10.0.0] - 2026-02-03 (Major Refactor & Architecture Improvements)
+
+### 🏗️ Code Architecture Refactoring
+
+Major restructuring to improve maintainability and prepare for component library.
+
+#### ✨ Component Extraction (Phase 1)
+
+**Extracted Page Components from App.jsx**
+- **WriterPage.jsx** (~1,900 lines) - Main writing interface with Binder, Editor, Inspector
+- **HomePage.jsx** (~623 lines) - Document browser with grid/corkboard/list views
+- **TagsPage.jsx** (~232 lines) - Tag management interface
+- **TrashPage.jsx** (~422 lines) - Trash management with restore/delete functions
+
+**App.jsx Reduction**
+- Reduced from **7,219 lines → 4,632 lines** (36% reduction)
+- Improved code organization and separation of concerns
+
+#### 🎨 UI/UX Improvements
+
+**View Mode Tabs (Writer Page)**
+- Simplified to icon-only buttons (Document/Outline/Corkboard/Timeline)
+- Saves horizontal space, cleaner appearance
+
+**OutlineView Enhancements**
+- Added **Chapter column** showing folder name for each scene
+- Fixed **status color mapping** for all statuses:
+  - `todo` → gray
+  - `in_progress` → purple  
+  - `first_draft` → yellow
+  - `revised_draft` → blue
+  - `final_draft`/`done` → emerald/green
+- Table layout with columns: Title, Label, Status, Chapter, Target, Words, Progress
+
+**CorkboardView Improvements**
+- Grouped by chapter with collapsible sections
+- Scene cards show: label color bar, title, synopsis, progress, status
+- Corrected status badge colors to match OutlineView
+
+**HomePage Grid View Fixes**
+- Added **label color bar** at top of cards
+- Added **status badge** display
+- Added **margin-bottom** to tags section
+- Fixed outliner view button icon (List)
+- Centered tags in grid view
+
+#### 🔧 Technical Changes
+
+**Removed Duplicate UI Elements**
+- Removed duplicate View Mode Switcher from App.jsx header
+- Removed redundant Info button (WriterPage has PanelRight toggle)
+
+**New State Management**
+- `expandedOutlineChapters` state for OutlineView
+- `viewExpandedChapters` state for CorkboardView
+
+#### 📦 Development Tools
+
+**Storybook Integration**
+- Initialized Storybook 10.2.4 for React/Vite
+- Added story templates in `.storybook/` folder
+- Ready for component documentation and testing
+
+**Updated .gitignore**
+- Added `storybook-static/` build output
+- Added `*storybook.log` log files
+
+---
+
 ## [9.9.0] - 2026-01-18 (Research Import & File Rename)
 
 ### 🎯 Canvas Integration with Research

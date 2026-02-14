@@ -5,6 +5,7 @@ import {
   Eye, AlertTriangle, PenTool, History,
   Save, X, Upload, Home
 } from 'lucide-react';
+import { showAlert } from '../utils/dialogs';
 
 const PlaceProfileModal = ({ initialData, onClose, onSave }) => {
   const [activeTab, setActiveTab] = useState('structure');
@@ -68,12 +69,12 @@ const PlaceProfileModal = ({ initialData, onClose, onSave }) => {
     if (!file) return;
     
     if (!file.type.startsWith('image/')) {
-      alert('กรุณาเลือกไฟล์รูปภาพ');
+      void showAlert({ title: 'ไฟล์ไม่รองรับ', message: 'กรุณาเลือกไฟล์รูปภาพ', type: 'warning' });
       return;
     }
     
     if (file.size > 5 * 1024 * 1024) {
-      alert('ไฟล์ใหญ่เกินไป (สูงสุด 5MB)');
+      void showAlert({ title: 'ไฟล์ใหญ่เกินไป', message: 'สูงสุด 5MB', type: 'warning' });
       return;
     }
 

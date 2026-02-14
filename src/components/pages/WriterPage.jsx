@@ -1,0 +1,287 @@
+/**
+ * WriterPage Component
+ * 
+ * Extracted from App.jsx - Main writing interface with:
+ * - Binder sidebar (manuscript tree)
+ * - TipTap editor
+ * - Right inspector panel (scene info, vocabulary, etc.)
+ * 
+ * Phase 1: Receive all data as props from App.jsx
+ * Phase 2: (Future) Connect directly to Zustand stores
+ */
+
+import React, { useState } from 'react';
+import { useDocumentStore, useCharacterStore, usePlaceStore, useBinderStore, useUIStore } from '../../stores';
+import { useWriterPanelLayout, useWriterBinderActions } from '../../hooks';
+
+import MediaPreviewModal from '../MediaPreviewModal';
+import BinderSidebar from '../writing/BinderSidebar';
+import RightInspector from '../writing/RightInspector';
+import WriterCenterPane from '../writing/WriterCenterPane';
+import WriterEmptyState from '../writing/WriterEmptyState';
+
+const WriterPage = ({
+  selectScene,
+  selectChapter,
+  
+  // Right sidebar state
+  isRightSidebarOpen,
+  setRightSidebarOpen,
+  toolkitTab,
+  setToolkitTab,
+  
+  // Editor state  
+  editorRef,
+  setEditorRef,
+  viewMode,
+  setViewMode,
+  
+  // Editor functions
+  insertText,
+  
+  // Vocabulary state
+  isRawMode,
+  toggleRawMode,
+  wordCat,
+  setWordCat,
+  atlasCat,
+  setAtlasCat,
+  dbAtlas,
+  selectedAftermath,
+  setSelectedAftermath,
+  vocabManagerOpen,
+  setVocabManagerOpen,
+  
+  // Modals
+  setModals,
+  
+  // Incognito mode
+  isIncognito,
+  
+  // Research Browser
+  setResearchBrowserModal,
+  deleteResearchFile,
+  insertResearchImage,
+  updateDocumentById,
+  
+  // Misc
+  ipcRenderer,
+  }) => {
+  const { currentDoc, content, setContent, docNotes, setDocNotes } = useDocumentStore();
+  const {
+    setEditingProjectChar,
+    setShowImportCharModal,
+    setDeleteCharConfirm,
+    removeFromProject: removeFromProjectAction,
+    hasGlobalBackup,
+  } = useCharacterStore();
+  const {
+    quickViewPlace,
+    setQuickViewPlace,
+    setShowImportPlaceModal,
+    setDeleteProjectPlaceConfirm,
+    removePlaceFromProject: removePlaceFromProjectAction,
+    exportPlaceToGlobal: exportPlaceToGlobalAction,
+    hasGlobalPlaceBackup,
+    canExportPlace,
+  } = usePlaceStore();
+  const { isBinderOpen, setBinderOpen, showBinderContextMenu } = useUIStore();
+  const {
+    selectedScene,
+    selectedChapter,
+    expandedChapters,
+    setExpandedChapters,
+    isRenamingBinder,
+    setIsRenamingBinder,
+    renameValue,
+    setRenameValue,
+    getManuscript: getManuscriptAction,
+    getSelectedSceneObj: getSelectedSceneObjAction,
+    addChapter: addChapterAction,
+    addScene: addSceneAction,
+    renameChapter: renameChapterAction,
+    renameScene: renameSceneAction,
+    moveChapter: moveChapterAction,
+    moveScene: moveSceneAction,
+    restoreFromProjectTrash: restoreFromProjectTrashAction,
+    deleteFromProjectTrash: deleteFromProjectTrashAction,
+    updateSceneMetadata: updateSceneMetadataAction,
+  } = useBinderStore();
+
+  const {
+    getManuscript,
+    getSelectedSceneObj,
+    addChapter,
+    addScene,
+    renameChapter,
+    renameScene,
+    moveChapter,
+    moveScene,
+    restoreFromProjectTrash,
+    deleteFromProjectTrash,
+    updateSceneMetadata,
+    removeFromProject,
+    removePlaceFromProject,
+    exportPlaceToGlobal,
+    hasGlobalBackupMemo,
+    hasGlobalPlaceBackupMemo,
+    canExportPlaceMemo,
+    handleAddResearch,
+  } = useWriterBinderActions({
+    getManuscriptAction,
+    getSelectedSceneObjAction,
+    addChapterAction,
+    addSceneAction,
+    renameChapterAction,
+    renameSceneAction,
+    moveChapterAction,
+    moveSceneAction,
+    restoreFromProjectTrashAction,
+    deleteFromProjectTrashAction,
+    updateSceneMetadataAction,
+    removeFromProjectAction,
+    removePlaceFromProjectAction,
+    exportPlaceToGlobalAction,
+    hasGlobalBackup,
+    hasGlobalPlaceBackup,
+    canExportPlace,
+    currentDoc,
+    setResearchBrowserModal,
+    updateDocumentById,
+  });
+
+  const {
+    rightSidebarWidth,
+    notesPanelHeight,
+    rightSidebarResize,
+    notesResize,
+  } = useWriterPanelLayout();
+  const [researchPreviewItem, setResearchPreviewItem] = useState(null);
+
+  // Show "Select Project" if no currentDoc
+  if (!currentDoc) {
+    return <WriterEmptyState />;
+  }
+
+  return (
+    <div className="flex w-full h-full overflow-hidden">
+        {/* ===== LEFT: BINDER SIDEBAR ===== */}
+      {isBinderOpen && (
+        <BinderSidebar
+          currentDoc={currentDoc}
+          setBinderOpen={setBinderOpen}
+          getManuscript={getManuscript}
+          selectedScene={selectedScene}
+          selectedChapter={selectedChapter}
+          expandedChapters={expandedChapters}
+          setExpandedChapters={setExpandedChapters}
+          selectScene={selectScene}
+          selectChapter={selectChapter}
+          addChapter={addChapter}
+          addScene={addScene}
+          renameChapter={renameChapter}
+          renameScene={renameScene}
+          moveChapter={moveChapter}
+          moveScene={moveScene}
+          isRenamingBinder={isRenamingBinder}
+          setIsRenamingBinder={setIsRenamingBinder}
+          renameValue={renameValue}
+          setRenameValue={setRenameValue}
+          showBinderContextMenu={showBinderContextMenu}
+          // Characters
+          setEditingProjectChar={setEditingProjectChar}
+          setShowImportCharModal={setShowImportCharModal}
+          hasGlobalBackup={hasGlobalBackupMemo}
+          removeFromProject={removeFromProject}
+          setDeleteCharConfirm={setDeleteCharConfirm}
+          // Places
+          setModals={setModals}
+          setShowImportPlaceModal={setShowImportPlaceModal}
+          quickViewPlace={quickViewPlace}
+          setQuickViewPlace={setQuickViewPlace}
+          hasGlobalPlaceBackup={hasGlobalPlaceBackupMemo}
+          canExportPlace={canExportPlaceMemo}
+          exportPlaceToGlobal={exportPlaceToGlobal}
+          removePlaceFromProject={removePlaceFromProject}
+          setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
+          // Research
+          deleteResearchFile={deleteResearchFile}
+          insertResearchImage={insertResearchImage}
+          handleAddResearch={handleAddResearch}
+          onPreviewResearch={setResearchPreviewItem}
+          // Trash
+          restoreFromProjectTrash={restoreFromProjectTrash}
+          deleteFromProjectTrash={deleteFromProjectTrash}
+          // Misc
+          ipcRenderer={ipcRenderer}
+        />
+      )}
+
+      <WriterCenterPane
+        isBinderOpen={isBinderOpen}
+        setBinderOpen={setBinderOpen}
+        selectedScene={selectedScene}
+        selectedChapter={selectedChapter}
+        getManuscript={getManuscript}
+        getSelectedSceneObj={getSelectedSceneObj}
+        currentDoc={currentDoc}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        isRightSidebarOpen={isRightSidebarOpen}
+        setRightSidebarOpen={setRightSidebarOpen}
+        editorRef={editorRef}
+        setEditorRef={setEditorRef}
+        content={content}
+        setContent={setContent}
+        isIncognito={isIncognito}
+        selectScene={selectScene}
+        selectChapter={selectChapter}
+        updateDocumentById={updateDocumentById}
+      />
+
+      {/* ===== RIGHT: INSPECTOR SIDEBAR ===== */}
+      {isRightSidebarOpen && (
+        <RightInspector
+          rightSidebarWidth={rightSidebarWidth}
+          onRightSidebarResizeStart={rightSidebarResize.onMouseDown}
+          isResizingRightSidebar={rightSidebarResize.isResizing}
+          toolkitTab={toolkitTab}
+          setToolkitTab={setToolkitTab}
+          selectedScene={selectedScene}
+          getSelectedSceneObj={getSelectedSceneObj}
+          getManuscript={getManuscript}
+          updateSceneMetadata={updateSceneMetadata}
+          content={content}
+          // Vocabulary
+          isRawMode={isRawMode}
+          toggleRawMode={toggleRawMode}
+          wordCat={wordCat}
+          setWordCat={setWordCat}
+          insertText={insertText}
+          vocabManagerOpen={vocabManagerOpen}
+          setVocabManagerOpen={setVocabManagerOpen}
+          // Poses
+          atlasCat={atlasCat}
+          setAtlasCat={setAtlasCat}
+          dbAtlas={dbAtlas}
+          // Aftermath
+          selectedAftermath={selectedAftermath}
+          setSelectedAftermath={setSelectedAftermath}
+          // Notes
+          notesPanelHeight={notesPanelHeight}
+          onNotesResizeStart={notesResize.onMouseDown}
+          isResizingNotes={notesResize.isResizing}
+          docNotes={docNotes}
+          setDocNotes={setDocNotes}
+        />
+      )}
+
+      {researchPreviewItem && (
+        <MediaPreviewModal item={researchPreviewItem} onClose={() => setResearchPreviewItem(null)} />
+      )}
+    </div>
+  );
+};
+
+export default WriterPage;
+

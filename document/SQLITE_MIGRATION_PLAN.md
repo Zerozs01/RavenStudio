@@ -1,0 +1,290 @@
+# SQLite Migration Plan for Raven Studio v11
+
+## 📋 Overview
+
+แผนการ migrate จาก JSON Files → SQLite Database ตาม architecture ของ Crow Value
+
+### Current Architecture (v10)
+- **Storage**: JSON files with `.raven` extension (encrypted)
+- **Cache**: In-memory `metadataCache` object
+- **Protocol**: `vault://` custom protocol with file-based caching
+- **Problems**:
+  - Slow startup (many small file reads)
+  - No indexing capability
+  - Difficult to query across documents
+  - File system overhead
+
+### Target Architecture (v11)
+- **Storage**: SQLite with `better-sqlite3` (synchronous, no ORM)
+- **Performance**: WAL Mode + NORMAL Synchronous + 64MB Cache
+- **Indexing**: Strategic single & composite indexes
+- **Benefits**:
+  - Fast startup (single DB connection)
+  - Full-text search capability
+  - Atomic transactions
+  - Better data integrity
+
+---
+
+## 🏗️ Database Schema
+
+### Core Tables
+
+```sql
+-- Documents (manuscripts, notes, etc.)
+CREATE TABLE documents (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  content TEXT, -- JSON or HTML content
+  type TEXT DEFAULT 'document',
+  icon TEXT,
+  pinned INTEGER DEFAULT 0,
+  manuscript TEXT, -- JSON: chapters/scenes structure
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Characters
+CREATE TABLE characters (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  role TEXT,
+  desc TEXT,
+  stamina INTEGER DEFAULT 100,
+  kinks TEXT, -- JSON array
+  relationship TEXT,
+  avatar TEXT, -- vault:// URL or base64
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Atlas (Worldbuilding)
+CREATE TABLE atlas (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT, -- event, object, concept
+  desc TEXT,
+  tags TEXT, -- JSON array
+  linkedTo TEXT, -- JSON array of character/place IDs
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Places
+CREATE TABLE places (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT, -- room, building, outdoor
+  cover TEXT, -- vault:// URL
+  sensory TEXT, -- JSON: scent, sound, temperature, etc.
+  hidden_features TEXT, -- JSON
+  project_id TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Archive (Library items)
+CREATE TABLE archive (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  author TEXT,
+  link TEXT,
+  type TEXT,
+  notes TEXT,
+  rating INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Ideas
+CREATE TABLE ideas (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  desc TEXT,
+  heat INTEGER DEFAULT 50,
+  tags TEXT, -- JSON array
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Tags
+CREATE TABLE tags (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  color TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Canvases (Graph System)
+CREATE TABLE canvases (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  nodes TEXT, -- JSON: array of nodes
+  edges TEXT, -- JSON: array of edges
+  viewport TEXT, -- JSON: { x, y, zoom }
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Research (Metadata only - files stay on disk)
+CREATE TABLE research_meta (
+  path TEXT PRIMARY KEY, -- relative path in research folder
+  display_name TEXT,
+  tags TEXT, -- JSON array
+  color TEXT,
+  rating INTEGER DEFAULT 0,
+  url_note TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+```
+
+### Performance Indexes
+
+```sql
+-- Critical indexes for common queries
+CREATE INDEX idx_documents_updated ON documents(updated_at DESC);
+CREATE INDEX idx_documents_type ON documents(type);
+CREATE INDEX idx_characters_name ON characters(name);
+CREATE INDEX idx_places_project ON places(project_id);
+CREATE INDEX idx_tags_name ON tags(name);
+
+-- Composite indexes for filtered sorting
+CREATE INDEX idx_documents_type_updated ON documents(type, updated_at DESC);
+
+-- Full-text search (FTS5)
+CREATE VIRTUAL TABLE documents_fts USING fts5(
+  title, content, 
+  content='documents', 
+  content_rowid='rowid'
+);
+```
+
+---
+
+## 🔄 Migration Strategy
+
+### Phase 1: Database Service (Week 1)
+1. Add `better-sqlite3` to dependencies
+2. Create `electron/services/database.cjs`:
+   - Initialize DB with WAL mode
+   - Create schema on first run
+   - Implement CRUD operations
+   - Add FTS5 for search
+
+### Phase 2: Data Migration (Week 2)
+1. Create migration script to convert:
+   - `.raven` files → documents table
+   - `places/*/data.json` → places table
+   - research `.meta.json` → research_meta table
+2. Keep backup of original files
+3. Add version flag to DB
+
+### Phase 3: Update IPC Handlers (Week 3)
+1. Modify `vault.cjs` to use DB service
+2. Update IPC channels:
+   - `vault:list` → SELECT queries
+   - `vault:save` → INSERT/UPDATE
+   - `vault:delete` → DELETE
+3. Keep file system for research assets
+
+### Phase 4: Remove Legacy Code (Week 4)
+1. Remove `.raven` file handling
+2. Remove metadata cache (DB handles this)
+3. Update protocol handler (if needed)
+4. Test thoroughly
+
+---
+
+## ⚡ Performance Optimizations
+
+### SQLite Configuration (from Crow Value)
+```javascript
+// In database.cjs constructor
+db.pragma('journal_mode = WAL');
+db.pragma('synchronous = NORMAL');
+db.pragma('cache_size = -64000'); // 64MB
+db.pragma('foreign_keys = ON');
+db.pragma('temp_store = MEMORY');
+```
+
+### Prepared Statements
+```javascript
+// Cache prepared statements for frequent operations
+this.statements = {
+  listDocs: db.prepare('SELECT * FROM documents ORDER BY updated_at DESC'),
+  getDoc: db.prepare('SELECT * FROM documents WHERE id = ?'),
+  saveDoc: db.prepare(`
+    INSERT OR REPLACE INTO documents (id, title, content, type, updated_at)
+    VALUES (?, ?, ?, ?, datetime('now'))
+  `),
+  deleteDoc: db.prepare('DELETE FROM documents WHERE id = ?'),
+  searchDocs: db.prepare(`
+    SELECT d.* FROM documents d
+    JOIN documents_fts f ON d.rowid = f.rowid
+    WHERE documents_fts MATCH ?
+    ORDER BY rank
+  `)
+};
+```
+
+### Batch Operations
+```javascript
+// Use transactions for bulk operations
+const insertMany = db.transaction((items) => {
+  for (const item of items) {
+    this.statements.saveDoc.run(item.id, item.title, item.content, item.type);
+  }
+});
+```
+
+---
+
+## 📁 File Structure (After Migration)
+
+```
+RavenVault/
+├── raven.db              # Main SQLite database
+├── raven.db-wal          # Write-ahead log
+├── raven.db-shm          # Shared memory
+├── research/             # Raw assets (unchanged)
+│   ├── images/
+│   ├── pdfs/
+│   └── .trash/
+├── exports/              # Export folder (unchanged)
+└── .backup/              # Auto-backup of DB
+    └── raven_YYYYMMDD.db
+```
+
+---
+
+## 🧪 Testing Checklist
+
+- [ ] DB creates correctly on fresh install
+- [ ] Migration preserves all existing data
+- [ ] CRUD operations work correctly
+- [ ] Full-text search works
+- [ ] Performance is faster than file-based
+- [ ] WAL checkpoint works
+- [ ] Backup/restore works
+- [ ] Concurrent access works (if needed)
+
+---
+
+## 📅 Timeline
+
+| Week | Task | Status |
+|------|------|--------|
+| 1 | Database service + schema | 🔲 Not Started |
+| 2 | Data migration script | 🔲 Not Started |
+| 3 | IPC handler updates | 🔲 Not Started |
+| 4 | Testing + cleanup | 🔲 Not Started |
+
+---
+
+## 🔗 References
+
+- [better-sqlite3 docs](https://github.com/WiseLibs/better-sqlite3)
+- [SQLite WAL Mode](https://www.sqlite.org/wal.html)
+- [FTS5 Full-text Search](https://www.sqlite.org/fts5.html)
+- Crow Value architecture (internal reference)

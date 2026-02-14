@@ -1,0 +1,89 @@
+import React from "react";
+import { FolderOpen, Plus } from "lucide-react";
+import BinderChapterItem from "./BinderChapterItem";
+
+const BinderManuscriptSection = ({
+  getManuscript,
+  selectedScene,
+  selectedChapter,
+  expandedChapters,
+  setExpandedChapters,
+  selectScene,
+  selectChapter,
+  addChapter,
+  addScene,
+  renameChapter,
+  renameScene,
+  moveChapter,
+  moveScene,
+  isRenamingBinder,
+  setIsRenamingBinder,
+  renameValue,
+  setRenameValue,
+  showBinderContextMenu,
+}) => {
+  const manuscript = getManuscript();
+
+  return (
+    <div className="px-2 mb-3">
+      <div
+        className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-amber-500 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          showBinderContextMenu(e.clientX, e.clientY, "manuscript");
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            addChapter();
+          }
+        }}
+        tabIndex={0}
+      >
+        <FolderOpen size={14} />
+        <span className="flex-1">Manuscript</span>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            addChapter();
+          }}
+          className="p-0.5 text-amber-600 hover:text-amber-400 opacity-0 group-hover:opacity-100 transition-opacity"
+          title="Add Chapter"
+        >
+          <Plus size={10} />
+        </button>
+      </div>
+
+      <div className="ml-2 border-l border-[#1a1a1a]">
+        {manuscript.map((chapter, chapterIdx) => {
+          const isExpanded = expandedChapters[chapterIdx] !== false;
+          return (
+            <BinderChapterItem
+              key={chapter.id || chapterIdx}
+              chapter={chapter}
+              chapterIdx={chapterIdx}
+              isExpanded={isExpanded}
+              setExpandedChapters={setExpandedChapters}
+              selectedChapter={selectedChapter}
+              selectedScene={selectedScene}
+              selectChapter={selectChapter}
+              selectScene={selectScene}
+              addScene={addScene}
+              renameChapter={renameChapter}
+              renameScene={renameScene}
+              moveChapter={moveChapter}
+              moveScene={moveScene}
+              isRenamingBinder={isRenamingBinder}
+              setIsRenamingBinder={setIsRenamingBinder}
+              renameValue={renameValue}
+              setRenameValue={setRenameValue}
+              showBinderContextMenu={showBinderContextMenu}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+export default BinderManuscriptSection;

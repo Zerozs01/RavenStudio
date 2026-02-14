@@ -12,12 +12,13 @@ import { X, Search, Image as ImageIcon, Folder, ChevronRight, Check, Link, Exter
 
 const { ipcRenderer } = window.require('electron');
 
-const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
+const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage, mode = 'insert' }) => {
   const [files, setFiles] = useState([]);
   const [currentPath, setCurrentPath] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedItem, setSelectedItem] = useState(null);
   const [loading, setLoading] = useState(true);
+  const allowFolderSelect = mode === 'project';
 
   // Load Research files
   const loadFiles = useCallback(async () => {
@@ -36,7 +37,7 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
   useEffect(() => {
     if (isOpen) {
       loadFiles();
-      setSelectedImage(null);
+      setSelectedItem(null);
       setSearchQuery('');
       setCurrentPath([]);
     }
@@ -103,16 +104,42 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
   // Handle image selection
   const handleSelectImage = (item) => {
     if (item.type !== 'folder') {
-      setSelectedImage(item);
+      setSelectedItem(item);
     }
+  };
+
+  const flattenFiles = (items) => {
+    let results = [];
+    for (const entry of items) {
+      if (entry.type === 'folder') {
+        results = results.concat(flattenFiles(entry.children || []));
+      } else if (isImageFile(entry) || isLinkWithImageUrl(entry)) {
+        results.push(entry);
+      }
+    }
+    return results;
+  };
+
+  const handleSelectFolder = () => {
+    const name = currentPath.length > 0 ? currentPath[currentPath.length - 1].name : 'Research';
+    const items = getCurrentContent();
+    setSelectedItem({ type: 'folder', name, items });
   };
 
   // Handle confirm
   const handleConfirm = () => {
-    if (selectedImage && onSelectImage) {
-      // Get the correct image source (URL for links, path for local files)
-      const imageSrc = getImageSrc(selectedImage);
-      onSelectImage(imageSrc, selectedImage.name || selectedImage.title);
+    if (!selectedItem || !onSelectImage) return;
+
+    if (selectedItem.type === 'folder' && allowFolderSelect) {
+      const flattened = flattenFiles(selectedItem.items || []);
+      onSelectImage({ type: 'folder', name: selectedItem.name, items: flattened });
+      onClose();
+      return;
+    }
+
+    if (selectedItem.type !== 'folder') {
+      const imageSrc = getImageSrc(selectedItem);
+      onSelectImage(imageSrc, selectedItem.name || selectedItem.title, selectedItem);
       onClose();
     }
   };
@@ -193,6 +220,17 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
                 className="w-full bg-black/50 border border-white/10 rounded-lg pl-9 pr-4 py-2 text-sm text-white focus:border-cyan-500 outline-none"
               />
             </div>
+
+            {allowFolderSelect && (
+              <button
+                onClick={handleSelectFolder}
+                className="px-3 py-2 rounded-lg text-xs font-bold bg-white/5 hover:bg-white/10 text-gray-300 transition-colors flex items-center gap-2"
+                title="เพิ่มโฟลเดอร์ปัจจุบัน"
+              >
+                <Folder size={14} />
+                Add Folder
+              </button>
+            )}
             
             {/* Breadcrumb */}
             <div className="flex items-center gap-1 text-xs">
@@ -254,7 +292,7 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
                   key={item.id}
                   onClick={() => handleSelectImage(item)}
                   className={`aspect-square bg-black/30 border rounded-xl overflow-hidden cursor-pointer transition-all relative group ${
-                    selectedImage?.id === item.id 
+                    selectedItem?.id === item.id 
                       ? 'border-cyan-500 ring-2 ring-cyan-500/50' 
                       : 'border-white/10 hover:border-cyan-500/50'
                   }`}
@@ -267,7 +305,7 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
                   />
                   
                   {/* Selected Indicator */}
-                  {selectedImage?.id === item.id && (
+                  {selectedItem?.id === item.id && (
                     <div className="absolute inset-0 bg-cyan-500/20 flex items-center justify-center">
                       <div className="p-2 bg-cyan-500 rounded-full">
                         <Check size={16} className="text-white" />
@@ -290,7 +328,7 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
                   key={item.id}
                   onClick={() => handleSelectImage(item)}
                   className={`aspect-square bg-black/30 border rounded-xl overflow-hidden cursor-pointer transition-all relative group ${
-                    selectedImage?.id === item.id 
+                    selectedItem?.id === item.id 
                       ? 'border-emerald-500 ring-2 ring-emerald-500/50' 
                       : 'border-white/10 hover:border-emerald-500/50'
                   }`}
@@ -310,7 +348,7 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
                   </div>
                   
                   {/* Selected Indicator */}
-                  {selectedImage?.id === item.id && (
+                  {selectedItem?.id === item.id && (
                     <div className="absolute inset-0 bg-emerald-500/20 flex items-center justify-center">
                       <div className="p-2 bg-emerald-500 rounded-full">
                         <Check size={16} className="text-white" />
@@ -334,10 +372,12 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
         {/* Footer */}
         <div className="p-4 border-t border-white/10 flex items-center justify-between shrink-0 bg-white/[0.02]">
           <div className="text-xs text-gray-500">
-            {selectedImage ? (
-              <span className="text-cyan-400">เลือก: {selectedImage.name}</span>
+            {selectedItem ? (
+              <span className="text-cyan-400">
+                เลือก: {selectedItem.name || selectedItem.title || selectedItem.type}
+              </span>
             ) : (
-              <span>คลิกเลือกรูปภาพที่ต้องการแทรก</span>
+              <span>คลิกเลือกรายการที่ต้องการ</span>
             )}
           </div>
           <div className="flex gap-2">
@@ -349,14 +389,14 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage }) => {
             </button>
             <button
               onClick={handleConfirm}
-              disabled={!selectedImage}
+              disabled={!selectedItem}
               className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
-                selectedImage 
+                selectedItem 
                   ? 'bg-cyan-600 hover:bg-cyan-500 text-white' 
                   : 'bg-gray-800 text-gray-600 cursor-not-allowed'
               }`}
             >
-              แทรกรูปภาพ
+              {allowFolderSelect && selectedItem?.type === 'folder' ? 'เพิ่มโฟลเดอร์' : 'แทรกรูปภาพ'}
             </button>
           </div>
         </div>

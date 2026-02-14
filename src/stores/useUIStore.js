@@ -39,7 +39,17 @@ export const useUIStore = create((set, get) => ({
 
   setViewMode: (mode) => set({ viewMode: mode }),
   setHomeViewMode: (mode) => set({ homeViewMode: mode }),
-  setGridScale: (scale) => set({ gridScale: Math.min(6, Math.max(2, scale)) }),
+  setGridScale: (valueOrUpdater) =>
+    set((state) => {
+      const nextScale =
+        typeof valueOrUpdater === "function"
+          ? valueOrUpdater(state.gridScale)
+          : valueOrUpdater;
+      const normalizedScale = Number.isFinite(nextScale)
+        ? Math.min(6, Math.max(2, nextScale))
+        : state.gridScale;
+      return { gridScale: normalizedScale };
+    }),
 
   // === SPECIAL MODES ===
   isIncognito: false,
@@ -51,8 +61,13 @@ export const useUIStore = create((set, get) => ({
   // === MODALS ===
   modals: { active: null, data: null },
 
+  setModals: (value) =>
+    set((state) => ({
+      modals: typeof value === "function" ? value(state.modals) : value,
+    })),
   openModal: (name, data = null) => set({ modals: { active: name, data } }),
   closeModal: () => set({ modals: { active: null, data: null } }),
+  closeModals: () => set({ modals: { active: null, data: null } }),
 
   // === CONTEXT MENUS ===
   contextMenu: { visible: false, x: 0, y: 0, target: null },

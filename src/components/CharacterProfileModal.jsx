@@ -4,6 +4,7 @@ import {
   MapPin, Hash, Sparkles, Volume2, Fingerprint, Eye, 
   Flame, AlertTriangle, Cloud, Layers, Camera, Upload, X
 } from 'lucide-react';
+import { showAlert } from '../utils/dialogs';
 
 const CharacterProfileModal = ({ initialData, onClose, onSave }) => {
   const [activeTab, setActiveTab] = useState('identity');
@@ -61,13 +62,13 @@ const CharacterProfileModal = ({ initialData, onClose, onSave }) => {
     
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      alert('กรุณาเลือกไฟล์รูปภาพ');
+      void showAlert({ title: 'ไฟล์ไม่รองรับ', message: 'กรุณาเลือกไฟล์รูปภาพ', type: 'warning' });
       return;
     }
     
     // Validate file size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      alert('ไฟล์ใหญ่เกินไป (สูงสุด 5MB)');
+      void showAlert({ title: 'ไฟล์ใหญ่เกินไป', message: 'สูงสุด 5MB', type: 'warning' });
       return;
     }
 

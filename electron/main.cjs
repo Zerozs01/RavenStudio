@@ -14,6 +14,23 @@ const path = require("path");
 const vault = require("./services/vault.cjs");
 const importService = require("./services/importService.cjs");
 const linkService = require("./services/linkService.cjs");
+const { getDatabase, closeDatabase } = require("./services/database.cjs");
+
+// === CRITICAL: Register custom protocol BEFORE app is ready ===
+// This is required for vault:// protocol to work in production builds
+// Must be called before app.whenReady() according to Electron docs
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "vault",
+    privileges: {
+      secure: true,
+      standard: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true, // Required for video streaming
+    },
+  },
+]);
 
 // --- IPC HANDLERS ---
 ipcMain.handle("vault:save", async (event, { category, id, data }) => {
@@ -24,7 +41,10 @@ ipcMain.handle("vault:load", async (event, { category, id }) => {
   return vault.loadData(category, id);
 });
 
-ipcMain.handle("vault:list", async (event, { category }) => {
+ipcMain.handle("vault:list", async (event, { category, force }) => {
+  if (force) {
+    vault.invalidateCache(category);
+  }
   return vault.listItems(category);
 });
 
@@ -45,6 +65,102 @@ ipcMain.handle("vault:getFullItem", async (event, { category, id }) => {
 ipcMain.handle("vault:export", async (event, { filename, content }) => {
   return vault.exportData(filename, content);
 });
+
+// =============================================================
+// === SQLite Database IPC Handlers (Phase 11) ===
+// =============================================================
+
+// Initialize database (call this early in app lifecycle)
+ipcMain.handle("db:init", async () => {
+  try {
+    const db = getDatabase(vault.vaultPath);
+    return { success: true, stats: db.getStats() };
+  } catch (error) {
+    console.error("DB Init Error:", error);
+    return { success: false, error: error.message };
+  }
+});
+
+// List items from database
+ipcMain.handle("db:list", async (event, { category }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.list(category);
+});
+
+// Get single item from database
+ipcMain.handle("db:get", async (event, { category, id }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.get(category, id);
+});
+
+// Save item to database
+ipcMain.handle("db:save", async (event, { category, id, data }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.save(category, id, data);
+});
+
+// Delete item from database
+ipcMain.handle("db:delete", async (event, { category, id }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.delete(category, id);
+});
+
+// Search documents (FTS5)
+ipcMain.handle("db:search", async (event, { query }) => {
+  const db = getDatabase(vault.vaultPath);
+  return db.search(query);
+});
+
+// Get database stats
+ipcMain.handle("db:stats", async () => {
+  const db = getDatabase(vault.vaultPath);
+  return db.getStats();
+});
+
+// Backup database
+ipcMain.handle("db:backup", async () => {
+  const db = getDatabase(vault.vaultPath);
+  const backupDir = path.join(vault.vaultPath, ".backup");
+  return db.backup(backupDir);
+});
+
+// Migrate data from JSON files to SQLite
+ipcMain.handle("db:migrate", async () => {
+  try {
+    const db = getDatabase(vault.vaultPath);
+    const results = {};
+    
+    // Categories to migrate (excluding research - stays file-based)
+    const categories = ['documents', 'characters', 'atlas', 'places', 'archive', 'ideas', 'tags', 'canvases'];
+    
+    for (const category of categories) {
+      const items = vault.listItems(category);
+      
+      if (items && items.length > 0) {
+        // For documents, we need to load full content
+        const fullItems = category === 'documents' 
+          ? items.map(item => vault.getFullItem(category, item.id) || item)
+          : items;
+        
+        const result = db.bulkInsert(category, fullItems);
+        results[category] = result.count;
+        console.log(`📦 Migrated ${result.count} ${category}`);
+      } else {
+        results[category] = 0;
+      }
+    }
+    
+    // Rebuild FTS indexes for all migrated data
+    db.rebuildFTSIndex();
+    
+    return { success: true, results };
+  } catch (error) {
+    console.error("Migration Error:", error);
+    return { success: false, error: error.message };
+  }
+});
+
+// =============================================================
 
 ipcMain.handle("vault:open-folder", async () => {
   const result = await shell.openPath(vault.vaultPath);
@@ -88,6 +204,30 @@ ipcMain.handle("dialog:confirm", async (_, { message, title = "Confirm" }) => {
   // result === 1 means "OK" was clicked
   return result === 1;
 });
+
+// === ALERT DIALOG ===
+// Use native dialog for informational/error messages instead of browser alert()
+ipcMain.handle(
+  "dialog:alert",
+  async (_, { message, title = "Notice", type = "info" }) => {
+    if (!mainWindow) return false;
+
+    const normalizedType = ["none", "info", "error", "warning", "question"].includes(type)
+      ? type
+      : "info";
+
+    await dialog.showMessageBox(mainWindow, {
+      type: normalizedType,
+      buttons: ["OK"],
+      defaultId: 0,
+      cancelId: 0,
+      title,
+      message,
+    });
+
+    return true;
+  }
+);
 
 // === OPEN DIRECTORY DIALOG ===
 ipcMain.handle("dialog:openDirectory", async () => {
@@ -581,45 +721,48 @@ app.whenReady().then(() => {
   // 2. HTTP Range Headers (Video seeking / lazy loading)
   // 3. Security Headers
   protocol.handle("vault", async (request) => {
+    const fs = require("fs");
+
     try {
       // Parse URL: vault://category/path/to/file
       // Note: request.url is the full URL
       const url = request.url.replace(/^vault:\/\//, "");
       const decodedUrl = decodeURI(url); // e.g., "research/myfolder/image.png"
 
-      // Determine absolute path
-      // Logic: If path starts with category name that maps to a folder, use it.
-      // Current vault structure: RavenVault/{category}/{id}
-      // But decodedUrl already contains "category/..." usually?
-      // Let's check how frontend calls it.
-      // Frontend: `vault://${item.path}` ???
-      // Wait, item.path in vault.cjs scanDirectory returns: `vault://research/relative/path`
-      // So decodedUrl is "research/relative/path"
+      // DEBUG: Log what's being requested
+      console.log(`🔍 [vault://] Request: ${request.url}`);
+      console.log(`🔍 [vault://] Decoded URL: ${decodedUrl}`);
+      console.log(`🔍 [vault://] Vault Path: ${vault.vaultPath}`);
 
       const filePath = path.join(vault.vaultPath, decodedUrl);
+      console.log(`🔍 [vault://] Resolved Path: ${filePath}`);
 
       // Security Check: Prevent Path Traversal
       if (!filePath.startsWith(vault.vaultPath)) {
+        console.error("❌ [vault://] Access Denied - Path Traversal Attempt");
         return new Response("Access Denied", { status: 403 });
       }
 
-      // Check if file exists
-      // We can use fs.promises.stat to check existence/type
-      try {
-        // Use Node's built-in fetch/Response if available, or construct Response manually.
-        // Electron protocol.handle expects a standard Request/Response object (Fetch API)
+      // Check if file exists BEFORE trying to serve
+      if (!fs.existsSync(filePath)) {
+        console.error(`❌ [vault://] File NOT FOUND: ${filePath}`);
+        return new Response("File not found", { status: 404 });
+      }
 
-        // However, for Range requests (Video), we need to handle headers manually.
+      console.log(`✅ [vault://] File EXISTS, serving: ${filePath}`);
+
+      // Serve the file
+      try {
         return await require("./services/protocolHandler.cjs").handleFileRequest(
           request,
           filePath,
         );
       } catch (err) {
-        console.error("Protocol File Error:", err);
-        return new Response("File not found", { status: 404 });
+        console.error("❌ [vault://] Protocol Handler Error:", err);
+        return new Response("File read error", { status: 500 });
       }
     } catch (error) {
-      console.error("Vault Protocol Fatal Error:", error);
+      console.error("❌ [vault://] Fatal Error:", error);
       return new Response("Internal Server Error", { status: 500 });
     }
   });
@@ -639,7 +782,8 @@ app.on("window-all-closed", () => {
   }
 });
 
-// Cleanup ExifTool on app exit
+// Cleanup ExifTool and Database on app exit
 app.on("before-quit", async () => {
   await importService.cleanup();
+  closeDatabase(); // Close SQLite connection
 });

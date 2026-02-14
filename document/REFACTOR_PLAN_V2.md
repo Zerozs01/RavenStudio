@@ -1,0 +1,130 @@
+# 🔧 Raven Studio - Refactor Plan V2 (Current Snapshot)
+
+> วันที่สร้าง: 31 มกราคม 2026  
+> อัปเดตล่าสุด: 14 กุมภาพันธ์ 2026  
+> สถานะโปรเจค: v11.x (refactor stabilization)  
+> เป้าหมาย: ปิดงาน refactor/optimize ที่ค้างให้พร้อม merge ก่อนเริ่ม feature/upgrade10
+
+---
+
+## 📊 Executive Summary
+
+### สถานะโครงสร้างหลัก (อัปเดตจริง)
+
+| Area | สถานะปัจจุบัน | หมายเหตุ |
+|------|---------------|----------|
+| `App.jsx` | **750 lines** | ลดลงต่อเนื่องจากยุค God Component และเหลือหน้าที่ orchestration เป็นหลัก |
+| `useVaultIO` | ✅ แตกเป็นโมดูลย่อยแล้ว | แยก `loaders`, `document ops`, `trash ops`, `global delete cleanup` + `trashUtils` |
+| `CanvasPage.jsx` | ✅ ลดขนาดแล้ว (**178 lines**) | แยกส่วนหนักไปที่ `CanvasWorkspaceMode` / `CanvasListMode` / overlays |
+| `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
+| `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
+| Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
+| Writer lazy split | ✅ ใช้งานแล้ว | `WriterCenterPane` lazy-load `TiptapEditor` |
+
+### Build/Test Snapshot (14 ก.พ. 2026)
+
+- `npm run test` ✅ ผ่าน (1 file / 3 tests)
+- `npm run build` ✅ ผ่าน
+- ไม่เจอ warning chunk > 500KB
+
+**Chunk ที่ใหญ่สุดตอนนี้**
+
+| Chunk | Size |
+|------|------|
+| `editor-vendor-*.js` | 378.50 kB |
+| `vendor-*.js` | 339.70 kB |
+| `index-*.js` | 269.49 kB |
+| `CanvasPage-*.js` | 76.13 kB |
+| `WriterPage-*.js` | 73.90 kB |
+| `ResearchPage-*.js` | 73.77 kB |
+
+---
+
+## ✅ งานที่ปิดแล้วจากรอบก่อน
+
+### P0 - Vault I/O decomposition
+
+ทำเสร็จแล้วโดยแยกจากไฟล์ใหญ่เป็นชุดนี้:
+
+- `src/hooks/useVaultIO.js`
+- `src/hooks/vault-io/useVaultLoaders.js`
+- `src/hooks/vault-io/useVaultDocumentOps.js`
+- `src/hooks/vault-io/useVaultTrashOps.js`
+- `src/hooks/vault-io/useVaultGlobalDeleteCleanup.js`
+- `src/hooks/vault-io/trashUtils.js`
+
+พร้อม baseline tests:
+
+- `src/hooks/vault-io/trashUtils.test.js`
+
+### P0/P1 - Component decomposition
+
+- App shell แตกเป็น orchestrator แล้ว:
+  - `src/components/AppMainLayout.jsx`
+  - `src/components/AppOverlaySystem.jsx`
+- Modal system แตกเป็นกลุ่มย่อย:
+  - `src/components/app-modal-system/DocumentModalGroup.jsx`
+  - `src/components/app-modal-system/TagModalGroup.jsx`
+  - `src/components/app-modal-system/EntityModalGroup.jsx`
+  - `src/components/app-modal-system/AtlasModalGroup.jsx`
+  - `src/components/app-modal-system/ExportModalGroup.jsx`
+- Context menu แตกเป็น section ย่อย:
+  - `src/components/app-context-menu/*.jsx`
+
+### P2 - Hygiene + UX stability
+
+- เปลี่ยน `alert()` ใน renderer เป็น native dialog ผ่าน IPC (`dialog:alert`) พร้อม fallback
+- รวมศูนย์ผ่าน `src/utils/dialogs.js`
+- ลด debug noise ใน production โดยใช้ `src/utils/debug.js` (log เฉพาะ `import.meta.env.DEV`)
+
+---
+
+## 🔍 Hotspots ที่ยังควรเก็บก่อนเริ่ม feature/upgrade10
+
+### P0 (แนะนำทำก่อน)
+
+1. `src/components/canvas/CanvasWorkspace.jsx` (**1129 lines**)  
+   แนะนำแตกเพิ่มเป็น `CanvasToolbar`, `CanvasActionsBar`, `CanvasAutosaveController`, `CanvasNodeFactory`
+
+2. `src/hooks/useCanvasPageController.js` (**560 lines**)  
+   แนะนำแตก logic เป็น hooks ย่อย (selection/layout/persistence)
+
+### P1 (ทำต่อได้หลัง P0)
+
+3. `src/components/pages/HomePage.jsx` (**644 lines**)  
+   ยังมี section rendering ขนาดใหญ่ที่แยกเป็น subcomponents ได้
+
+4. `src/components/VocabularyManager.jsx` (**583 lines**)  
+   ตอนนี้เพิ่ม persistence สำหรับ custom words แล้ว แต่ยังสามารถแยก modal/form logic ออกจาก list renderer ได้
+
+5. `src/components/research/ResearchModals.jsx` (**459 lines**)  
+   แนะนำแยก modal ตามชนิด import/export/preview
+
+### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
+
+6. `src/data/vocabularyData.js` (**3616 lines**) เป็น data-heavy module  
+   ถ้าต้องลด initial parse cost เพิ่ม ให้แยก dataset หรือ lazy-load ตาม category
+
+7. ลด `window.require('electron')` usage ให้ไปผ่าน `preload` + `contextBridge` เพิ่มความปลอดภัยในระยะยาว
+
+8. เพิ่ม test coverage ให้ `useVaultGlobalDeleteCleanup` และ `useVaultDocumentOps`
+
+---
+
+## 🧪 Suggested Pre-Merge Checklist
+
+1. `npm run test`
+2. `npm run build`
+3. Manual smoke:
+   - เปิด/สลับโปรเจค + Save scene
+   - ลอง restore/delete ใน Trash (project trash + global trash)
+   - Export Dossier (success/error dialog)
+   - Upload image ใน Character/Place/Image node เพื่อเช็ก dialog ใหม่
+
+---
+
+## 📎 Related Files
+
+- Changelog: `document/CHANGELOG.md`
+- Refactor report: `document/REFACTOR_REPORT_v1.md`
+- Roadmap: `document/ROADMAP_V10.md`

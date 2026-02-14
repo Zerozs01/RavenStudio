@@ -5,35 +5,120 @@
  * ⚠️ DO NOT MODIFY UX/UI - This is a direct extraction from App.jsx
  */
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { 
-    Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus 
+    Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus, List
 } from 'lucide-react';
+import { useVisibleDocs } from '../../hooks/useVisibleDocs';
+import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from '../../stores';
 
 const HomePage = ({
-    // Data
-    dbDocuments,
-    setDbDocuments,
-    dbTags,
-    currentDoc,
-    currentPath,
-    setCurrentPath,
-    selection,
-    setSelection,
-    clipboard,
-    settings,
-    homeViewMode,
-    setHomeViewMode,
-    gridScale,
-    setGridScale,
-    // Functions
-    setModals,
-    showContextMenu,
-    getVisibleDocs,
+    dbDocuments: dbDocumentsProp,
+    dbTags: dbTagsProp,
+    currentDoc: currentDocProp,
+    currentPath: currentPathProp,
+    setCurrentPath: setCurrentPathProp,
+    selection: selectionProp,
+    setSelection: setSelectionProp,
+    clipboard: clipboardProp,
+    settings: settingsProp,
+    homeViewMode: homeViewModeProp,
+    setHomeViewMode: setHomeViewModeProp,
+    gridScale: gridScaleProp,
+    setGridScale: setGridScaleProp,
+    setModals: setModalsProp,
+    showContextMenu: showContextMenuProp,
+    getVisibleDocs: getVisibleDocsProp,
     openDocument,
-    saveToVault,
-    loadVault
+    updateDocumentById,
 }) => {
+    const dbDocumentsStore = useVaultStore((state) => state.dbDocuments);
+    const dbTagsStore = useVaultStore((state) => state.dbTags);
+    const currentDocStore = useDocumentStore((state) => state.currentDoc);
+    const currentPathStore = useDocumentStore((state) => state.currentPath);
+    const setCurrentPathStore = useDocumentStore((state) => state.setCurrentPath);
+    const selectionStore = useDocumentStore((state) => state.selection);
+    const setSelectionStore = useDocumentStore((state) => state.setSelection);
+    const clipboardStore = useDocumentStore((state) => state.clipboard);
+    const homeViewModeStore = useUIStore((state) => state.homeViewMode);
+    const setHomeViewModeStore = useUIStore((state) => state.setHomeViewMode);
+    const gridScaleStore = useUIStore((state) => state.gridScale);
+    const setGridScaleStore = useUIStore((state) => state.setGridScale);
+    const setModalsStore = useUIStore((state) => state.setModals);
+    const showContextMenuStore = useUIStore((state) => state.showContextMenu);
+    const singleClickNav = useSettingsStore((state) => state.singleClickNav);
+    const getVisibleDocsStore = useVisibleDocs();
+
+    const dbDocuments = dbDocumentsProp ?? dbDocumentsStore;
+    const dbTags = dbTagsProp ?? dbTagsStore;
+    const currentDoc = currentDocProp ?? currentDocStore;
+    const currentPath = currentPathProp ?? currentPathStore;
+    const setCurrentPath = setCurrentPathProp ?? setCurrentPathStore;
+    const selection = selectionProp ?? selectionStore;
+    const setSelection = setSelectionProp ?? setSelectionStore;
+    const clipboard = clipboardProp ?? clipboardStore;
+    const settings = settingsProp ?? { singleClickNav };
+    const homeViewMode = homeViewModeProp ?? homeViewModeStore;
+    const setHomeViewMode = setHomeViewModeProp ?? setHomeViewModeStore;
+    const gridScale = gridScaleProp ?? gridScaleStore;
+    const setGridScale = setGridScaleProp ?? setGridScaleStore;
+    const setModals = setModalsProp ?? setModalsStore;
+    const showContextMenu = showContextMenuProp ?? showContextMenuStore;
+    const getVisibleDocs = getVisibleDocsProp ?? getVisibleDocsStore;
+    const visibleDocs = useMemo(() => getVisibleDocs(), [getVisibleDocs]);
+
+    const DRAG_MULTI_DOC_MIME = "application/raven-doc-ids";
+
+    const moveDocumentsToParent = async (draggedIds, targetParentId, { excludeId } = {}) => {
+        const normalizedTargetParentId = targetParentId ?? null;
+        const uniqueIds = [...new Set((draggedIds || []).filter(Boolean))]
+            .filter((id) => id !== excludeId);
+
+        for (const draggedId of uniqueIds) {
+            const draggedDoc = dbDocuments.find((doc) => doc.id === draggedId);
+            if (!draggedDoc) continue;
+
+            const fromParentId = draggedDoc.parentId ?? null;
+            if (fromParentId === normalizedTargetParentId) continue;
+
+            await updateDocumentById(draggedId, {
+                parentId: normalizedTargetParentId,
+                updatedAt: new Date().toISOString(),
+            });
+        }
+    };
+
+    const getDraggedDocumentIds = (e) => {
+        const rawMultiIds = e.dataTransfer.getData(DRAG_MULTI_DOC_MIME);
+        if (rawMultiIds) {
+            try {
+                const parsed = JSON.parse(rawMultiIds);
+                if (Array.isArray(parsed)) {
+                    const ids = parsed.filter((id) => typeof id === "string" && id.length > 0);
+                    if (ids.length > 0) return ids;
+                }
+            } catch {
+                // Fallback to single-id payload below.
+            }
+        }
+
+        const singleId = e.dataTransfer.getData("application/raven-doc");
+        return singleId ? [singleId] : [];
+    };
+
+    const setDocumentDragPayload = (e, draggedId) => {
+        const draggedIds = selection.includes(draggedId) ? selection : [draggedId];
+        const uniqueIds = [...new Set(draggedIds)];
+
+        e.dataTransfer.setData("application/raven-doc", draggedId);
+        e.dataTransfer.setData(DRAG_MULTI_DOC_MIME, JSON.stringify(uniqueIds));
+        e.dataTransfer.effectAllowed = "move";
+
+        if (!selection.includes(draggedId)) {
+            setSelection([draggedId]);
+        }
+    };
+
     return (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
                 {/* Banner Area */}
@@ -60,17 +145,10 @@ const HomePage = ({
                     onDrop={async (e) => {
                          e.preventDefault();
                          e.currentTarget.classList.remove('text-indigo-400');
-                         const draggedId = e.dataTransfer.getData("application/raven-doc");
-                         if (!draggedId) return;
+                         const draggedIds = getDraggedDocumentIds(e);
+                         if (draggedIds.length === 0) return;
                          // Move to Root (null parent)
-                         const newDocs = [...dbDocuments];
-                         const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                         if (docIndex !== -1 && newDocs[docIndex].parentId !== null) {
-                             newDocs[docIndex] = { ...newDocs[docIndex], parentId: null, updatedAt: new Date().toISOString() };
-                             await saveToVault('documents', newDocs[docIndex]);
-                             setDbDocuments(newDocs);
-                             loadVault();
-                         }
+                         await moveDocumentsToParent(draggedIds, null);
                     }}
                   >
                     <button 
@@ -89,18 +167,11 @@ const HomePage = ({
                         onDrop={async (e) => {
                              e.preventDefault();
                              e.currentTarget.classList.remove('text-indigo-400');
-                             const draggedId = e.dataTransfer.getData("application/raven-doc");
-                             if (!draggedId) return;
+                             const draggedIds = getDraggedDocumentIds(e);
+                             if (draggedIds.length === 0) return;
                              // Move to this folder ID
                              const targetId = folder.id;
-                             const newDocs = [...dbDocuments];
-                             const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                             if (docIndex !== -1 && newDocs[docIndex].parentId !== targetId) {
-                                 newDocs[docIndex] = { ...newDocs[docIndex], parentId: targetId, updatedAt: new Date().toISOString() };
-                                 await saveToVault('documents', newDocs[docIndex]);
-                                 setDbDocuments(newDocs);
-                                 loadVault();
-                             }
+                             await moveDocumentsToParent(draggedIds, targetId, { excludeId: targetId });
                         }}
                       >
                         <button 
@@ -124,7 +195,7 @@ const HomePage = ({
                 >
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em]">
-                      {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({getVisibleDocs().length})
+                      {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({visibleDocs.length})
                     </h3>
                     <div className="flex items-center gap-2">
                        {/* Quick Add Icons */}
@@ -168,12 +239,13 @@ const HomePage = ({
                         className={`p-2 rounded-lg transition-colors ${homeViewMode === 'list' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
                         title="Outliner View"
                       >
+                        <List size={14}/>
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {getVisibleDocs().length === 0 ? (
+                {visibleDocs.length === 0 ? (
                   <div className="border-2 border-dashed border-[#222] rounded-[2rem] p-16 text-center shadow-inner hover:border-indigo-900/30 transition-colors"
                        onDragOver={(e) => e.preventDefault()}
                        onContextMenu={(e) => {
@@ -182,18 +254,10 @@ const HomePage = ({
                        }}
                        onDrop={async (e) => {
                          e.preventDefault();
-                         const data = e.dataTransfer.getData("application/raven-doc");
-                           if (!data) return;
-                           const draggedId = data;
+                         const draggedIds = getDraggedDocumentIds(e);
+                           if (draggedIds.length === 0) return;
                            const currentId = currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-                           const newDocs = [...dbDocuments];
-                           const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                           if (docIndex !== -1 && newDocs[docIndex].parentId !== currentId) {
-                               newDocs[docIndex] = { ...newDocs[docIndex], parentId: currentId, updatedAt: new Date().toISOString() };
-                               await saveToVault('documents', newDocs[docIndex]);
-                               setDbDocuments(newDocs);
-                               loadVault();
-                           }
+                           await moveDocumentsToParent(draggedIds, currentId);
                          }}
                     >
                       <FileText size={48} className="mx-auto text-gray-800 mb-4"/>
@@ -215,18 +279,14 @@ const HomePage = ({
                             }
                         }}
                     >
-                      {getVisibleDocs().map(doc => {
+                      {visibleDocs.map(doc => {
                         const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
                         return (
                         <div 
                           key={doc.id}
                           draggable
                           onDragStart={(e) => {
-                              e.dataTransfer.setData("application/raven-doc", doc.id);
-                              e.dataTransfer.effectAllowed = "move";
-                              if (!selection.includes(doc.id)) {
-                                  setSelection([doc.id]);
-                              }
+                              setDocumentDragPayload(e, doc.id);
                           }}
                           onDragOver={(e) => {
                               if (doc.type === 'folder') {
@@ -242,18 +302,11 @@ const HomePage = ({
                           onDrop={async (e) => {
                               e.preventDefault();
                               e.currentTarget.classList.remove('border-indigo-500', 'bg-indigo-900/20');
-                              const draggedId = e.dataTransfer.getData("application/raven-doc");
-                              if (!draggedId || draggedId === doc.id) return;
+                              const draggedIds = getDraggedDocumentIds(e);
+                              if (draggedIds.length === 0) return;
                               
                               if (doc.type === 'folder') {
-                                  const newDocs = [...dbDocuments];
-                                  const docIndex = newDocs.findIndex(d => d.id === draggedId);
-                                  if (docIndex !== -1) {
-                                       newDocs[docIndex] = { ...newDocs[docIndex], parentId: doc.id, updatedAt: new Date().toISOString() };
-                                       await saveToVault('documents', newDocs[docIndex]);
-                                       setDbDocuments(newDocs);
-                                       loadVault();
-                                  }
+                                  await moveDocumentsToParent(draggedIds, doc.id, { excludeId: doc.id });
                               }
                           }}
                           onClick={(e) => {
@@ -285,17 +338,40 @@ const HomePage = ({
                               e.stopPropagation();
                               showContextMenu(e.clientX, e.clientY, doc);
                           }}
-                          className={`p-4 bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px]
+                          className={`bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px] overflow-hidden
                             ${selection.includes(doc.id) ? 'border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]' : 'border-[#1a1a1a] hover:border-indigo-500/50'}
                             ${isCut ? 'opacity-40 grayscale border-dashed border-gray-600' : ''}
                           `}
                         >
+                          {/* Label Color Bar - Top */}
+                          <div className={`h-1 w-full ${
+                            doc.label === 'red' ? 'bg-red-500' : 
+                            doc.label === 'yellow' ? 'bg-yellow-500' : 
+                            doc.label === 'green' ? 'bg-green-500' : 
+                            doc.label === 'blue' ? 'bg-blue-500' : 
+                            doc.label === 'purple' ? 'bg-purple-500' : 
+                            'bg-transparent'
+                          }`}></div>
+                          
                           {/* Content Area */}
-                          <div className="flex-1 flex flex-col items-center justify-center">
+                          <div className="flex-1 flex flex-col items-center justify-center p-4">
                             <span className="text-3xl mb-2 drop-shadow-lg" style={doc.folderColor ? {filter: `drop-shadow(0 0 8px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
                             <h4 className="text-xs font-black text-white truncate w-full text-center px-2 pointer-events-none">{doc.title}</h4>
                             {doc.type === 'folder' && (
                               <span className="text-[8px] font-mono text-gray-600 uppercase pointer-events-none mt-1">{dbDocuments.filter(d => d.parentId === doc.id).length} items</span>
+                            )}
+                            
+                            {/* Status Badge */}
+                            {doc.status && (
+                              <span className={`mt-2 px-2 py-0.5 rounded text-[8px] font-bold uppercase ${
+                                doc.status === 'done' ? 'bg-green-900/30 text-green-400' :
+                                doc.status === 'first_draft' ? 'bg-yellow-900/30 text-yellow-400' :
+                                doc.status === 'revised_draft' ? 'bg-blue-900/30 text-blue-400' :
+                                doc.status === 'in_progress' ? 'bg-purple-900/30 text-purple-400' :
+                                'bg-gray-800 text-gray-500'
+                              }`}>
+                                {doc.status.replace('_', ' ')}
+                              </span>
                             )}
                           </div>
                           
@@ -304,7 +380,7 @@ const HomePage = ({
                             const validTags = (doc.tags || []).filter(tagId => dbTags.some(t => t.id === tagId));
                             if (validTags.length === 0) return null;
                             return (
-                              <div className="mt-2 pt-2 border-t border-white/5 flex flex-wrap gap-1 pointer-events-none">
+                              <div className="mt-2 mb-3 pt-2 border-t border-white/5 flex flex-wrap gap-1 justify-center pointer-events-none">
                                 {validTags.slice(0, 2).map(tagId => {
                                   const tag = dbTags.find(t => t.id === tagId);
                                   return (
@@ -333,7 +409,7 @@ const HomePage = ({
                   ) : homeViewMode === 'corkboard' ? (
                     /* --- CORKBOARD VIEW (Cards with Synopsis) --- */
                     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                      {getVisibleDocs().map(doc => {
+                      {visibleDocs.map(doc => {
                         const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
                         const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
                         return (
@@ -341,8 +417,7 @@ const HomePage = ({
                             key={doc.id}
                             draggable
                             onDragStart={(e) => {
-                                e.dataTransfer.setData("application/raven-doc", doc.id);
-                                e.dataTransfer.effectAllowed = "move";
+                                setDocumentDragPayload(e, doc.id);
                             }}
                             onClick={(e) => {
                                 if (settings.singleClickNav && !e.ctrlKey) {
@@ -433,7 +508,7 @@ const HomePage = ({
                       
                       {/* Table Body */}
                       <div className="divide-y divide-[#1a1a1a]">
-                        {getVisibleDocs().map(doc => {
+                        {visibleDocs.map(doc => {
                           const isCut = clipboard.op === 'cut' && clipboard.items.includes(doc.id);
                           const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
                           const targetWords = doc.targetWords || 1000;
@@ -444,11 +519,7 @@ const HomePage = ({
                               key={doc.id}
                               draggable
                               onDragStart={(e) => {
-                                  e.dataTransfer.setData("application/raven-doc", doc.id);
-                                  e.dataTransfer.effectAllowed = "move";
-                                  if (!selection.includes(doc.id)) {
-                                      setSelection([doc.id]);
-                                  }
+                                  setDocumentDragPayload(e, doc.id);
                               }}
                               onDragOver={(e) => {
                                   if (doc.type === 'folder') {
@@ -465,16 +536,9 @@ const HomePage = ({
                                   if (doc.type === 'folder') {
                                       e.preventDefault();
                                       e.currentTarget.classList.remove('bg-indigo-900/20');
-                                      const data = e.dataTransfer.getData("application/raven-doc");
-                                      if (!data || data === doc.id) return;
-                                      const newDocs = [...dbDocuments];
-                                      const index = newDocs.findIndex(d => d.id === data);
-                                      if (index !== -1) {
-                                          newDocs[index] = { ...newDocs[index], parentId: doc.id, updatedAt: new Date().toISOString() };
-                                          await saveToVault('documents', newDocs[index]);
-                                          setDbDocuments(newDocs);
-                                          loadVault();
-                                      }
+                                      const draggedIds = getDraggedDocumentIds(e);
+                                      if (draggedIds.length === 0) return;
+                                      await moveDocumentsToParent(draggedIds, doc.id, { excludeId: doc.id });
                                   }
                               }}
                               onClick={(e) => {

@@ -20,10 +20,18 @@ export const useSettingsStore = create(
       // === NAVIGATION ===
       singleClickNav: false,
 
+      // === STORAGE (Phase 11) ===
+      useSQLite: false, // Toggle between SQLite and JSON files
+      sqliteMigrated: false, // Track if migration has been done
+
       // === ACTIONS ===
       setScreenshotProtection: (enabled) =>
         set({ screenshotProtection: enabled }),
       setSingleClickNav: (enabled) => set({ singleClickNav: enabled }),
+
+      // SQLite actions
+      setUseSQLite: (enabled) => set({ useSQLite: enabled }),
+      setSqliteMigrated: (migrated) => set({ sqliteMigrated: migrated }),
 
       toggleScreenshotProtection: () =>
         set((state) => ({
