@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Plus,
   Users,
@@ -26,6 +26,9 @@ const CanvasEntityPalette = ({
   onSelectEdgeStyle,
   edgeStyles,
 }) => {
+  const visibleCharacters = useMemo(() => characters.slice(0, 20), [characters]);
+  const visiblePlaces = useMemo(() => places.slice(0, 20), [places]);
+
   return (
     <div className="w-64 bg-[#0d0d0d] border-r border-white/10 flex flex-col">
       <div className="p-4 border-b border-white/5">
@@ -80,7 +83,7 @@ const CanvasEntityPalette = ({
             {characters.length === 0 ? (
               <p className="text-[9px] text-gray-600 italic">ไม่มีตัวละคร</p>
             ) : (
-              characters.slice(0, 20).map((char) => (
+              visibleCharacters.map((char) => (
                 <button
                   key={char.id}
                   onClick={() => addCharacterNode(char)}
@@ -119,7 +122,7 @@ const CanvasEntityPalette = ({
             {places.length === 0 ? (
               <p className="text-[9px] text-gray-600 italic">ไม่มีสถานที่</p>
             ) : (
-              places.slice(0, 20).map((place) => (
+              visiblePlaces.map((place) => (
                 <button
                   key={place.id}
                   onClick={() => addPlaceNode(place)}
@@ -165,4 +168,4 @@ const CanvasEntityPalette = ({
   );
 };
 
-export default CanvasEntityPalette;
+export default React.memo(CanvasEntityPalette);

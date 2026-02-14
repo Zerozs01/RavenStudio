@@ -160,7 +160,6 @@ const CanvasWorkspace = ({
     addPlaceNode,
     deleteSelectedNodes,
   } = useCanvasNodeActions({
-    nodes,
     setNodes,
     setEdges,
     updateNodeData,
@@ -193,6 +192,10 @@ const CanvasWorkspace = ({
   const handleResetView = useCallback(() => {
     if (reactFlowInstance) reactFlowInstance.setViewport({ x: 0, y: 0, zoom: 1 });
   }, [reactFlowInstance]);
+
+  const handleOpenResearchBrowser = useCallback(() => {
+    setShowResearchBrowser(true);
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -232,7 +235,7 @@ const CanvasWorkspace = ({
         addTextNode={addTextNode}
         addSceneNode={addSceneNode}
         addImageNode={addImageNode}
-        onOpenResearchBrowser={() => setShowResearchBrowser(true)}
+        onOpenResearchBrowser={handleOpenResearchBrowser}
         onCreateCharacter={onCreateCharacter}
         onCreatePlace={onCreatePlace}
         characters={characters}

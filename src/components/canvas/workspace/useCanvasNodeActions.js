@@ -2,7 +2,6 @@ import { useCallback } from 'react';
 import { createCanvasNodeId } from './canvasSerialization';
 
 const useCanvasNodeActions = ({
-  nodes,
   setNodes,
   setEdges,
   updateNodeData,
@@ -24,25 +23,29 @@ const useCanvasNodeActions = ({
   }, [setNodes, updateNodeData, markAsChanged]);
 
   const addSceneNode = useCallback(() => {
-    const newNode = {
-      id: createCanvasNodeId(),
-      type: 'sceneNode',
-      position: { x: 300, y: 200 },
-      data: {
-        title: 'New Scene',
-        summary: '',
-        status: 'draft',
-        number: nodes.filter((node) => node.type === 'sceneNode').length + 1,
-        updateNodeData,
-        onNavigateToScene,
-        onOpenScenePicker: (nodeId, onSelectCallback) => {
-          setScenePicker({ nodeId, onSelect: onSelectCallback });
+    setNodes((currentNodes) => {
+      const nextSceneNumber =
+        currentNodes.filter((node) => node.type === 'sceneNode').length + 1;
+      const newNode = {
+        id: createCanvasNodeId(),
+        type: 'sceneNode',
+        position: { x: 300, y: 200 },
+        data: {
+          title: 'New Scene',
+          summary: '',
+          status: 'draft',
+          number: nextSceneNumber,
+          updateNodeData,
+          onNavigateToScene,
+          onOpenScenePicker: (nodeId, onSelectCallback) => {
+            setScenePicker({ nodeId, onSelect: onSelectCallback });
+          },
         },
-      },
-    };
-    setNodes((currentNodes) => [...currentNodes, newNode]);
+      };
+      return [...currentNodes, newNode];
+    });
     markAsChanged();
-  }, [setNodes, nodes, updateNodeData, onNavigateToScene, setScenePicker, markAsChanged]);
+  }, [setNodes, updateNodeData, onNavigateToScene, setScenePicker, markAsChanged]);
 
   const addImageNode = useCallback(() => {
     const newNode = {
