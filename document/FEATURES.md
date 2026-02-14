@@ -111,6 +111,14 @@ This document summarizes the current feature set and architecture after the rece
 - `src/components/AppContextMenu.jsx` split by sections under:
   - `src/components/app-context-menu/`
 
+### Research Content Decomposition
+
+- `src/components/research/ResearchContentArea.jsx` now orchestrates smaller view components:
+  - `src/components/research/content-area/ResearchContentEmptyState.jsx`
+  - `src/components/research/content-area/ResearchGridItem.jsx`
+  - `src/components/research/content-area/ResearchListItem.jsx`
+- Tag lookup in grid cards now uses memoized `tagById` map (instead of repeated `dbTags.find(...)` per tag chip render).
+
 ### Vocabulary Module Decomposition
 
 - `src/components/VocabularyManager.jsx` now focuses on orchestration.
@@ -167,7 +175,7 @@ Priority hotspots still worth further decomposition:
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
 3. `src/components/pages/HomePage.jsx`
-4. `src/components/research/ResearchContentArea.jsx`
+4. `src/hooks/useResearchImportWorkflow.js`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`
