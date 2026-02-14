@@ -228,6 +228,11 @@ Available scripts:
 
 Baseline test coverage includes:
 - `src/hooks/vault-io/trashUtils.test.js`
+- `src/hooks/vault-io/useVaultTrashOps.test.js`
+- `src/hooks/vault-io/useVaultDocumentOps.test.js`
+- `src/hooks/vault-io/useVaultGlobalDeleteCleanup.test.js`
+- `src/hooks/research-context/contextActionUtils.test.js`
+- `src/utils/database.test.js`
 
 ---
 
@@ -237,7 +242,7 @@ Priority hotspots still worth further decomposition:
 
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
-3. test coverage expansion for `useVaultDocumentOps` / `useVaultGlobalDeleteCleanup`
+3. UI-level integration tests for Settings/Trash destructive flows
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`

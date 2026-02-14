@@ -30,7 +30,7 @@
 
 ### Build/Test Snapshot (14 ก.พ. 2026)
 
-- `npm run test` ✅ ผ่าน (1 file / 3 tests)
+- `npm run test` ✅ ผ่าน (6 files / 17 tests)
 - `npm run build` ✅ ผ่าน
 - ไม่เจอ warning chunk > 500KB
 
@@ -64,6 +64,11 @@
 พร้อม baseline tests:
 
 - `src/hooks/vault-io/trashUtils.test.js`
+- `src/hooks/vault-io/useVaultTrashOps.test.js`
+- `src/hooks/vault-io/useVaultDocumentOps.test.js`
+- `src/hooks/vault-io/useVaultGlobalDeleteCleanup.test.js`
+- `src/hooks/research-context/contextActionUtils.test.js`
+- `src/utils/database.test.js`
 
 ### P0/P1 - Component decomposition
 
@@ -99,11 +104,11 @@
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. เพิ่ม integration tests สำหรับเส้นทางสำคัญที่พึ่ง IPC (settings toggle, trash destructive flows, export dialog path)
+3. ขยายไปสู่ UI-level integration tests สำหรับเส้นทางสำคัญที่พึ่ง IPC (Settings/Trash page action wiring)
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 
-6. เพิ่ม test coverage ให้ `useVaultGlobalDeleteCleanup` และ `useVaultDocumentOps`
+6. เติม edge-case tests เพิ่มเติม (tag descendant cycles, mixed restore/delete ordering, db preflight error branches)
 
 ---
 
