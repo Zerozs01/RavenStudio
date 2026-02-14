@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { getItem, listItems } from "../../utils/storageAdapter";
+
+export const useCanvasData = () => {
+  const [canvases, setCanvases] = useState([]);
+  const [activeCanvas, setActiveCanvas] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [allProjects, setAllProjects] = useState([]);
+
+  const loadCanvases = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      const result = await listItems("canvases");
+      setCanvases((result || []).filter((canvas) => !canvas.isTrashed));
+    } catch (err) {
+      console.error("Failed to load canvases:", err);
+      setCanvases([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const loadAllProjects = useCallback(async () => {
+    try {
+      const result = await listItems("documents");
+      const projectsWithScenes = [];
+      for (const doc of result || []) {
+        try {
+          const fullDoc = await getItem("documents", doc.id);
+          if (fullDoc && fullDoc.manuscript && fullDoc.manuscript.length > 0) {
+            projectsWithScenes.push(fullDoc);
+          }
+        } catch (err) {
+          // Ignore malformed/invalid docs and continue.
+        }
+      }
+      setAllProjects(projectsWithScenes);
+    } catch (err) {
+      console.error("Failed to load projects:", err);
+      setAllProjects([]);
+    }
+  }, []);
+
+  const handleOpenCanvas = useCallback(async (canvas) => {
+    try {
+      const fullData = await getItem("canvases", canvas.id);
+      setActiveCanvas(fullData || canvas);
+    } catch (err) {
+      console.error("Failed to load canvas:", err);
+      setActiveCanvas(canvas);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCanvases();
+    loadAllProjects();
+  }, [loadCanvases, loadAllProjects]);
+
+  useEffect(() => {
+    const handleOpenRequest = (event) => {
+      const { canvasId } = event.detail || {};
+      if (!canvasId || canvases.length === 0) return;
+      const targetCanvas = canvases.find((item) => item.id === canvasId);
+      if (targetCanvas) {
+        handleOpenCanvas(targetCanvas);
+      }
+    };
+
+    window.addEventListener("raven:open-canvas", handleOpenRequest);
+    return () => window.removeEventListener("raven:open-canvas", handleOpenRequest);
+  }, [canvases, handleOpenCanvas]);
+
+  const filteredCanvases = useMemo(() => {
+    return canvases.filter((canvas) =>
+      canvas.name?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [canvases, searchTerm]);
+
+  return {
+    canvases,
+    activeCanvas,
+    setActiveCanvas,
+    isLoading,
+    searchTerm,
+    setSearchTerm,
+    allProjects,
+    loadCanvases,
+    loadAllProjects,
+    handleOpenCanvas,
+    filteredCanvases,
+  };
+};
+
+export default useCanvasData;
+

@@ -12,8 +12,7 @@
  */
 
 import { create } from "zustand";
-
-const { ipcRenderer } = window.require("electron");
+import { getItem, saveItem } from "../utils/storageAdapter";
 
 export const useDocumentStore = create((set, get) => ({
   // === CURRENT DOCUMENT ===
@@ -58,10 +57,7 @@ export const useDocumentStore = create((set, get) => ({
     if (!docMeta) return;
 
     try {
-      const fullDoc = await ipcRenderer.invoke("vault:getFullItem", {
-        category: "documents",
-        id: docMeta.id,
-      });
+      const fullDoc = await getItem("documents", docMeta.id);
 
       if (fullDoc) {
         set({
@@ -144,11 +140,7 @@ export const useDocumentStore = create((set, get) => ({
     };
 
     set({ currentDoc: updated });
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updated,
-    });
+    await saveItem("documents", currentDoc.id, updated);
   },
 
   // === SELECTION ===

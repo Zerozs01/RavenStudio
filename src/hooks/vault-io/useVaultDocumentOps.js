@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 
 export const useVaultDocumentOps = ({
-  ipcRenderer,
   currentDoc,
   flushPendingSave,
   setCurrentDoc,
@@ -24,10 +23,7 @@ export const useVaultDocumentOps = ({
         await flushPendingSave();
       }
 
-      const fullDoc = await ipcRenderer.invoke("vault:getFullItem", {
-        category: "documents",
-        id: doc.id,
-      });
+      const fullDoc = await getFullVaultItem("documents", doc.id);
 
       if (fullDoc) {
         setCurrentDoc(fullDoc);
@@ -61,7 +57,6 @@ export const useVaultDocumentOps = ({
     [
       currentDoc,
       flushPendingSave,
-      ipcRenderer,
       setCurrentDoc,
       setContentSilent,
       setHasUnsavedChanges,
@@ -69,6 +64,7 @@ export const useVaultDocumentOps = ({
       setSelectedScene,
       setSelectedChapter,
       setActiveTab,
+      getFullVaultItem,
     ]
   );
 

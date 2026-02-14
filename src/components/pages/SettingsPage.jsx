@@ -11,6 +11,18 @@ import db from '../../utils/database';
 
 const { ipcRenderer } = window.require('electron');
 
+const formatMigrationResults = (results = {}) =>
+  Object.entries(results)
+    .map(([key, value]) => {
+      if (typeof value === "number") return `${key}: ${value}`;
+      if (!value || typeof value !== "object") return `${key}: 0`;
+      const migrated = value.migratedCount ?? 0;
+      const source = value.sourceCount ?? 0;
+      const marker = value.isValid === false ? " (issues)" : "";
+      return `${key}: ${migrated}/${source}${marker}`;
+    })
+    .join(", ");
+
 const SettingsPage = () => {
   const { 
     screenshotProtection, 
@@ -67,7 +79,11 @@ const SettingsPage = () => {
         const stats = await db.stats();
         setDbStats(stats);
       } else {
-        setMigrationResult({ success: false, error: result.error });
+        setMigrationResult({
+          success: false,
+          error: result.error,
+          results: result.results,
+        });
       }
     } catch (error) {
       setMigrationResult({ success: false, error: error.message });
@@ -276,11 +292,7 @@ const SettingsPage = () => {
                 }`}>
                   {migrationResult.success ? (
                     <div className="text-sm text-emerald-400">
-                      ✅ Migration successful! Migrated: {
-                        Object.entries(migrationResult.results)
-                          .map(([k, v]) => `${k}: ${v}`)
-                          .join(', ')
-                      }
+                      ✅ Migration successful! Migrated: {formatMigrationResults(migrationResult.results)}
                     </div>
                   ) : (
                     <div className="text-sm text-red-400">

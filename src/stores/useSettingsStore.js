@@ -21,6 +21,7 @@ export const useSettingsStore = create(
       singleClickNav: false,
 
       // === STORAGE (Phase 11) ===
+      // Keep JSON as safe default until SQLite metadata parity is complete.
       useSQLite: false, // Toggle between SQLite and JSON files
       sqliteMigrated: false, // Track if migration has been done
 

@@ -15,7 +15,9 @@
 |------|---------------|----------|
 | `App.jsx` | **750 lines** | ลดลงต่อเนื่องจากยุค God Component และเหลือหน้าที่ orchestration เป็นหลัก |
 | `useVaultIO` | ✅ แตกเป็นโมดูลย่อยแล้ว | แยก `loaders`, `document ops`, `trash ops`, `global delete cleanup` + `trashUtils` |
+| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**692 lines**) | แยก `workspace/*` แล้ว (palette, toolbar, view controls, edge/scene modal) |
 | `CanvasPage.jsx` | ✅ ลดขนาดแล้ว (**178 lines**) | แยกส่วนหนักไปที่ `CanvasWorkspaceMode` / `CanvasListMode` / overlays |
+| `useCanvasPageController` | ✅ แตกเป็น hooks ย่อยแล้ว (**154 lines**) | แยกเป็น `useCanvasData`, `useCanvasCrudActions`, `useCanvasEntityActions` |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
 | `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
 | Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
@@ -33,8 +35,8 @@
 |------|------|
 | `editor-vendor-*.js` | 378.50 kB |
 | `vendor-*.js` | 339.70 kB |
-| `index-*.js` | 269.49 kB |
-| `CanvasPage-*.js` | 76.13 kB |
+| `index-*.js` | 259.97 kB |
+| `CanvasPage-*.js` | 88.04 kB |
 | `WriterPage-*.js` | 73.90 kB |
 | `ResearchPage-*.js` | 73.77 kB |
 
@@ -83,18 +85,18 @@
 
 ### P0 (แนะนำทำก่อน)
 
-1. `src/components/canvas/CanvasWorkspace.jsx` (**1129 lines**)  
-   แนะนำแตกเพิ่มเป็น `CanvasToolbar`, `CanvasActionsBar`, `CanvasAutosaveController`, `CanvasNodeFactory`
+1. `src/components/canvas/CanvasWorkspace.jsx` (**692 lines**)  
+   ความคืบหน้า: แตก `workspace/*` แล้ว แต่ยังเหลือ logic autosave/history/node factory ในไฟล์หลัก
 
-2. `src/hooks/useCanvasPageController.js` (**560 lines**)  
-   แนะนำแตก logic เป็น hooks ย่อย (selection/layout/persistence)
+2. `src/hooks/useCanvasPageController.js` (**154 lines**)  
+   แตกแล้วในรอบล่าสุด โดยย้าย logic ไป `src/hooks/canvas-page/` และคง API เดิมให้ `CanvasPage`
 
 ### P1 (ทำต่อได้หลัง P0)
 
 3. `src/components/pages/HomePage.jsx` (**644 lines**)  
    ยังมี section rendering ขนาดใหญ่ที่แยกเป็น subcomponents ได้
 
-4. `src/components/VocabularyManager.jsx` (**583 lines**)  
+4. `src/components/VocabularyManager.jsx` (**663 lines**)  
    ตอนนี้เพิ่ม persistence สำหรับ custom words แล้ว แต่ยังสามารถแยก modal/form logic ออกจาก list renderer ได้
 
 5. `src/components/research/ResearchModals.jsx` (**459 lines**)  

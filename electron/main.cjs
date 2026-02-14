@@ -70,6 +70,23 @@ ipcMain.handle("vault:export", async (event, { filename, content }) => {
 // === SQLite Database IPC Handlers (Phase 11) ===
 // =============================================================
 
+const normalizeDbCategory = (category) => {
+  const key = String(category || "").trim().toLowerCase();
+  if (key === "library") return "archive";
+  return key;
+};
+
+const SQLITE_CATEGORIES = new Set([
+  "documents",
+  "characters",
+  "atlas",
+  "places",
+  "archive",
+  "ideas",
+  "tags",
+  "canvases",
+]);
+
 // Initialize database (call this early in app lifecycle)
 ipcMain.handle("db:init", async () => {
   try {
@@ -83,26 +100,42 @@ ipcMain.handle("db:init", async () => {
 
 // List items from database
 ipcMain.handle("db:list", async (event, { category }) => {
+  const normalizedCategory = normalizeDbCategory(category);
+  if (!SQLITE_CATEGORIES.has(normalizedCategory)) {
+    return [];
+  }
   const db = getDatabase(vault.vaultPath);
-  return db.list(category);
+  return db.list(normalizedCategory);
 });
 
 // Get single item from database
 ipcMain.handle("db:get", async (event, { category, id }) => {
+  const normalizedCategory = normalizeDbCategory(category);
+  if (!SQLITE_CATEGORIES.has(normalizedCategory)) {
+    return null;
+  }
   const db = getDatabase(vault.vaultPath);
-  return db.get(category, id);
+  return db.get(normalizedCategory, id);
 });
 
 // Save item to database
 ipcMain.handle("db:save", async (event, { category, id, data }) => {
+  const normalizedCategory = normalizeDbCategory(category);
+  if (!SQLITE_CATEGORIES.has(normalizedCategory)) {
+    return { success: false, error: `Unsupported SQLite category: ${category}` };
+  }
   const db = getDatabase(vault.vaultPath);
-  return db.save(category, id, data);
+  return db.save(normalizedCategory, id, data);
 });
 
 // Delete item from database
 ipcMain.handle("db:delete", async (event, { category, id }) => {
+  const normalizedCategory = normalizeDbCategory(category);
+  if (!SQLITE_CATEGORIES.has(normalizedCategory)) {
+    return false;
+  }
   const db = getDatabase(vault.vaultPath);
-  return db.delete(category, id);
+  return db.delete(normalizedCategory, id);
 });
 
 // Search documents (FTS5)
@@ -128,32 +161,94 @@ ipcMain.handle("db:backup", async () => {
 ipcMain.handle("db:migrate", async () => {
   try {
     const db = getDatabase(vault.vaultPath);
-    const results = {};
-    
-    // Categories to migrate (excluding research - stays file-based)
-    const categories = ['documents', 'characters', 'atlas', 'places', 'archive', 'ideas', 'tags', 'canvases'];
-    
-    for (const category of categories) {
-      const items = vault.listItems(category);
-      
-      if (items && items.length > 0) {
-        // For documents, we need to load full content
-        const fullItems = category === 'documents' 
-          ? items.map(item => vault.getFullItem(category, item.id) || item)
-          : items;
-        
-        const result = db.bulkInsert(category, fullItems);
-        results[category] = result.count;
-        console.log(`📦 Migrated ${result.count} ${category}`);
-      } else {
-        results[category] = 0;
-      }
+
+    const backupDir = path.join(vault.vaultPath, ".backup");
+    let backupPath = null;
+    try {
+      backupPath = db.backup(backupDir);
+    } catch (backupError) {
+      console.warn("SQLite migration backup warning:", backupError.message);
     }
-    
-    // Rebuild FTS indexes for all migrated data
+
+    const migrationPlan = [
+      { source: "documents", target: "documents" },
+      { source: "characters", target: "characters" },
+      { source: "atlas", target: "atlas" },
+      { source: "places", target: "places" },
+      { source: "archive", target: "archive" },
+      { source: "ideas", target: "ideas" },
+      { source: "tags", target: "tags" },
+      { source: "canvases", target: "canvases" },
+    ];
+
+    const results = {};
+    for (const { source, target } of migrationPlan) {
+      const sourceItems = vault.listItems(source) || [];
+      const sourceIds = sourceItems.map((item) => item?.id).filter(Boolean);
+      const failedIds = [];
+      const skippedItems = sourceItems.length - sourceIds.length;
+      let migratedCount = 0;
+
+      for (const id of sourceIds) {
+        const fullItem = vault.getFullItem(source, id) || sourceItems.find((item) => item?.id === id);
+        if (!fullItem) {
+          failedIds.push(id);
+          continue;
+        }
+
+        const saveResult = db.save(target, id, { ...fullItem, id });
+        if (saveResult?.success) {
+          migratedCount += 1;
+        } else {
+          failedIds.push(id);
+        }
+      }
+
+      const targetItems = db.list(target) || [];
+      const targetIds = new Set(targetItems.map((item) => item?.id).filter(Boolean));
+      const missingIds = sourceIds.filter((id) => !targetIds.has(id));
+      const isValid = failedIds.length === 0 && missingIds.length === 0;
+
+      results[source] = {
+        sourceCategory: source,
+        targetCategory: target,
+        sourceCount: sourceIds.length,
+        migratedCount,
+        targetCount: targetItems.length,
+        skippedItems,
+        failedIds,
+        missingIds,
+        isValid,
+      };
+
+      console.log(
+        `📦 Migrated ${migratedCount}/${sourceIds.length} ${source} -> ${target} (valid=${isValid})`
+      );
+    }
+
     db.rebuildFTSIndex();
-    
-    return { success: true, results };
+
+    const totalSource = Object.values(results).reduce((sum, item) => sum + item.sourceCount, 0);
+    const totalMigrated = Object.values(results).reduce((sum, item) => sum + item.migratedCount, 0);
+    const allValid = Object.values(results).every((item) => item.isValid);
+    const summary = {
+      totalSource,
+      totalMigrated,
+      totalFailed: totalSource - totalMigrated,
+      allValid,
+    };
+
+    if (!allValid) {
+      return {
+        success: false,
+        error: "Migration completed with validation errors. Please review failed/missing IDs.",
+        backupPath,
+        summary,
+        results,
+      };
+    }
+
+    return { success: true, backupPath, summary, results };
   } catch (error) {
     console.error("Migration Error:", error);
     return { success: false, error: error.message };

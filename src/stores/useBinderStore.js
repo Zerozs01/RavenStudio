@@ -13,8 +13,7 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-
-const { ipcRenderer } = window.require("electron");
+import { saveItem } from "../utils/storageAdapter";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
@@ -110,11 +109,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -145,11 +140,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     return {
       chapterIdx,
@@ -177,11 +168,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     set({ isRenamingBinder: null, renameValue: "" });
   },
@@ -205,11 +192,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     set({ isRenamingBinder: null, renameValue: "" });
   },
@@ -268,11 +251,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     setTimeout(() => window.focus(), 100);
   },
@@ -326,11 +305,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -354,11 +329,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   // === ACTIONS: Drag & Drop ===
@@ -381,11 +352,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -406,11 +373,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   // === ACTIONS: Scene Metadata ===
@@ -437,11 +400,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   // === ACTIONS: UI State ===

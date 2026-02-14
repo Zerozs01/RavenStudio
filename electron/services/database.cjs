@@ -158,6 +158,7 @@ class DatabaseService {
       CREATE TABLE IF NOT EXISTS tags (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL UNIQUE,
+        parent_id TEXT,
         color TEXT,
         created_at TEXT DEFAULT (datetime('now'))
       );
@@ -298,7 +299,7 @@ class DatabaseService {
     // Set version
     this.db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)").run(
       "schema_version",
-      "1.1.1"
+      "1.1.2"
     );
 
     console.log("✅ SQLite: Schema created with FTS5 support");
@@ -315,7 +316,7 @@ class DatabaseService {
     ).get();
     
     const currentVersion = versionRow?.value || "1.0.0";
-    const targetVersion = "1.1.1";
+    const targetVersion = "1.1.2";
     
     if (currentVersion !== targetVersion) {
       console.log(`🔄 SQLite: Upgrading schema from ${currentVersion} to ${targetVersion}...`);
@@ -344,6 +345,12 @@ class DatabaseService {
 
       const rebuildCharacters = !charFtsExists || !hasAll(charCols, expectedCharacterCols);
       const rebuildPlaces = !placesFtsExists || !hasAll(placeCols, expectedPlaceCols);
+
+      const tagCols = getColumns("tags");
+      if (!tagCols.includes("parent_id")) {
+        console.log("🔨 Adding parent_id to tags table...");
+        this.db.exec(`ALTER TABLE tags ADD COLUMN parent_id TEXT`);
+      }
 
       if (rebuildCharacters) {
         console.log("🔨 Rebuilding characters_fts table...");
@@ -563,16 +570,16 @@ class DatabaseService {
 
     // === TAGS ===
     this.statements.listTags = this.db.prepare(`
-      SELECT * FROM tags ORDER BY name ASC
+      SELECT id, name, parent_id, color, created_at FROM tags ORDER BY name ASC
     `);
     
     this.statements.getTag = this.db.prepare(
-      "SELECT * FROM tags WHERE id = ?"
+      "SELECT id, name, parent_id, color, created_at FROM tags WHERE id = ?"
     );
     
     this.statements.saveTag = this.db.prepare(`
-      INSERT OR REPLACE INTO tags (id, name, color, created_at)
-      VALUES (?, ?, ?, COALESCE(?, datetime('now')))
+      INSERT OR REPLACE INTO tags (id, name, parent_id, color, created_at)
+      VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')))
     `);
     
     this.statements.deleteTag = this.db.prepare(
@@ -930,6 +937,18 @@ class DatabaseService {
     if (!row) return null;
     
     const result = { ...row };
+
+    if (category === "tags") {
+      if (!result.title && result.name) {
+        result.title = result.name;
+      }
+      if (result.parentId === undefined && result.parent_id !== undefined) {
+        result.parentId = result.parent_id;
+      }
+      if (result.createdAt === undefined && result.created_at) {
+        result.createdAt = result.created_at;
+      }
+    }
     
     // Fields that are stored as JSON strings
     const jsonFields = {
@@ -1038,9 +1057,10 @@ class DatabaseService {
       case "tags":
         return [
           id,
-          data.name || id,
+          data.name || data.title || id,
+          data.parentId || data.parent_id || null,
           data.color || null,
-          data.created_at || null
+          data.created_at || data.createdAt || null
         ];
       
       case "canvases":

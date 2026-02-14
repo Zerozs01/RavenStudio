@@ -1,7 +1,7 @@
 import { useCallback } from "react";
+import { listItems } from "../../utils/storageAdapter";
 
 export const useVaultGlobalDeleteCleanup = ({
-  ipcRenderer,
   loadVault,
   deleteVaultItem,
   getFullVaultItem,
@@ -12,9 +12,9 @@ export const useVaultGlobalDeleteCleanup = ({
   setDbDocuments,
 }) => {
   const runOrphanTagCleanup = useCallback(async () => {
-    const docs = await ipcRenderer.invoke("vault:list", { category: "documents" });
-    const ideas = await ipcRenderer.invoke("vault:list", { category: "ideas" });
-    let tags = await ipcRenderer.invoke("vault:list", { category: "tags" });
+    const docs = await listItems("documents");
+    const ideas = await listItems("ideas");
+    let tags = await listItems("tags");
 
     let cleanedCount = 0;
 
@@ -25,7 +25,7 @@ export const useVaultGlobalDeleteCleanup = ({
 
       for (const tag of tags || []) {
         if (tag.parentId && !validTagIds.includes(tag.parentId)) {
-          await ipcRenderer.invoke("vault:delete", { category: "tags", id: tag.id });
+          await deleteVaultItem("tags", tag.id);
           tags = tags.filter((t) => t.id !== tag.id);
           cleanedCount += 1;
           hasOrphanSubTags = true;
@@ -39,17 +39,10 @@ export const useVaultGlobalDeleteCleanup = ({
       if (doc.tags && doc.tags.length > 0) {
         const filteredTags = doc.tags.filter((tagId) => validTagIds.includes(tagId));
         if (filteredTags.length !== doc.tags.length) {
-          const fullDoc = await ipcRenderer.invoke("vault:getFullItem", {
-            category: "documents",
-            id: doc.id,
-          });
+          const fullDoc = await getFullVaultItem("documents", doc.id);
           if (fullDoc) {
             const cleanedDoc = { ...fullDoc, tags: filteredTags };
-            await ipcRenderer.invoke("vault:save", {
-              category: "documents",
-              id: doc.id,
-              data: cleanedDoc,
-            });
+            await saveVaultItem("documents", doc.id, cleanedDoc);
             cleanedCount += 1;
           }
         }
@@ -60,17 +53,10 @@ export const useVaultGlobalDeleteCleanup = ({
       if (idea.tags && idea.tags.length > 0) {
         const filteredTags = idea.tags.filter((tagId) => validTagIds.includes(tagId));
         if (filteredTags.length !== idea.tags.length) {
-          const fullIdea = await ipcRenderer.invoke("vault:getFullItem", {
-            category: "ideas",
-            id: idea.id,
-          });
+          const fullIdea = await getFullVaultItem("ideas", idea.id);
           if (fullIdea) {
             const cleanedIdea = { ...fullIdea, tags: filteredTags };
-            await ipcRenderer.invoke("vault:save", {
-              category: "ideas",
-              id: idea.id,
-              data: cleanedIdea,
-            });
+            await saveVaultItem("ideas", idea.id, cleanedIdea);
             cleanedCount += 1;
           }
         }
@@ -79,7 +65,7 @@ export const useVaultGlobalDeleteCleanup = ({
 
     await loadVault();
     return cleanedCount;
-  }, [ipcRenderer, loadVault]);
+  }, [deleteVaultItem, getFullVaultItem, loadVault, saveVaultItem]);
 
   const deleteGlobalItemWithCleanup = useCallback(
     async ({ target, documents = [], tags = [], notifyVaultChange } = {}) => {
