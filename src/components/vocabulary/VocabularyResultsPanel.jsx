@@ -10,7 +10,17 @@ const VocabularyResultsPanel = ({
   handleWordClick,
   copyWord,
   copiedWord,
+  isLoadingBuiltIn = false,
 }) => {
+  if (isLoadingBuiltIn) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-gray-500">
+        <Search size={32} className="mb-3 opacity-30 animate-pulse" />
+        <p className="text-sm">Loading vocabulary...</p>
+      </div>
+    );
+  }
+
   if (searchQuery && filteredVocabulary.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-gray-500">

@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { CATEGORY_DEFINITIONS } from "../../data/vocabularyDefinitions";
 import {
-  CATEGORY_DEFINITIONS,
-  searchVocabulary,
-  VOCABULARY_DATABASE,
-} from "../../data/vocabularyData";
+  loadVocabularyCategory,
+  searchVocabularyAsync,
+} from "../../data/vocabularyLoader";
 
 const useFilteredVocabulary = ({
   activeCategory,
@@ -12,15 +12,48 @@ const useFilteredVocabulary = ({
   maxIntensity,
   customWords,
 }) => {
+  const [builtInCategoryData, setBuiltInCategoryData] = useState({});
+  const [builtInSearchResults, setBuiltInSearchResults] = useState([]);
+  const [isLoadingBuiltIn, setIsLoadingBuiltIn] = useState(false);
+
   const categories = useMemo(() => Object.entries(CATEGORY_DEFINITIONS), []);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadBuiltInVocabulary = async () => {
+      setIsLoadingBuiltIn(true);
+      try {
+        if (searchQuery.trim()) {
+          const results = await searchVocabularyAsync(searchQuery, {
+            tone: activeTone !== "all" ? activeTone : undefined,
+            intensity: maxIntensity,
+          });
+          if (isCancelled) return;
+          setBuiltInSearchResults(results);
+          setBuiltInCategoryData({});
+          return;
+        }
+
+        const categoryData = await loadVocabularyCategory(activeCategory);
+        if (isCancelled) return;
+        setBuiltInCategoryData(categoryData || {});
+        setBuiltInSearchResults([]);
+      } finally {
+        if (!isCancelled) {
+          setIsLoadingBuiltIn(false);
+        }
+      }
+    };
+
+    loadBuiltInVocabulary();
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeCategory, activeTone, maxIntensity, searchQuery]);
 
   const filteredVocabulary = useMemo(() => {
     if (searchQuery.trim()) {
-      const builtInResults = searchVocabulary(searchQuery, {
-        tone: activeTone !== "all" ? activeTone : undefined,
-        intensity: maxIntensity,
-      });
-
       const queryLower = searchQuery.toLowerCase();
       const customResults = customWords
         .filter((item) => item.word?.toLowerCase().includes(queryLower))
@@ -39,10 +72,10 @@ const useFilteredVocabulary = ({
           tone: item.tone || item.subType || "gold",
         }));
 
-      return [...builtInResults, ...customResults];
+      return [...builtInSearchResults, ...customResults];
     }
 
-    const categoryData = VOCABULARY_DATABASE[activeCategory] || {};
+    const categoryData = builtInCategoryData || {};
     const customCategoryWords = customWords.filter((item) => item.category === activeCategory);
     const customBySubType = customCategoryWords.reduce((acc, item) => {
       const subType = item.subType || item.tone || "general";
@@ -75,11 +108,20 @@ const useFilteredVocabulary = ({
     });
 
     return results.filter((group) => group.items.length > 0);
-  }, [activeCategory, activeTone, searchQuery, maxIntensity, customWords]);
+  }, [
+    activeCategory,
+    activeTone,
+    builtInCategoryData,
+    builtInSearchResults,
+    customWords,
+    maxIntensity,
+    searchQuery,
+  ]);
 
   return {
     categories,
     filteredVocabulary,
+    isLoadingBuiltIn,
   };
 };
 

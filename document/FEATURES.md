@@ -156,6 +156,10 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/vocabulary/useCustomVocabulary.js`
   - `src/components/vocabulary/useCopyWord.js`
   - `src/components/vocabulary/vocabularyConstants.js`
+- Vocabulary dataset now uses on-demand loading:
+  - lightweight definitions: `src/data/vocabularyDefinitions.js`
+  - dynamic loader: `src/data/vocabularyLoader.js`
+  - heavy dataset (`src/data/vocabularyData.js`) is loaded as a separate async chunk only when vocabulary features are used.
 
 ### Canvas Hook Decomposition
 
@@ -213,7 +217,7 @@ Priority hotspots still worth further decomposition:
 
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
-3. `src/data/vocabularyData.js`
+3. `window.require('electron')` usage migration to preload/contextBridge
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`

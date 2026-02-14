@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Edit3, Plus, Save, X } from "lucide-react";
-import { CATEGORY_DEFINITIONS } from "../../data/vocabularyData";
+import { CATEGORY_DEFINITIONS } from "../../data/vocabularyDefinitions";
 import { INTENSITY_COLORS, INTENSITY_LABELS } from "./vocabularyConstants";
 
 const AddWordModal = ({ isOpen, onClose, word, onChange, onSave, isEditing }) => {

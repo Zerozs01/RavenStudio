@@ -21,6 +21,7 @@
 | `HomePage.jsx` | ✅ แตกโหมดแสดงผลแล้ว (**330 lines**) | ย้าย empty/grid/corkboard/outliner ไป `pages/home/HomeDocumentViews.jsx` |
 | `useResearchContextActions.js` | ✅ แตก actions แล้ว (**166 lines**) | แยกเป็น menu-auto-close + folder/file/export action hooks |
 | `VocabularyManager.jsx` | ✅ แตก UI sections แล้ว (**138 lines**) | แยกเป็น header/toolbar/sidebar/results/footer components |
+| `vocabularyData` loading | ✅ lazy-load แล้ว | ย้าย `CATEGORY_DEFINITIONS` ไปไฟล์เบาและโหลด dataset ผ่าน dynamic import |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
 | `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
 | Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
@@ -38,7 +39,8 @@
 |------|------|
 | `editor-vendor-*.js` | 378.50 kB |
 | `vendor-*.js` | 339.70 kB |
-| `index-*.js` | 259.97 kB |
+| `index-*.js` | 218.67 kB |
+| `vocabularyData-*.js` | 53.99 kB (async chunk) |
 | `CanvasPage-*.js` | 88.04 kB |
 | `WriterPage-*.js` | 73.90 kB |
 | `ResearchPage-*.js` | 73.77 kB |
@@ -96,17 +98,12 @@
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. `src/data/vocabularyData.js` (**3616 lines**)  
-   เป็น data-heavy module; ถ้าต้องลด parse/startup cost เพิ่ม ให้พิจารณา split dataset หรือ lazy-load ตาม category
+3. `window.require('electron')` usage  
+   ควรค่อยๆ ย้ายไป `preload` + `contextBridge` เพื่อ harden security boundary ระยะยาว
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 
-6. `src/data/vocabularyData.js` (**3616 lines**) เป็น data-heavy module  
-   ถ้าต้องลด initial parse cost เพิ่ม ให้แยก dataset หรือ lazy-load ตาม category
-
-7. ลด `window.require('electron')` usage ให้ไปผ่าน `preload` + `contextBridge` เพิ่มความปลอดภัยในระยะยาว
-
-8. เพิ่ม test coverage ให้ `useVaultGlobalDeleteCleanup` และ `useVaultDocumentOps`
+6. เพิ่ม test coverage ให้ `useVaultGlobalDeleteCleanup` และ `useVaultDocumentOps`
 
 ---
 

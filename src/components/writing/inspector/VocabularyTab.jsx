@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Flame, Maximize2 } from "lucide-react";
-import { CATEGORY_DEFINITIONS, VOCABULARY_DATABASE } from "../../../data/vocabularyData";
+import { CATEGORY_DEFINITIONS } from "../../../data/vocabularyDefinitions";
+import { loadVocabularyCategory } from "../../../data/vocabularyLoader";
 
 const VocabularyTab = ({
   isRawMode,
@@ -10,6 +11,32 @@ const VocabularyTab = ({
   insertText,
   setVocabManagerOpen,
 }) => {
+  const [categoryData, setCategoryData] = useState({});
+  const [isCategoryLoading, setIsCategoryLoading] = useState(false);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadCategory = async () => {
+      setIsCategoryLoading(true);
+      try {
+        const data = await loadVocabularyCategory(wordCat);
+        if (!isCancelled) {
+          setCategoryData(data || {});
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsCategoryLoading(false);
+        }
+      }
+    };
+
+    loadCategory();
+    return () => {
+      isCancelled = true;
+    };
+  }, [wordCat]);
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between mb-3">
@@ -37,7 +64,7 @@ const VocabularyTab = ({
             onChange={(e) => setWordCat(e.target.value)}
             className="bg-[#111] text-xs font-bold text-gray-400 border border-white/10 rounded-md px-2 py-1 outline-none hover:border-indigo-500/50 transition-colors cursor-pointer"
           >
-            {Object.entries(CATEGORY_DEFINITIONS).map(([key, cat]) => (
+            {Object.entries(CATEGORY_DEFINITIONS).map(([, cat]) => (
               <option key={cat.id} value={cat.id}>
                 {cat.icon} {cat.label.toUpperCase()}
               </option>
@@ -48,8 +75,14 @@ const VocabularyTab = ({
 
       <div className="flex flex-wrap gap-1.5">
         {(() => {
-          const catData = VOCABULARY_DATABASE[wordCat];
-          if (!catData) return <span className="text-[8px] text-gray-600">No data for this category</span>;
+          if (isCategoryLoading) {
+            return <span className="text-[8px] text-gray-600">Loading vocabulary...</span>;
+          }
+
+          const catData = categoryData;
+          if (!catData || Object.keys(catData).length === 0) {
+            return <span className="text-[8px] text-gray-600">No data for this category</span>;
+          }
 
           const toneKey = isRawMode ? "iron" : "gold";
           let allWords = [];

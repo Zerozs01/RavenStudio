@@ -36,7 +36,7 @@ const VocabularyManager = ({
   const { copiedWord, copyWord } = useCopyWord();
   const { customWords, upsertCustomWord } = useCustomVocabulary();
 
-  const { categories, filteredVocabulary } = useFilteredVocabulary({
+  const { categories, filteredVocabulary, isLoadingBuiltIn } = useFilteredVocabulary({
     activeCategory,
     activeTone,
     searchQuery,
@@ -114,6 +114,7 @@ const VocabularyManager = ({
               handleWordClick={handleWordClick}
               copyWord={copyWord}
               copiedWord={copiedWord}
+              isLoadingBuiltIn={isLoadingBuiltIn}
             />
           </div>
         </div>
