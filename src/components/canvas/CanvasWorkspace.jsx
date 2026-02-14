@@ -25,7 +25,9 @@ import CanvasViewControls from './workspace/CanvasViewControls';
 import EdgeEditorModal from './workspace/EdgeEditorModal';
 import ScenePickerModal from './workspace/ScenePickerModal';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS, getMiniMapNodeColor } from './workspace/canvasConstants';
-import { debugLog } from '../../utils/debug';
+import useCanvasHistory from './workspace/useCanvasHistory';
+import useCanvasNodeActions from './workspace/useCanvasNodeActions';
+import useCanvasPersistence from './workspace/useCanvasPersistence';
 
 // Define node types
 const nodeTypes = {
@@ -85,13 +87,6 @@ const CanvasWorkspace = ({
   // Research Browser Modal state
   const [showResearchBrowser, setShowResearchBrowser] = useState(false);
 
-
-  // === UNDO/REDO SYSTEM ===
-  const undoStackRef = useRef([]);
-  const redoStackRef = useRef([]);
-  const isUndoRedoActionRef = useRef(false);
-  const MAX_HISTORY = 50;
-
   // Track if this is the initial load (to prevent marking as changed on load)
   const isInitialLoadRef = useRef(true);
   useEffect(() => {
@@ -102,64 +97,12 @@ const CanvasWorkspace = ({
     return () => clearTimeout(timer);
   }, []);
 
-  // Save state to undo stack (debounced to avoid too many saves)
-  const saveToHistory = useCallback(() => {
-    if (isUndoRedoActionRef.current) {
-      isUndoRedoActionRef.current = false;
-      return;
-    }
-    
-    // Don't save if nodes/edges are empty (initial load)
-    if (nodes.length === 0 && edges.length === 0) return;
-
-    const snapshot = {
-      nodes: JSON.parse(JSON.stringify(nodes.map(n => ({...n, data: {...n.data, updateNodeData: undefined, onOpenProfile: undefined, onNavigateToScene: undefined, onOpenScenePicker: undefined}})))),
-      edges: JSON.parse(JSON.stringify(edges)),
-    };
-    
-    undoStackRef.current.push(snapshot);
-    if (undoStackRef.current.length > MAX_HISTORY) {
-      undoStackRef.current.shift();
-    }
-    // Clear redo stack when new action is made
-    redoStackRef.current = [];
-  }, [nodes, edges]);
-
-  // Debounced history save
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      saveToHistory();
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [nodes, edges]);
-
-  // Undo action
-  const handleUndo = useCallback(() => {
-    if (undoStackRef.current.length <= 1) return; // Keep at least 1 state
-    
-    const currentState = undoStackRef.current.pop();
-    redoStackRef.current.push(currentState);
-    
-    const previousState = undoStackRef.current[undoStackRef.current.length - 1];
-    if (previousState) {
-      isUndoRedoActionRef.current = true;
-      setNodes(previousState.nodes);
-      setEdges(previousState.edges);
-    }
-  }, [setNodes, setEdges]);
-
-  // Redo action
-  const handleRedo = useCallback(() => {
-    if (redoStackRef.current.length === 0) return;
-    
-    const nextState = redoStackRef.current.pop();
-    if (nextState) {
-      undoStackRef.current.push(nextState);
-      isUndoRedoActionRef.current = true;
-      setNodes(nextState.nodes);
-      setEdges(nextState.edges);
-    }
-  }, [setNodes, setEdges]);
+  const { handleUndo, handleRedo } = useCanvasHistory({
+    nodes,
+    edges,
+    setNodes,
+    setEdges,
+  });
 
   // === GLOBAL UPDATE FUNCTIONS ===
   const updateNodeData = useCallback((nodeId, newData) => {
@@ -359,236 +302,39 @@ const CanvasWorkspace = ({
     markAsChanged();
   }, [editingEdge, setEdges, markAsChanged]);
 
-  // Generate unique ID
-  const generateId = () => `node_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  const {
+    addTextNode,
+    addSceneNode,
+    addImageNode,
+    addImageNodeFromResearch,
+    addCharacterNode,
+    addPlaceNode,
+    deleteSelectedNodes,
+  } = useCanvasNodeActions({
+    nodes,
+    setNodes,
+    setEdges,
+    updateNodeData,
+    markAsChanged,
+    onNavigateToScene,
+    setScenePicker,
+    setShowResearchBrowser,
+  });
 
-  // Add new node functions
-  const addTextNode = useCallback(() => {
-    const newNode = {
-      id: generateId(),
-      type: 'textNode',
-      position: { x: 250, y: 250 },
-      data: { text: '', color: '#fbbf24', updateNodeData },
-    };
-    setNodes((nds) => [...nds, newNode]);
-    markAsChanged();
-  }, [setNodes, updateNodeData, markAsChanged]);
-
-  const addSceneNode = useCallback(() => {
-    const newNode = {
-      id: generateId(),
-      type: 'sceneNode',
-      position: { x: 300, y: 200 },
-      data: { 
-        title: 'New Scene',
-        summary: '',
-        status: 'draft',
-        number: nodes.filter(n => n.type === 'sceneNode').length + 1,
-        updateNodeData,
-        onNavigateToScene,
-        onOpenScenePicker: (nodeId, onSelectCallback) => {
-          setScenePicker({ nodeId, onSelect: onSelectCallback });
-        },
-      },
-    };
-    setNodes((nds) => [...nds, newNode]);
-    markAsChanged();
-  }, [setNodes, nodes, updateNodeData, onNavigateToScene, markAsChanged]);
-
-  const addImageNode = useCallback(() => {
-    const newNode = {
-      id: generateId(),
-      type: 'imageNode',
-      position: { x: 200, y: 200 },
-      data: { src: '', label: '', updateNodeData },
-    };
-    setNodes((nds) => [...nds, newNode]);
-    markAsChanged();
-  }, [setNodes, updateNodeData, markAsChanged]);
-
-  // Add ImageNode from Research Browser
-  const addImageNodeFromResearch = useCallback((imageSrc, imageName) => {
-    // Create image to get natural dimensions
-    const img = new window.Image();
-    img.onload = () => {
-      const maxInitialSize = 300;
-      const scale = Math.min(1, maxInitialSize / Math.max(img.naturalWidth, img.naturalHeight));
-      
-      const newNode = {
-        id: generateId(),
-        type: 'imageNode',
-        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
-        data: { 
-          src: imageSrc, 
-          label: imageName || '', 
-          width: Math.round(img.naturalWidth * scale),
-          height: Math.round(img.naturalHeight * scale),
-          originalWidth: img.naturalWidth,
-          originalHeight: img.naturalHeight,
-          updateNodeData 
-        },
-      };
-      setNodes((nds) => [...nds, newNode]);
-      markAsChanged();
-    };
-    img.onerror = () => {
-      // If image fails to load, still create node with default size
-      const newNode = {
-        id: generateId(),
-        type: 'imageNode',
-        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
-        data: { src: imageSrc, label: imageName || '', updateNodeData },
-      };
-      setNodes((nds) => [...nds, newNode]);
-      markAsChanged();
-    };
-    img.src = imageSrc;
-    
-    // Close the modal
-    setShowResearchBrowser(false);
-  }, [setNodes, updateNodeData, markAsChanged]);
-
-  const addCharacterNode = useCallback((character) => {
-    const newNode = {
-      id: generateId(),
-      type: 'characterNode',
-      position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
-      data: { 
-        refId: character.id,
-        label: character.name,
-        avatar: character.avatar,
-        role: character.role,
-        status: 'alive',
-        updateNodeData,
-      },
-    };
-    setNodes((nds) => [...nds, newNode]);
-    markAsChanged();
-  }, [setNodes, updateNodeData, markAsChanged]);
-
-  const addPlaceNode = useCallback((place) => {
-    const newNode = {
-      id: generateId(),
-      type: 'placeNode',
-      position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
-      data: { 
-        refId: place.id,
-        label: place.name,
-        cover: place.cover,
-        type: place.type || 'Public',
-        updateNodeData,
-      },
-    };
-    setNodes((nds) => [...nds, newNode]);
-    markAsChanged();
-  }, [setNodes, updateNodeData, markAsChanged]);
-
-  // Delete selected nodes
-  const deleteSelectedNodes = useCallback(() => {
-    setNodes((nds) => nds.filter((node) => !node.selected));
-    setEdges((eds) => eds.filter((edge) => !edge.selected));
-    markAsChanged();
-  }, [setNodes, setEdges, markAsChanged]);
-
-  // Save canvas with animation feedback
-  const handleSave = useCallback(async () => {
-    if (!reactFlowInstance) return;
-    
-    // Show saving status
-    setSaveStatus('saving');
-    
-    const canvasData = {
-      id: canvasId || generateId(),
-      name: canvasName,
-      projectId,
-      nodes: nodes.map(n => ({
-        ...n,
-        data: {
-          ...n.data,
-          // Remove all callback functions (they can't be serialized)
-          updateNodeData: undefined,
-          onTextChange: undefined,
-          onColorChange: undefined,
-          onImageChange: undefined,
-          onOpenProfile: undefined,
-          onNavigateToScene: undefined,
-          onOpenScenePicker: undefined,
-        }
-      })),
-      edges,
-      viewport: reactFlowInstance.getViewport(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (onSave) {
-      await onSave(canvasData);
-      setHasUnsavedChanges(false);
-      
-      // Show saved animation
-      setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 2000);
-    }
-  }, [nodes, edges, reactFlowInstance, canvasId, canvasName, projectId, onSave]);
-
-  // === AUTOSAVE SYSTEM (every 2 seconds when changes exist) ===
-  useEffect(() => {
-    // Don't autosave if: no changes, no instance, already saving, or initial load
-    if (!hasUnsavedChanges || !reactFlowInstance || saveStatus === 'saving' || isInitialLoadRef.current) {
-      return;
-    }
-    
-    const autoSaveTimer = setTimeout(() => {
-      handleSave();
-    }, 2000);
-    
-    return () => clearTimeout(autoSaveTimer);
-  }, [hasUnsavedChanges, reactFlowInstance, saveStatus]);
-
-  // === SAVE ON UNMOUNT (when switching pages) ===
-  // Use refs to access latest values in cleanup function
-  const hasUnsavedRef = useRef(hasUnsavedChanges);
-  const nodesRef = useRef(nodes);
-  const edgesRef = useRef(edges);
-  
-  useEffect(() => {
-    hasUnsavedRef.current = hasUnsavedChanges;
-    nodesRef.current = nodes;
-    edgesRef.current = edges;
-  }, [hasUnsavedChanges, nodes, edges]);
-
-  useEffect(() => {
-    // Cleanup function runs when component unmounts (page switch)
-    return () => {
-      if (hasUnsavedRef.current && onSave && reactFlowInstance) {
-        // Synchronous save before unmount
-        const canvasData = {
-          id: canvasId || generateId(),
-          name: canvasName,
-          projectId,
-          nodes: nodesRef.current.map(n => ({
-            ...n,
-            data: {
-              ...n.data,
-              updateNodeData: undefined,
-              onTextChange: undefined,
-              onColorChange: undefined,
-              onImageChange: undefined,
-              onOpenProfile: undefined,
-              onNavigateToScene: undefined,
-              onOpenScenePicker: undefined,
-            }
-          })),
-          edges: edgesRef.current,
-          viewport: reactFlowInstance.getViewport(),
-          updatedAt: new Date().toISOString(),
-        };
-        
-        // Fire and forget save
-        onSave(canvasData);
-        debugLog('Canvas: Auto-saved on page switch');
-      }
-    };
-  }, [canvasId, canvasName, projectId, onSave, reactFlowInstance]);
+  const { handleSave } = useCanvasPersistence({
+    canvasId,
+    canvasName,
+    projectId,
+    nodes,
+    edges,
+    reactFlowInstance,
+    onSave,
+    hasUnsavedChanges,
+    setHasUnsavedChanges,
+    saveStatus,
+    setSaveStatus,
+    isInitialLoadRef,
+  });
 
   const handleFitView = useCallback(() => {
     if (reactFlowInstance) reactFlowInstance.fitView({ padding: 0.2 });

@@ -1,0 +1,156 @@
+import { useCallback } from 'react';
+import { createCanvasNodeId } from './canvasSerialization';
+
+const useCanvasNodeActions = ({
+  nodes,
+  setNodes,
+  setEdges,
+  updateNodeData,
+  markAsChanged,
+  onNavigateToScene,
+  setScenePicker,
+  setShowResearchBrowser,
+}) => {
+  const addTextNode = useCallback(() => {
+    const newNode = {
+      id: createCanvasNodeId(),
+      type: 'textNode',
+      position: { x: 250, y: 250 },
+      data: { text: '', color: '#fbbf24', updateNodeData },
+    };
+    setNodes((currentNodes) => [...currentNodes, newNode]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
+
+  const addSceneNode = useCallback(() => {
+    const newNode = {
+      id: createCanvasNodeId(),
+      type: 'sceneNode',
+      position: { x: 300, y: 200 },
+      data: {
+        title: 'New Scene',
+        summary: '',
+        status: 'draft',
+        number: nodes.filter((node) => node.type === 'sceneNode').length + 1,
+        updateNodeData,
+        onNavigateToScene,
+        onOpenScenePicker: (nodeId, onSelectCallback) => {
+          setScenePicker({ nodeId, onSelect: onSelectCallback });
+        },
+      },
+    };
+    setNodes((currentNodes) => [...currentNodes, newNode]);
+    markAsChanged();
+  }, [setNodes, nodes, updateNodeData, onNavigateToScene, setScenePicker, markAsChanged]);
+
+  const addImageNode = useCallback(() => {
+    const newNode = {
+      id: createCanvasNodeId(),
+      type: 'imageNode',
+      position: { x: 200, y: 200 },
+      data: { src: '', label: '', updateNodeData },
+    };
+    setNodes((currentNodes) => [...currentNodes, newNode]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
+
+  const addImageNodeFromResearch = useCallback(
+    (imageSrc, imageName) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxInitialSize = 300;
+        const scale = Math.min(1, maxInitialSize / Math.max(img.naturalWidth, img.naturalHeight));
+        const newNode = {
+          id: createCanvasNodeId(),
+          type: 'imageNode',
+          position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+          data: {
+            src: imageSrc,
+            label: imageName || '',
+            width: Math.round(img.naturalWidth * scale),
+            height: Math.round(img.naturalHeight * scale),
+            originalWidth: img.naturalWidth,
+            originalHeight: img.naturalHeight,
+            updateNodeData,
+          },
+        };
+        setNodes((currentNodes) => [...currentNodes, newNode]);
+        markAsChanged();
+      };
+
+      img.onerror = () => {
+        const newNode = {
+          id: createCanvasNodeId(),
+          type: 'imageNode',
+          position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+          data: { src: imageSrc, label: imageName || '', updateNodeData },
+        };
+        setNodes((currentNodes) => [...currentNodes, newNode]);
+        markAsChanged();
+      };
+
+      img.src = imageSrc;
+      setShowResearchBrowser(false);
+    },
+    [setNodes, updateNodeData, markAsChanged, setShowResearchBrowser]
+  );
+
+  const addCharacterNode = useCallback(
+    (character) => {
+      const newNode = {
+        id: createCanvasNodeId(),
+        type: 'characterNode',
+        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+        data: {
+          refId: character.id,
+          label: character.name,
+          avatar: character.avatar,
+          role: character.role,
+          status: 'alive',
+          updateNodeData,
+        },
+      };
+      setNodes((currentNodes) => [...currentNodes, newNode]);
+      markAsChanged();
+    },
+    [setNodes, updateNodeData, markAsChanged]
+  );
+
+  const addPlaceNode = useCallback(
+    (place) => {
+      const newNode = {
+        id: createCanvasNodeId(),
+        type: 'placeNode',
+        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+        data: {
+          refId: place.id,
+          label: place.name,
+          cover: place.cover,
+          type: place.type || 'Public',
+          updateNodeData,
+        },
+      };
+      setNodes((currentNodes) => [...currentNodes, newNode]);
+      markAsChanged();
+    },
+    [setNodes, updateNodeData, markAsChanged]
+  );
+
+  const deleteSelectedNodes = useCallback(() => {
+    setNodes((currentNodes) => currentNodes.filter((node) => !node.selected));
+    setEdges((currentEdges) => currentEdges.filter((edge) => !edge.selected));
+    markAsChanged();
+  }, [setNodes, setEdges, markAsChanged]);
+
+  return {
+    addTextNode,
+    addSceneNode,
+    addImageNode,
+    addImageNodeFromResearch,
+    addCharacterNode,
+    addPlaceNode,
+    deleteSelectedNodes,
+  };
+};
+
+export default useCanvasNodeActions;

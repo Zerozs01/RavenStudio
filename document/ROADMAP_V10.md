@@ -13,7 +13,7 @@
 - แก้ focus loss โดยเลิกใช้ browser `confirm()` ไป native dialog (`dialog:confirm`, `dialog:alert`)
 - มี SQLite foundation + FTS5 + storage adapter + migration flow จากหน้า Settings
 - Known hotspots ที่ยังหนัก:  
-  `src/components/canvas/CanvasWorkspace.jsx` (692),  
+  `src/components/canvas/CanvasWorkspace.jsx` (455),  
   `src/hooks/useCanvasPageController.js` (154),  
   `src/components/pages/HomePage.jsx` (644),  
   `src/components/VocabularyManager.jsx` (663),  
@@ -82,6 +82,7 @@
 
 - แยก `CanvasWorkspace` บางส่วนแล้ว: `CanvasEntityPalette`, `CanvasTopToolbar`, `CanvasViewControls`, `EdgeEditorModal`, `ScenePickerModal`
 - ย้าย constants กลางไป `src/components/canvas/workspace/canvasConstants.js`
+- แยก hooks เพิ่ม: `useCanvasHistory`, `useCanvasNodeActions`, `useCanvasPersistence`, `canvasSerialization`
 - คง behavior เดิมและผ่าน `npm run test` + `npm run build`
 
 ### Work Items
