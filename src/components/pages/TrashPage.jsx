@@ -10,8 +10,9 @@ import { Trash2, Book, RefreshCw, FileText, Lightbulb, Hash } from 'lucide-react
 import { useDocumentStore } from '../../stores';
 import { showAlert } from '../../utils/dialogs';
 import { debugLog } from '../../utils/debug';
+import { requireIpcRenderer } from '../../utils/electronBridge';
 
-const { ipcRenderer } = window.require('electron');
+const ipcRenderer = requireIpcRenderer();
 
 const TrashPage = ({
     dbDocuments,

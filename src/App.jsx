@@ -7,12 +7,13 @@ import AppOverlaySystem from './components/AppOverlaySystem';
 import AppMainLayout from './components/AppMainLayout';
 import { showAlert } from './utils/dialogs';
 import { debugLog } from './utils/debug';
+import { requireIpcRenderer } from './utils/electronBridge';
 import db from './utils/database';
 
 // === UTILS ===
 
 // --- DATA ARCHITECTURE (Global Mockup Data) ---
-const { ipcRenderer } = window.require('electron');
+const ipcRenderer = requireIpcRenderer();
 
 const App = () => {
   // === ZUSTAND: UI State (Phase 2.2) ===

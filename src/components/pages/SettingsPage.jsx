@@ -7,9 +7,10 @@
 import React, { useState } from 'react';
 import { Settings, ExternalLink, Database, HardDrive, Zap, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { useSettingsStore } from '../../stores';
+import { requireIpcRenderer } from '../../utils/electronBridge';
 import db from '../../utils/database';
 
-const { ipcRenderer } = window.require('electron');
+const ipcRenderer = requireIpcRenderer();
 const SQLITE_PREFLIGHT_CATEGORIES = [
   { key: "documents", label: "Documents" },
   { key: "characters", label: "Characters" },

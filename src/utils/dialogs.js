@@ -1,13 +1,4 @@
-const getIpcRenderer = () => {
-  try {
-    if (typeof window === "undefined" || typeof window.require !== "function") {
-      return null;
-    }
-    return window.require("electron")?.ipcRenderer ?? null;
-  } catch {
-    return null;
-  }
-};
+import { getIpcRenderer } from "./electronBridge";
 
 export const showAlert = async ({
   message,

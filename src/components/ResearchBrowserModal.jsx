@@ -9,8 +9,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { X, Search, Image as ImageIcon, Folder, ChevronRight, Check, Link, ExternalLink } from 'lucide-react';
+import { requireIpcRenderer } from '../utils/electronBridge';
 
-const { ipcRenderer } = window.require('electron');
+const ipcRenderer = requireIpcRenderer();
 
 const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage, mode = 'insert' }) => {
   const [files, setFiles] = useState([]);

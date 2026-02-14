@@ -8,7 +8,9 @@
  * making it easy to migrate between them without changing application code.
  */
 
-const { ipcRenderer } = window.require("electron");
+import { requireIpcRenderer } from "./electronBridge";
+
+const ipcRenderer = requireIpcRenderer();
 
 const CATEGORY_ALIASES = {
   library: "archive",

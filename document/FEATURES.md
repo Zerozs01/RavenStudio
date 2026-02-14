@@ -190,6 +190,23 @@ This document summarizes the current feature set and architecture after the rece
 - First-run bootstrap now enables SQLite by default for brand-new empty vaults (while preserving existing persisted settings for existing users).
 - Disabling core SQLite engine now automatically resets `sqliteDocumentsEnabled` to prevent stale mixed-state config.
 
+### Electron Bridge Migration (In Progress)
+
+- Added unified renderer IPC bridge utility:
+  - `src/utils/electronBridge.js`
+- Preload now exposes a renderer-safe bridge entrypoint:
+  - `electron/preload.cjs` (`window.ravenElectron.ipcRenderer`)
+- High-traffic renderer entry points moved away from direct `window.require('electron')`:
+  - `src/App.jsx`
+  - `src/utils/database.js`
+  - `src/utils/storageAdapter.js`
+  - `src/utils/dialogs.js`
+  - `src/components/pages/ResearchPage.jsx`
+  - `src/components/pages/SettingsPage.jsx`
+  - `src/components/pages/TrashPage.jsx`
+  - `src/components/ResearchBrowserModal.jsx`
+  - `src/components/MediaPreviewModal.jsx`
+
 ### Lazy Loading
 
 - Major page-level lazy loading is enabled in:
@@ -217,7 +234,7 @@ Priority hotspots still worth further decomposition:
 
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
-3. `window.require('electron')` usage migration to preload/contextBridge
+3. remaining `window.require('electron')` usages in renderer hooks/components
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`

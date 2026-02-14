@@ -5,7 +5,9 @@
  * Provides frontend API for database operations
  */
 
-const { ipcRenderer } = window.require("electron");
+import { requireIpcRenderer } from "./electronBridge";
+
+const ipcRenderer = requireIpcRenderer();
 
 /**
  * Initialize SQLite database
