@@ -102,6 +102,15 @@ This document summarizes the current feature set and architecture after the rece
 - `src/components/AppContextMenu.jsx` split by sections under:
   - `src/components/app-context-menu/`
 
+### Vocabulary Module Decomposition
+
+- `src/components/VocabularyManager.jsx` now focuses on orchestration.
+- Supporting modules extracted under:
+  - `src/components/vocabulary/AddWordModal.jsx`
+  - `src/components/vocabulary/VocabWordCard.jsx`
+  - `src/components/vocabulary/useFilteredVocabulary.js`
+  - `src/components/vocabulary/vocabularyConstants.js`
+
 ### Vault I/O Decomposition
 
 - Central orchestrator: `src/hooks/useVaultIO.js`
@@ -140,8 +149,7 @@ Priority hotspots still worth further decomposition:
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
 3. `src/components/pages/HomePage.jsx`
-4. `src/components/VocabularyManager.jsx`
-5. `src/components/research/ResearchModals.jsx`
+4. `src/components/research/ResearchModals.jsx`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`
