@@ -30,7 +30,7 @@
 
 ### Build/Test Snapshot (14 ก.พ. 2026)
 
-- `npm run test` ✅ ผ่าน (7 files / 23 tests)
+- `npm run test` ✅ ผ่าน (9 files / 33 tests)
 - `npm run build` ✅ ผ่าน
 - ไม่เจอ warning chunk > 500KB
 
@@ -70,6 +70,8 @@
 - `src/hooks/research-context/contextActionUtils.test.js`
 - `src/utils/database.test.js`
 - `src/components/pages/settings/preflightUtils.test.js`
+- `src/hooks/home-file-manager/deleteHotkeyActions.test.js`
+- `src/components/pages/trash/trashDeleteActions.test.js`
 
 ### P0/P1 - Component decomposition
 
@@ -105,7 +107,8 @@
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. ขยายไปสู่ UI-level integration tests สำหรับเส้นทางสำคัญที่พึ่ง IPC (Settings/Trash page action wiring)
+3. ขยายไปสู่ UI-level integration tests สำหรับเส้นทางสำคัญที่พึ่ง IPC (Settings/Trash page action wiring)  
+   ความคืบหน้า: แยกและเพิ่ม coverage ให้ Home + Trash delete action wiring แล้ว (confirm/delete/focus)
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 

@@ -11,6 +11,7 @@ import { useDocumentStore } from '../../stores';
 import { showAlert } from '../../utils/dialogs';
 import { debugLog } from '../../utils/debug';
 import { requireIpcRenderer } from '../../utils/electronBridge';
+import { confirmTrashAction } from './trash/trashDeleteActions';
 
 const ipcRenderer = requireIpcRenderer();
 
@@ -39,7 +40,10 @@ const TrashPage = ({
                     </div>
                     <button 
                       onClick={async () => {
-                        if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete ALL items in trash? This cannot be undone!' })) {
+                        await confirmTrashAction({
+                          ipcRenderer,
+                          message: 'Permanently delete ALL items in trash? This cannot be undone!',
+                          onConfirm: async () => {
                           // 1. Delete all globally trashed items (documents with isTrashed=true)
                           const trashedDocs = dbDocuments.filter(d => d.isTrashed);
                           const trashedIdeas = dbIdeas.filter(i => i.isTrashed);
@@ -71,7 +75,8 @@ const TrashPage = ({
                           }
                           
                           await loadVault();
-                        }
+                          },
+                        });
                       }}
                       className="bg-red-900/30 hover:bg-red-600 px-5 py-2.5 rounded-xl text-red-400 hover:text-white font-black text-[10px] border border-red-800/30 hover:border-red-500 transition-all"
                     >
@@ -111,9 +116,13 @@ const TrashPage = ({
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: `Permanently delete all ${project.trashItems.length} items from "${project.projectTitle}"?` })) {
-                                    await deleteAllFromProject(project.projectId);
-                                  }
+                                  await confirmTrashAction({
+                                    ipcRenderer,
+                                    message: `Permanently delete all ${project.trashItems.length} items from "${project.projectTitle}"?`,
+                                    onConfirm: async () => {
+                                      await deleteAllFromProject(project.projectId);
+                                    },
+                                  });
                                 }}
                                 className="px-2 py-1 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[8px] font-bold rounded border border-red-800/30 transition-all flex items-center gap-1"
                                 title="Delete All"
@@ -149,11 +158,14 @@ const TrashPage = ({
                                   </button>
                                   <button 
                                     onClick={async () => {
-                                      if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this item?' })) {
-                                        await deleteFromMainTrash(project.projectId, item.id);
-                                        // Fix: Restore focus after confirm dialog
-                                        ipcRenderer.invoke('window:focus');
-                                      }
+                                      await confirmTrashAction({
+                                        ipcRenderer,
+                                        message: 'Permanently delete this item?',
+                                        focusAfterConfirm: true,
+                                        onConfirm: async () => {
+                                          await deleteFromMainTrash(project.projectId, item.id);
+                                        },
+                                      });
                                     }}
                                     className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
                                   >
@@ -312,12 +324,15 @@ const TrashPage = ({
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this document?' })) {
-                                    await deleteVaultItem('documents', doc.id);
-                                    loadVault();
-                                    // Fix: Restore focus after confirm dialog
-                                    ipcRenderer.invoke('window:focus');
-                                  }
+                                  await confirmTrashAction({
+                                    ipcRenderer,
+                                    message: 'Permanently delete this document?',
+                                    focusAfterConfirm: true,
+                                    onConfirm: async () => {
+                                      await deleteVaultItem('documents', doc.id);
+                                      loadVault();
+                                    },
+                                  });
                                 }}
                                 className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
                               >
@@ -360,12 +375,15 @@ const TrashPage = ({
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this idea?' })) {
-                                    await deleteVaultItem('ideas', idea.id);
-                                    loadVault();
-                                    // Fix: Restore focus after confirm dialog
-                                    ipcRenderer.invoke('window:focus');
-                                  }
+                                  await confirmTrashAction({
+                                    ipcRenderer,
+                                    message: 'Permanently delete this idea?',
+                                    focusAfterConfirm: true,
+                                    onConfirm: async () => {
+                                      await deleteVaultItem('ideas', idea.id);
+                                      loadVault();
+                                    },
+                                  });
                                 }}
                                 className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
                               >
@@ -408,12 +426,15 @@ const TrashPage = ({
                               </button>
                               <button 
                                 onClick={async () => {
-                                  if (await ipcRenderer.invoke('dialog:confirm', { message: 'Permanently delete this tag?' })) {
-                                    await deleteVaultItem('tags', tag.id);
-                                    loadVault();
-                                    // Fix: Restore focus after confirm dialog
-                                    ipcRenderer.invoke('window:focus');
-                                  }
+                                  await confirmTrashAction({
+                                    ipcRenderer,
+                                    message: 'Permanently delete this tag?',
+                                    focusAfterConfirm: true,
+                                    onConfirm: async () => {
+                                      await deleteVaultItem('tags', tag.id);
+                                      loadVault();
+                                    },
+                                  });
                                 }}
                                 className="px-3 py-1.5 bg-red-900/20 hover:bg-red-600 text-red-500 hover:text-white text-[9px] font-bold rounded-lg border border-red-800/30 transition-all"
                               >

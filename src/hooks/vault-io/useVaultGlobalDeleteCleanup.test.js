@@ -145,6 +145,46 @@ describe("useVaultGlobalDeleteCleanup", () => {
     expect(notifyVaultChange).toHaveBeenCalledTimes(1);
   });
 
+  it("handles cyclic tag relationships without duplicate deletion", async () => {
+    const documents = [{ id: "doc-c", tags: ["t-root", "t-child"] }];
+    const tags = [
+      { id: "t-root", parentId: "t-child" },
+      { id: "t-child", parentId: "t-root" },
+    ];
+    getFullVaultItem.mockResolvedValueOnce({
+      id: "doc-c",
+      tags: ["t-root", "t-child"],
+      title: "Cycle Doc",
+    });
+
+    const hook = mountHook({
+      loadVault,
+      deleteVaultItem,
+      getFullVaultItem,
+      saveVaultItem,
+      setDbTags,
+      setDbPlaces,
+      setDbCharacters,
+      setDbDocuments,
+    });
+
+    const ok = await hook.deleteGlobalItemWithCleanup({
+      target: { id: "t-root", _type: "tag" },
+      documents,
+      tags,
+    });
+
+    expect(ok).toBe(true);
+    expect(deleteVaultItem).toHaveBeenCalledWith("tags", "t-root");
+    expect(deleteVaultItem).toHaveBeenCalledWith("tags", "t-child");
+    expect(deleteVaultItem).toHaveBeenCalledTimes(2);
+    expect(saveVaultItem).toHaveBeenCalledWith(
+      "documents",
+      "doc-c",
+      expect.objectContaining({ tags: [] })
+    );
+  });
+
   it("soft deletes document target using full document payload", async () => {
     getFullVaultItem.mockResolvedValueOnce({
       id: "doc-z",
@@ -196,4 +236,3 @@ describe("useVaultGlobalDeleteCleanup", () => {
     );
   });
 });
-

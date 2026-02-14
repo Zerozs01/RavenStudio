@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useDocumentStore, useUIStore } from "../stores";
 import { useVisibleDocs } from "./useVisibleDocs";
+import { handleHomeDeleteHotkey } from "./home-file-manager/deleteHotkeyActions";
 
 export const useHomeFileManagerHotkeys = ({
   updateDocumentById,
@@ -52,37 +53,15 @@ export const useHomeFileManagerHotkeys = ({
       if (e.key === "Delete") {
         if (selection.length === 0) return;
 
-        const isPermanentDelete = e.shiftKey;
-        if (
-          await ipcRenderer.invoke("dialog:confirm", {
-            message: isPermanentDelete
-              ? `Permanently delete ${selection.length} items?`
-              : `Move ${selection.length} items to Trash?`,
-          })
-        ) {
-          for (const itemId of selection) {
-            if (isPermanentDelete) {
-              await deleteVaultItem("documents", itemId);
-            } else {
-              await updateDocumentById(itemId, (fullDoc) => ({
-                ...fullDoc,
-                isTrashed: true,
-                trashedAt: new Date().toISOString(),
-                originalParentId:
-                  fullDoc.originalParentId !== undefined
-                    ? fullDoc.originalParentId
-                    : fullDoc.parentId ?? null,
-                parentId: "trash",
-                updatedAt: new Date().toISOString(),
-              }));
-            }
-          }
-
-          setSelection([]);
-          await loadVault();
-        }
-
-        ipcRenderer.invoke("window:focus");
+        await handleHomeDeleteHotkey({
+          selection,
+          isPermanentDelete: e.shiftKey,
+          ipcRenderer,
+          deleteVaultItem,
+          updateDocumentById,
+          setSelection,
+          loadVault,
+        });
       }
     };
 

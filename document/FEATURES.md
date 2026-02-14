@@ -78,6 +78,8 @@ This document summarizes the current feature set and architecture after the rece
 - Native informational/error dialogs for notices (`dialog:alert`).
 - Debug logging is gated to development mode.
 - Keyboard shortcut handling is centralized through reusable hooks.
+- Home delete hotkey flow is centralized via helper actions (`home-file-manager/deleteHotkeyActions`) for safer confirm/delete/focus wiring.
+- Trash destructive delete actions now share confirm/focus helper wiring (`pages/trash/trashDeleteActions`).
 - Global flush-before-quit now includes writer timeline layout pending debounce saves.
 
 ---
@@ -234,6 +236,8 @@ Baseline test coverage includes:
 - `src/hooks/research-context/contextActionUtils.test.js`
 - `src/utils/database.test.js`
 - `src/components/pages/settings/preflightUtils.test.js`
+- `src/hooks/home-file-manager/deleteHotkeyActions.test.js`
+- `src/components/pages/trash/trashDeleteActions.test.js`
 
 ---
 
