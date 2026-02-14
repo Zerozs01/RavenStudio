@@ -122,6 +122,7 @@ This document summarizes the current feature set and architecture after the rece
   - `src/hooks/vault-io/useVaultGlobalDeleteCleanup.js`
   - `src/hooks/vault-io/trashUtils.js`
 - Storage adapter (`src/utils/storageAdapter.js`) now includes SQLite read-path fallback to vault JSON (dual-read safety net).
+- SQLite save/delete operations for supported categories are mirrored to vault JSON as rollback safety (dual-write).
 
 ### Lazy Loading
 

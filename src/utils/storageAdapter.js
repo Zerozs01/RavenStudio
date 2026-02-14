@@ -40,6 +40,12 @@ const readVaultList = async (category, force = false) =>
 const readVaultItem = async (category, id) =>
   await ipcRenderer.invoke("vault:getFullItem", { category, id });
 
+const writeVaultItem = async (category, id, data) =>
+  await ipcRenderer.invoke("vault:save", { category, id, data });
+
+const deleteVaultItem = async (category, id) =>
+  await ipcRenderer.invoke("vault:delete", { category, id });
+
 const isSyntheticTagName = (value) => {
   const text = String(value || "").trim();
   return /^tag_\d+/i.test(text) || /^raven_\d+/i.test(text);
@@ -198,29 +204,41 @@ export const saveItem = async (category, id, data) => {
       payload.name = payload.name || title;
     }
 
-    const dbResult = await ipcRenderer.invoke("db:save", {
-      category: normalizedCategory,
-      id,
-      data: payload,
-    });
-
-    if (normalizedCategory === "tags") {
-      // Dual-write tags to JSON as fallback source for display recovery.
-      await ipcRenderer.invoke("vault:save", {
+    let dbResult = null;
+    try {
+      dbResult = await ipcRenderer.invoke("db:save", {
         category: normalizedCategory,
         id,
         data: payload,
       });
+    } catch (error) {
+      console.warn(`SQLite save failed for "${normalizedCategory}:${id}", falling back to vault:`, error);
+      await writeVaultItem(normalizedCategory, id, payload);
+      return { success: true, id, backend: "vault-fallback" };
+    }
+
+    if (!dbResult?.success) {
+      console.warn(
+        `SQLite save returned failure for "${normalizedCategory}:${id}", falling back to vault.`,
+        dbResult?.error || ""
+      );
+      await writeVaultItem(normalizedCategory, id, payload);
+      return { success: true, id, backend: "vault-fallback", sqliteError: dbResult?.error };
+    }
+
+    try {
+      await writeVaultItem(normalizedCategory, id, payload);
+    } catch (vaultError) {
+      console.warn(
+        `Vault mirror save failed for "${normalizedCategory}:${id}" after SQLite success:`,
+        vaultError
+      );
     }
 
     return dbResult;
   }
 
-  await ipcRenderer.invoke("vault:save", {
-    category: normalizedCategory,
-    id,
-    data,
-  });
+  await writeVaultItem(normalizedCategory, id, data);
   return { success: true, id };
 };
 
@@ -235,19 +253,29 @@ export const deleteItem = async (category, id) => {
   const useSQLite = await getSQLiteEnabled();
 
   if (useSQLite && canUseSQLite(normalizedCategory)) {
-    const deleted = await ipcRenderer.invoke("db:delete", {
-      category: normalizedCategory,
-      id,
-    });
-
-    if (normalizedCategory === "tags") {
-      await ipcRenderer.invoke("vault:delete", { category: normalizedCategory, id });
+    let sqliteDeleted = false;
+    try {
+      sqliteDeleted = Boolean(
+        await ipcRenderer.invoke("db:delete", {
+          category: normalizedCategory,
+          id,
+        })
+      );
+    } catch (error) {
+      console.warn(`SQLite delete failed for "${normalizedCategory}:${id}", falling back to vault:`, error);
     }
 
-    return deleted;
+    let vaultDeleted = false;
+    try {
+      vaultDeleted = Boolean(await deleteVaultItem(normalizedCategory, id));
+    } catch (vaultError) {
+      console.warn(`Vault mirror delete failed for "${normalizedCategory}:${id}":`, vaultError);
+    }
+
+    return sqliteDeleted || vaultDeleted;
   }
 
-  return await ipcRenderer.invoke("vault:delete", { category: normalizedCategory, id });
+  return await deleteVaultItem(normalizedCategory, id);
 };
 
 /**
@@ -345,26 +373,17 @@ export const bulkSave = async (category, items) => {
   const useSQLite = await getSQLiteEnabled();
   
   if (useSQLite && canUseSQLite(normalizedCategory)) {
-    // SQLite: Use transaction for batch inserts
     let count = 0;
     for (const item of items) {
-      const result = await ipcRenderer.invoke("db:save", {
-        category: normalizedCategory,
-        id: item.id,
-        data: item.data,
-      });
-      if (result.success) count++;
+      const result = await saveItem(normalizedCategory, item.id, item.data);
+      if (result?.success) count++;
     }
-    return { success: true, count };
+    return { success: count === items.length, count };
   } else {
     // JSON: Save each file individually
     let count = 0;
     for (const item of items) {
-      await ipcRenderer.invoke("vault:save", {
-        category: normalizedCategory,
-        id: item.id,
-        data: item.data,
-      });
+      await writeVaultItem(normalizedCategory, item.id, item.data);
       count++;
     }
     return { success: true, count };

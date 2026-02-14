@@ -275,10 +275,18 @@ RavenVault/
 
 | Week | Task | Status |
 |------|------|--------|
-| 1 | Database service + schema | 🔲 Not Started |
-| 2 | Data migration script | 🔲 Not Started |
-| 3 | IPC handler updates | 🔲 Not Started |
+| 1 | Database service + schema | ✅ Done (DB service + IPC CRUD + migration endpoint) |
+| 2 | Data migration script | 🟡 In Progress (migration runs + validation summary) |
+| 3 | IPC handler updates | 🟡 In Progress (storage adapter dual-read + dual-write safety) |
 | 4 | Testing + cleanup | 🔲 Not Started |
+
+### Current Implementation Snapshot
+
+- SQLite IPC handlers are active in `electron/main.cjs` (`db:init`, `db:list/get/save/delete/search/stats/backup/migrate`).
+- Frontend storage adapter now has:
+  - Dual-read fallback: SQLite read miss/error -> vault JSON fallback.
+  - Dual-write safety: SQLite save/delete mirrored to vault JSON for rollback safety.
+- `documents` category remains JSON-first intentionally until SQLite schema reaches metadata parity.
 
 ---
 
