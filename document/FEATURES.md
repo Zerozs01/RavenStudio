@@ -10,6 +10,7 @@ This document summarizes the current feature set and architecture after the rece
 
 - Project structure: chapter/scene manuscript hierarchy.
 - Binder navigation for manuscript and related project references.
+- Home page document browser now includes a lightweight filter panel (sort-only: `A→Z`, `Z→A`, `New`, `Old`; default `A→Z`).
 - Scene metadata support:
   - synopsis
   - status

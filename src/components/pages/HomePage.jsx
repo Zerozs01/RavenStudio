@@ -5,12 +5,14 @@
  * ⚠️ DO NOT MODIFY UX/UI - This is a direct extraction from App.jsx
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo } from "react";
 import { 
-    Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus, List
-} from 'lucide-react';
-import { useVisibleDocs } from '../../hooks/useVisibleDocs';
-import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from '../../stores';
+    Home, ChevronRight, FileText, LayoutGrid, Layers, FilePlus, FolderPlus, List, Filter
+} from "lucide-react";
+import { useVisibleDocs } from "../../hooks/useVisibleDocs";
+import useHomeFilters from "../../hooks/useHomeFilters";
+import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from "../../stores";
+import HomeFilterPanel from "./home/HomeFilterPanel";
 
 const HomePage = ({
     dbDocuments: dbDocumentsProp,
@@ -65,7 +67,15 @@ const HomePage = ({
     const setModals = setModalsProp ?? setModalsStore;
     const showContextMenu = showContextMenuProp ?? showContextMenuStore;
     const getVisibleDocs = getVisibleDocsProp ?? getVisibleDocsStore;
-    const visibleDocs = useMemo(() => getVisibleDocs(), [getVisibleDocs]);
+    const rawVisibleDocs = useMemo(() => getVisibleDocs(), [getVisibleDocs]);
+    const {
+        filterPanelOpen,
+        setFilterPanelOpen,
+        currentFilters,
+        setCurrentFilters,
+        visibleDocs,
+        hasActiveFilters,
+    } = useHomeFilters(rawVisibleDocs);
 
     const DRAG_MULTI_DOC_MIME = "application/raven-doc-ids";
 
@@ -214,6 +224,28 @@ const HomePage = ({
                          >
                            <FolderPlus size={16}/>
                          </button>
+                       </div>
+
+                       <div className="relative">
+                         <button
+                           onClick={() => setFilterPanelOpen((prev) => !prev)}
+                           className={`px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-lg border transition-all flex items-center gap-2 ${
+                             filterPanelOpen || hasActiveFilters
+                               ? "bg-indigo-600/20 border-indigo-500 text-indigo-400"
+                               : "bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10"
+                           }`}
+                           title="Filter Documents"
+                         >
+                           <Filter size={14} /> Filter
+                           {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />}
+                         </button>
+
+                         <HomeFilterPanel
+                           filterPanelOpen={filterPanelOpen}
+                           setFilterPanelOpen={setFilterPanelOpen}
+                           currentFilters={currentFilters}
+                           setCurrentFilters={setCurrentFilters}
+                         />
                        </div>
                        
                        <div className="w-px h-5 bg-white/10"></div>
