@@ -119,6 +119,9 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/research/content-area/ResearchGridItem.jsx`
   - `src/components/research/content-area/ResearchListItem.jsx`
 - Tag lookup in grid cards now uses memoized `tagById` map (instead of repeated `dbTags.find(...)` per tag chip render).
+- Research import workflow now reuses extracted helpers from:
+  - `src/hooks/research-import/importWorkflowUtils.js`
+  - This consolidates drag/file/url normalization and image URL heuristics to reduce duplication.
 
 ### Vocabulary Module Decomposition
 
@@ -176,7 +179,7 @@ Priority hotspots still worth further decomposition:
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
 3. `src/components/pages/HomePage.jsx`
-4. `src/hooks/useResearchImportWorkflow.js`
+4. `src/hooks/useResearchContextActions.js`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`
