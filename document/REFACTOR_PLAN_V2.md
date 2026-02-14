@@ -30,7 +30,7 @@
 
 ### Build/Test Snapshot (14 ก.พ. 2026)
 
-- `npm run test` ✅ ผ่าน (6 files / 17 tests)
+- `npm run test` ✅ ผ่าน (7 files / 23 tests)
 - `npm run build` ✅ ผ่าน
 - ไม่เจอ warning chunk > 500KB
 
@@ -69,6 +69,7 @@
 - `src/hooks/vault-io/useVaultGlobalDeleteCleanup.test.js`
 - `src/hooks/research-context/contextActionUtils.test.js`
 - `src/utils/database.test.js`
+- `src/components/pages/settings/preflightUtils.test.js`
 
 ### P0/P1 - Component decomposition
 

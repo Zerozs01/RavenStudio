@@ -233,6 +233,7 @@ Baseline test coverage includes:
 - `src/hooks/vault-io/useVaultGlobalDeleteCleanup.test.js`
 - `src/hooks/research-context/contextActionUtils.test.js`
 - `src/utils/database.test.js`
+- `src/components/pages/settings/preflightUtils.test.js`
 
 ---
 
