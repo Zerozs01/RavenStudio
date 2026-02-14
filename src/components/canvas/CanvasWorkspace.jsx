@@ -5,7 +5,6 @@ import ReactFlow, {
   Background,
   useNodesState,
   useEdgesState,
-  addEdge,
   ConnectionLineType,
   Panel,
   MarkerType,
@@ -28,6 +27,8 @@ import { EDGE_STYLES, RELATIONSHIP_PRESETS, getMiniMapNodeColor } from './worksp
 import useCanvasHistory from './workspace/useCanvasHistory';
 import useCanvasNodeActions from './workspace/useCanvasNodeActions';
 import useCanvasPersistence from './workspace/useCanvasPersistence';
+import useCanvasEdgeActions from './workspace/useCanvasEdgeActions';
+import useCanvasNodeSync from './workspace/useCanvasNodeSync';
 
 // Define node types
 const nodeTypes = {
@@ -117,107 +118,16 @@ const CanvasWorkspace = ({
     }
   }, [setNodes]);
 
-  // Flatten scenes for efficient lookup
-  const sceneMap = React.useMemo(() => {
-    const map = new Map();
-    scenes.forEach(project => {
-      project.chapters?.forEach(chapter => {
-        chapter.scenes?.forEach(scene => {
-          if (scene.id) {
-            map.set(scene.id, { ...scene, projectTitle: project.projectTitle });
-          }
-        });
-      });
-    });
-    return map;
-  }, [scenes]);
-
-  // Re-inject callback functions into nodes after loading
-  // Also sync with live database data (Real-time Update)
-  useEffect(() => {
-    setNodes((nds) => nds.map((node) => {
-      let updatedData = { ...node.data, updateNodeData, onOpenProfile };
-      
-      // 1. Sync Character Node
-      if (node.type === 'characterNode' && node.data.refId) {
-        const liveChar = characters.find(c => c.id === node.data.refId);
-        if (liveChar) {
-          updatedData = {
-            ...updatedData,
-            label: liveChar.name,
-            avatar: liveChar.avatar,
-            role: liveChar.role,
-            isOrphan: false
-          };
-        } else {
-          // ORPHAN DETECTED: Mark as missing but keep minimal info
-          updatedData = {
-            ...updatedData,
-            label: updatedData.label.includes('(Deleted)') ? updatedData.label : `${updatedData.label} (Deleted)`,
-            isOrphan: true,
-            status: 'unknown'
-          };
-        }
-      }
-      
-      // 2. Sync Place Node
-      if (node.type === 'placeNode' && node.data.refId) {
-        const livePlace = places.find(p => p.id === node.data.refId);
-        if (livePlace) {
-          updatedData = {
-            ...updatedData,
-            label: livePlace.name,
-            cover: livePlace.cover,
-            type: livePlace.type,
-            isOrphan: false
-          };
-        } else {
-          // ORPHAN DETECTED
-          updatedData = {
-            ...updatedData,
-            label: updatedData.label.includes('(Deleted)') ? updatedData.label : `${updatedData.label} (Deleted)`,
-            isOrphan: true,
-            type: 'Unknown'
-          };
-        }
-      }
-      
-      // 3. Sync Scene Node (Fixing "Illusion of Sync")
-      if (node.type === 'sceneNode') {
-        // Setup callbacks
-        updatedData = {
-          ...updatedData,
-          onNavigateToScene,
-          onOpenScenePicker: (nodeId, onSelectCallback) => {
-            setScenePicker({ nodeId, onSelect: onSelectCallback });
-          },
-        };
-
-        if (node.data.refId) {
-            const liveScene = sceneMap.get(node.data.refId);
-            if (liveScene) {
-                updatedData = {
-                    ...updatedData,
-                    title: liveScene.title,
-                    status: liveScene.status,
-                    isOrphan: false,
-                    // Optionally sync summary if available in liveScene
-                };
-            } else {
-                // ORPHAN SCENE
-                updatedData = {
-                    ...updatedData,
-                    title: updatedData.title.includes('(Deleted)') ? updatedData.title : `${updatedData.title} (Deleted)`,
-                    status: 'unknown',
-                    isOrphan: true
-                };
-            }
-        }
-      }
-      
-      return { ...node, data: updatedData };
-    }));
-  }, [characters, places, sceneMap, onOpenProfile, onNavigateToScene]); 
+  useCanvasNodeSync({
+    setNodes,
+    characters,
+    places,
+    scenes,
+    updateNodeData,
+    onOpenProfile,
+    onNavigateToScene,
+    setScenePicker,
+  });
 
   // Mark changes only for user actions (not sync/initial load)
   const markAsChanged = useCallback(() => {
@@ -226,81 +136,20 @@ const CanvasWorkspace = ({
     }
   }, []);
 
-  // Handle new connections
-  const onConnect = useCallback(
-    (params) => {
-      const style = EDGE_STYLES[selectedEdgeStyle];
-      const newEdge = {
-        ...params,
-        type: 'smoothstep',
-        animated: false,
-        style: { 
-          stroke: style.stroke, 
-          strokeWidth: 2,
-          strokeDasharray: style.dashed ? '5 5' : undefined
-        },
-        markerEnd: {
-          type: MarkerType.ArrowClosed,
-          color: style.stroke,
-        },
-        label: '',
-        labelStyle: { fill: '#fff', fontWeight: 700, fontSize: 10 },
-        labelBgStyle: { fill: '#1a1a1a', fillOpacity: 0.9 },
-        labelBgPadding: [4, 4],
-        labelBgBorderRadius: 4,
-        data: { colorKey: selectedEdgeStyle, dashed: false }
-      };
-      setEdges((eds) => addEdge(newEdge, eds));
-      markAsChanged();
-    },
-    [setEdges, selectedEdgeStyle, markAsChanged]
-  );
-
-  // Handle edge click - open editor
-  const onEdgeClick = useCallback((event, edge) => {
-    event.stopPropagation();
-    const colorKey = edge.data?.colorKey || 'red';
-    setEditingEdge({ edge, x: event.clientX, y: event.clientY });
-    setEdgeLabelInput(edge.label || '');
-    setEdgeStyleInput(colorKey);
-    setEdgeDashedInput(edge.data?.dashed || false);
-  }, []);
-
-  // Update edge with new style/label
-  const updateEdge = useCallback(() => {
-    if (!editingEdge) return;
-    
-    const style = EDGE_STYLES[edgeStyleInput];
-    setEdges((eds) => eds.map((e) => {
-      if (e.id === editingEdge.edge.id) {
-        return {
-          ...e,
-          label: edgeLabelInput,
-          style: {
-            ...e.style,
-            stroke: style.stroke,
-            strokeDasharray: edgeDashedInput ? '5 5' : undefined
-          },
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: style.stroke,
-          },
-          data: { colorKey: edgeStyleInput, dashed: edgeDashedInput }
-        };
-      }
-      return e;
-    }));
-    setEditingEdge(null);
-    markAsChanged();
-  }, [editingEdge, edgeLabelInput, edgeStyleInput, edgeDashedInput, setEdges, markAsChanged]);
-
-  // Delete edge
-  const deleteEdge = useCallback(() => {
-    if (!editingEdge) return;
-    setEdges((eds) => eds.filter((e) => e.id !== editingEdge.edge.id));
-    setEditingEdge(null);
-    markAsChanged();
-  }, [editingEdge, setEdges, markAsChanged]);
+  const { onConnect, onEdgeClick, updateEdge, deleteEdge } = useCanvasEdgeActions({
+    selectedEdgeStyle,
+    edgeStyles: EDGE_STYLES,
+    setEdges,
+    markAsChanged,
+    editingEdge,
+    edgeLabelInput,
+    edgeStyleInput,
+    edgeDashedInput,
+    setEditingEdge,
+    setEdgeLabelInput,
+    setEdgeStyleInput,
+    setEdgeDashedInput,
+  });
 
   const {
     addTextNode,

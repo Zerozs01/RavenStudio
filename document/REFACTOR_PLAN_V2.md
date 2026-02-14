@@ -15,7 +15,7 @@
 |------|---------------|----------|
 | `App.jsx` | **750 lines** | ลดลงต่อเนื่องจากยุค God Component และเหลือหน้าที่ orchestration เป็นหลัก |
 | `useVaultIO` | ✅ แตกเป็นโมดูลย่อยแล้ว | แยก `loaders`, `document ops`, `trash ops`, `global delete cleanup` + `trashUtils` |
-| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**455 lines**) | แยก `workspace/*` แล้ว (palette/toolbar/modal + history/node-actions/persistence hooks) |
+| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**309 lines**) | แยก `workspace/*` แล้ว (palette/toolbar/modal + history/node-actions/persistence + edge/sync hooks) |
 | `CanvasPage.jsx` | ✅ ลดขนาดแล้ว (**178 lines**) | แยกส่วนหนักไปที่ `CanvasWorkspaceMode` / `CanvasListMode` / overlays |
 | `useCanvasPageController` | ✅ แตกเป็น hooks ย่อยแล้ว (**154 lines**) | แยกเป็น `useCanvasData`, `useCanvasCrudActions`, `useCanvasEntityActions` |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
@@ -85,8 +85,8 @@
 
 ### P0 (แนะนำทำก่อน)
 
-1. `src/components/canvas/CanvasWorkspace.jsx` (**455 lines**)  
-   ความคืบหน้า: แตก `workspace/*` + ย้าย autosave/history/node factory ออกแล้ว ยังเหลือเฉพาะ orchestration + edge/sync logic
+1. `src/components/canvas/CanvasWorkspace.jsx` (**309 lines**)  
+   ความคืบหน้า: แตก `workspace/*` + ย้าย autosave/history/node factory/edge/sync ออกแล้ว เหลือ orchestration เป็นหลัก
 
 2. `src/hooks/useCanvasPageController.js` (**154 lines**)  
    แตกแล้วในรอบล่าสุด โดยย้าย logic ไป `src/hooks/canvas-page/` และคง API เดิมให้ `CanvasPage`
