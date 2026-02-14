@@ -8,18 +8,7 @@ const getBridgeIpcRenderer = () => {
 };
 
 export const getIpcRenderer = () => {
-  const bridgedIpcRenderer = getBridgeIpcRenderer();
-  if (bridgedIpcRenderer) return bridgedIpcRenderer;
-
-  try {
-    if (typeof window !== "undefined" && typeof window.require === "function") {
-      return window.require("electron")?.ipcRenderer ?? null;
-    }
-  } catch {
-    // ignore
-  }
-
-  return null;
+  return getBridgeIpcRenderer();
 };
 
 export const requireIpcRenderer = () => {

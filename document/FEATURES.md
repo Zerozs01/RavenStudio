@@ -190,13 +190,14 @@ This document summarizes the current feature set and architecture after the rece
 - First-run bootstrap now enables SQLite by default for brand-new empty vaults (while preserving existing persisted settings for existing users).
 - Disabling core SQLite engine now automatically resets `sqliteDocumentsEnabled` to prevent stale mixed-state config.
 
-### Electron Bridge Migration (In Progress)
+### Electron Bridge Migration (Baseline Complete)
 
 - Added unified renderer IPC bridge utility:
   - `src/utils/electronBridge.js`
 - Preload now exposes a renderer-safe bridge entrypoint:
   - `electron/preload.cjs` (`window.ravenElectron.ipcRenderer`)
-- High-traffic renderer entry points moved away from direct `window.require('electron')`:
+- Preload bridge now enforces IPC channel allow-lists for `invoke`/`send`/`on` to reduce renderer attack surface.
+- Renderer IPC usage now routes through bridge utilities (no direct `window.require('electron')` fallback in renderer):
   - `src/App.jsx`
   - `src/utils/database.js`
   - `src/utils/storageAdapter.js`
@@ -206,6 +207,8 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/pages/TrashPage.jsx`
   - `src/components/ResearchBrowserModal.jsx`
   - `src/components/MediaPreviewModal.jsx`
+- Browser window hardening is enabled for renderer isolation:
+  - `electron/main.cjs` now uses `nodeIntegration: false` and `contextIsolation: true`
 
 ### Lazy Loading
 
@@ -234,7 +237,7 @@ Priority hotspots still worth further decomposition:
 
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
-3. remaining `window.require('electron')` usages in renderer hooks/components
+3. test coverage expansion for `useVaultDocumentOps` / `useVaultGlobalDeleteCleanup`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`

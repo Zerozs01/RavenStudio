@@ -22,7 +22,7 @@
 | `useResearchContextActions.js` | ✅ แตก actions แล้ว (**166 lines**) | แยกเป็น menu-auto-close + folder/file/export action hooks |
 | `VocabularyManager.jsx` | ✅ แตก UI sections แล้ว (**138 lines**) | แยกเป็น header/toolbar/sidebar/results/footer components |
 | `vocabularyData` loading | ✅ lazy-load แล้ว | ย้าย `CATEGORY_DEFINITIONS` ไปไฟล์เบาและโหลด dataset ผ่าน dynamic import |
-| Electron IPC bridge | 🟡 In Progress | เพิ่ม `src/utils/electronBridge.js` + preload exposure (`window.ravenElectron.ipcRenderer`) และย้าย renderer จุดหลักออกจาก direct `window.require` |
+| Electron IPC bridge | ✅ Baseline complete | ใช้ `src/utils/electronBridge.js` + preload exposure (`window.ravenElectron.ipcRenderer`) ครบ flow หลัก, ปิด direct `window.require` fallback ฝั่ง renderer, เปิด `contextIsolation: true` + `nodeIntegration: false`, และเพิ่ม IPC channel allow-list ใน preload |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
 | `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
 | Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
@@ -99,8 +99,7 @@
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. remaining `window.require('electron')` usage  
-   เดิน migration ต่อให้ครบทั้ง hooks/components ไป `electronBridge` แล้วค่อยปิดด้วย `contextIsolation` hardening
+3. เพิ่ม integration tests สำหรับเส้นทางสำคัญที่พึ่ง IPC (settings toggle, trash destructive flows, export dialog path)
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 

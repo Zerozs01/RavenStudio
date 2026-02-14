@@ -2,16 +2,84 @@
 
 const { contextBridge, ipcRenderer } = require("electron");
 
+const ALLOWED_INVOKE_CHANNELS = new Set([
+  "db:backup",
+  "db:delete",
+  "db:get",
+  "db:init",
+  "db:list",
+  "db:migrate",
+  "db:preflight",
+  "db:save",
+  "db:search",
+  "db:stats",
+  "dialog:alert",
+  "dialog:confirm",
+  "dialog:openDirectory",
+  "dialog:openFiles",
+  "maintenance:purgeSoftDeleted",
+  "shell:open",
+  "toggle-content-protection",
+  "vault:createSnapshot",
+  "vault:delete",
+  "vault:deleteAllVersions",
+  "vault:downloadImage",
+  "vault:emptyTrash",
+  "vault:export",
+  "vault:exportFile",
+  "vault:exportFolder",
+  "vault:getFullItem",
+  "vault:getVersion",
+  "vault:importFile",
+  "vault:importFiles",
+  "vault:list",
+  "vault:listTrash",
+  "vault:listVersions",
+  "vault:load",
+  "vault:loadLink",
+  "vault:loadResearchMeta",
+  "vault:move",
+  "vault:moveToTrash",
+  "vault:open-folder",
+  "vault:openLink",
+  "vault:permanentDelete",
+  "vault:restoreFromTrash",
+  "vault:save",
+  "vault:saveLink",
+  "vault:saveResearchMeta",
+  "vault:syncTags",
+  "vault:updateLink",
+  "window:focus",
+]);
+
+const ALLOWED_SEND_CHANNELS = new Set(["app:flush-pending-saves:done"]);
+const ALLOWED_ON_CHANNELS = new Set(["app:flush-pending-saves"]);
+
+const requireAllowedChannel = (channelSet, channel, method) => {
+  if (!channelSet.has(channel)) {
+    throw new Error(`Blocked ipcRenderer.${method} channel: ${channel}`);
+  }
+};
+
 const rendererBridge = {
   ipcRenderer: {
-    invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
-    send: (channel, ...args) => ipcRenderer.send(channel, ...args),
+    invoke: (channel, ...args) => {
+      requireAllowedChannel(ALLOWED_INVOKE_CHANNELS, channel, "invoke");
+      return ipcRenderer.invoke(channel, ...args);
+    },
+    send: (channel, ...args) => {
+      requireAllowedChannel(ALLOWED_SEND_CHANNELS, channel, "send");
+      ipcRenderer.send(channel, ...args);
+    },
     on: (channel, listener) => {
+      requireAllowedChannel(ALLOWED_ON_CHANNELS, channel, "on");
       ipcRenderer.on(channel, listener);
       return () => ipcRenderer.removeListener(channel, listener);
     },
-    removeListener: (channel, listener) =>
-      ipcRenderer.removeListener(channel, listener),
+    removeListener: (channel, listener) => {
+      requireAllowedChannel(ALLOWED_ON_CHANNELS, channel, "removeListener");
+      ipcRenderer.removeListener(channel, listener);
+    },
   },
 };
 

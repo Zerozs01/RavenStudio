@@ -992,8 +992,8 @@ function createWindow() {
     backgroundColor: "#050505",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
-      nodeIntegration: true,
-      contextIsolation: false, // For direct FS access in Sovereign mode
+      nodeIntegration: false,
+      contextIsolation: true,
       webSecurity: false, // Often needed for local file loading in dev
     },
   });
