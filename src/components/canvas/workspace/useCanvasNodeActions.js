@@ -7,6 +7,7 @@ const useCanvasNodeActions = ({
   setEdges,
   updateNodeData,
   markAsChanged,
+  onOpenProfile,
   onNavigateToScene,
   setScenePicker,
   setShowResearchBrowser,
@@ -107,13 +108,14 @@ const useCanvasNodeActions = ({
           avatar: character.avatar,
           role: character.role,
           status: 'alive',
+          onOpenProfile,
           updateNodeData,
         },
       };
       setNodes((currentNodes) => [...currentNodes, newNode]);
       markAsChanged();
     },
-    [setNodes, updateNodeData, markAsChanged]
+    [setNodes, onOpenProfile, updateNodeData, markAsChanged]
   );
 
   const addPlaceNode = useCallback(
@@ -127,13 +129,14 @@ const useCanvasNodeActions = ({
           label: place.name,
           cover: place.cover,
           type: place.type || 'Public',
+          onOpenProfile,
           updateNodeData,
         },
       };
       setNodes((currentNodes) => [...currentNodes, newNode]);
       markAsChanged();
     },
-    [setNodes, updateNodeData, markAsChanged]
+    [setNodes, onOpenProfile, updateNodeData, markAsChanged]
   );
 
   const deleteSelectedNodes = useCallback(() => {

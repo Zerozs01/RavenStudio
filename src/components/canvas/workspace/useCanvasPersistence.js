@@ -90,6 +90,26 @@ const useCanvasPersistence = ({
     };
   }, [onSave, reactFlowInstance, buildCanvasData]);
 
+  useEffect(() => {
+    const handleFlushRequest = (event) => {
+      const registerFlush = event?.detail?.registerFlush;
+      if (typeof registerFlush !== "function") {
+        return;
+      }
+
+      if (!hasUnsavedRef.current || !onSave || !reactFlowInstance) {
+        return;
+      }
+
+      registerFlush(handleSave());
+    };
+
+    window.addEventListener("raven:flush-pending-saves", handleFlushRequest);
+    return () => {
+      window.removeEventListener("raven:flush-pending-saves", handleFlushRequest);
+    };
+  }, [handleSave, onSave, reactFlowInstance]);
+
   return {
     handleSave,
   };

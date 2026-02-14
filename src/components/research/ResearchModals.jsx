@@ -1,17 +1,14 @@
 import React from "react";
 import {
-  Download,
-  Eye,
-  FileText,
   Folder,
   FolderPlus,
   Hash,
-  Link,
-  MessageSquare,
-  X,
 } from "lucide-react";
 import { TagInputWithAutocomplete } from "../TagInput";
 import MediaPreviewModal from "../MediaPreviewModal";
+import ResearchFilePropertiesModal from "./modals/ResearchFilePropertiesModal";
+import ResearchFileRenameModal from "./modals/ResearchFileRenameModal";
+import ResearchExportOptionsModal from "./modals/ResearchExportOptionsModal";
 
 const EMPTY_PROPERTIES_POPUP = {
   visible: false,
@@ -70,211 +67,25 @@ const ResearchModals = ({
         <MediaPreviewModal item={previewItem} onClose={() => setPreviewItem(null)} />
       )}
 
-      {propertiesPopup.visible && (
-        <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Link size={16} className="text-indigo-400" /> Properties
-              </h3>
-              <button
-                onClick={() => setPropertiesPopup(EMPTY_PROPERTIES_POPUP)}
-                className="p-1 hover:bg-white/10 rounded"
-              >
-                <X size={14} className="text-gray-500" />
-              </button>
-            </div>
-            <p className="text-xs text-gray-500 mb-4 truncate">
-              File: {propertiesPopup.item?.name}
-            </p>
+      <ResearchFilePropertiesModal
+        propertiesPopup={propertiesPopup}
+        setPropertiesPopup={setPropertiesPopup}
+        onClose={() => setPropertiesPopup(EMPTY_PROPERTIES_POPUP)}
+        onSave={saveProperties}
+      />
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1">
-                  Source URL
-                </label>
-                <input
-                  type="url"
-                  value={propertiesPopup.sourceUrl}
-                  onChange={(e) =>
-                    setPropertiesPopup((prev) => ({ ...prev, sourceUrl: e.target.value }))
-                  }
-                  placeholder="https://pixiv.net/..."
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500"
-                />
-              </div>
+      <ResearchFileRenameModal
+        fileRenameModal={fileRenameModal}
+        setFileRenameModal={setFileRenameModal}
+        onClose={() => setFileRenameModal(EMPTY_FILE_RENAME_MODAL)}
+        onRename={handleFileRename}
+      />
 
-              <div>
-                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1">
-                  Artist / Contact
-                </label>
-                <input
-                  type="url"
-                  value={propertiesPopup.artistUrl}
-                  onChange={(e) =>
-                    setPropertiesPopup((prev) => ({ ...prev, artistUrl: e.target.value }))
-                  }
-                  placeholder="https://twitter.com/..."
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] text-gray-500 uppercase tracking-wider mb-1 flex items-center gap-1">
-                  <MessageSquare size={10} /> Secret Notes
-                </label>
-                <textarea
-                  value={propertiesPopup.notes}
-                  onChange={(e) =>
-                    setPropertiesPopup((prev) => ({ ...prev, notes: e.target.value }))
-                  }
-                  placeholder="Prompts, passwords, thoughts..."
-                  rows={3}
-                  className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-indigo-500 resize-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-2 justify-end mt-6">
-              <button
-                onClick={() => setPropertiesPopup(EMPTY_PROPERTIES_POPUP)}
-                className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={saveProperties}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold"
-              >
-                Save Properties
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {fileRenameModal.visible && (
-        <div className="fixed inset-0 z-[260] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#111] border border-white/10 p-6 rounded-2xl shadow-2xl w-96">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-indigo-500/20 rounded-lg">
-                <FileText size={18} className="text-indigo-400" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white">Rename File</h3>
-                <p className="text-[10px] text-gray-500">
-                  Change display name (doesn't rename physical file)
-                </p>
-              </div>
-            </div>
-
-            <input
-              type="text"
-              value={fileRenameModal.newName}
-              onChange={(e) =>
-                setFileRenameModal((prev) => ({ ...prev, newName: e.target.value }))
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleFileRename();
-                if (e.key === "Escape") setFileRenameModal(EMPTY_FILE_RENAME_MODAL);
-              }}
-              placeholder="New display name..."
-              className="w-full bg-black/50 border border-white/20 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-indigo-500"
-              autoFocus
-            />
-
-            <p className="text-[9px] text-gray-600 mt-2 mb-4">
-              This changes the display name in RavenStudio and will be used when exporting.
-            </p>
-
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={() => setFileRenameModal(EMPTY_FILE_RENAME_MODAL)}
-                className="px-4 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleFileRename}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-bold"
-              >
-                Rename
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {exportModal.visible && (
-        <div className="fixed inset-0 z-[280] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#0a0a12] border border-white/10 rounded-2xl shadow-2xl w-[420px] overflow-hidden">
-            <div className="p-6 pb-4 flex items-center gap-4">
-              <div className="p-3 bg-gradient-to-br from-indigo-500/30 to-purple-500/30 rounded-xl">
-                <Download size={28} className="text-indigo-400" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-white">Export Options</h2>
-                <p className="text-sm text-gray-500">
-                  {exportModal.items.length}{" "}
-                  {exportModal.type === "folder" ? "folder" : "file"}
-                  {exportModal.items.length > 1 ? "s" : ""} selected
-                </p>
-              </div>
-            </div>
-
-            <div className="px-6 py-4 border-t border-b border-white/5 bg-white/[0.02]">
-              <p className="text-sm text-gray-300 mb-1">
-                Do you want to include tags in the exported files?
-              </p>
-              <p className="text-xs text-gray-500">
-                Tags will be embedded as IPTC/XMP metadata (Keywords), readable by
-                Windows Explorer, Lightroom, etc.
-              </p>
-            </div>
-
-            <div className="mx-6 my-4 p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-              <div className="flex items-start gap-3">
-                <div className="p-1 bg-amber-500/20 rounded">
-                  <Eye size={14} className="text-amber-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-amber-300">Ghost Mode Notice</p>
-                  <p className="text-xs text-amber-400/70 mt-0.5">
-                    "No Tags" keeps files clean with no trace of your organization system.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6 pt-2 space-y-3">
-              <button
-                onClick={() => performExport(false)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-gray-300 hover:text-white transition-all group"
-              >
-                <X size={18} className="text-red-400 group-hover:scale-110 transition-transform" />
-                <span className="font-medium">No Tags</span>
-                <span className="text-xs text-gray-500 ml-1">(Clean Export)</span>
-              </button>
-
-              <button
-                onClick={() => performExport(true)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3.5 bg-gradient-to-r from-indigo-600 to-blue-500 hover:from-indigo-500 hover:to-blue-400 rounded-xl text-white font-medium transition-all shadow-lg shadow-indigo-500/20 group"
-              >
-                <Hash size={18} className="group-hover:rotate-12 transition-transform" />
-                <span>With Tags</span>
-                <span className="text-xs text-indigo-200 ml-1">(Embed Metadata)</span>
-              </button>
-
-              <button
-                onClick={() => setExportModal(EMPTY_EXPORT_MODAL)}
-                className="w-full py-2 text-sm text-gray-500 hover:text-gray-300 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ResearchExportOptionsModal
+        exportModal={exportModal}
+        onClose={() => setExportModal(EMPTY_EXPORT_MODAL)}
+        onExport={performExport}
+      />
 
       {renameModal.visible && (
         <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">

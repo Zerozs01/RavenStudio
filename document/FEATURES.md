@@ -27,6 +27,7 @@ This document summarizes the current feature set and architecture after the rece
 - Common formatting controls (headings, emphasis, alignment, color, highlight).
 - Slash commands and editor-side insertion workflows.
 - Manual save + auto-save integration.
+- Writer editor lazy-load fallback uses a visual skeleton + writing quote (instead of plain text).
 
 ### Planning & Visualization
 
@@ -64,6 +65,7 @@ This document summarizes the current feature set and architecture after the rece
 - Dossier export workflows:
   - focus export (scene-centered)
   - full narrative export
+- Canvas relationship graph is converted into text context and appended to dossier bundles.
 - Markdown conversion and metadata extraction utilities.
 
 ---

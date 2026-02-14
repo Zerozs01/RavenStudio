@@ -203,6 +203,49 @@ const App = () => {
     ipcRenderer,
   });
 
+  useEffect(() => {
+    const handleFlushBeforeQuit = async (_, payload = {}) => {
+      const requestId = payload?.requestId;
+      try {
+        await flushPendingSave();
+
+        const pendingFlushes = [];
+        window.dispatchEvent(
+          new CustomEvent("raven:flush-pending-saves", {
+            detail: {
+              registerFlush: (flushTask) => {
+                if (flushTask && typeof flushTask.then === "function") {
+                  pendingFlushes.push(flushTask);
+                }
+              },
+            },
+          })
+        );
+
+        if (pendingFlushes.length > 0) {
+          await Promise.allSettled(pendingFlushes);
+        }
+
+        ipcRenderer.send("app:flush-pending-saves:done", {
+          requestId,
+          success: true,
+        });
+      } catch (error) {
+        console.error("Flush before quit failed:", error);
+        ipcRenderer.send("app:flush-pending-saves:done", {
+          requestId,
+          success: false,
+          error: error?.message || "Unknown flush error",
+        });
+      }
+    };
+
+    ipcRenderer.on("app:flush-pending-saves", handleFlushBeforeQuit);
+    return () => {
+      ipcRenderer.removeListener("app:flush-pending-saves", handleFlushBeforeQuit);
+    };
+  }, [flushPendingSave]);
+
   // NOTE: Settings localStorage persistence is now handled by Zustand persist middleware
 
   // Track Ctrl/Shift key state globally (e.g., for drag-and-drop modifiers)
@@ -580,6 +623,7 @@ const App = () => {
     selectedScene,
     content,
     getManuscript,
+    dbCanvases,
     exportVaultData,
     closeModals,
     setModals,

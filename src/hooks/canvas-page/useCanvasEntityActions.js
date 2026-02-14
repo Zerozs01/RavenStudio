@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { saveItem } from "../../utils/storageAdapter";
 import { isEntityActive, makeEntityId } from "./shared";
+import { useDocumentStore } from "../../stores/useDocumentStore";
 
 export const useCanvasEntityActions = ({
   currentDoc,
@@ -10,6 +11,7 @@ export const useCanvasEntityActions = ({
   dbPlaces,
   allProjects,
 }) => {
+  const setCurrentDoc = useDocumentStore((state) => state.setCurrentDoc);
   const [showCreateCharModal, setShowCreateCharModal] = useState(false);
   const [showCreatePlaceModal, setShowCreatePlaceModal] = useState(false);
   const [newCharName, setNewCharName] = useState("");
@@ -81,41 +83,88 @@ export const useCanvasEntityActions = ({
 
   const handleOpenProfile = useCallback(
     (refId, type) => {
+      const projectCharacters = Array.isArray(currentDoc?.characters)
+        ? currentDoc.characters
+        : [];
+      const projectPlaces = Array.isArray(currentDoc?.places)
+        ? currentDoc.places
+        : [];
+
       if (type === "character") {
-        const char = dbCharacters.find((item) => item.id === refId);
+        const char =
+          [...projectCharacters, ...dbCharacters].find((item) => item.id === refId) ||
+          [...projectCharacters, ...dbCharacters].find(
+            (item) => item.sourceGlobalId === refId
+          );
         if (char) setEditCharacterModal(char);
       } else if (type === "place") {
-        const place = dbPlaces.find((item) => item.id === refId);
+        const place =
+          [...projectPlaces, ...dbPlaces].find((item) => item.id === refId) ||
+          [...projectPlaces, ...dbPlaces].find((item) => item.sourceGlobalId === refId);
         if (place) setEditPlaceModal(place);
       }
     },
-    [dbCharacters, dbPlaces]
+    [currentDoc?.characters, currentDoc?.places, dbCharacters, dbPlaces]
   );
 
   const handleSaveCharacter = useCallback(
     async (charData) => {
       try {
-        await saveItem("characters", charData.id, charData);
+        const now = new Date().toISOString();
+        const isProjectCharacter = Array.isArray(currentDoc?.characters)
+          ? currentDoc.characters.some((item) => item.id === charData.id)
+          : false;
+
+        if (isProjectCharacter && currentDoc?.id) {
+          const updatedDoc = {
+            ...currentDoc,
+            characters: (currentDoc.characters || []).map((item) =>
+              item.id === charData.id ? { ...item, ...charData, updatedAt: now } : item
+            ),
+            updatedAt: now,
+          };
+          setCurrentDoc(updatedDoc);
+          await saveItem("documents", currentDoc.id, updatedDoc);
+        } else {
+          await saveItem("characters", charData.id, { ...charData, updatedAt: now });
+        }
         if (loadVault) await loadVault();
         setEditCharacterModal(null);
       } catch (err) {
         console.error("Failed to save character:", err);
       }
     },
-    [loadVault]
+    [currentDoc, loadVault, setCurrentDoc]
   );
 
   const handleSavePlace = useCallback(
     async (placeData) => {
       try {
-        await saveItem("places", placeData.id, placeData);
+        const now = new Date().toISOString();
+        const isProjectPlace = Array.isArray(currentDoc?.places)
+          ? currentDoc.places.some((item) => item.id === placeData.id)
+          : false;
+
+        if (isProjectPlace && currentDoc?.id) {
+          const updatedDoc = {
+            ...currentDoc,
+            places: (currentDoc.places || []).map((item) =>
+              item.id === placeData.id ? { ...item, ...placeData, updatedAt: now } : item
+            ),
+            updatedAt: now,
+          };
+          setCurrentDoc(updatedDoc);
+          await saveItem("documents", currentDoc.id, updatedDoc);
+        } else {
+          await saveItem("places", placeData.id, { ...placeData, updatedAt: now });
+        }
         if (loadVault) await loadVault();
         setEditPlaceModal(null);
       } catch (err) {
         console.error("Failed to save place:", err);
       }
     },
-    [loadVault]
+    [currentDoc, loadVault, setCurrentDoc]
   );
 
   const handleNavigateToScene = useCallback(
@@ -200,4 +249,3 @@ export const useCanvasEntityActions = ({
 };
 
 export default useCanvasEntityActions;
-

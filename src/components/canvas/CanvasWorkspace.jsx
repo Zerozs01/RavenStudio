@@ -165,6 +165,7 @@ const CanvasWorkspace = ({
     setEdges,
     updateNodeData,
     markAsChanged,
+    onOpenProfile,
     onNavigateToScene,
     setScenePicker,
     setShowResearchBrowser,

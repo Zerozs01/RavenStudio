@@ -595,6 +595,51 @@ async function restoreFileTimestamps(filePath, birthtime, mtime) {
 // === SCREENSHOT PROTECTION ===
 // Toggle content protection from renderer
 let mainWindow = null;
+let isQuitFinalizing = false;
+
+const requestRendererFlushBeforeQuit = (timeoutMs = 4000) =>
+  new Promise((resolve) => {
+    if (
+      !mainWindow ||
+      mainWindow.isDestroyed() ||
+      !mainWindow.webContents ||
+      mainWindow.webContents.isDestroyed()
+    ) {
+      resolve({ ok: false, reason: "no-main-window" });
+      return;
+    }
+
+    const requestId = `flush_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    let settled = false;
+    let timer = null;
+
+    const cleanup = () => {
+      ipcMain.removeListener("app:flush-pending-saves:done", handleFlushDone);
+      clearTimeout(timer);
+    };
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
+
+    const handleFlushDone = (_, payload = {}) => {
+      if (payload.requestId !== requestId) return;
+      finish({
+        ok: payload.success !== false,
+        error: payload.error || null,
+      });
+    };
+
+    timer = setTimeout(() => {
+      finish({ ok: false, reason: "timeout" });
+    }, timeoutMs);
+
+    ipcMain.on("app:flush-pending-saves:done", handleFlushDone);
+    mainWindow.webContents.send("app:flush-pending-saves", { requestId });
+  });
 
 ipcMain.handle("toggle-content-protection", async (_, enabled) => {
   if (mainWindow) {
@@ -877,8 +922,20 @@ app.on("window-all-closed", () => {
   }
 });
 
-// Cleanup ExifTool and Database on app exit
-app.on("before-quit", async () => {
+// Flush renderer saves + cleanup on app exit
+app.on("before-quit", async (event) => {
+  if (!isQuitFinalizing) {
+    event.preventDefault();
+    const flushResult = await requestRendererFlushBeforeQuit(4000);
+    if (!flushResult.ok) {
+      console.warn("Renderer flush before quit did not fully complete:", flushResult);
+    }
+
+    isQuitFinalizing = true;
+    app.quit();
+    return;
+  }
+
   await importService.cleanup();
   closeDatabase(); // Close SQLite connection
 });

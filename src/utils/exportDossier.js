@@ -157,6 +157,76 @@ export const generateCharacterDossier = (projectDoc) => {
   return dossier;
 };
 
+const getCanvasNodeTypeLabel = (type) => {
+  switch (type) {
+    case "characterNode":
+      return "Character";
+    case "placeNode":
+      return "Place";
+    case "sceneNode":
+      return "Scene";
+    case "textNode":
+      return "Note";
+    case "imageNode":
+      return "Image";
+    default:
+      return "Node";
+  }
+};
+
+const getCanvasNodeText = (node) => {
+  const data = node?.data || {};
+  if (data.label && String(data.label).trim()) return String(data.label).trim();
+  if (data.title && String(data.title).trim()) return String(data.title).trim();
+  if (data.text && String(data.text).trim()) return String(data.text).trim().slice(0, 80);
+  return node?.id || "Unknown Node";
+};
+
+export const generateCanvasGraphContext = (projectDoc, dbCanvases = []) => {
+  if (!projectDoc?.id || !Array.isArray(dbCanvases) || dbCanvases.length === 0) return "";
+
+  const projectCanvases = dbCanvases.filter(
+    (canvas) => canvas && !canvas.isTrashed && canvas.projectId === projectDoc.id
+  );
+  if (projectCanvases.length === 0) return "";
+
+  let dossier = `# 🕸️ CANVAS RELATIONSHIP MAP\n\n`;
+
+  projectCanvases.slice(0, 10).forEach((canvas, index) => {
+    const nodes = Array.isArray(canvas.nodes) ? canvas.nodes : [];
+    const edges = Array.isArray(canvas.edges) ? canvas.edges : [];
+    if (nodes.length === 0 && edges.length === 0) return;
+
+    const nodeById = new Map(nodes.map((node) => [node.id, node]));
+    dossier += `## Canvas ${index + 1}: ${canvas.name || "Untitled Canvas"}\n`;
+
+    if (nodes.length > 0) {
+      dossier += `### Nodes\n`;
+      nodes.slice(0, 120).forEach((node) => {
+        const nodeType = getCanvasNodeTypeLabel(node.type);
+        const nodeText = getCanvasNodeText(node);
+        dossier += `- [${nodeType}] ${nodeText}\n`;
+      });
+      dossier += `\n`;
+    }
+
+    if (edges.length > 0) {
+      dossier += `### Relationships\n`;
+      edges.slice(0, 180).forEach((edge) => {
+        const sourceNode = nodeById.get(edge.source);
+        const targetNode = nodeById.get(edge.target);
+        const sourceText = getCanvasNodeText(sourceNode || { id: edge.source });
+        const targetText = getCanvasNodeText(targetNode || { id: edge.target });
+        const relation = String(edge.label || edge.data?.colorKey || "linked").trim() || "linked";
+        dossier += `- Node [${sourceText}] is connected to [${targetText}] via [${relation}] connection.\n`;
+      });
+      dossier += `\n`;
+    }
+  });
+
+  return dossier;
+};
+
 export const extractMetadata = (mdContent) => {
   if (!mdContent) return "";
   const firstLine = mdContent.split("\n")[0].trim();
