@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { RESEARCH_FOLDER_COLORS } from "../utils/researchModalDefaults";
+import useResearchContextModals from "./research-context/useResearchContextModals";
 import {
-  RESEARCH_FOLDER_COLORS,
-  createEmptyColorPickerModal,
-  createEmptyExportModal,
-  createEmptyFileRenameModal,
-  createEmptyPropertiesModal,
-  createEmptyRenameModal,
-  createEmptySubFolderModal,
-  createEmptyTagEditorModal,
-} from "../utils/researchModalDefaults";
-
-const EMPTY_CONTEXT_MENU = { visible: false, x: 0, y: 0, target: null, targetType: null };
+  EMPTY_RESEARCH_CONTEXT_MENU,
+  buildFolderStats,
+  buildRenamedPath,
+  createExportModalPayload,
+  exportResearchItems,
+  saveResearchMetaPatch,
+} from "./research-context/contextActionUtils";
 
 export const useResearchContextActions = ({
   ipcRenderer,
@@ -24,25 +22,34 @@ export const useResearchContextActions = ({
   getSelectedItems,
   clearSelection,
 }) => {
-  const [renameModal, setRenameModal] = useState(() => createEmptyRenameModal());
-  const [fileRenameModal, setFileRenameModal] = useState(() =>
-    createEmptyFileRenameModal()
-  );
-  const [propertiesModal, setPropertiesModal] = useState(() =>
-    createEmptyPropertiesModal()
-  );
-  const [subFolderModal, setSubFolderModal] = useState(() =>
-    createEmptySubFolderModal()
-  );
-  const [tagEditorModal, setTagEditorModal] = useState(() =>
-    createEmptyTagEditorModal()
-  );
-  const [colorPickerModal, setColorPickerModal] = useState(() =>
-    createEmptyColorPickerModal()
-  );
-  const [exportModal, setExportModal] = useState(() => createEmptyExportModal());
+  const {
+    renameModal,
+    setRenameModal,
+    resetRenameModal,
+    fileRenameModal,
+    setFileRenameModal,
+    resetFileRenameModal,
+    propertiesModal,
+    setPropertiesModal,
+    subFolderModal,
+    setSubFolderModal,
+    resetSubFolderModal,
+    tagEditorModal,
+    setTagEditorModal,
+    resetTagEditorModal,
+    colorPickerModal,
+    setColorPickerModal,
+    resetColorPickerModal,
+    exportModal,
+    setExportModal,
+    resetExportModal,
+  } = useResearchContextModals();
 
-  const closeContextMenu = () => setContextMenu(EMPTY_CONTEXT_MENU);
+  const closeContextMenu = () => setContextMenu(EMPTY_RESEARCH_CONTEXT_MENU);
+  const refreshResearchState = () => {
+    loadFiles();
+    notifyVaultChange();
+  };
 
   useEffect(() => {
     const handleClick = () => closeContextMenu();
@@ -71,18 +78,15 @@ export const useResearchContextActions = ({
     if (!renameModal.folder || !renameModal.newName.trim()) return;
 
     const oldPath = renameModal.folder.id;
-    const pathParts = oldPath.split("/");
-    pathParts[pathParts.length - 1] = renameModal.newName.trim();
-    const newPath = pathParts.join("/");
+    const newPath = buildRenamedPath(oldPath, renameModal.newName);
 
     await ipcRenderer.invoke("vault:move", {
       category: "research",
       oldId: oldPath,
       newId: newPath,
     });
-    setRenameModal(createEmptyRenameModal());
-    loadFiles();
-    notifyVaultChange();
+    resetRenameModal();
+    refreshResearchState();
   };
 
   const openFileRenameModal = async () => {
@@ -105,22 +109,16 @@ export const useResearchContextActions = ({
   const handleFileRename = async () => {
     if (!fileRenameModal.file || !fileRenameModal.newName.trim()) return;
 
-    const file = fileRenameModal.file;
-    const existingMeta =
-      (await ipcRenderer.invoke("vault:loadResearchMeta", { itemPath: file.id })) || {};
-    const newMeta = {
-      ...existingMeta,
-      displayName: fileRenameModal.newName.trim(),
-    };
-
-    await ipcRenderer.invoke("vault:saveResearchMeta", {
-      itemPath: file.id,
-      meta: newMeta,
+    await saveResearchMetaPatch({
+      ipcRenderer,
+      itemPath: fileRenameModal.file.id,
+      patch: {
+        displayName: fileRenameModal.newName.trim(),
+      },
     });
 
-    setFileRenameModal(createEmptyFileRenameModal());
-    loadFiles();
-    notifyVaultChange();
+    resetFileRenameModal();
+    refreshResearchState();
   };
 
   const handleNewSubFolder = () => {
@@ -145,34 +143,15 @@ export const useResearchContextActions = ({
       data: { isFolder: true },
     });
 
-    setSubFolderModal(createEmptySubFolderModal());
-    loadFiles();
-    notifyVaultChange();
+    resetSubFolderModal();
+    refreshResearchState();
   };
 
-  const openPropertiesModal = async () => {
+  const openPropertiesModal = () => {
     if (!contextMenu.target) return;
 
     const folder = contextMenu.target;
-    const countItems = (items) => {
-      let count = 0;
-      for (const item of items) {
-        count += 1;
-        if (item.type === "folder" && item.children) {
-          count += countItems(item.children);
-        }
-      }
-      return count;
-    };
-
-    const stats = {
-      name: folder.name,
-      path: folder.id,
-      itemCount: folder.children ? countItems(folder.children) : 0,
-      type: "Folder",
-    };
-
-    setPropertiesModal({ visible: true, folder, stats });
+    setPropertiesModal({ visible: true, folder, stats: buildFolderStats(folder) });
     closeContextMenu();
   };
 
@@ -188,8 +167,7 @@ export const useResearchContextActions = ({
         itemPath: contextMenu.target.id,
       });
       if (result.success) {
-        loadFiles();
-        notifyVaultChange();
+        refreshResearchState();
       } else {
         console.error("Failed to move folder to trash:", result.error);
       }
@@ -203,11 +181,7 @@ export const useResearchContextActions = ({
       return;
     }
 
-    setExportModal({
-      visible: true,
-      items: [contextMenu.target],
-      type: "folder",
-    });
+    setExportModal(createExportModalPayload([contextMenu.target]));
     closeContextMenu();
   };
 
@@ -215,12 +189,7 @@ export const useResearchContextActions = ({
     const items = getSelectedItems();
     if (items.length === 0) return;
 
-    const hasFolder = items.some((item) => item.type === "folder");
-    setExportModal({
-      visible: true,
-      items,
-      type: hasFolder ? "mixed" : "file",
-    });
+    setExportModal(createExportModalPayload(items));
     closeContextMenu();
   };
 
@@ -235,60 +204,35 @@ export const useResearchContextActions = ({
       return;
     }
 
-    setExportModal({
-      visible: true,
-      items: [contextMenu.target],
-      type: "file",
-    });
+    setExportModal(createExportModalPayload([contextMenu.target]));
     closeContextMenu();
   };
 
   const performExport = async (withTags) => {
     if (exportModal.items.length === 0) {
-      setExportModal(createEmptyExportModal());
+      resetExportModal();
       return;
     }
 
     const destination = await ipcRenderer.invoke("dialog:openDirectory");
     if (!destination) {
-      setExportModal(createEmptyExportModal());
+      resetExportModal();
       return;
     }
 
     const itemsToExport = exportModal.items;
-    const exportedIds = [];
-    setExportModal(createEmptyExportModal());
+    resetExportModal();
 
     try {
-      for (const item of itemsToExport) {
-        const isFolder = item.type === "folder";
-
-        let result;
-        if (isFolder) {
-          result = await ipcRenderer.invoke("vault:exportFolder", {
-            category: "research",
-            folderPath: item.id,
-            destination,
-            withTags,
-          });
-        } else {
-          result = await ipcRenderer.invoke("vault:exportFile", {
-            category: "research",
-            filePath: item.id,
-            destination,
-            withTags,
-          });
-        }
-
-        if (result.success) {
-          await ipcRenderer.invoke("vault:delete", { category: "research", id: item.id });
-          exportedIds.push(item.id);
-        }
-      }
+      const exportedIds = await exportResearchItems({
+        ipcRenderer,
+        items: itemsToExport,
+        destination,
+        withTags,
+      });
 
       if (exportedIds.length > 0) {
-        loadFiles();
-        notifyVaultChange();
+        refreshResearchState();
         clearSelection();
       }
     } catch (err) {
@@ -325,22 +269,16 @@ export const useResearchContextActions = ({
     if (!tagEditorModal.file) return;
 
     const item = tagEditorModal.file;
-    const existingMeta = await ipcRenderer.invoke("vault:loadResearchMeta", {
+    await saveResearchMetaPatch({
+      ipcRenderer,
       itemPath: item.id,
-    });
-    const newMeta = {
-      ...existingMeta,
-      tags: tagEditorModal.tags,
-    };
-
-    await ipcRenderer.invoke("vault:saveResearchMeta", {
-      itemPath: item.id,
-      meta: newMeta,
+      patch: {
+        tags: tagEditorModal.tags,
+      },
     });
 
-    setTagEditorModal(createEmptyTagEditorModal());
-    loadFiles();
-    notifyVaultChange();
+    resetTagEditorModal();
+    refreshResearchState();
   };
 
   const openColorPicker = () => {
@@ -361,21 +299,14 @@ export const useResearchContextActions = ({
     if (!colorPickerModal.folder) return;
 
     const folder = colorPickerModal.folder;
-    const existingMeta =
-      (await ipcRenderer.invoke("vault:loadResearchMeta", { itemPath: folder.id })) || {};
-    const newMeta = {
-      ...existingMeta,
-      color,
-    };
-
-    await ipcRenderer.invoke("vault:saveResearchMeta", {
+    await saveResearchMetaPatch({
+      ipcRenderer,
       itemPath: folder.id,
-      meta: newMeta,
+      patch: { color },
     });
 
-    setColorPickerModal(createEmptyColorPickerModal());
-    loadFiles();
-    notifyVaultChange();
+    resetColorPickerModal();
+    refreshResearchState();
   };
 
   return {

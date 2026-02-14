@@ -122,6 +122,10 @@ This document summarizes the current feature set and architecture after the rece
 - Research import workflow now reuses extracted helpers from:
   - `src/hooks/research-import/importWorkflowUtils.js`
   - This consolidates drag/file/url normalization and image URL heuristics to reduce duplication.
+- Research context actions now share modular helpers from:
+  - `src/hooks/research-context/useResearchContextModals.js`
+  - `src/hooks/research-context/contextActionUtils.js`
+  - This consolidates modal state defaults and metadata/export helper logic.
 
 ### Vocabulary Module Decomposition
 
@@ -179,7 +183,7 @@ Priority hotspots still worth further decomposition:
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
 3. `src/components/pages/HomePage.jsx`
-4. `src/hooks/useResearchContextActions.js`
+4. `src/hooks/useResearchImportWorkflow.js`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`
