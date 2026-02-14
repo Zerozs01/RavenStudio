@@ -32,10 +32,27 @@ export const useSettingsStore = create(
       setSingleClickNav: (enabled) => set({ singleClickNav: enabled }),
 
       // SQLite actions
-      setUseSQLite: (enabled) => set({ useSQLite: enabled }),
-      setSqliteMigrated: (migrated) => set({ sqliteMigrated: migrated }),
+      setUseSQLite: (enabled) =>
+        set((state) => ({
+          useSQLite: enabled,
+          // Safety: documents-on-SQLite cannot stay enabled when engine is off.
+          sqliteDocumentsEnabled: enabled
+            ? state.sqliteDocumentsEnabled
+            : false,
+        })),
+      setSqliteMigrated: (migrated) =>
+        set((state) => ({
+          sqliteMigrated: migrated,
+          // Safety: disable experimental documents path if migration state is reset.
+          sqliteDocumentsEnabled: migrated
+            ? state.sqliteDocumentsEnabled
+            : false,
+        })),
       setSqliteDocumentsEnabled: (enabled) =>
-        set({ sqliteDocumentsEnabled: enabled }),
+        set((state) => ({
+          sqliteDocumentsEnabled:
+            state.useSQLite && state.sqliteMigrated ? enabled : false,
+        })),
 
       toggleScreenshotProtection: () =>
         set((state) => ({

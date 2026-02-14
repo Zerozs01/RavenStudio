@@ -23,6 +23,17 @@ const formatMigrationResults = (results = {}) =>
     })
     .join(", ");
 
+const formatDocumentsPreflightMessage = ({
+  sqliteDocuments = 0,
+  vaultDocuments = 0,
+}) => {
+  if (vaultDocuments > sqliteDocuments) {
+    return `SQLite currently has ${sqliteDocuments} of ${vaultDocuments} documents from JSON vault. Run "Re-sync Data" first if needed. Enable experimental mode anyway?`;
+  }
+
+  return `Preflight passed. SQLite documents: ${sqliteDocuments}, JSON vault documents: ${vaultDocuments}. Enable experimental mode?`;
+};
+
 const SettingsPage = () => {
   const { 
     screenshotProtection, 
@@ -112,9 +123,65 @@ const SettingsPage = () => {
     setUseSQLite(!useSQLite);
   };
 
+  const runSQLiteDocumentsPreflight = async () => {
+    const initResult = await db.init();
+    if (!initResult?.success) {
+      return {
+        ok: false,
+        error: initResult?.error || "Failed to initialize SQLite",
+      };
+    }
+
+    const [stats, vaultDocuments] = await Promise.all([
+      db.stats(),
+      ipcRenderer.invoke("vault:list", { category: "documents", force: true }),
+    ]);
+
+    const sqliteDocuments = Number(stats?.documents || 0);
+    const vaultCount = Array.isArray(vaultDocuments) ? vaultDocuments.length : 0;
+
+    setDbStats(stats);
+
+    return {
+      ok: true,
+      sqliteDocuments,
+      vaultDocuments: vaultCount,
+    };
+  };
+
   const handleToggleSQLiteDocuments = async () => {
     if (!sqliteMigrated || !useSQLite) return;
-    setSqliteDocumentsEnabled(!sqliteDocumentsEnabled);
+
+    if (sqliteDocumentsEnabled) {
+      setSqliteDocumentsEnabled(false);
+      return;
+    }
+
+    try {
+      const preflight = await runSQLiteDocumentsPreflight();
+      if (!preflight.ok) {
+        await ipcRenderer.invoke("dialog:alert", {
+          title: "SQLite Documents Preflight Failed",
+          type: "error",
+          message: preflight.error || "Unable to verify SQLite document readiness.",
+        });
+        return;
+      }
+
+      const confirmEnable = await ipcRenderer.invoke("dialog:confirm", {
+        title: "Enable Documents on SQLite",
+        message: formatDocumentsPreflightMessage(preflight),
+      });
+
+      if (!confirmEnable) return;
+      setSqliteDocumentsEnabled(true);
+    } catch (error) {
+      await ipcRenderer.invoke("dialog:alert", {
+        title: "SQLite Documents Preflight Failed",
+        type: "error",
+        message: error?.message || "Unexpected preflight error.",
+      });
+    }
   };
 
   // Load DB stats on mount
