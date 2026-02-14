@@ -15,9 +15,10 @@
 |------|---------------|----------|
 | `App.jsx` | **750 lines** | ลดลงต่อเนื่องจากยุค God Component และเหลือหน้าที่ orchestration เป็นหลัก |
 | `useVaultIO` | ✅ แตกเป็นโมดูลย่อยแล้ว | แยก `loaders`, `document ops`, `trash ops`, `global delete cleanup` + `trashUtils` |
-| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**309 lines**) | แยก `workspace/*` แล้ว (palette/toolbar/modal + history/node-actions/persistence + edge/sync hooks) |
+| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**338 lines**) | แยก `workspace/*` แล้ว (palette/toolbar/modal + history/node-actions/persistence + edge/sync hooks) |
 | `CanvasPage.jsx` | ✅ ลดขนาดแล้ว (**178 lines**) | แยกส่วนหนักไปที่ `CanvasWorkspaceMode` / `CanvasListMode` / overlays |
 | `useCanvasPageController` | ✅ แตกเป็น hooks ย่อยแล้ว (**154 lines**) | แยกเป็น `useCanvasData`, `useCanvasCrudActions`, `useCanvasEntityActions` |
+| `HomePage.jsx` | ✅ แตกโหมดแสดงผลแล้ว (**330 lines**) | ย้าย empty/grid/corkboard/outliner ไป `pages/home/HomeDocumentViews.jsx` |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
 | `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
 | Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
@@ -93,14 +94,8 @@
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. `src/components/pages/HomePage.jsx` (**644 lines**)  
-   ยังมี section rendering ขนาดใหญ่ที่แยกเป็น subcomponents ได้
-
-4. `src/components/VocabularyManager.jsx` (**663 lines**)  
-   ตอนนี้เพิ่ม persistence สำหรับ custom words แล้ว แต่ยังสามารถแยก modal/form logic ออกจาก list renderer ได้
-
-5. `src/components/research/ResearchModals.jsx` (**459 lines**)  
-   แนะนำแยก modal ตามชนิด import/export/preview
+3. `src/hooks/useResearchContextActions.js` (**349 lines**)  
+   ยังรวม action หลายกลุ่มในไฟล์เดียว แนะนำแยก modals/metadata/export helpers ต่อ
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 

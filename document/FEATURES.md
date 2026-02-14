@@ -129,6 +129,13 @@ This document summarizes the current feature set and architecture after the rece
   - `src/hooks/research-context/contextActionUtils.js`
   - This consolidates modal state defaults and metadata/export helper logic.
 
+### Home Content Decomposition
+
+- `src/components/pages/HomePage.jsx` now focuses on page orchestration and toolbar/filter controls.
+- Document rendering modes were extracted to:
+  - `src/components/pages/home/HomeDocumentViews.jsx`
+  - This centralizes empty/grid/corkboard/outliner view rendering and keeps drag/drop + selection behavior unchanged.
+
 ### Vocabulary Module Decomposition
 
 - `src/components/VocabularyManager.jsx` now focuses on orchestration.
@@ -189,8 +196,7 @@ Priority hotspots still worth further decomposition:
 
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
-3. `src/components/pages/HomePage.jsx`
-4. `src/hooks/useResearchContextActions.js`
+3. `src/hooks/useResearchContextActions.js`
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`
