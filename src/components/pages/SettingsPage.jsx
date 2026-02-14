@@ -208,6 +208,8 @@ const SettingsPage = () => {
       label: categoryLabelMap.get(item.sourceCategory) || item.sourceCategory,
       sqliteCount: Number(item.sqliteCount || 0),
       vaultCount: Number(item.sourceCount || 0),
+      sourceSoftDeletedCount: Number(item.sourceSoftDeletedCount || 0),
+      sqliteSoftDeletedCount: Number(item.sqliteSoftDeletedCount || 0),
       missingCount: Number(item.missingCount || 0),
       extraCount: Number(item.extraCount || 0),
     }));
@@ -596,7 +598,7 @@ const SettingsPage = () => {
             <div>
               <h3 className="text-lg font-bold text-white mb-1">SQLite Preflight Snapshot</h3>
               <p className="text-sm text-gray-500">
-                Compare SQLite coverage against JSON vault by category before enabling full cutover.
+                Compare active SQLite coverage against active JSON vault records before enabling full cutover.
               </p>
             </div>
             <button
@@ -665,9 +667,15 @@ const SettingsPage = () => {
                       <p className="text-[10px] text-gray-500">
                         SQLite {item.sqliteCount} / Vault {item.vaultCount}
                       </p>
+                      {(item.sourceSoftDeletedCount > 0 || item.sqliteSoftDeletedCount > 0) && (
+                        <p className="text-[10px] text-gray-600">
+                          soft-deleted excluded: vault {item.sourceSoftDeletedCount || 0}, sqlite {item.sqliteSoftDeletedCount || 0}
+                        </p>
+                      )}
                     </div>
                   ))}
               </div>
+
             </div>
           ) : (
             <p className="text-[11px] text-red-400">

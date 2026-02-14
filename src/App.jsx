@@ -7,6 +7,7 @@ import AppOverlaySystem from './components/AppOverlaySystem';
 import AppMainLayout from './components/AppMainLayout';
 import { showAlert } from './utils/dialogs';
 import { debugLog } from './utils/debug';
+import db from './utils/database';
 
 // === UTILS ===
 
@@ -122,6 +123,9 @@ const App = () => {
   const { 
     screenshotProtection, 
     singleClickNav, 
+    setUseSQLite,
+    setSqliteMigrated,
+    setSqliteDocumentsEnabled,
   } = useSettingsStore();
   
   // Legacy compatibility wrapper (for gradual migration)
@@ -458,6 +462,37 @@ const App = () => {
   };
 
   // === INITIAL LOAD: Use Fast Pattern for Quick UI ===
+  useEffect(() => {
+    const bootstrapNewVaultStorageMode = async () => {
+      try {
+        // Respect existing persisted preference for existing users.
+        const persisted = localStorage.getItem('raven-settings');
+        if (persisted) return;
+
+        const initResult = await db.init();
+        if (!initResult?.success) return;
+
+        // New-vault heuristic: if active JSON source has no data, default to SQLite.
+        const preflight = await db.preflight();
+        if (!preflight?.success) return;
+
+        const totalActiveSource = (preflight.categories || []).reduce(
+          (sum, item) => sum + Number(item.sourceCount || 0),
+          0
+        );
+        if (totalActiveSource > 0) return;
+
+        setSqliteMigrated(true);
+        setUseSQLite(true);
+        setSqliteDocumentsEnabled(true);
+      } catch (error) {
+        console.warn('SQLite bootstrap skipped:', error);
+      }
+    };
+
+    bootstrapNewVaultStorageMode();
+  }, [setSqliteDocumentsEnabled, setSqliteMigrated, setUseSQLite]);
+
   useEffect(() => {
     loadVaultFast();
   }, [loadVaultFast]);

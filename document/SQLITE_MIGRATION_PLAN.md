@@ -291,7 +291,11 @@ RavenVault/
   - Upgrade path auto-adds `documents.meta` for existing databases.
   - `documents` category is guarded by explicit rollout flag (`sqliteDocumentsEnabled`) in Settings before SQLite path is used.
   - Enabling core SQLite engine now runs a category-level preflight (SQLite vs vault counts) with confirmation before switch.
+  - Preflight now defaults to active-record scope (soft-deleted excluded) to avoid false mismatches from historical trash markers.
+  - Migration now uses active-record scope by default (soft-deleted source records are excluded).
+  - Startup bootstrap now defaults brand-new empty vaults to SQLite mode while leaving existing persisted settings unchanged.
   - Enabling `sqliteDocumentsEnabled` now runs Settings preflight checks (SQLite init + doc count comparison) with explicit user confirmation.
+  - One-time maintenance purge is available via IPC for soft-deleted `characters`/`places` (JSON + SQLite) with DB backup before deletion.
   - Turning off core SQLite engine now auto-resets `sqliteDocumentsEnabled` for safer fallback behavior.
 
 ---

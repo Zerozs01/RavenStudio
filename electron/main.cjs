@@ -99,24 +99,40 @@ const SQLITE_MIGRATION_PLAN = [
 ];
 
 const SQLITE_PREFLIGHT_ID_SAMPLE_LIMIT = 20;
+const MAINTENANCE_PURGE_ALLOWED = new Set(["characters", "places"]);
 
-const getVaultItemIds = (category) => {
-  const items = vault.listItems(category) || [];
-  return [...new Set(items.map((item) => item?.id).filter(Boolean))];
+const getItemIds = (items) =>
+  [...new Set((items || []).map((item) => item?.id).filter(Boolean))];
+
+const isSoftDeletedItem = (item) => {
+  if (!item || typeof item !== "object") return false;
+  return (
+    item.isTrashed === true ||
+    item.parentId === "trash" ||
+    Boolean(item.trashedAt) ||
+    Boolean(item.deletedAt)
+  );
 };
 
-const getSQLiteItemIds = (db, category) => {
-  if (typeof db.listIds === "function") {
-    return db.listIds(category);
-  }
-  const items = db.list(category) || [];
-  return [...new Set(items.map((item) => item?.id).filter(Boolean))];
-};
+const buildCategoryIntegrity = ({
+  db,
+  source,
+  target,
+  includeIdSamples = false,
+  includeSoftDeleted = false,
+}) => {
+  const vaultItems = vault.listItems(source) || [];
+  const sqliteItems = db.list(target) || [];
+  const sourceActiveItems = includeSoftDeleted
+    ? vaultItems
+    : vaultItems.filter((item) => !isSoftDeletedItem(item));
+  const sqliteActiveItems = includeSoftDeleted
+    ? sqliteItems
+    : sqliteItems.filter((item) => !isSoftDeletedItem(item));
 
-const buildCategoryIntegrity = ({ db, source, target, includeIdSamples = false }) => {
-  const sourceIds = getVaultItemIds(source);
+  const sourceIds = getItemIds(sourceActiveItems);
   const sourceIdSet = new Set(sourceIds);
-  const sqliteIds = getSQLiteItemIds(db, target);
+  const sqliteIds = getItemIds(sqliteActiveItems);
   const sqliteIdSet = new Set(sqliteIds);
 
   const missingIds = sourceIds.filter((id) => !sqliteIdSet.has(id));
@@ -129,9 +145,12 @@ const buildCategoryIntegrity = ({ db, source, target, includeIdSamples = false }
     targetCategory: target,
     sourceCount: sourceIds.length,
     sqliteCount: sqliteIds.length,
+    sourceSoftDeletedCount: Math.max(0, vaultItems.length - sourceActiveItems.length),
+    sqliteSoftDeletedCount: Math.max(0, sqliteItems.length - sqliteActiveItems.length),
     missingCount,
     extraCount,
     isExactMatch: missingCount === 0 && extraCount === 0,
+    scope: includeSoftDeleted ? "all" : "active",
     ...(includeIdSamples
       ? {
           missingIdsSample: missingIds.slice(0, SQLITE_PREFLIGHT_ID_SAMPLE_LIMIT),
@@ -141,10 +160,14 @@ const buildCategoryIntegrity = ({ db, source, target, includeIdSamples = false }
   };
 };
 
-const runSQLitePreflight = ({ db, includeIdSamples = false } = {}) => {
+const runSQLitePreflight = ({
+  db,
+  includeIdSamples = false,
+  includeSoftDeleted = false,
+} = {}) => {
   const stats = db.getStats();
   const categories = SQLITE_MIGRATION_PLAN.map(({ source, target }) =>
-    buildCategoryIntegrity({ db, source, target, includeIdSamples })
+    buildCategoryIntegrity({ db, source, target, includeIdSamples, includeSoftDeleted })
   );
 
   const mismatch = categories.filter((item) => !item.isExactMatch);
@@ -229,16 +252,87 @@ ipcMain.handle("db:backup", async () => {
 });
 
 // Validate SQLite coverage against JSON vault source of truth
-ipcMain.handle("db:preflight", async (event, { includeIdSamples = false } = {}) => {
+ipcMain.handle(
+  "db:preflight",
+  async (event, { includeIdSamples = false, includeSoftDeleted = false } = {}) => {
   try {
     const db = getDatabase(vault.vaultPath);
-    const result = runSQLitePreflight({ db, includeIdSamples });
+    const result = runSQLitePreflight({ db, includeIdSamples, includeSoftDeleted });
     return { success: true, ...result };
   } catch (error) {
     console.error("DB Preflight Error:", error);
     return { success: false, error: error.message };
   }
 });
+
+ipcMain.handle(
+  "maintenance:purgeSoftDeleted",
+  async (
+    _,
+    { categories = ["characters", "places"], dryRun = false } = {}
+  ) => {
+    try {
+      const normalizedCategories = [...new Set((categories || []).map(normalizeDbCategory))]
+        .filter((category) => MAINTENANCE_PURGE_ALLOWED.has(category));
+
+      if (normalizedCategories.length === 0) {
+        return {
+          success: false,
+          error: "No supported categories. Allowed: characters, places",
+        };
+      }
+
+      const db = getDatabase(vault.vaultPath);
+      let backupPath = null;
+      if (!dryRun) {
+        const backupDir = path.join(vault.vaultPath, ".backup");
+        backupPath = db.backup(backupDir);
+      }
+
+      const results = {};
+      for (const category of normalizedCategories) {
+        const vaultItems = vault.listItems(category) || [];
+        const targetItems = vaultItems.filter(isSoftDeletedItem);
+        const targetIds = getItemIds(targetItems);
+        const failedIds = [];
+        let purgedVault = 0;
+        let purgedSQLite = 0;
+
+        for (const id of targetIds) {
+          if (!dryRun) {
+            const deletedVault = vault.deleteItem(category, id);
+            if (!deletedVault) {
+              failedIds.push(id);
+              continue;
+            }
+            purgedVault += 1;
+            if (SQLITE_CATEGORIES.has(category)) {
+              if (db.delete(category, id)) {
+                purgedSQLite += 1;
+              }
+            }
+          }
+        }
+
+        const remainingSoftDeleted = (vault.listItems(category) || []).filter(isSoftDeletedItem).length;
+        results[category] = {
+          scannedCount: vaultItems.length,
+          softDeletedCount: targetIds.length,
+          purgedVault,
+          purgedSQLite,
+          remainingSoftDeleted,
+          failedIds,
+          dryRun: Boolean(dryRun),
+        };
+      }
+
+      return { success: true, dryRun: Boolean(dryRun), backupPath, results };
+    } catch (error) {
+      console.error("Maintenance purge soft-deleted error:", error);
+      return { success: false, error: error.message };
+    }
+  }
+);
 
 // Migrate data from JSON files to SQLite
 ipcMain.handle("db:migrate", async () => {
@@ -256,13 +350,16 @@ ipcMain.handle("db:migrate", async () => {
     const results = {};
     for (const { source, target } of SQLITE_MIGRATION_PLAN) {
       const sourceItems = vault.listItems(source) || [];
-      const sourceIds = sourceItems.map((item) => item?.id).filter(Boolean);
+      const sourceActiveItems = sourceItems.filter((item) => !isSoftDeletedItem(item));
+      const sourceIds = sourceActiveItems.map((item) => item?.id).filter(Boolean);
       const failedIds = [];
-      const skippedItems = sourceItems.length - sourceIds.length;
+      const skippedItems = sourceActiveItems.length - sourceIds.length;
+      const sourceSoftDeletedCount = Math.max(0, sourceItems.length - sourceActiveItems.length);
       let migratedCount = 0;
 
       for (const id of sourceIds) {
-        const fullItem = vault.getFullItem(source, id) || sourceItems.find((item) => item?.id === id);
+        const fullItem =
+          vault.getFullItem(source, id) || sourceActiveItems.find((item) => item?.id === id);
         if (!fullItem) {
           failedIds.push(id);
           continue;
@@ -277,7 +374,7 @@ ipcMain.handle("db:migrate", async () => {
       }
 
       const sourceIdSet = new Set(sourceIds);
-      const targetIds = new Set(getSQLiteItemIds(db, target));
+      const targetIds = new Set(getItemIds(db.list(target) || []));
       const missingIds = sourceIds.filter((id) => !targetIds.has(id));
       const extraIds = [...targetIds].filter((id) => !sourceIdSet.has(id));
       const missingCount = missingIds.length;
@@ -287,6 +384,8 @@ ipcMain.handle("db:migrate", async () => {
       results[source] = {
         sourceCategory: source,
         targetCategory: target,
+        sourceTotalCount: sourceItems.length,
+        sourceSoftDeletedCount,
         sourceCount: sourceIds.length,
         migratedCount,
         targetCount: targetIds.size,
