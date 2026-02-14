@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import { useWriterTimelineLayout } from "../../hooks";
-import TiptapEditor from "../TiptapEditor";
 import EditorToolbar from "../EditorToolbar";
 import TimelineView from "./TimelineView";
 import CorkboardView from "./CorkboardView";
 import OutlinerView from "./OutlinerView";
 import WriterViewToolbar from "./WriterViewToolbar";
+
+const TiptapEditor = React.lazy(() => import("../TiptapEditor"));
 
 const WriterCenterPane = ({
   isBinderOpen,
@@ -57,12 +58,20 @@ const WriterCenterPane = ({
           <EditorToolbar editor={editorRef?.current} />
 
           <div className="flex-1 overflow-y-auto custom-scrollbar">
-            <TiptapEditor
-              content={content}
-              onChange={setContent}
-              setEditorRef={setEditorRef}
-              isIncognito={isIncognito}
-            />
+            <Suspense
+              fallback={
+                <div className="h-full flex items-center justify-center text-xs text-gray-500 font-mono uppercase tracking-widest">
+                  Loading editor...
+                </div>
+              }
+            >
+              <TiptapEditor
+                content={content}
+                onChange={setContent}
+                setEditorRef={setEditorRef}
+                isIncognito={isIncognito}
+              />
+            </Suspense>
           </div>
 
         </div>

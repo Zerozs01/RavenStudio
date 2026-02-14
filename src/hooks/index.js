@@ -25,3 +25,4 @@ export { useHomeFileManagerHotkeys } from './useHomeFileManagerHotkeys';
 export { useCreateSubpageCommand } from './useCreateSubpageCommand';
 export { useManualDocumentSave } from './useManualDocumentSave';
 export { useExportDossier } from './useExportDossier';
+export { useCanvasPageController } from './useCanvasPageController';
