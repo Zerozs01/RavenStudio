@@ -156,6 +156,7 @@ This document summarizes the current feature set and architecture after the rece
 - Enabling core SQLite engine now runs a category-level preflight (counts across documents/characters/atlas/places/archive/ideas/tags/canvases) before final confirmation.
 - SQLite preflight validation is now centralized in main process (`db:preflight`) using ID-level coverage checks (missing/extra) against JSON vault source-of-truth.
 - Settings now runs preflight checks (SQLite init + document count comparison) before enabling `sqliteDocumentsEnabled`.
+- Settings now includes a preflight snapshot panel (category-level SQLite vs vault counts, missing/extra indicators, last checked time).
 - Disabling core SQLite engine now automatically resets `sqliteDocumentsEnabled` to prevent stale mixed-state config.
 
 ### Lazy Loading

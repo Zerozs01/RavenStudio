@@ -5,7 +5,7 @@
  */
 
 import React, { useState } from 'react';
-import { Settings, Shield, ExternalLink, MousePointer2, Database, HardDrive, Zap, CheckCircle2, Loader2 } from 'lucide-react';
+import { Settings, ExternalLink, Database, HardDrive, Zap, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { useSettingsStore } from '../../stores';
 import db from '../../utils/database';
 
@@ -20,6 +20,7 @@ const SQLITE_PREFLIGHT_CATEGORIES = [
   { key: "tags", label: "Tags" },
   { key: "canvases", label: "Canvases" },
 ];
+const SQLITE_PREFLIGHT_PREVIEW_LIMIT = 8;
 
 const formatMigrationResults = (results = {}) =>
   Object.entries(results)
@@ -82,6 +83,8 @@ const SettingsPage = () => {
   const [isMigrating, setIsMigrating] = useState(false);
   const [migrationResult, setMigrationResult] = useState(null);
   const [dbStats, setDbStats] = useState(null);
+  const [isRunningPreflight, setIsRunningPreflight] = useState(false);
+  const [preflightReport, setPreflightReport] = useState(null);
 
   const handleToggleScreenshotProtection = async () => {
     const newVal = !screenshotProtection;
@@ -116,13 +119,15 @@ const SettingsPage = () => {
       
       if (result.success) {
         setSqliteMigrated(true);
-        setMigrationResult({ success: true, results: result.results });
+        setMigrationResult(result);
         
         // Get stats
         const stats = await db.stats();
         setDbStats(stats);
+        await runAndStoreSQLitePreflight();
       } else {
         setMigrationResult({
+          ...result,
           success: false,
           error: result.error,
           results: result.results,
@@ -156,15 +161,8 @@ const SettingsPage = () => {
     }
 
     try {
-      const preflight = await runSQLiteEnginePreflight();
-      if (!preflight.ok) {
-        await ipcRenderer.invoke("dialog:alert", {
-          title: "SQLite Engine Preflight Failed",
-          type: "error",
-          message: preflight.error || "Unable to verify SQLite readiness.",
-        });
-        return;
-      }
+      const preflight = await runAndStoreSQLitePreflight({ showErrorDialog: true });
+      if (!preflight?.ok) return;
 
       setDbStats(preflight.stats);
 
@@ -220,9 +218,57 @@ const SettingsPage = () => {
     return {
       ok: true,
       stats,
+      categories: categoryDetails,
       mismatch,
       critical,
     };
+  };
+
+  const runAndStoreSQLitePreflight = async ({ showErrorDialog = false } = {}) => {
+    setIsRunningPreflight(true);
+    try {
+      const preflight = await runSQLiteEnginePreflight();
+      if (!preflight.ok) {
+        setPreflightReport({
+          ok: false,
+          error: preflight.error || "Unable to verify SQLite readiness.",
+          checkedAt: new Date().toISOString(),
+        });
+        if (showErrorDialog) {
+          await ipcRenderer.invoke("dialog:alert", {
+            title: "SQLite Preflight Failed",
+            type: "error",
+            message: preflight.error || "Unable to verify SQLite readiness.",
+          });
+        }
+        return null;
+      }
+
+      const report = {
+        ...preflight,
+        checkedAt: new Date().toISOString(),
+      };
+      setPreflightReport(report);
+      setDbStats(preflight.stats);
+      return report;
+    } catch (error) {
+      const message = error?.message || "Unexpected preflight error.";
+      setPreflightReport({
+        ok: false,
+        error: message,
+        checkedAt: new Date().toISOString(),
+      });
+      if (showErrorDialog) {
+        await ipcRenderer.invoke("dialog:alert", {
+          title: "SQLite Preflight Failed",
+          type: "error",
+          message,
+        });
+      }
+      return null;
+    } finally {
+      setIsRunningPreflight(false);
+    }
   };
 
   const runSQLiteDocumentsPreflight = async () => {
@@ -300,13 +346,22 @@ const SettingsPage = () => {
         const result = await db.init();
         if (result.success) {
           setDbStats(result.stats);
+          if (sqliteMigrated || useSQLite) {
+            const preflight = await runSQLiteEnginePreflight();
+            if (preflight.ok) {
+              setPreflightReport({
+                ...preflight,
+                checkedAt: new Date().toISOString(),
+              });
+            }
+          }
         }
       } catch (e) {
         // DB not initialized yet
       }
     };
     loadStats();
-  }, []);
+  }, [sqliteMigrated, useSQLite]);
 
   return (
     <div className="flex-1 p-8 overflow-y-auto">
@@ -474,12 +529,32 @@ const SettingsPage = () => {
                   migrationResult.success ? 'bg-emerald-500/10 border border-emerald-500/30' : 'bg-red-500/10 border border-red-500/30'
                 }`}>
                   {migrationResult.success ? (
-                    <div className="text-sm text-emerald-400">
-                      ✅ Migration successful! Migrated: {formatMigrationResults(migrationResult.results)}
+                    <div className="text-sm text-emerald-400 space-y-1">
+                      <p>
+                        ✅ Migration successful: {migrationResult.summary?.totalMigrated ?? 0}/{migrationResult.summary?.totalSource ?? 0} items
+                      </p>
+                      {(migrationResult.summary?.totalFailed ?? 0) > 0 && (
+                        <p className="text-amber-400">
+                          ⚠️ Validation issues detected: {migrationResult.summary?.totalFailed ?? 0}
+                        </p>
+                      )}
+                      {migrationResult.backupPath && (
+                        <p className="text-[11px] text-emerald-300/80 break-all">
+                          Backup: {migrationResult.backupPath}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-emerald-300/80">
+                        Categories: {formatMigrationResults(migrationResult.results)}
+                      </p>
                     </div>
                   ) : (
-                    <div className="text-sm text-red-400">
-                      ❌ Migration failed: {migrationResult.error}
+                    <div className="text-sm text-red-400 space-y-1">
+                      <p>❌ Migration failed: {migrationResult.error}</p>
+                      {migrationResult.results && (
+                        <p className="text-[11px] text-red-300/80">
+                          Partial result: {formatMigrationResults(migrationResult.results)}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -513,6 +588,92 @@ const SettingsPage = () => {
               </button>
             </div>
           </div>
+        </div>
+
+        {/* SQLite Preflight Snapshot */}
+        <div className="bg-[#0d0d0d] border border-white/5 rounded-2xl p-6 mb-6 group hover:border-indigo-500/30 transition-colors">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <h3 className="text-lg font-bold text-white mb-1">SQLite Preflight Snapshot</h3>
+              <p className="text-sm text-gray-500">
+                Compare SQLite coverage against JSON vault by category before enabling full cutover.
+              </p>
+            </div>
+            <button
+              onClick={() => runAndStoreSQLitePreflight({ showErrorDialog: true })}
+              disabled={isRunningPreflight || !sqliteMigrated}
+              className={`px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 ${
+                sqliteMigrated
+                  ? "bg-[#1a1a1a] text-gray-300 hover:bg-[#222] hover:text-white"
+                  : "bg-[#1a1a1a] text-gray-600 cursor-not-allowed"
+              }`}
+            >
+              {isRunningPreflight ? (
+                <>
+                  <Loader2 size={12} className="animate-spin" />
+                  Checking
+                </>
+              ) : (
+                <>
+                  <RefreshCw size={12} />
+                  Run Preflight
+                </>
+              )}
+            </button>
+          </div>
+
+          {!sqliteMigrated ? (
+            <p className="text-[11px] text-amber-500">⚠️ Migrate data first to run category-level preflight.</p>
+          ) : preflightReport?.ok ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                {preflightReport.critical?.length > 0 ? (
+                  <span className="px-2 py-1 rounded bg-red-500/20 text-red-300 border border-red-500/40">
+                    Missing data in {preflightReport.critical.length} categories
+                  </span>
+                ) : preflightReport.mismatch?.length > 0 ? (
+                  <span className="px-2 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    Count mismatch in {preflightReport.mismatch.length} categories
+                  </span>
+                ) : (
+                  <span className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    Preflight passed: all categories match
+                  </span>
+                )}
+                {preflightReport.checkedAt && (
+                  <span className="text-gray-500">
+                    Checked: {new Date(preflightReport.checkedAt).toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {(preflightReport.categories || [])
+                  .slice(0, SQLITE_PREFLIGHT_PREVIEW_LIMIT)
+                  .map((item) => (
+                    <div key={item.key} className="bg-[#1a1a1a] rounded-lg p-2 border border-white/5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold text-white truncate">{item.label}</p>
+                        {item.missingCount > 0 ? (
+                          <span className="text-[10px] text-red-300">missing {item.missingCount}</span>
+                        ) : item.extraCount > 0 ? (
+                          <span className="text-[10px] text-amber-300">extra {item.extraCount}</span>
+                        ) : (
+                          <span className="text-[10px] text-emerald-300">ok</span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-gray-500">
+                        SQLite {item.sqliteCount} / Vault {item.vaultCount}
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            <p className="text-[11px] text-red-400">
+              {preflightReport?.error || "No preflight snapshot available yet."}
+            </p>
+          )}
         </div>
 
         {/* Documents on SQLite (Guarded Rollout) */}
