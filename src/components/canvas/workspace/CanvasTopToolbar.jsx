@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Save, Check, Loader2 } from 'lucide-react';
+import { RotateCcw, Save, Check, Loader2, LayoutGrid } from 'lucide-react';
 
 const CanvasTopToolbar = ({
   onUndo,
@@ -8,6 +8,8 @@ const CanvasTopToolbar = ({
   onClose,
   saveStatus,
   hasUnsavedChanges,
+  onToggleMiniMap,
+  isMiniMapVisible,
 }) => {
   return (
     <div className="flex gap-2">
@@ -55,6 +57,21 @@ const CanvasTopToolbar = ({
           </>
         )}
       </button>
+
+      {onToggleMiniMap && (
+        <button
+          onClick={onToggleMiniMap}
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${
+            isMiniMapVisible
+              ? 'bg-blue-500/15 text-blue-300 border border-blue-400/30 hover:bg-blue-500/25'
+              : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
+          }`}
+          title={isMiniMapVisible ? 'Hide MiniMap' : 'Show MiniMap'}
+        >
+          <LayoutGrid size={14} />
+          MiniMap
+        </button>
+      )}
 
       {onClose && (
         <button

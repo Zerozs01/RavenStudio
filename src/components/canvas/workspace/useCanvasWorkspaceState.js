@@ -13,6 +13,9 @@ const useCanvasWorkspaceState = () => {
 
   const [scenePicker, setScenePicker] = useState(null);
   const [showResearchBrowser, setShowResearchBrowser] = useState(false);
+  const [isPaletteCollapsed, setIsPaletteCollapsed] = useState(false);
+  const [isEdgeColorChartVisible, setIsEdgeColorChartVisible] = useState(true);
+  const [isMiniMapVisible, setIsMiniMapVisible] = useState(true);
 
   const handleFitView = useCallback(() => {
     if (reactFlowInstance) {
@@ -28,6 +31,18 @@ const useCanvasWorkspaceState = () => {
 
   const handleOpenResearchBrowser = useCallback(() => {
     setShowResearchBrowser(true);
+  }, []);
+
+  const togglePaletteCollapsed = useCallback(() => {
+    setIsPaletteCollapsed((current) => !current);
+  }, []);
+
+  const toggleEdgeColorChartVisible = useCallback(() => {
+    setIsEdgeColorChartVisible((current) => !current);
+  }, []);
+
+  const toggleMiniMapVisible = useCallback(() => {
+    setIsMiniMapVisible((current) => !current);
   }, []);
 
   return {
@@ -51,11 +66,19 @@ const useCanvasWorkspaceState = () => {
     setScenePicker,
     showResearchBrowser,
     setShowResearchBrowser,
+    isPaletteCollapsed,
+    setIsPaletteCollapsed,
+    isEdgeColorChartVisible,
+    setIsEdgeColorChartVisible,
+    isMiniMapVisible,
+    setIsMiniMapVisible,
     handleFitView,
     handleResetView,
     handleOpenResearchBrowser,
+    togglePaletteCollapsed,
+    toggleEdgeColorChartVisible,
+    toggleMiniMapVisible,
   };
 };
 
 export default useCanvasWorkspaceState;
-

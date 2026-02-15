@@ -21,6 +21,29 @@ body {
   scrollbar-width: none; /* Firefox */
 }
 
+/* Minimal scrollbar (compact, low-contrast) */
+.minimal-scrollbar {
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.minimal-scrollbar::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+.minimal-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.minimal-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+}
+.minimal-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.55);
+}
+.minimal-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* Isolate images from ANY parent styling - FORCE OVERRIDE */
 .tiptap-container img,
 .tiptap-container .ProseMirror img,

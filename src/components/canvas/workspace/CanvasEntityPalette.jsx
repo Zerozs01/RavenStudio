@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react';
 import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronUp,
   Plus,
   Users,
   MapPin,
@@ -25,15 +28,28 @@ const CanvasEntityPalette = ({
   selectedEdgeStyle,
   onSelectEdgeStyle,
   edgeStyles,
+  onTogglePalette,
+  isEdgeColorChartVisible = true,
+  onToggleEdgeColorChart,
 }) => {
   const visibleCharacters = useMemo(() => characters.slice(0, 20), [characters]);
   const visiblePlaces = useMemo(() => places.slice(0, 20), [places]);
 
   return (
     <div className="w-64 bg-[#0d0d0d] border-r border-white/10 flex flex-col">
-      <div className="p-4 border-b border-white/5">
-        <h3 className="text-xs font-black text-white uppercase tracking-widest">Entity Palette</h3>
-        <p className="text-[9px] text-gray-600 mt-1">ลากหรือคลิกเพื่อเพิ่มลงกระดาน</p>
+      <div className="p-4 border-b border-white/5 flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-xs font-black text-white uppercase tracking-widest">Entity Palette</h3>
+          <p className="text-[9px] text-gray-600 mt-1">ลากหรือคลิกเพื่อเพิ่มลงกระดาน</p>
+        </div>
+        <button
+          onClick={onTogglePalette}
+          className="p-1 rounded hover:bg-white/5 text-gray-500 hover:text-white transition-colors"
+          title="ซ่อน Entity Palette"
+          aria-label="Hide entity palette"
+        >
+          <ChevronLeft size={14} />
+        </button>
       </div>
 
       <div className="p-3 border-b border-white/5 grid grid-cols-2 gap-2">
@@ -63,7 +79,7 @@ const CanvasEntityPalette = ({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto minimal-scrollbar">
         <div className="p-3 border-b border-white/5">
           <div className="flex items-center justify-between mb-3">
             <h4 className="flex items-center gap-2 text-[10px] font-black text-indigo-400 uppercase tracking-widest">
@@ -79,7 +95,7 @@ const CanvasEntityPalette = ({
               </button>
             )}
           </div>
-          <div className="space-y-1 max-h-40 overflow-y-auto">
+          <div className="space-y-1 max-h-40 overflow-y-auto minimal-scrollbar pr-1">
             {characters.length === 0 ? (
               <p className="text-[9px] text-gray-600 italic">ไม่มีตัวละคร</p>
             ) : (
@@ -118,7 +134,7 @@ const CanvasEntityPalette = ({
               </button>
             )}
           </div>
-          <div className="space-y-1 max-h-40 overflow-y-auto">
+          <div className="space-y-1 max-h-40 overflow-y-auto minimal-scrollbar pr-1">
             {places.length === 0 ? (
               <p className="text-[9px] text-gray-600 italic">ไม่มีสถานที่</p>
             ) : (
@@ -144,25 +160,39 @@ const CanvasEntityPalette = ({
       </div>
 
       <div className="p-3 border-t border-white/5">
-        <h4 className="flex items-center gap-2 text-[10px] font-black text-red-400 uppercase tracking-widest mb-2">
-          <Link2 size={12} /> New Edge Color
-        </h4>
-        <div className="flex flex-wrap gap-1">
-          {Object.entries(edgeStyles)
-            .slice(0, 10)
-            .map(([key, style]) => (
-              <button
-                key={key}
-                onClick={() => onSelectEdgeStyle(key)}
-                className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
-                  selectedEdgeStyle === key ? 'ring-2 ring-white/50 scale-110' : 'border-white/20'
-                }`}
-                style={{ backgroundColor: style.stroke }}
-                title={style.label}
-              />
-            ))}
+        <div className="flex items-center justify-between mb-2">
+          <h4 className="flex items-center gap-2 text-[10px] font-black text-red-400 uppercase tracking-widest">
+            <Link2 size={12} /> New Edge Color
+          </h4>
+          <button
+            onClick={onToggleEdgeColorChart}
+            className="p-1 rounded hover:bg-white/5 text-gray-500 hover:text-white transition-colors"
+            title={isEdgeColorChartVisible ? "ซ่อนแถบสีเส้น" : "แสดงแถบสีเส้น"}
+            aria-label="Toggle edge color chart"
+          >
+            {isEdgeColorChartVisible ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+          </button>
         </div>
-        <p className="text-[8px] text-gray-600 mt-2">คลิกที่เส้นเพื่อแก้ไขสี/Label</p>
+        {isEdgeColorChartVisible && (
+          <>
+            <div className="flex flex-wrap gap-1">
+              {Object.entries(edgeStyles)
+                .slice(0, 10)
+                .map(([key, style]) => (
+                  <button
+                    key={key}
+                    onClick={() => onSelectEdgeStyle(key)}
+                    className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 ${
+                      selectedEdgeStyle === key ? 'ring-2 ring-white/50 scale-110' : 'border-white/20'
+                    }`}
+                    style={{ backgroundColor: style.stroke }}
+                    title={style.label}
+                  />
+                ))}
+            </div>
+            <p className="text-[8px] text-gray-600 mt-2">คลิกที่เส้นเพื่อแก้ไขสี/Label</p>
+          </>
+        )}
       </div>
     </div>
   );

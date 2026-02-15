@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { ChevronRight } from 'lucide-react';
 import ReactFlow, {
   Controls,
   MiniMap,
@@ -69,9 +70,15 @@ const CanvasWorkspace = ({
     setScenePicker,
     showResearchBrowser,
     setShowResearchBrowser,
+    isPaletteCollapsed,
+    isEdgeColorChartVisible,
     handleFitView,
     handleResetView,
     handleOpenResearchBrowser,
+    togglePaletteCollapsed,
+    toggleEdgeColorChartVisible,
+    isMiniMapVisible,
+    toggleMiniMapVisible,
   } = useCanvasWorkspaceState();
 
   // Track if this is the initial load (to prevent marking as changed on load)
@@ -172,23 +179,39 @@ const CanvasWorkspace = ({
 
   return (
     <div className="w-full h-full flex bg-[#0a0a0a]">
-      <CanvasEntityPalette
-        addTextNode={addTextNode}
-        addSceneNode={addSceneNode}
-        addImageNode={addImageNode}
-        onOpenResearchBrowser={handleOpenResearchBrowser}
-        onCreateCharacter={onCreateCharacter}
-        onCreatePlace={onCreatePlace}
-        characters={characters}
-        places={places}
-        addCharacterNode={addCharacterNode}
-        addPlaceNode={addPlaceNode}
-        selectedEdgeStyle={selectedEdgeStyle}
-        onSelectEdgeStyle={setSelectedEdgeStyle}
-        edgeStyles={EDGE_STYLES}
-      />
+      {!isPaletteCollapsed && (
+        <CanvasEntityPalette
+          addTextNode={addTextNode}
+          addSceneNode={addSceneNode}
+          addImageNode={addImageNode}
+          onOpenResearchBrowser={handleOpenResearchBrowser}
+          onCreateCharacter={onCreateCharacter}
+          onCreatePlace={onCreatePlace}
+          characters={characters}
+          places={places}
+          addCharacterNode={addCharacterNode}
+          addPlaceNode={addPlaceNode}
+          selectedEdgeStyle={selectedEdgeStyle}
+          onSelectEdgeStyle={setSelectedEdgeStyle}
+          edgeStyles={EDGE_STYLES}
+          onTogglePalette={togglePaletteCollapsed}
+          isEdgeColorChartVisible={isEdgeColorChartVisible}
+          onToggleEdgeColorChart={toggleEdgeColorChartVisible}
+        />
+      )}
 
       <div className="flex-1 relative" ref={reactFlowWrapper}>
+        {isPaletteCollapsed && (
+          <button
+            onClick={togglePaletteCollapsed}
+            className="absolute left-3 top-3 z-40 p-2 rounded-xl bg-[#0d0d0d]/90 border border-white/10 text-gray-300 hover:text-white hover:bg-[#151515] transition-colors shadow-lg"
+            title="แสดง Entity Palette"
+            aria-label="Show entity palette"
+          >
+            <ChevronRight size={16} />
+          </button>
+        )}
+
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -214,22 +237,31 @@ const CanvasWorkspace = ({
               onClose={onClose}
               saveStatus={saveStatus}
               hasUnsavedChanges={hasUnsavedChanges}
+              onToggleMiniMap={toggleMiniMapVisible}
+              isMiniMapVisible={isMiniMapVisible}
             />
           </Panel>
 
           <Panel position="bottom-right">
-            <CanvasViewControls onFitView={handleFitView} onResetView={handleResetView} />
+            <CanvasViewControls
+              onFitView={handleFitView}
+              onResetView={handleResetView}
+              onToggleMiniMap={toggleMiniMapVisible}
+              isMiniMapVisible={isMiniMapVisible}
+            />
           </Panel>
 
           <Background variant="dots" gap={20} size={1} color="#1a1a1a" />
-          
-          <MiniMap 
-            nodeStrokeColor="#333"
-            nodeColor={getMiniMapNodeColor}
-            nodeBorderRadius={4}
-            maskColor="rgba(0, 0, 0, 0.8)"
-            className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"
-          />
+
+          {isMiniMapVisible && (
+            <MiniMap
+              nodeStrokeColor="#333"
+              nodeColor={getMiniMapNodeColor}
+              nodeBorderRadius={4}
+              maskColor="rgba(0, 0, 0, 0.8)"
+              className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"
+            />
+          )}
           
           <Controls 
             className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl !shadow-xl"
