@@ -171,6 +171,8 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/canvas/workspace/useCanvasKeyboardShortcuts.js`
   - `src/components/canvas/workspace/useCanvasWorkspaceState.js`
   - `src/components/canvas/workspace/useCanvasChangeTracking.js`
+  - `src/components/canvas/workspace/useCanvasModalHandlers.js`
+  - `src/components/canvas/workspace/canvasFlowConfig.js`
   - This keeps workspace-level orchestration cleaner while preserving existing keyboard behavior.
 
 ### Vault I/O Decomposition
@@ -243,6 +245,7 @@ Baseline test coverage includes:
 - `src/hooks/home-file-manager/deleteHotkeyActions.test.js`
 - `src/components/pages/trash/trashDeleteActions.test.js`
 - `src/components/pages/trash/emptyTrashActions.test.js`
+- `src/components/canvas/workspace/useCanvasChangeTracking.test.js`
 
 ---
 
@@ -252,7 +255,7 @@ Priority hotspots still worth further decomposition:
 
 1. `src/components/canvas/CanvasWorkspace.jsx`
 2. `src/hooks/useCanvasPageController.js`
-3. UI-level integration tests for Settings/Trash destructive flows
+3. UI-level integration tests for Settings/Trash/Canvas destructive flows
 
 For the detailed refactor queue and latest measurements, see:
 - `document/REFACTOR_PLAN_V2.md`

@@ -7,15 +7,8 @@ import ReactFlow, {
   useEdgesState,
   ConnectionLineType,
   Panel,
-  MarkerType,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-
-import CharacterNode from './CharacterNode';
-import PlaceNode from './PlaceNode';
-import TextNode from './TextNode';
-import SceneNode from './SceneNode';
-import ImageNode from './ImageNode';
 
 import ResearchBrowserModal from '../ResearchBrowserModal';
 import CanvasEntityPalette from './workspace/CanvasEntityPalette';
@@ -24,6 +17,7 @@ import CanvasViewControls from './workspace/CanvasViewControls';
 import EdgeEditorModal from './workspace/EdgeEditorModal';
 import ScenePickerModal from './workspace/ScenePickerModal';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS, getMiniMapNodeColor } from './workspace/canvasConstants';
+import { CANVAS_NODE_TYPES, DEFAULT_EDGE_OPTIONS } from './workspace/canvasFlowConfig';
 import useCanvasHistory from './workspace/useCanvasHistory';
 import useCanvasNodeActions from './workspace/useCanvasNodeActions';
 import useCanvasPersistence from './workspace/useCanvasPersistence';
@@ -33,26 +27,7 @@ import useCanvasInitialLoadGuard from './workspace/useCanvasInitialLoadGuard';
 import useCanvasKeyboardShortcuts from './workspace/useCanvasKeyboardShortcuts';
 import useCanvasWorkspaceState from './workspace/useCanvasWorkspaceState';
 import useCanvasChangeTracking from './workspace/useCanvasChangeTracking';
-
-// Define node types
-const nodeTypes = {
-  characterNode: CharacterNode,
-  placeNode: PlaceNode,
-  textNode: TextNode,
-  sceneNode: SceneNode,
-  imageNode: ImageNode,
-};
-
-// Default edge options
-const defaultEdgeOptions = {
-  type: 'smoothstep',
-  animated: false,
-  style: { stroke: '#ef4444', strokeWidth: 2 },
-  markerEnd: {
-    type: MarkerType.ArrowClosed,
-    color: '#ef4444',
-  },
-};
+import useCanvasModalHandlers from './workspace/useCanvasModalHandlers';
 
 const CanvasWorkspace = ({ 
   canvasId, 
@@ -113,6 +88,17 @@ const CanvasWorkspace = ({
     setNodes,
     setHasUnsavedChanges,
     isInitialLoadRef,
+  });
+  const {
+    closeEdgeEditor,
+    closeScenePicker,
+    closeResearchBrowser,
+    handleSceneSelect,
+  } = useCanvasModalHandlers({
+    scenePicker,
+    setScenePicker,
+    setEditingEdge,
+    setShowResearchBrowser,
   });
 
   useCanvasNodeSync({
@@ -181,7 +167,7 @@ const CanvasWorkspace = ({
     handleUndo,
     handleRedo,
     editingEdge,
-    clearEditingEdge: () => setEditingEdge(null),
+    clearEditingEdge: closeEdgeEditor,
   });
 
   return (
@@ -211,8 +197,8 @@ const CanvasWorkspace = ({
           onConnect={onConnect}
           onEdgeClick={onEdgeClick}
           onInit={setReactFlowInstance}
-          nodeTypes={nodeTypes}
-          defaultEdgeOptions={defaultEdgeOptions}
+          nodeTypes={CANVAS_NODE_TYPES}
+          defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
           connectionLineType={ConnectionLineType.SmoothStep}
           connectionLineStyle={{ stroke: EDGE_STYLES[selectedEdgeStyle].stroke, strokeWidth: 2 }}
           fitView
@@ -255,7 +241,7 @@ const CanvasWorkspace = ({
 
         <EdgeEditorModal
           editingEdge={editingEdge}
-          onClose={() => setEditingEdge(null)}
+          onClose={closeEdgeEditor}
           edgeLabelInput={edgeLabelInput}
           setEdgeLabelInput={setEdgeLabelInput}
           edgeStyleInput={edgeStyleInput}
@@ -271,18 +257,14 @@ const CanvasWorkspace = ({
         <ScenePickerModal
           scenePicker={scenePicker}
           scenes={scenes}
-          onClose={() => setScenePicker(null)}
-          onSelectScene={(project, chapter, scene) => {
-            const scenePath = `${project.projectTitle} > ${chapter.title} > ${scene.title}`;
-            scenePicker.onSelect(project.projectId, chapter.chapterIdx, scene.sceneIdx, scenePath);
-            setScenePicker(null);
-          }}
+          onClose={closeScenePicker}
+          onSelectScene={handleSceneSelect}
         />
       </div>
       
       <ResearchBrowserModal
         isOpen={showResearchBrowser}
-        onClose={() => setShowResearchBrowser(false)}
+        onClose={closeResearchBrowser}
         onSelectImage={addImageNodeFromResearch}
       />
     </div>
