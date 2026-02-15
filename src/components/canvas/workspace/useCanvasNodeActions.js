@@ -11,6 +11,13 @@ const useCanvasNodeActions = ({
   setScenePicker,
   setShowResearchBrowser,
 }) => {
+  const handleOpenScenePicker = useCallback(
+    (nodeId, onSelectCallback) => {
+      setScenePicker({ nodeId, onSelect: onSelectCallback });
+    },
+    [setScenePicker]
+  );
+
   const addTextNode = useCallback(() => {
     const newNode = {
       id: createCanvasNodeId(),
@@ -37,15 +44,13 @@ const useCanvasNodeActions = ({
           number: nextSceneNumber,
           updateNodeData,
           onNavigateToScene,
-          onOpenScenePicker: (nodeId, onSelectCallback) => {
-            setScenePicker({ nodeId, onSelect: onSelectCallback });
-          },
+          onOpenScenePicker: handleOpenScenePicker,
         },
       };
       return [...currentNodes, newNode];
     });
     markAsChanged();
-  }, [setNodes, updateNodeData, onNavigateToScene, setScenePicker, markAsChanged]);
+  }, [setNodes, updateNodeData, onNavigateToScene, handleOpenScenePicker, markAsChanged]);
 
   const addImageNode = useCallback(() => {
     const newNode = {
