@@ -33,20 +33,31 @@ export const formatDocumentsPreflightMessage = ({
 };
 
 export const formatSQLiteEnginePreflightMessage = ({ critical = [], mismatch = [] }) => {
-  if (critical.length > 0) {
-    const details = critical
+  const formatCoverageDetails = (items = []) =>
+    items
       .slice(0, 4)
-      .map((item) => `${item.label} ${item.sqliteCount}/${item.vaultCount}`)
+      .map((item) => {
+        const missingCount = Number(item?.missingCount || 0);
+        const extraCount = Number(item?.extraCount || 0);
+        const countView = `${item.label} ${item.sqliteCount}/${item.vaultCount}`;
+        if (missingCount === 0 && extraCount === 0) {
+          return countView;
+        }
+        const signals = [];
+        if (missingCount > 0) signals.push(`missing ${missingCount}`);
+        if (extraCount > 0) signals.push(`extra ${extraCount}`);
+        return `${countView} (${signals.join(", ")})`;
+      })
       .join(", ");
+
+  if (critical.length > 0) {
+    const details = formatCoverageDetails(critical);
     return `SQLite is missing data in: ${details}. Run "Re-sync Data" first. Enable SQLite anyway?`;
   }
 
   if (mismatch.length > 0) {
-    const details = mismatch
-      .slice(0, 4)
-      .map((item) => `${item.label} ${item.sqliteCount}/${item.vaultCount}`)
-      .join(", ");
-    return `Preflight found count mismatches: ${details}. Enable SQLite anyway?`;
+    const details = formatCoverageDetails(mismatch);
+    return `Preflight found coverage mismatches: ${details}. Enable SQLite anyway?`;
   }
 
   return "Preflight passed for all core categories. Enable SQLite now?";
@@ -67,9 +78,13 @@ export const buildSQLitePreflightReport = (
     sqliteSoftDeletedCount: Number(item.sqliteSoftDeletedCount || 0),
     missingCount: Number(item.missingCount || 0),
     extraCount: Number(item.extraCount || 0),
+    missingIdsSample: Array.isArray(item.missingIdsSample) ? item.missingIdsSample : [],
+    extraIdsSample: Array.isArray(item.extraIdsSample) ? item.extraIdsSample : [],
   }));
 
-  const mismatch = categoryDetails.filter((item) => item.sqliteCount !== item.vaultCount);
+  const mismatch = categoryDetails.filter(
+    (item) => item.missingCount > 0 || item.extraCount > 0
+  );
   const critical = categoryDetails.filter((item) => item.missingCount > 0);
 
   return {
@@ -94,4 +109,3 @@ export const buildSQLiteDocumentsCoverage = (preflightResult = {}) => {
     vaultDocuments,
   };
 };
-

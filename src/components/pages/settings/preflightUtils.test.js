@@ -30,10 +30,10 @@ describe("preflightUtils", () => {
   it("builds engine preflight message for mismatch without critical gaps", () => {
     const message = formatSQLiteEnginePreflightMessage({
       critical: [],
-      mismatch: [{ label: "Tags", sqliteCount: 3, vaultCount: 4 }],
+      mismatch: [{ label: "Tags", sqliteCount: 3, vaultCount: 3, extraCount: 1 }],
     });
 
-    expect(message).toContain("Preflight found count mismatches: Tags 3/4");
+    expect(message).toContain("Preflight found coverage mismatches: Tags 3/3 (extra 1)");
   });
 
   it("formats document preflight warning when sqlite lags vault", () => {
@@ -55,13 +55,14 @@ describe("preflightUtils", () => {
           sourceCount: 9,
           missingCount: 1,
           extraCount: 0,
+          missingIdsSample: ["doc_1"],
         },
         {
           sourceCategory: "tags",
           sqliteCount: 3,
           sourceCount: 3,
-          missingCount: 0,
-          extraCount: 0,
+          missingCount: 1,
+          extraCount: 1,
         },
       ],
     });
@@ -74,10 +75,36 @@ describe("preflightUtils", () => {
         sqliteCount: 8,
         vaultCount: 9,
         missingCount: 1,
+        missingIdsSample: ["doc_1"],
       })
     );
+    expect(report.mismatch).toHaveLength(2);
+    expect(report.critical).toHaveLength(2);
+  });
+
+  it("marks mismatch when counts are equal but IDs differ", () => {
+    const report = buildSQLitePreflightReport({
+      categories: [
+        {
+          sourceCategory: "characters",
+          sqliteCount: 12,
+          sourceCount: 12,
+          missingCount: 2,
+          extraCount: 2,
+        },
+      ],
+    });
+
     expect(report.mismatch).toHaveLength(1);
-    expect(report.critical).toHaveLength(1);
+    expect(report.mismatch[0]).toEqual(
+      expect.objectContaining({
+        key: "characters",
+        sqliteCount: 12,
+        vaultCount: 12,
+        missingCount: 2,
+        extraCount: 2,
+      })
+    );
   });
 
   it("extracts documents coverage using category when present", () => {
@@ -93,4 +120,3 @@ describe("preflightUtils", () => {
     });
   });
 });
-

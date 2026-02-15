@@ -7,6 +7,8 @@ import {
 export const runSQLiteEnginePreflight = async ({
   db,
   categories = SQLITE_PREFLIGHT_CATEGORIES,
+  includeIdSamples = false,
+  includeSoftDeleted = false,
 } = {}) => {
   if (!db) {
     return {
@@ -23,7 +25,10 @@ export const runSQLiteEnginePreflight = async ({
     };
   }
 
-  const preflightResult = await db.preflight();
+  const preflightResult = await db.preflight({
+    includeIdSamples,
+    includeSoftDeleted,
+  });
   if (!preflightResult?.success) {
     return {
       ok: false,
@@ -60,7 +65,10 @@ export const runSQLiteDocumentsPreflight = async ({ db } = {}) => {
     };
   }
 
-  const preflightResult = await db.preflight();
+  const preflightResult = await db.preflight({
+    includeIdSamples: false,
+    includeSoftDeleted: false,
+  });
   if (!preflightResult?.success) {
     return {
       ok: false,
@@ -82,4 +90,3 @@ export default {
   runSQLiteEnginePreflight,
   runSQLiteDocumentsPreflight,
 };
-

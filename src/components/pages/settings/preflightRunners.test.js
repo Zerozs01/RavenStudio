@@ -55,6 +55,32 @@ describe("preflightRunners", () => {
     expect(result.stats).toEqual({ documents: 8 });
     expect(result.critical).toHaveLength(1);
     expect(result.mismatch).toHaveLength(1);
+    expect(db.preflight).toHaveBeenCalledWith({
+      includeIdSamples: false,
+      includeSoftDeleted: false,
+    });
+  });
+
+  it("passes custom preflight options for engine preflight", async () => {
+    const db = {
+      init: vi.fn().mockResolvedValue({ success: true }),
+      preflight: vi.fn().mockResolvedValue({
+        success: true,
+        stats: {},
+        categories: [],
+      }),
+    };
+
+    await runSQLiteEnginePreflight({
+      db,
+      includeIdSamples: true,
+      includeSoftDeleted: true,
+    });
+
+    expect(db.preflight).toHaveBeenCalledWith({
+      includeIdSamples: true,
+      includeSoftDeleted: true,
+    });
   });
 
   it("returns documents preflight counts from category row", async () => {
@@ -75,6 +101,10 @@ describe("preflightRunners", () => {
       sqliteDocuments: 11,
       vaultDocuments: 13,
     });
+    expect(db.preflight).toHaveBeenCalledWith({
+      includeIdSamples: false,
+      includeSoftDeleted: false,
+    });
   });
 
   it("returns preflight failure for documents mode", async () => {
@@ -91,4 +121,3 @@ describe("preflightRunners", () => {
     });
   });
 });
-

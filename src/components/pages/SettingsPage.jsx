@@ -144,6 +144,7 @@ const SettingsPage = () => {
     return runSQLiteEnginePreflightAction({
       db,
       categories: SQLITE_PREFLIGHT_CATEGORIES,
+      includeIdSamples: true,
     });
   };
 
@@ -531,7 +532,7 @@ const SettingsPage = () => {
                   </span>
                 ) : preflightReport.mismatch?.length > 0 ? (
                   <span className="px-2 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                    Count mismatch in {preflightReport.mismatch.length} categories
+                    Coverage mismatch in {preflightReport.mismatch.length} categories
                   </span>
                 ) : (
                   <span className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
@@ -566,6 +567,17 @@ const SettingsPage = () => {
                       {(item.sourceSoftDeletedCount > 0 || item.sqliteSoftDeletedCount > 0) && (
                         <p className="text-[10px] text-gray-600">
                           soft-deleted excluded: vault {item.sourceSoftDeletedCount || 0}, sqlite {item.sqliteSoftDeletedCount || 0}
+                        </p>
+                      )}
+                      {(item.missingIdsSample?.length > 0 || item.extraIdsSample?.length > 0) && (
+                        <p className="text-[10px] text-gray-600 break-all">
+                          {item.missingIdsSample?.length > 0
+                            ? `missing IDs: ${item.missingIdsSample.slice(0, 2).join(", ")}`
+                            : ""}
+                          {item.missingIdsSample?.length > 0 && item.extraIdsSample?.length > 0 ? " | " : ""}
+                          {item.extraIdsSample?.length > 0
+                            ? `extra IDs: ${item.extraIdsSample.slice(0, 2).join(", ")}`
+                            : ""}
                         </p>
                       )}
                     </div>
