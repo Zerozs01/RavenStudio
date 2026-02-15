@@ -166,9 +166,11 @@ This document summarizes the current feature set and architecture after the rece
 
 ### Canvas Hook Decomposition
 
-- `src/components/canvas/CanvasWorkspace.jsx` now delegates initialization/shortcut concerns to:
+- `src/components/canvas/CanvasWorkspace.jsx` now delegates initialization/shortcut/state-tracking concerns to:
   - `src/components/canvas/workspace/useCanvasInitialLoadGuard.js`
   - `src/components/canvas/workspace/useCanvasKeyboardShortcuts.js`
+  - `src/components/canvas/workspace/useCanvasWorkspaceState.js`
+  - `src/components/canvas/workspace/useCanvasChangeTracking.js`
   - This keeps workspace-level orchestration cleaner while preserving existing keyboard behavior.
 
 ### Vault I/O Decomposition

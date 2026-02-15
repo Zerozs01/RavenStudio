@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useRef } from 'react';
 import ReactFlow, {
   Controls,
   MiniMap,
@@ -31,6 +31,8 @@ import useCanvasEdgeActions from './workspace/useCanvasEdgeActions';
 import useCanvasNodeSync from './workspace/useCanvasNodeSync';
 import useCanvasInitialLoadGuard from './workspace/useCanvasInitialLoadGuard';
 import useCanvasKeyboardShortcuts from './workspace/useCanvasKeyboardShortcuts';
+import useCanvasWorkspaceState from './workspace/useCanvasWorkspaceState';
+import useCanvasChangeTracking from './workspace/useCanvasChangeTracking';
 
 // Define node types
 const nodeTypes = {
@@ -71,24 +73,31 @@ const CanvasWorkspace = ({
   const reactFlowWrapper = useRef(null);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-  const [reactFlowInstance, setReactFlowInstance] = useState(null);
-  const [selectedEdgeStyle, setSelectedEdgeStyle] = useState('red');
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  
-  // Save status for animation feedback
-  const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved'
-  
-  // Edge editing state
-  const [editingEdge, setEditingEdge] = useState(null); // { edge, x, y }
-  const [edgeLabelInput, setEdgeLabelInput] = useState('');
-  const [edgeStyleInput, setEdgeStyleInput] = useState('red');
-  const [edgeDashedInput, setEdgeDashedInput] = useState(false);
-  
-  // Scene picker state
-  const [scenePicker, setScenePicker] = useState(null); // { nodeId, onSelect }
-  
-  // Research Browser Modal state
-  const [showResearchBrowser, setShowResearchBrowser] = useState(false);
+  const {
+    reactFlowInstance,
+    setReactFlowInstance,
+    selectedEdgeStyle,
+    setSelectedEdgeStyle,
+    hasUnsavedChanges,
+    setHasUnsavedChanges,
+    saveStatus,
+    setSaveStatus,
+    editingEdge,
+    setEditingEdge,
+    edgeLabelInput,
+    setEdgeLabelInput,
+    edgeStyleInput,
+    setEdgeStyleInput,
+    edgeDashedInput,
+    setEdgeDashedInput,
+    scenePicker,
+    setScenePicker,
+    showResearchBrowser,
+    setShowResearchBrowser,
+    handleFitView,
+    handleResetView,
+    handleOpenResearchBrowser,
+  } = useCanvasWorkspaceState();
 
   // Track if this is the initial load (to prevent marking as changed on load)
   const isInitialLoadRef = useCanvasInitialLoadGuard();
@@ -100,18 +109,11 @@ const CanvasWorkspace = ({
     setEdges,
   });
 
-  // === GLOBAL UPDATE FUNCTIONS ===
-  const updateNodeData = useCallback((nodeId, newData) => {
-    setNodes((nds) => 
-      nds.map((node) => 
-        node.id === nodeId ? { ...node, data: { ...node.data, ...newData } } : node
-      )
-    );
-    // Mark as changed for autosave (but only after initial load)
-    if (!isInitialLoadRef.current) {
-      setHasUnsavedChanges(true);
-    }
-  }, [setNodes]);
+  const { updateNodeData, markAsChanged } = useCanvasChangeTracking({
+    setNodes,
+    setHasUnsavedChanges,
+    isInitialLoadRef,
+  });
 
   useCanvasNodeSync({
     setNodes,
@@ -123,13 +125,6 @@ const CanvasWorkspace = ({
     onNavigateToScene,
     setScenePicker,
   });
-
-  // Mark changes only for user actions (not sync/initial load)
-  const markAsChanged = useCallback(() => {
-    if (!isInitialLoadRef.current) {
-      setHasUnsavedChanges(true);
-    }
-  }, []);
 
   const { onConnect, onEdgeClick, updateEdge, deleteEdge } = useCanvasEdgeActions({
     selectedEdgeStyle,
@@ -179,18 +174,6 @@ const CanvasWorkspace = ({
     setSaveStatus,
     isInitialLoadRef,
   });
-
-  const handleFitView = useCallback(() => {
-    if (reactFlowInstance) reactFlowInstance.fitView({ padding: 0.2 });
-  }, [reactFlowInstance]);
-
-  const handleResetView = useCallback(() => {
-    if (reactFlowInstance) reactFlowInstance.setViewport({ x: 0, y: 0, zoom: 1 });
-  }, [reactFlowInstance]);
-
-  const handleOpenResearchBrowser = useCallback(() => {
-    setShowResearchBrowser(true);
-  }, []);
 
   useCanvasKeyboardShortcuts({
     deleteSelectedNodes,
