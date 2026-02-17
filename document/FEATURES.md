@@ -40,6 +40,7 @@ This document summarizes the current feature set and architecture after the rece
   - scene nodes
   - text nodes
   - image nodes
+- Dev benchmark scenario generator for heavy-canvas profiling (`320 nodes / 480 edges`) via Canvas list action in development mode.
 
 ### Entity & Knowledge Modules
 
@@ -173,6 +174,9 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/canvas/workspace/useCanvasChangeTracking.js`
   - `src/components/canvas/workspace/useCanvasModalHandlers.js`
   - `src/components/canvas/workspace/canvasFlowConfig.js`
+  - `src/components/canvas/workspace/CanvasFlowSurface.jsx`
+  - `src/components/canvas/workspace/CanvasWorkspaceModals.jsx`
+  - `src/components/canvas/workspace/canvasBenchmarkScenario.js`
   - This keeps workspace-level orchestration cleaner while preserving existing keyboard behavior.
 
 ### Vault I/O Decomposition

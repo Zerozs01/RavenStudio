@@ -89,6 +89,8 @@
 - ย้าย constants กลางไป `src/components/canvas/workspace/canvasConstants.js`
 - แยก hooks เพิ่ม: `useCanvasHistory`, `useCanvasNodeActions`, `useCanvasPersistence`, `canvasSerialization`
 - แยก hooks เพิ่มอีก: `useCanvasEdgeActions`, `useCanvasNodeSync`
+- เพิ่ม deterministic benchmark fixture generator (`320 nodes / 480 edges`) สำหรับโหลด stress canvas ได้ทันทีใน dev mode
+- แยก ReactFlow surface + modal layer เพิ่ม (`CanvasFlowSurface`, `CanvasWorkspaceModals`) เพื่อลดความบวมของ `CanvasWorkspace`
 - คง behavior เดิมและผ่าน `npm run test` + `npm run build`
 
 ### Work Items

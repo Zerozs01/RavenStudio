@@ -1,5 +1,5 @@
 import React from "react";
-import { Calendar, Network, Plus, Search, Settings, Trash2 } from "lucide-react";
+import { Calendar, Gauge, Network, Plus, Search, Settings, Trash2 } from "lucide-react";
 
 const CanvasListMode = ({
   isLoading,
@@ -7,12 +7,24 @@ const CanvasListMode = ({
   searchTerm,
   setSearchTerm,
   onOpenNewCanvas,
+  onCreateBenchmarkCanvas,
   onOpenCanvas,
   onOpenSettings,
   onDeleteCanvas,
   onOpenContextMenu,
   dbTags,
 }) => {
+  const benchmarkFlagFromQuery =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("bench") === "1";
+  const benchmarkFlagFromStorage =
+    typeof window !== "undefined" &&
+    window.localStorage?.getItem("raven:canvas:benchmark") === "1";
+  const canCreateBenchmark =
+    import.meta.env.DEV &&
+    (benchmarkFlagFromQuery || benchmarkFlagFromStorage) &&
+    typeof onCreateBenchmarkCanvas === "function";
+
   return (
     <div className="min-h-screen bg-[#080808] p-8 animate-in fade-in">
       <div className="max-w-6xl mx-auto mb-8">
@@ -27,12 +39,23 @@ const CanvasListMode = ({
             </p>
           </div>
 
-          <button
-            onClick={onOpenNewCanvas}
-            className="flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl shadow-lg shadow-red-900/30 transition-all hover:scale-105"
-          >
-            <Plus size={18} /> New Canvas
-          </button>
+          <div className="flex items-center gap-2">
+            {canCreateBenchmark && (
+              <button
+                onClick={onCreateBenchmarkCanvas}
+                className="flex items-center gap-2 px-4 py-3 bg-[#1a1a1a] hover:bg-[#222] text-amber-300 font-black rounded-xl border border-amber-500/30 transition-all"
+                title="Create benchmark canvas (320 nodes / 480 edges)"
+              >
+                <Gauge size={16} /> Benchmark 320/480
+              </button>
+            )}
+            <button
+              onClick={onOpenNewCanvas}
+              className="flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl shadow-lg shadow-red-900/30 transition-all hover:scale-105"
+            >
+              <Plus size={18} /> New Canvas
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 relative">
@@ -63,12 +86,23 @@ const CanvasListMode = ({
               {searchTerm ? "ลองค้นหาด้วยคำอื่น" : "สร้าง Canvas ใหม่เพื่อวาดแผนผังความสัมพันธ์"}
             </p>
             {!searchTerm && (
-              <button
-                onClick={onOpenNewCanvas}
-                className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-colors"
-              >
-                <Plus size={16} className="inline mr-2" /> สร้าง Canvas แรก
-              </button>
+              <div className="flex items-center justify-center gap-2">
+                {canCreateBenchmark && (
+                  <button
+                    onClick={onCreateBenchmarkCanvas}
+                    className="px-4 py-3 bg-[#1a1a1a] hover:bg-[#222] text-amber-300 font-bold rounded-xl border border-amber-500/30 transition-colors"
+                  >
+                    <Gauge size={14} className="inline mr-2" />
+                    Benchmark 320/480
+                  </button>
+                )}
+                <button
+                  onClick={onOpenNewCanvas}
+                  className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-colors"
+                >
+                  <Plus size={16} className="inline mr-2" /> สร้าง Canvas แรก
+                </button>
+              </div>
             )}
           </div>
         ) : (

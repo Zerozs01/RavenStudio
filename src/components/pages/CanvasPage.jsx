@@ -64,6 +64,7 @@ const CanvasPage = ({
     workspacePlaces,
     workspaceScenes,
     handleCreateCanvas,
+    handleCreateBenchmarkCanvas,
     handleSaveCanvas,
     handleDeleteCanvas,
     confirmDeleteCanvas,
@@ -134,6 +135,7 @@ const CanvasPage = ({
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
         onOpenNewCanvas={() => setShowNewCanvasModal(true)}
+        onCreateBenchmarkCanvas={handleCreateBenchmarkCanvas}
         onOpenCanvas={handleOpenCanvas}
         onOpenSettings={handleOpenSettings}
         onDeleteCanvas={handleDeleteCanvas}

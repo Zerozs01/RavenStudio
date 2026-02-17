@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { getItem, saveItem } from "../../utils/storageAdapter";
+import { deleteItem, getItem, saveItem } from "../../utils/storageAdapter";
 import { makeEntityId } from "./shared";
+import {
+  createCanvasBenchmarkFixture,
+  DEFAULT_CANVAS_BENCHMARK_SCENARIO,
+} from "../../components/canvas/workspace/canvasBenchmarkScenario";
 
 export const useCanvasCrudActions = ({
   currentDoc,
@@ -72,6 +76,35 @@ export const useCanvasCrudActions = ({
     }
   }, [currentDoc?.id, loadCanvases, newCanvasName, notifyVaultChange, setActiveCanvas]);
 
+  const handleCreateBenchmarkCanvas = useCallback(async () => {
+    const benchmarkFixture = createCanvasBenchmarkFixture(
+      DEFAULT_CANVAS_BENCHMARK_SCENARIO
+    );
+    const now = new Date().toISOString();
+
+    const canvasData = {
+      id: makeEntityId("canvas"),
+      name: `Benchmark ${benchmarkFixture.meta.nodeCount}N-${benchmarkFixture.meta.edgeCount}E`,
+      projectId: currentDoc?.id || null,
+      nodes: benchmarkFixture.nodes,
+      edges: benchmarkFixture.edges,
+      tags: [],
+      viewport: benchmarkFixture.viewport,
+      benchmarkScenario: benchmarkFixture.meta,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    try {
+      await saveItem("canvases", canvasData.id, canvasData);
+      await loadCanvases();
+      if (notifyVaultChange) notifyVaultChange();
+      setActiveCanvas(canvasData);
+    } catch (err) {
+      console.error("Failed to create benchmark canvas:", err);
+    }
+  }, [currentDoc?.id, loadCanvases, notifyVaultChange, setActiveCanvas]);
+
   const handleSaveCanvas = useCallback(
     async (canvasData) => {
       try {
@@ -104,12 +137,7 @@ export const useCanvasCrudActions = ({
     if (!canvas || confirmName !== canvas.name) return;
 
     try {
-      const trashedCanvas = {
-        ...canvas,
-        isTrashed: true,
-        trashedAt: new Date().toISOString(),
-      };
-      await saveItem("canvases", canvas.id, trashedCanvas);
+      await deleteItem("canvases", canvas.id);
       await loadCanvases();
       if (notifyVaultChange) notifyVaultChange();
 
@@ -271,6 +299,7 @@ export const useCanvasCrudActions = ({
     deleteConfirmModal,
     setDeleteConfirmModal,
     handleCreateCanvas,
+    handleCreateBenchmarkCanvas,
     handleSaveCanvas,
     handleDeleteCanvas,
     confirmDeleteCanvas,
@@ -284,4 +313,3 @@ export const useCanvasCrudActions = ({
 };
 
 export default useCanvasCrudActions;
-

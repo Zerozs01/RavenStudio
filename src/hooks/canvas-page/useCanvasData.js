@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getItem, listItems } from "../../utils/storageAdapter";
+import { isEntityActive } from "./shared";
 
 export const useCanvasData = () => {
   const [canvases, setCanvases] = useState([]);
@@ -12,7 +13,7 @@ export const useCanvasData = () => {
     try {
       setIsLoading(true);
       const result = await listItems("canvases");
-      setCanvases((result || []).filter((canvas) => !canvas.isTrashed));
+      setCanvases((result || []).filter((canvas) => isEntityActive(canvas)));
     } catch (err) {
       console.error("Failed to load canvases:", err);
       setCanvases([]);
@@ -93,4 +94,3 @@ export const useCanvasData = () => {
 };
 
 export default useCanvasData;
-
