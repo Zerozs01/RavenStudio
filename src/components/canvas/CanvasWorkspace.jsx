@@ -1,24 +1,12 @@
 import React, { useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
-import ReactFlow, {
-  Controls,
-  MiniMap,
-  Background,
-  useNodesState,
-  useEdgesState,
-  ConnectionLineType,
-  Panel,
-} from 'reactflow';
+import { useNodesState, useEdgesState } from 'reactflow';
 import 'reactflow/dist/style.css';
 
-import ResearchBrowserModal from '../ResearchBrowserModal';
 import CanvasEntityPalette from './workspace/CanvasEntityPalette';
-import CanvasTopToolbar from './workspace/CanvasTopToolbar';
-import CanvasViewControls from './workspace/CanvasViewControls';
-import EdgeEditorModal from './workspace/EdgeEditorModal';
-import ScenePickerModal from './workspace/ScenePickerModal';
-import { EDGE_STYLES, RELATIONSHIP_PRESETS, getMiniMapNodeColor } from './workspace/canvasConstants';
-import { CANVAS_NODE_TYPES, DEFAULT_EDGE_OPTIONS } from './workspace/canvasFlowConfig';
+import CanvasFlowSurface from './workspace/CanvasFlowSurface';
+import CanvasWorkspaceModals from './workspace/CanvasWorkspaceModals';
+import { EDGE_STYLES, RELATIONSHIP_PRESETS } from './workspace/canvasConstants';
 import useCanvasHistory from './workspace/useCanvasHistory';
 import useCanvasNodeActions from './workspace/useCanvasNodeActions';
 import useCanvasPersistence from './workspace/useCanvasPersistence';
@@ -212,7 +200,7 @@ const CanvasWorkspace = ({
           </button>
         )}
 
-        <ReactFlow
+        <CanvasFlowSurface
           nodes={nodes}
           edges={edges}
           onNodesChange={onNodesChange}
@@ -220,60 +208,22 @@ const CanvasWorkspace = ({
           onConnect={onConnect}
           onEdgeClick={onEdgeClick}
           onInit={setReactFlowInstance}
-          nodeTypes={CANVAS_NODE_TYPES}
-          defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
-          connectionLineType={ConnectionLineType.SmoothStep}
-          connectionLineStyle={{ stroke: EDGE_STYLES[selectedEdgeStyle].stroke, strokeWidth: 2 }}
-          fitView
-          snapToGrid
-          snapGrid={[15, 15]}
-          className="bg-[#0a0a0a]"
-        >
-          <Panel position="top-right" className="flex gap-2">
-            <CanvasTopToolbar
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              onSave={handleSave}
-              onClose={onClose}
-              saveStatus={saveStatus}
-              hasUnsavedChanges={hasUnsavedChanges}
-              onToggleMiniMap={toggleMiniMapVisible}
-              isMiniMapVisible={isMiniMapVisible}
-            />
-          </Panel>
+          selectedEdgeStyle={selectedEdgeStyle}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          onSave={handleSave}
+          onClose={onClose}
+          saveStatus={saveStatus}
+          hasUnsavedChanges={hasUnsavedChanges}
+          onFitView={handleFitView}
+          onResetView={handleResetView}
+          onToggleMiniMap={toggleMiniMapVisible}
+          isMiniMapVisible={isMiniMapVisible}
+        />
 
-          <Panel position="bottom-right">
-            <CanvasViewControls
-              onFitView={handleFitView}
-              onResetView={handleResetView}
-              onToggleMiniMap={toggleMiniMapVisible}
-              isMiniMapVisible={isMiniMapVisible}
-            />
-          </Panel>
-
-          <Background variant="dots" gap={20} size={1} color="#1a1a1a" />
-
-          {isMiniMapVisible && (
-            <MiniMap
-              nodeStrokeColor="#333"
-              nodeColor={getMiniMapNodeColor}
-              nodeBorderRadius={4}
-              maskColor="rgba(0, 0, 0, 0.8)"
-              className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"
-            />
-          )}
-          
-          <Controls 
-            className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl !shadow-xl"
-            showZoom={true}
-            showFitView={false}
-            showInteractive={false}
-          />
-        </ReactFlow>
-
-        <EdgeEditorModal
+        <CanvasWorkspaceModals
           editingEdge={editingEdge}
-          onClose={closeEdgeEditor}
+          onCloseEdgeEditor={closeEdgeEditor}
           edgeLabelInput={edgeLabelInput}
           setEdgeLabelInput={setEdgeLabelInput}
           edgeStyleInput={edgeStyleInput}
@@ -284,21 +234,15 @@ const CanvasWorkspace = ({
           onApplyEdge={updateEdge}
           edgeStyles={EDGE_STYLES}
           relationshipPresets={RELATIONSHIP_PRESETS}
-        />
-
-        <ScenePickerModal
           scenePicker={scenePicker}
           scenes={scenes}
-          onClose={closeScenePicker}
+          onCloseScenePicker={closeScenePicker}
           onSelectScene={handleSceneSelect}
+          showResearchBrowser={showResearchBrowser}
+          onCloseResearchBrowser={closeResearchBrowser}
+          onSelectResearchImage={addImageNodeFromResearch}
         />
       </div>
-      
-      <ResearchBrowserModal
-        isOpen={showResearchBrowser}
-        onClose={closeResearchBrowser}
-        onSelectImage={addImageNodeFromResearch}
-      />
     </div>
   );
 };
