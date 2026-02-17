@@ -11,6 +11,7 @@ import { requireIpcRenderer } from '../../utils/electronBridge';
 import db from '../../utils/database';
 import {
   SQLITE_PREFLIGHT_CATEGORIES,
+  buildMigrationCategoryReport,
   formatDocumentsPreflightMessage,
   formatMigrationResults,
   formatSQLiteEnginePreflightMessage,
@@ -43,6 +44,20 @@ const SettingsPage = () => {
   const [dbStats, setDbStats] = useState(null);
   const [isRunningPreflight, setIsRunningPreflight] = useState(false);
   const [preflightReport, setPreflightReport] = useState(null);
+  const migrationCategoryReport = React.useMemo(
+    () =>
+      buildMigrationCategoryReport(migrationResult?.results, {
+        categories: SQLITE_PREFLIGHT_CATEGORIES,
+        previewLimit: SQLITE_PREFLIGHT_PREVIEW_LIMIT,
+      }),
+    [migrationResult]
+  );
+
+  const formatIdPreview = (ids = [], totalCount = 0) => {
+    if (!Array.isArray(ids) || ids.length === 0) return '';
+    const remainder = Math.max(0, Number(totalCount || ids.length) - ids.length);
+    return `${ids.join(', ')}${remainder > 0 ? ` (+${remainder} more)` : ''}`;
+  };
 
   const handleToggleScreenshotProtection = async () => {
     const newVal = !screenshotProtection;
@@ -454,6 +469,49 @@ const SettingsPage = () => {
                           Partial result: {formatMigrationResults(migrationResult.results)}
                         </p>
                       )}
+                    </div>
+                  )}
+                  {migrationCategoryReport.length > 0 && (
+                    <div className="mt-3 grid grid-cols-1 gap-2">
+                      {migrationCategoryReport.map((item) => {
+                        const issueClass = item.isValid
+                          ? "border-emerald-500/25 bg-emerald-500/5 text-emerald-200"
+                          : "border-amber-500/30 bg-amber-500/10 text-amber-200";
+                        return (
+                          <div
+                            key={item.key}
+                            className={`rounded-md border px-2 py-2 text-[11px] ${issueClass}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold uppercase tracking-wider">{item.label}</span>
+                              <span>
+                                {item.migratedCount}/{item.sourceCount}
+                                {item.isValid ? " ok" : " issues"}
+                              </span>
+                            </div>
+                            {(item.sourceSoftDeletedCount > 0 || item.skippedItems > 0) && (
+                              <p className="mt-1 text-[10px] text-gray-300/80">
+                                soft-deleted excluded: {item.sourceSoftDeletedCount} | skipped invalid id: {item.skippedItems}
+                              </p>
+                            )}
+                            {item.failedCount > 0 && (
+                              <p className="mt-1 text-[10px] text-amber-200/90 break-all">
+                                failed ({item.failedCount}): {formatIdPreview(item.failedIdsPreview, item.failedCount)}
+                              </p>
+                            )}
+                            {item.missingCount > 0 && (
+                              <p className="mt-1 text-[10px] text-amber-200/90 break-all">
+                                missing after migrate ({item.missingCount}): {formatIdPreview(item.missingIdsPreview, item.missingCount)}
+                              </p>
+                            )}
+                            {item.extraCount > 0 && (
+                              <p className="mt-1 text-[10px] text-amber-200/90 break-all">
+                                extra in SQLite ({item.extraCount}): {formatIdPreview(item.extraIdsPreview, item.extraCount)}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

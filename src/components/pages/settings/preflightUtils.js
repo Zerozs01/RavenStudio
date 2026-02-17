@@ -21,6 +21,66 @@ export const formatMigrationResults = (results = {}) =>
     })
     .join(", ");
 
+export const buildMigrationCategoryReport = (
+  results = {},
+  { categories = SQLITE_PREFLIGHT_CATEGORIES, previewLimit = 8 } = {}
+) => {
+  const categoryLabelMap = new Map(categories.map((category) => [category.key, category.label]));
+
+  return Object.entries(results).map(([key, value]) => {
+    if (!value || typeof value !== "object") {
+      return {
+        key,
+        label: categoryLabelMap.get(key) || key,
+        sourceCount: 0,
+        migratedCount: 0,
+        failedCount: 0,
+        missingCount: 0,
+        extraCount: 0,
+        sourceSoftDeletedCount: 0,
+        skippedItems: 0,
+        failedIdsPreview: [],
+        missingIdsPreview: [],
+        extraIdsPreview: [],
+        isValid: true,
+      };
+    }
+
+    const failedIds = Array.isArray(value.failedIds) ? value.failedIds : [];
+    const missingIds = Array.isArray(value.missingIds)
+      ? value.missingIds
+      : Array.isArray(value.missingIdsSample)
+        ? value.missingIdsSample
+        : [];
+    const extraIds = Array.isArray(value.extraIdsSample) ? value.extraIdsSample : [];
+
+    const failedCount = Number(value.failedCount ?? failedIds.length);
+    const missingCount = Number(value.missingCount ?? missingIds.length);
+    const extraCount = Number(value.extraCount ?? extraIds.length);
+    const sourceCount = Number(value.sourceCount ?? 0);
+    const migratedCount = Number(value.migratedCount ?? 0);
+    const sourceSoftDeletedCount = Number(value.sourceSoftDeletedCount ?? 0);
+    const skippedItems = Number(value.skippedItems ?? 0);
+
+    return {
+      key,
+      label: categoryLabelMap.get(key) || key,
+      sourceCount,
+      migratedCount,
+      failedCount,
+      missingCount,
+      extraCount,
+      sourceSoftDeletedCount,
+      skippedItems,
+      failedIdsPreview: failedIds.slice(0, previewLimit),
+      missingIdsPreview: missingIds.slice(0, previewLimit),
+      extraIdsPreview: extraIds.slice(0, previewLimit),
+      isValid:
+        value.isValid === false ? false : failedCount === 0 && missingCount === 0 && extraCount === 0,
+    };
+  });
+};
+
 export const formatDocumentsPreflightMessage = ({
   sqliteDocuments = 0,
   vaultDocuments = 0,

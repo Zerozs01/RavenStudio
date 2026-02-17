@@ -15,7 +15,7 @@ const useCanvasWorkspaceState = () => {
   const [showResearchBrowser, setShowResearchBrowser] = useState(false);
   const [isPaletteCollapsed, setIsPaletteCollapsed] = useState(false);
   const [isEdgeColorChartVisible, setIsEdgeColorChartVisible] = useState(true);
-  const [isMiniMapVisible, setIsMiniMapVisible] = useState(true);
+  const [isMiniMapVisible, setIsMiniMapVisible] = useState(false);
 
   const handleFitView = useCallback(() => {
     if (reactFlowInstance) {

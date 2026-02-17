@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildMigrationCategoryReport,
   buildSQLiteDocumentsCoverage,
   buildSQLitePreflightReport,
   formatDocumentsPreflightMessage,
@@ -118,5 +119,42 @@ describe("preflightUtils", () => {
       sqliteDocuments: 9,
       vaultDocuments: 10,
     });
+  });
+
+  it("builds migration category report with id previews", () => {
+    const report = buildMigrationCategoryReport(
+      {
+        documents: {
+          sourceCount: 10,
+          migratedCount: 8,
+          sourceSoftDeletedCount: 2,
+          skippedItems: 1,
+          failedIds: ["doc_a", "doc_b"],
+          missingIds: ["doc_c"],
+          extraCount: 2,
+          extraIdsSample: ["doc_x", "doc_y"],
+          isValid: false,
+        },
+      },
+      { previewLimit: 1 }
+    );
+
+    expect(report).toEqual([
+      expect.objectContaining({
+        key: "documents",
+        label: "Documents",
+        sourceCount: 10,
+        migratedCount: 8,
+        sourceSoftDeletedCount: 2,
+        skippedItems: 1,
+        failedCount: 2,
+        missingCount: 1,
+        extraCount: 2,
+        failedIdsPreview: ["doc_a"],
+        missingIdsPreview: ["doc_c"],
+        extraIdsPreview: ["doc_x"],
+        isValid: false,
+      }),
+    ]);
   });
 });
