@@ -42,6 +42,8 @@
 - Added centralized SQLite preflight IPC (`db:preflight`) in main process for ID-level coverage checks (missing/extra) against JSON vault.
 - Settings preflight now consumes centralized preflight result instead of recomputing category counts in renderer.
 - Settings migration result now surfaces per-category validation details (failed/missing/extra ID previews) for faster recovery/debug during cutover.
+- SQLite migration now emits timestamped JSON artifact reports in `.backup` (summary + per-category validation details) for audit and rollback troubleshooting.
+- Active-scope preflight now infers soft-deleted exclusions from vault IDs for SQLite categories that do not carry trash flags, preventing false extra-ID mismatch noise.
 
 ### Work Items
 

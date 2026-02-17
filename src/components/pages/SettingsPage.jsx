@@ -457,6 +457,11 @@ const SettingsPage = () => {
                           Backup: {migrationResult.backupPath}
                         </p>
                       )}
+                      {migrationResult.reportPath && (
+                        <p className="text-[11px] text-emerald-300/80 break-all">
+                          Report: {migrationResult.reportPath}
+                        </p>
+                      )}
                       <p className="text-[11px] text-emerald-300/80">
                         Categories: {formatMigrationResults(migrationResult.results)}
                       </p>
@@ -467,6 +472,11 @@ const SettingsPage = () => {
                       {migrationResult.results && (
                         <p className="text-[11px] text-red-300/80">
                           Partial result: {formatMigrationResults(migrationResult.results)}
+                        </p>
+                      )}
+                      {migrationResult.reportPath && (
+                        <p className="text-[11px] text-red-300/80 break-all">
+                          Report: {migrationResult.reportPath}
                         </p>
                       )}
                     </div>

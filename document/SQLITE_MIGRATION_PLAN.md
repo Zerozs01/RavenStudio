@@ -296,6 +296,7 @@ RavenVault/
   - Startup bootstrap now defaults brand-new empty vaults to SQLite mode while leaving existing persisted settings unchanged.
   - Enabling `sqliteDocumentsEnabled` now runs Settings preflight checks (SQLite init + doc count comparison) with explicit user confirmation.
   - One-time maintenance purge is available via IPC for soft-deleted `characters`/`places` (JSON + SQLite) with DB backup before deletion.
+  - Migration now emits a timestamped JSON artifact report in `.backup` (summary + per-category failed/missing/extra signals) and surfaces `reportPath` in Settings.
   - Turning off core SQLite engine now auto-resets `sqliteDocumentsEnabled` for safer fallback behavior.
 
 ---

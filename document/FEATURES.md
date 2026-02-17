@@ -194,11 +194,13 @@ This document summarizes the current feature set and architecture after the rece
 - Documents-on-SQLite rollout is now guarded by explicit setting flag (`sqliteDocumentsEnabled`) in Settings.
 - Enabling core SQLite engine now runs a category-level preflight (counts across documents/characters/atlas/places/archive/ideas/tags/canvases) before final confirmation.
 - SQLite preflight validation is now centralized in main process (`db:preflight`) using ID-level coverage checks (missing/extra) against JSON vault source-of-truth.
+- Preflight active-scope now excludes SQLite rows whose IDs are soft-deleted in JSON vault (inferred soft-delete exclusion), reducing false extra-ID mismatches for categories without trash flags (e.g., canvases).
 - Settings now runs preflight checks (SQLite init + document count comparison) before enabling `sqliteDocumentsEnabled`.
 - Settings now includes a preflight snapshot panel (category-level SQLite vs vault counts, missing/extra indicators, last checked time).
 - Preflight snapshot now compares active records by default (soft-deleted excluded); one-time purge for soft-deleted `characters/places` remains available via maintenance IPC.
 - SQLite migration now migrates active records by default (soft-deleted records are excluded from source scope).
 - Settings migration report now includes per-category validation details with failed/missing/extra ID previews.
+- SQLite migration now writes a timestamped JSON artifact report to `.backup` and surfaces its path in Settings.
 - First-run bootstrap now enables SQLite by default for brand-new empty vaults (while preserving existing persisted settings for existing users).
 - Disabling core SQLite engine now automatically resets `sqliteDocumentsEnabled` to prevent stale mixed-state config.
 

@@ -10,6 +10,7 @@ const {
   net,
   session,
 } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const vault = require("./services/vault.cjs");
 const importService = require("./services/importService.cjs");
@@ -114,6 +115,17 @@ const isSoftDeletedItem = (item) => {
   );
 };
 
+const formatArtifactTimestamp = (date = new Date()) =>
+  date.toISOString().replace(/[:.]/g, "-");
+
+const writeMigrationArtifact = ({ backupDir, payload }) => {
+  fs.mkdirSync(backupDir, { recursive: true });
+  const filename = `sqlite-migration-report-${formatArtifactTimestamp()}.json`;
+  const reportPath = path.join(backupDir, filename);
+  fs.writeFileSync(reportPath, JSON.stringify(payload, null, 2), "utf8");
+  return reportPath;
+};
+
 const buildCategoryIntegrity = ({
   db,
   source,
@@ -123,12 +135,20 @@ const buildCategoryIntegrity = ({
 }) => {
   const vaultItems = vault.listItems(source) || [];
   const sqliteItems = db.list(target) || [];
+  const vaultSoftDeletedIdSet = new Set(
+    vaultItems
+      .filter((item) => isSoftDeletedItem(item))
+      .map((item) => item?.id)
+      .filter(Boolean)
+  );
   const sourceActiveItems = includeSoftDeleted
     ? vaultItems
     : vaultItems.filter((item) => !isSoftDeletedItem(item));
   const sqliteActiveItems = includeSoftDeleted
     ? sqliteItems
-    : sqliteItems.filter((item) => !isSoftDeletedItem(item));
+    : sqliteItems.filter(
+        (item) => !isSoftDeletedItem(item) && !vaultSoftDeletedIdSet.has(item?.id)
+      );
 
   const sourceIds = getItemIds(sourceActiveItems);
   const sourceIdSet = new Set(sourceIds);
@@ -422,17 +442,35 @@ ipcMain.handle("db:migrate", async () => {
       allValid,
     };
 
+    let reportPath = null;
+    try {
+      reportPath = writeMigrationArtifact({
+        backupDir,
+        payload: {
+          generatedAt: new Date().toISOString(),
+          scope: "active",
+          backupPath,
+          summary,
+          results,
+          success: allValid,
+        },
+      });
+    } catch (reportError) {
+      console.warn("SQLite migration report write warning:", reportError.message);
+    }
+
     if (!allValid) {
       return {
         success: false,
         error: "Migration completed with validation errors. Please review failed/missing IDs.",
         backupPath,
+        reportPath,
         summary,
         results,
       };
     }
 
-    return { success: true, backupPath, summary, results };
+    return { success: true, backupPath, reportPath, summary, results };
   } catch (error) {
     console.error("Migration Error:", error);
     return { success: false, error: error.message };
