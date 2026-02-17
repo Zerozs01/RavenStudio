@@ -54,6 +54,7 @@ describe("preflightUtils", () => {
           sourceCategory: "documents",
           sqliteCount: 8,
           sourceCount: 9,
+          sqliteInferredSoftDeletedCount: 1,
           missingCount: 1,
           extraCount: 0,
           missingIdsSample: ["doc_1"],
@@ -77,6 +78,7 @@ describe("preflightUtils", () => {
         vaultCount: 9,
         missingCount: 1,
         missingIdsSample: ["doc_1"],
+        sqliteInferredSoftDeletedCount: 1,
       })
     );
     expect(report.mismatch).toHaveLength(2);

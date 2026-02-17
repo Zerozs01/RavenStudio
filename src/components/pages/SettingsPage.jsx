@@ -59,6 +59,22 @@ const SettingsPage = () => {
     return `${ids.join(', ')}${remainder > 0 ? ` (+${remainder} more)` : ''}`;
   };
 
+  const handleOpenArtifactPath = async (targetPath, label = "artifact") => {
+    if (!targetPath) return;
+    try {
+      const openResult = await ipcRenderer.invoke("shell:open", targetPath);
+      if (typeof openResult === "string" && openResult.trim().length > 0) {
+        throw new Error(openResult);
+      }
+    } catch (error) {
+      await ipcRenderer.invoke("dialog:alert", {
+        title: "Open Path Failed",
+        type: "error",
+        message: `Unable to open ${label}: ${error?.message || "Unknown error"}`,
+      });
+    }
+  };
+
   const handleToggleScreenshotProtection = async () => {
     const newVal = !screenshotProtection;
     setScreenshotProtection(newVal);
@@ -524,6 +540,26 @@ const SettingsPage = () => {
                       })}
                     </div>
                   )}
+                  {(migrationResult.backupPath || migrationResult.reportPath) && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {migrationResult.backupPath && (
+                        <button
+                          onClick={() => handleOpenArtifactPath(migrationResult.backupPath, "backup")}
+                          className="px-2 py-1 rounded border border-white/20 text-[11px] font-semibold text-gray-200 hover:border-indigo-400 hover:text-white transition-colors"
+                        >
+                          Open Backup
+                        </button>
+                      )}
+                      {migrationResult.reportPath && (
+                        <button
+                          onClick={() => handleOpenArtifactPath(migrationResult.reportPath, "report")}
+                          className="px-2 py-1 rounded border border-white/20 text-[11px] font-semibold text-gray-200 hover:border-indigo-400 hover:text-white transition-colors"
+                        >
+                          Open Report
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -632,9 +668,14 @@ const SettingsPage = () => {
                       <p className="text-[10px] text-gray-500">
                         SQLite {item.sqliteCount} / Vault {item.vaultCount}
                       </p>
-                      {(item.sourceSoftDeletedCount > 0 || item.sqliteSoftDeletedCount > 0) && (
+                      {(item.sourceSoftDeletedCount > 0 ||
+                        item.sqliteSoftDeletedCount > 0 ||
+                        item.sqliteInferredSoftDeletedCount > 0) && (
                         <p className="text-[10px] text-gray-600">
                           soft-deleted excluded: vault {item.sourceSoftDeletedCount || 0}, sqlite {item.sqliteSoftDeletedCount || 0}
+                          {item.sqliteInferredSoftDeletedCount > 0
+                            ? ` (inferred ${item.sqliteInferredSoftDeletedCount})`
+                            : ""}
                         </p>
                       )}
                       {(item.missingIdsSample?.length > 0 || item.extraIdsSample?.length > 0) && (

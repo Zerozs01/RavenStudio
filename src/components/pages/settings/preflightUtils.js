@@ -136,6 +136,7 @@ export const buildSQLitePreflightReport = (
     vaultCount: Number(item.sourceCount || 0),
     sourceSoftDeletedCount: Number(item.sourceSoftDeletedCount || 0),
     sqliteSoftDeletedCount: Number(item.sqliteSoftDeletedCount || 0),
+    sqliteInferredSoftDeletedCount: Number(item.sqliteInferredSoftDeletedCount || 0),
     missingCount: Number(item.missingCount || 0),
     extraCount: Number(item.extraCount || 0),
     missingIdsSample: Array.isArray(item.missingIdsSample) ? item.missingIdsSample : [],

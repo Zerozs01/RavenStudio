@@ -149,6 +149,9 @@ const buildCategoryIntegrity = ({
     : sqliteItems.filter(
         (item) => !isSoftDeletedItem(item) && !vaultSoftDeletedIdSet.has(item?.id)
       );
+  const sqliteInferredSoftDeletedCount = includeSoftDeleted
+    ? 0
+    : sqliteItems.filter((item) => vaultSoftDeletedIdSet.has(item?.id)).length;
 
   const sourceIds = getItemIds(sourceActiveItems);
   const sourceIdSet = new Set(sourceIds);
@@ -167,6 +170,7 @@ const buildCategoryIntegrity = ({
     sqliteCount: sqliteIds.length,
     sourceSoftDeletedCount: Math.max(0, vaultItems.length - sourceActiveItems.length),
     sqliteSoftDeletedCount: Math.max(0, sqliteItems.length - sqliteActiveItems.length),
+    sqliteInferredSoftDeletedCount,
     missingCount,
     extraCount,
     isExactMatch: missingCount === 0 && extraCount === 0,

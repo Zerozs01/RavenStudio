@@ -178,6 +178,7 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/canvas/workspace/CanvasWorkspaceModals.jsx`
   - `src/components/canvas/workspace/canvasBenchmarkScenario.js`
   - This keeps workspace-level orchestration cleaner while preserving existing keyboard behavior.
+- Canvas save/rename/tag/settings/delete actions now update local canvas list state (upsert/remove) instead of reloading the full list after each save, reducing autosave overhead in heavy canvases.
 
 ### Vault I/O Decomposition
 
@@ -201,6 +202,7 @@ This document summarizes the current feature set and architecture after the rece
 - SQLite migration now migrates active records by default (soft-deleted records are excluded from source scope).
 - Settings migration report now includes per-category validation details with failed/missing/extra ID previews.
 - SQLite migration now writes a timestamped JSON artifact report to `.backup` and surfaces its path in Settings.
+- Settings migration card now includes quick actions to open backup/report artifacts directly.
 - First-run bootstrap now enables SQLite by default for brand-new empty vaults (while preserving existing persisted settings for existing users).
 - Disabling core SQLite engine now automatically resets `sqliteDocumentsEnabled` to prevent stale mixed-state config.
 

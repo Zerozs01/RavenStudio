@@ -18,7 +18,8 @@ export const useCanvasPageController = ({
     searchTerm,
     setSearchTerm,
     allProjects,
-    loadCanvases,
+    upsertCanvasLocal,
+    removeCanvasLocal,
     handleOpenCanvas,
     filteredCanvases,
   } = useCanvasData();
@@ -56,7 +57,8 @@ export const useCanvasPageController = ({
     canvases,
     activeCanvas,
     setActiveCanvas,
-    loadCanvases,
+    upsertCanvasLocal,
+    removeCanvasLocal,
     notifyVaultChange,
   });
 

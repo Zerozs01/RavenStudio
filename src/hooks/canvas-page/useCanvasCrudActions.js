@@ -11,7 +11,8 @@ export const useCanvasCrudActions = ({
   canvases,
   activeCanvas,
   setActiveCanvas,
-  loadCanvases,
+  upsertCanvasLocal,
+  removeCanvasLocal,
   notifyVaultChange,
 }) => {
   const [showNewCanvasModal, setShowNewCanvasModal] = useState(false);
@@ -66,7 +67,7 @@ export const useCanvasCrudActions = ({
 
     try {
       await saveItem("canvases", canvasData.id, canvasData);
-      await loadCanvases();
+      upsertCanvasLocal?.(canvasData);
       if (notifyVaultChange) notifyVaultChange();
       setNewCanvasName("");
       setShowNewCanvasModal(false);
@@ -74,7 +75,7 @@ export const useCanvasCrudActions = ({
     } catch (err) {
       console.error("Failed to create canvas:", err);
     }
-  }, [currentDoc?.id, loadCanvases, newCanvasName, notifyVaultChange, setActiveCanvas]);
+  }, [currentDoc?.id, newCanvasName, notifyVaultChange, setActiveCanvas, upsertCanvasLocal]);
 
   const handleCreateBenchmarkCanvas = useCallback(async () => {
     const benchmarkFixture = createCanvasBenchmarkFixture(
@@ -97,24 +98,24 @@ export const useCanvasCrudActions = ({
 
     try {
       await saveItem("canvases", canvasData.id, canvasData);
-      await loadCanvases();
+      upsertCanvasLocal?.(canvasData);
       if (notifyVaultChange) notifyVaultChange();
       setActiveCanvas(canvasData);
     } catch (err) {
       console.error("Failed to create benchmark canvas:", err);
     }
-  }, [currentDoc?.id, loadCanvases, notifyVaultChange, setActiveCanvas]);
+  }, [currentDoc?.id, notifyVaultChange, setActiveCanvas, upsertCanvasLocal]);
 
   const handleSaveCanvas = useCallback(
     async (canvasData) => {
       try {
         await saveItem("canvases", canvasData.id, canvasData);
-        await loadCanvases();
+        upsertCanvasLocal?.(canvasData);
       } catch (err) {
         console.error("Failed to save canvas:", err);
       }
     },
-    [loadCanvases]
+    [upsertCanvasLocal]
   );
 
   const handleDeleteCanvas = useCallback(
@@ -138,7 +139,7 @@ export const useCanvasCrudActions = ({
 
     try {
       await deleteItem("canvases", canvas.id);
-      await loadCanvases();
+      removeCanvasLocal?.(canvas.id);
       if (notifyVaultChange) notifyVaultChange();
 
       if (activeCanvas?.id === canvas.id) {
@@ -149,7 +150,7 @@ export const useCanvasCrudActions = ({
     }
 
     setDeleteConfirmModal({ visible: false, canvas: null, confirmName: "" });
-  }, [activeCanvas?.id, deleteConfirmModal, loadCanvases, notifyVaultChange, setActiveCanvas]);
+  }, [activeCanvas?.id, deleteConfirmModal, notifyVaultChange, removeCanvasLocal, setActiveCanvas]);
 
   const handleRenameCanvas = useCallback(async () => {
     if (!renameModal.canvas || !renameModal.newName.trim()) return;
@@ -162,13 +163,13 @@ export const useCanvasCrudActions = ({
       };
       await saveItem("canvases", updatedCanvas.id, updatedCanvas);
 
-      await loadCanvases();
+      upsertCanvasLocal?.(updatedCanvas);
       if (notifyVaultChange) notifyVaultChange();
       setRenameModal({ visible: false, canvas: null, newName: "" });
     } catch (err) {
       console.error("Failed to rename canvas:", err);
     }
-  }, [loadCanvases, notifyVaultChange, renameModal]);
+  }, [notifyVaultChange, renameModal, upsertCanvasLocal]);
 
   const handleUpdateTags = useCallback(async () => {
     if (!tagModal.canvas) return;
@@ -181,13 +182,13 @@ export const useCanvasCrudActions = ({
       };
 
       await saveItem("canvases", updatedCanvas.id, updatedCanvas);
-      await loadCanvases();
+      upsertCanvasLocal?.(updatedCanvas);
       if (notifyVaultChange) notifyVaultChange();
       setTagModal({ visible: false, canvas: null, tags: [] });
     } catch (err) {
       console.error("Failed to update tags:", err);
     }
-  }, [loadCanvases, notifyVaultChange, tagModal]);
+  }, [notifyVaultChange, tagModal, upsertCanvasLocal]);
 
   const handleCreateTagFromInput = useCallback(
     async (rawInput) => {
@@ -257,7 +258,7 @@ export const useCanvasCrudActions = ({
       };
 
       await saveItem("canvases", updatedCanvas.id, updatedCanvas);
-      await loadCanvases();
+      upsertCanvasLocal?.(updatedCanvas);
       setSettingsModal({
         visible: false,
         canvas: null,
@@ -268,7 +269,7 @@ export const useCanvasCrudActions = ({
     } catch (err) {
       console.error("Failed to save settings:", err);
     }
-  }, [loadCanvases, settingsModal]);
+  }, [settingsModal, upsertCanvasLocal]);
 
   const handleCoverUpload = useCallback((event) => {
     const file = event.target.files?.[0];

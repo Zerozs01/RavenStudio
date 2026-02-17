@@ -22,6 +22,35 @@ export const useCanvasData = () => {
     }
   }, []);
 
+  const upsertCanvasLocal = useCallback((canvasData) => {
+    if (!canvasData?.id) return;
+
+    setCanvases((prev) => {
+      const list = Array.isArray(prev) ? prev : [];
+      const idx = list.findIndex((item) => item?.id === canvasData.id);
+
+      if (idx === -1) {
+        return [canvasData, ...list];
+      }
+
+      const next = [...list];
+      next[idx] = { ...next[idx], ...canvasData };
+      return next;
+    });
+
+    setActiveCanvas((prev) => {
+      if (!prev || prev.id !== canvasData.id) return prev;
+      return { ...prev, ...canvasData };
+    });
+  }, []);
+
+  const removeCanvasLocal = useCallback((canvasId) => {
+    if (!canvasId) return;
+
+    setCanvases((prev) => (Array.isArray(prev) ? prev.filter((item) => item?.id !== canvasId) : []));
+    setActiveCanvas((prev) => (prev?.id === canvasId ? null : prev));
+  }, []);
+
   const loadAllProjects = useCallback(async () => {
     try {
       const result = await listItems("documents");
@@ -87,6 +116,8 @@ export const useCanvasData = () => {
     setSearchTerm,
     allProjects,
     loadCanvases,
+    upsertCanvasLocal,
+    removeCanvasLocal,
     loadAllProjects,
     handleOpenCanvas,
     filteredCanvases,
