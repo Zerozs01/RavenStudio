@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Calendar, Gauge, Network, Plus, Search, Settings, Trash2 } from "lucide-react";
 
 const CanvasListMode = ({
@@ -24,6 +24,13 @@ const CanvasListMode = ({
     import.meta.env.DEV &&
     (benchmarkFlagFromQuery || benchmarkFlagFromStorage) &&
     typeof onCreateBenchmarkCanvas === "function";
+  const tagById = useMemo(() => {
+    const map = new Map();
+    (dbTags || []).forEach((tag) => {
+      if (tag?.id) map.set(tag.id, tag);
+    });
+    return map;
+  }, [dbTags]);
 
   return (
     <div className="min-h-screen bg-[#080808] p-8 animate-in fade-in">
@@ -195,11 +202,11 @@ const CanvasListMode = ({
                     {canvas.tags && canvas.tags.length > 0 && (
                       <div className="flex gap-1 flex-wrap">
                         {canvas.tags.slice(0, 3).map((tagId, index) => {
-                          const tagObj = dbTags.find((tag) => tag.id === tagId);
+                          const tagObj = tagById.get(tagId);
                           const color = tagObj ? tagObj.color : "#6b7280";
                           return (
                             <div
-                              key={index}
+                              key={`${tagId}-${index}`}
                               className="w-2 h-2 rounded-full ring-1 ring-white/10"
                               style={{ backgroundColor: color }}
                             />

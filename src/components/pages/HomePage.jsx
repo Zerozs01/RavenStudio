@@ -6,13 +6,12 @@
  */
 
 import React, { useMemo } from "react";
-import { 
-    Home, ChevronRight, LayoutGrid, Layers, FilePlus, FolderPlus, List, Filter
-} from "lucide-react";
 import { useVisibleDocs } from "../../hooks/useVisibleDocs";
 import useHomeFilters from "../../hooks/useHomeFilters";
 import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from "../../stores";
-import HomeFilterPanel from "./home/HomeFilterPanel";
+import HomeBanner from "./home/HomeBanner";
+import HomeBreadcrumbs from "./home/HomeBreadcrumbs";
+import HomeToolbar from "./home/HomeToolbar";
 import HomeDocumentViews from "./home/HomeDocumentViews";
 
 const HomePage = ({
@@ -156,69 +155,18 @@ const HomePage = ({
 
     return (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
-                {/* Banner Area */}
-                <div className="relative h-48 mb-8 rounded-[2.5rem] overflow-hidden bg-gradient-to-br from-indigo-900/30 via-purple-900/20 to-black border border-white/5 shadow-2xl group">
-                  <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1200')] bg-cover bg-center opacity-30 group-hover:opacity-40 transition-opacity"></div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent"></div>
-                  <div className="absolute bottom-6 left-8 z-10">
-                    <h1 className="text-5xl font-black italic text-white tracking-tighter mb-2">{currentDoc?.title || 'RavenStudio'}</h1>
-                    <span className="text-sm text-gray-400 uppercase tracking-widest font-bold">Local Private Workspace</span>
-                  </div>
-                  <button 
-                    onClick={() => setModals({active: 'changeCover', data: null})}
-                    className="absolute top-4 right-4 px-4 py-2 bg-black/50 text-white/70 text-[10px] uppercase font-black rounded-full border border-white/10 opacity-0 group-hover:opacity-100 transition-all hover:bg-white hover:text-black"
-                  >
-                    Change Cover
-                  </button>
-                </div>
+                <HomeBanner
+                  title={currentDoc?.title || "RavenStudio"}
+                  onChangeCover={() => setModals({ active: "changeCover", data: null })}
+                />
 
-                {/* Breadcrumbs - Compact */}
-                <div className="flex items-center gap-2 mb-2 text-sm">
-                  <div
-                    onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('text-indigo-400'); }}
-                    onDragLeave={(e) => { e.currentTarget.classList.remove('text-indigo-400'); }}
-                    onDrop={async (e) => {
-                         e.preventDefault();
-                         e.currentTarget.classList.remove('text-indigo-400');
-                         const draggedIds = getDraggedDocumentIds(e);
-                         if (draggedIds.length === 0) return;
-                         // Move to Root (null parent)
-                         await moveDocumentsToParent(draggedIds, null);
-                    }}
-                  >
-                    <button 
-                        onClick={() => { setCurrentPath([]); setSelection([]); }}
-                        className={`flex items-center gap-1 font-black uppercase tracking-wider transition-colors ${currentPath.length === 0 ? 'text-white' : 'text-gray-500 hover:text-white'}`}
-                    >
-                        <Home size={14}/> Home
-                    </button>
-                  </div>
-                  {currentPath.map((folder, index) => (
-                    <React.Fragment key={folder.id}>
-                      <ChevronRight size={12} className="text-gray-700"/>
-                      <div
-                        onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('text-indigo-400'); }}
-                        onDragLeave={(e) => { e.currentTarget.classList.remove('text-indigo-400'); }}
-                        onDrop={async (e) => {
-                             e.preventDefault();
-                             e.currentTarget.classList.remove('text-indigo-400');
-                             const draggedIds = getDraggedDocumentIds(e);
-                             if (draggedIds.length === 0) return;
-                             // Move to this folder ID
-                             const targetId = folder.id;
-                             await moveDocumentsToParent(draggedIds, targetId, { excludeId: targetId });
-                        }}
-                      >
-                        <button 
-                            onClick={() => { setCurrentPath(currentPath.slice(0, index + 1)); setSelection([]); }}
-                            className={`font-black uppercase tracking-wider transition-colors ${index === currentPath.length - 1 ? 'text-white' : 'text-gray-500 hover:text-white'}`}
-                        >
-                            {folder.title}
-                        </button>
-                      </div>
-                    </React.Fragment>
-                  ))}
-                </div>
+                <HomeBreadcrumbs
+                  currentPath={currentPath}
+                  setCurrentPath={setCurrentPath}
+                  setSelection={setSelection}
+                  getDraggedDocumentIds={getDraggedDocumentIds}
+                  moveDocumentsToParent={moveDocumentsToParent}
+                />
 
                 {/* Documents Grid */}
                 <div 
@@ -228,79 +176,18 @@ const HomePage = ({
                         showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
                     }}
                 >
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em]">
-                      {currentPath.length > 0 ? currentPath[currentPath.length-1].title : 'All Documents'} ({visibleDocs.length})
-                    </h3>
-                    <div className="flex items-center gap-2">
-                       {/* Quick Add Icons */}
-                       <div className="flex gap-1">
-                         <button 
-                           onClick={() => setModals({active: 'newDocument', data: null})}
-                           className="p-2 text-indigo-400 hover:text-white hover:bg-indigo-600 rounded-lg transition-all"
-                           title="New Document"
-                         >
-                           <FilePlus size={16}/>
-                         </button>
-                         <button 
-                           onClick={() => setModals({active: 'newFolder', data: null})}
-                           className="p-2 text-amber-400 hover:text-white hover:bg-amber-600 rounded-lg transition-all"
-                           title="New Folder"
-                         >
-                           <FolderPlus size={16}/>
-                         </button>
-                       </div>
-
-                       <div className="relative">
-                         <button
-                           onClick={() => setFilterPanelOpen((prev) => !prev)}
-                           className={`px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-lg border transition-all flex items-center gap-2 ${
-                             filterPanelOpen || hasActiveFilters
-                               ? "bg-indigo-600/20 border-indigo-500 text-indigo-400"
-                               : "bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10"
-                           }`}
-                           title="Filter Documents"
-                         >
-                           <Filter size={14} /> Filter
-                           {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />}
-                         </button>
-
-                         <HomeFilterPanel
-                           filterPanelOpen={filterPanelOpen}
-                           setFilterPanelOpen={setFilterPanelOpen}
-                           currentFilters={currentFilters}
-                           setCurrentFilters={setCurrentFilters}
-                         />
-                       </div>
-                       
-                       <div className="w-px h-5 bg-white/10"></div>
-                       
-                       {/* View Toggles */}
-                       <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-xl border border-white/5">
-                      <button 
-                        onClick={() => setHomeViewMode('grid')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'grid' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Grid View"
-                      >
-                        <LayoutGrid size={14}/>
-                      </button>
-                      <button 
-                        onClick={() => setHomeViewMode('corkboard')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'corkboard' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Corkboard View"
-                      >
-                        <Layers size={14}/>
-                      </button>
-                      <button 
-                        onClick={() => setHomeViewMode('list')} 
-                        className={`p-2 rounded-lg transition-colors ${homeViewMode === 'list' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-                        title="Outliner View"
-                      >
-                        <List size={14}/>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                  <HomeToolbar
+                    currentPath={currentPath}
+                    visibleCount={visibleDocs.length}
+                    setModals={setModals}
+                    filterPanelOpen={filterPanelOpen}
+                    setFilterPanelOpen={setFilterPanelOpen}
+                    currentFilters={currentFilters}
+                    setCurrentFilters={setCurrentFilters}
+                    hasActiveFilters={hasActiveFilters}
+                    homeViewMode={homeViewMode}
+                    setHomeViewMode={setHomeViewMode}
+                  />
 
                 <HomeDocumentViews
                   visibleDocs={visibleDocs}

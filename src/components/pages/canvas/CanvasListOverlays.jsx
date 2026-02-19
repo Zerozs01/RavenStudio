@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   Edit2,
   Network,
@@ -39,6 +39,14 @@ const CanvasListOverlays = ({
   setDeleteConfirmModal,
   onConfirmDeleteCanvas,
 }) => {
+  const tagById = useMemo(() => {
+    const map = new Map();
+    (dbTags || []).forEach((tag) => {
+      if (tag?.id) map.set(tag.id, tag);
+    });
+    return map;
+  }, [dbTags]);
+
   return (
     <>
       {showNewCanvasModal && (
@@ -187,14 +195,14 @@ const CanvasListOverlays = ({
               {tagModal.tags.length === 0 && (
                 <span className="text-gray-600 text-xs italic">No tags selected</span>
               )}
-              {tagModal.tags.map((tagId, idx) => {
-                const tagRef = dbTags.find((item) => item.id === tagId);
+              {tagModal.tags.map((tagId) => {
+                const tagRef = tagById.get(tagId);
                 const tagName = tagRef ? tagRef.title : tagId;
                 const tagColor = tagRef ? tagRef.color : "#6b7280";
 
                 return (
                   <span
-                    key={idx}
+                    key={tagId}
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold ring-1 ring-white/10"
                     style={{ backgroundColor: tagColor + "20", color: tagColor }}
                   >

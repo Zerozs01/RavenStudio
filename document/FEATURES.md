@@ -142,6 +142,10 @@ This document summarizes the current feature set and architecture after the rece
 ### Home Content Decomposition
 
 - `src/components/pages/HomePage.jsx` now focuses on page orchestration and toolbar/filter controls.
+- Home hero/navigation controls were extracted into focused modules:
+  - `src/components/pages/home/HomeBanner.jsx`
+  - `src/components/pages/home/HomeBreadcrumbs.jsx`
+  - `src/components/pages/home/HomeToolbar.jsx`
 - Document rendering modes were extracted to:
   - `src/components/pages/home/HomeDocumentViews.jsx`
   - This centralizes empty/grid/corkboard/outliner view rendering and keeps drag/drop + selection behavior unchanged.
@@ -182,6 +186,7 @@ This document summarizes the current feature set and architecture after the rece
 - `src/hooks/useCanvasPageController.js` now exposes grouped view-model blocks for list/workspace/overlays/actions, reducing `CanvasPage` orchestration coupling and long prop wiring chains.
 - Canvas save/rename/tag/settings/delete actions now update local canvas list state (upsert/remove) instead of reloading the full list after each save, reducing autosave overhead in heavy canvases.
 - Canvas project source loading now resolves candidate documents in parallel and skips re-fetch when manuscript scenes are already present in list rows.
+- Canvas list/tag overlays now use memoized `tagById` lookup maps to avoid repeated `dbTags.find(...)` scans during card/tag rendering.
 - Canvas nodes (`character/place/scene/note`) now support direct resize on selection and expose bidirectional connection handles on all four sides (top/bottom/left/right).
 - Canvas resize hit-area now supports edge-based resize interaction (not corner-only), and node drag/resize dimension changes are tracked as unsaved state for auto-save on page leave/quit.
 

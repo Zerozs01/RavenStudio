@@ -1,6 +1,6 @@
 # RavenStudio feature/upgrade10 Roadmap (Priority-Driven)
 
-> Updated: 2026-02-14  
+> Updated: 2026-02-19  
 > Scope: แผนงานถัดไปหลัง v11.x stabilization  
 > Goal: Production scale จริง (100+ scenes, heavy canvas, data integrity-first)
 
@@ -13,11 +13,11 @@
 - แก้ focus loss โดยเลิกใช้ browser `confirm()` ไป native dialog (`dialog:confirm`, `dialog:alert`)
 - มี SQLite foundation + FTS5 + storage adapter + migration flow จากหน้า Settings
 - Known hotspots ที่ยังหนัก:  
-  `src/components/canvas/CanvasWorkspace.jsx` (309),  
-  `src/hooks/useCanvasPageController.js` (154),  
-  `src/components/pages/HomePage.jsx` (644),  
-  `src/components/VocabularyManager.jsx` (663),  
-  `src/components/research/ResearchModals.jsx` (459)
+  `src/hooks/useCanvasPageController.js` (255),  
+  `src/components/canvas/CanvasWorkspace.jsx` (238),  
+  `src/components/pages/HomePage.jsx` (197),  
+  `src/components/VocabularyManager.jsx` (121),  
+  `src/components/research/ResearchModals.jsx` (120)
 
 ---
 
@@ -27,7 +27,7 @@
 |---|---|---|---|
 | P0 | Phase 10.2 | SQLite Cutover + Data Integrity Gates | In Progress |
 | P1 | Phase 10.3 | Canvas Performance Refactor | In Progress |
-| P2 | Phase 10.4 | Home/Research Hotspot Refactor | Planned |
+| P2 | Phase 10.4 | Home/Research Hotspot Refactor | In Progress |
 | P3 | Phase 10.5 | Reliability, Test Coverage, Observability | Planned |
 | P4 | Phase 10.6 | Recovery UX + Search Quality Expansion | Planned |
 
@@ -98,6 +98,7 @@
 - Canvas CRUD path now uses local upsert/remove state updates for save/rename/tag/settings/delete flows (avoids full canvas list re-fetch on autosave).
 - Canvas project loading now hydrates documents in parallel and reuses docs that already include manuscript scenes (reduces Canvas page initial load latency).
 - `useCanvasPageController` now returns grouped concern blocks (`listView`, `workspaceView`, `listOverlays`, `workspaceOverlays`, `listActions`, `workspaceActions`) to reduce page-level prop coupling.
+- Canvas list and tag-edit overlays now use memoized tag lookup maps instead of repeated `dbTags.find(...)` scans for each rendered tag chip.
 - Added shared canvas node resize/handle primitives and enabled resize + 4-direction bidirectional connectors for `character/place/scene/note` nodes.
 - Canvas node-change tracking now marks unsaved state for resize/position/dimension mutations from ReactFlow change events, improving auto-save reliability on abrupt page switches.
 - คง behavior เดิมและผ่าน `npm run test` + `npm run build`
@@ -142,6 +143,12 @@
 ## Phase 10.4 (P2): Home/Research Hotspot Refactor
 
 **Why third:** ลดภาระ maintenance และลด coupling ในหน้าที่ใช้งานบ่อย
+
+### Progress Snapshot (2026-02-19)
+
+- `HomePage` was further split into focused sections (`HomeBanner`, `HomeBreadcrumbs`, `HomeToolbar`) while preserving drag/drop, filter panel, and view-toggle behavior.
+- `ResearchModals` has already been decomposed into focused modal components under `src/components/research/modals/`.
+- Current hotspot pressure shifted away from Home/Research mega-files; remaining higher-coupling surface is now `useCanvasPageController`.
 
 ### Work Items
 
