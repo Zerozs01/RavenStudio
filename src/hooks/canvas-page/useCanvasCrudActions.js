@@ -2,6 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import { deleteItem, getItem, saveItem } from "../../utils/storageAdapter";
 import { makeEntityId } from "./shared";
 import {
+  buildRenamedCanvas,
+  buildSettingsModalState,
+  buildSettingsUpdatedCanvas,
+  buildTaggedCanvas,
+  canConfirmCanvasDelete,
+  createDeleteConfirmModal,
+  createEmptyContextMenu,
+  createEmptyDeleteConfirmModal,
+  normalizeCanvasForSettings,
+  resolveCanvasForDelete,
+} from "./canvasCrudUtils";
+import {
   createCanvasBenchmarkFixture,
   DEFAULT_CANVAS_BENCHMARK_SCENARIO,
 } from "../../components/canvas/workspace/canvasBenchmarkScenario";
@@ -15,14 +27,17 @@ export const useCanvasCrudActions = ({
   removeCanvasLocal,
   notifyVaultChange,
 }) => {
+  const createEmptySettingsModal = () => ({
+    visible: false,
+    canvas: null,
+    size: "0 KB",
+    tempCover: "",
+    coverFile: null,
+  });
+
   const [showNewCanvasModal, setShowNewCanvasModal] = useState(false);
   const [newCanvasName, setNewCanvasName] = useState("");
-  const [contextMenu, setContextMenu] = useState({
-    visible: false,
-    x: 0,
-    y: 0,
-    canvas: null,
-  });
+  const [contextMenu, setContextMenu] = useState(createEmptyContextMenu);
   const [renameModal, setRenameModal] = useState({
     visible: false,
     canvas: null,
@@ -30,22 +45,11 @@ export const useCanvasCrudActions = ({
   });
   const [tagModal, setTagModal] = useState({ visible: false, canvas: null, tags: [] });
   const [tagInput, setTagInput] = useState("");
-  const [settingsModal, setSettingsModal] = useState({
-    visible: false,
-    canvas: null,
-    size: "0 KB",
-    tempCover: "",
-    coverFile: null,
-  });
-  const [deleteConfirmModal, setDeleteConfirmModal] = useState({
-    visible: false,
-    canvas: null,
-    confirmName: "",
-  });
+  const [settingsModal, setSettingsModal] = useState(createEmptySettingsModal);
+  const [deleteConfirmModal, setDeleteConfirmModal] = useState(createEmptyDeleteConfirmModal);
 
   useEffect(() => {
-    const handleClick = () =>
-      setContextMenu({ visible: false, x: 0, y: 0, canvas: null });
+    const handleClick = () => setContextMenu(createEmptyContextMenu());
     window.addEventListener("click", handleClick);
     return () => window.removeEventListener("click", handleClick);
   }, []);
@@ -120,22 +124,18 @@ export const useCanvasCrudActions = ({
 
   const handleDeleteCanvas = useCallback(
     async (canvasId) => {
-      setContextMenu({ visible: false, x: 0, y: 0, canvas: null });
-      const canvasToDelete = canvases.find((item) => item.id === canvasId);
+      setContextMenu(createEmptyContextMenu());
+      const canvasToDelete = resolveCanvasForDelete({ canvases, canvasId });
       if (!canvasToDelete) return;
 
-      setDeleteConfirmModal({
-        visible: true,
-        canvas: canvasToDelete,
-        confirmName: "",
-      });
+      setDeleteConfirmModal(createDeleteConfirmModal(canvasToDelete));
     },
     [canvases]
   );
 
   const confirmDeleteCanvas = useCallback(async () => {
     const { canvas, confirmName } = deleteConfirmModal;
-    if (!canvas || confirmName !== canvas.name) return;
+    if (!canConfirmCanvasDelete({ canvas, confirmName })) return;
 
     try {
       await deleteItem("canvases", canvas.id);
@@ -149,18 +149,18 @@ export const useCanvasCrudActions = ({
       console.error("Failed to move canvas to trash:", err);
     }
 
-    setDeleteConfirmModal({ visible: false, canvas: null, confirmName: "" });
+    setDeleteConfirmModal(createEmptyDeleteConfirmModal());
   }, [activeCanvas?.id, deleteConfirmModal, notifyVaultChange, removeCanvasLocal, setActiveCanvas]);
 
   const handleRenameCanvas = useCallback(async () => {
     if (!renameModal.canvas || !renameModal.newName.trim()) return;
 
     try {
-      const updatedCanvas = {
-        ...renameModal.canvas,
-        name: renameModal.newName.trim(),
-        updatedAt: new Date().toISOString(),
-      };
+      const updatedCanvas = buildRenamedCanvas({
+        canvas: renameModal.canvas,
+        newName: renameModal.newName,
+        nowIso: new Date().toISOString(),
+      });
       await saveItem("canvases", updatedCanvas.id, updatedCanvas);
 
       upsertCanvasLocal?.(updatedCanvas);
@@ -175,11 +175,11 @@ export const useCanvasCrudActions = ({
     if (!tagModal.canvas) return;
 
     try {
-      const updatedCanvas = {
-        ...tagModal.canvas,
+      const updatedCanvas = buildTaggedCanvas({
+        canvas: tagModal.canvas,
         tags: tagModal.tags,
-        updatedAt: new Date().toISOString(),
-      };
+        nowIso: new Date().toISOString(),
+      });
 
       await saveItem("canvases", updatedCanvas.id, updatedCanvas);
       upsertCanvasLocal?.(updatedCanvas);
@@ -219,53 +219,36 @@ export const useCanvasCrudActions = ({
   const handleOpenSettings = useCallback(async (event, canvas) => {
     event.stopPropagation();
 
-    let fullData = canvas;
+    let loadedCanvas = canvas;
     try {
-      fullData = await getItem("canvases", canvas.id);
+      loadedCanvas = await getItem("canvases", canvas.id);
     } catch (err) {
       console.error("Error loading canvas for settings:", err);
     }
 
-    const finalData = fullData || canvas;
-    if (!finalData.createdAt) {
-      finalData.createdAt = canvas.createdAt || canvas.updatedAt || new Date().toISOString();
-    }
-
-    const jsonString = JSON.stringify(finalData);
-    const bytes = new TextEncoder().encode(jsonString).length;
-    const sizeStr =
-      bytes > 1024 * 1024
-        ? (bytes / (1024 * 1024)).toFixed(2) + " MB"
-        : (bytes / 1024).toFixed(2) + " KB";
-
-    setSettingsModal({
-      visible: true,
-      canvas: finalData,
-      size: sizeStr,
-      tempCover: finalData.cover || "",
-      coverFile: null,
+    const finalData = normalizeCanvasForSettings({
+      loadedCanvas,
+      fallbackCanvas: canvas,
+      nowIso: new Date().toISOString(),
     });
+    if (!finalData) return;
+
+    setSettingsModal(buildSettingsModalState(finalData));
   }, []);
 
   const handleSaveSettings = useCallback(async () => {
     if (!settingsModal.canvas) return;
 
     try {
-      const updatedCanvas = {
-        ...settingsModal.canvas,
-        cover: settingsModal.tempCover,
-        updatedAt: new Date().toISOString(),
-      };
+      const updatedCanvas = buildSettingsUpdatedCanvas({
+        canvas: settingsModal.canvas,
+        tempCover: settingsModal.tempCover,
+        nowIso: new Date().toISOString(),
+      });
 
       await saveItem("canvases", updatedCanvas.id, updatedCanvas);
       upsertCanvasLocal?.(updatedCanvas);
-      setSettingsModal({
-        visible: false,
-        canvas: null,
-        size: "0 KB",
-        tempCover: "",
-        coverFile: null,
-      });
+      setSettingsModal(createEmptySettingsModal());
     } catch (err) {
       console.error("Failed to save settings:", err);
     }

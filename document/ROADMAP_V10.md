@@ -13,9 +13,11 @@
 - แก้ focus loss โดยเลิกใช้ browser `confirm()` ไป native dialog (`dialog:confirm`, `dialog:alert`)
 - มี SQLite foundation + FTS5 + storage adapter + migration flow จากหน้า Settings
 - Known hotspots ที่ยังหนัก:  
-  `src/hooks/useCanvasPageController.js` (255),  
-  `src/components/canvas/CanvasWorkspace.jsx` (238),  
+  `src/hooks/canvas-page/useCanvasPageSections.js` (249),  
+  `src/components/canvas/workspace/useCanvasWorkspaceController.js` (192),  
+  `src/components/canvas/CanvasWorkspace.jsx` (163),  
   `src/components/pages/HomePage.jsx` (197),  
+  `src/hooks/useCanvasPageController.js` (165),  
   `src/components/VocabularyManager.jsx` (121),  
   `src/components/research/ResearchModals.jsx` (120)
 
@@ -28,7 +30,7 @@
 | P0 | Phase 10.2 | SQLite Cutover + Data Integrity Gates | In Progress |
 | P1 | Phase 10.3 | Canvas Performance Refactor | In Progress |
 | P2 | Phase 10.4 | Home/Research Hotspot Refactor | In Progress |
-| P3 | Phase 10.5 | Reliability, Test Coverage, Observability | Planned |
+| P3 | Phase 10.5 | Reliability, Test Coverage, Observability | In Progress |
 | P4 | Phase 10.6 | Recovery UX + Search Quality Expansion | Planned |
 
 ---
@@ -95,12 +97,15 @@
 - แยก hooks เพิ่มอีก: `useCanvasEdgeActions`, `useCanvasNodeSync`
 - เพิ่ม deterministic benchmark fixture generator (`320 nodes / 480 edges`) สำหรับโหลด stress canvas ได้ทันทีใน dev mode
 - แยก ReactFlow surface + modal layer เพิ่ม (`CanvasFlowSurface`, `CanvasWorkspaceModals`) เพื่อลดความบวมของ `CanvasWorkspace`
+- Canvas workspace orchestration was extracted to `useCanvasWorkspaceController`, keeping `CanvasWorkspace.jsx` focused on layout wiring.
 - Canvas CRUD path now uses local upsert/remove state updates for save/rename/tag/settings/delete flows (avoids full canvas list re-fetch on autosave).
 - Canvas project loading now hydrates documents in parallel and reuses docs that already include manuscript scenes (reduces Canvas page initial load latency).
 - `useCanvasPageController` now returns grouped concern blocks (`listView`, `workspaceView`, `listOverlays`, `workspaceOverlays`, `listActions`, `workspaceActions`) to reduce page-level prop coupling.
+- `useCanvasPageController` now delegates section grouping to `useCanvasPageSections`, reducing controller complexity and keeping list/workspace contracts explicit.
 - Canvas list and tag-edit overlays now use memoized tag lookup maps instead of repeated `dbTags.find(...)` scans for each rendered tag chip.
 - Added shared canvas node resize/handle primitives and enabled resize + 4-direction bidirectional connectors for `character/place/scene/note` nodes.
 - Canvas node-change tracking now marks unsaved state for resize/position/dimension mutations from ReactFlow change events, improving auto-save reliability on abrupt page switches.
+- Added dedicated section-mapping test coverage (`useCanvasPageSections.test.js`) to guard Canvas page controller grouping contracts.
 - คง behavior เดิมและผ่าน `npm run test` + `npm run build`
 
 ### Work Items
@@ -147,8 +152,9 @@
 ### Progress Snapshot (2026-02-19)
 
 - `HomePage` was further split into focused sections (`HomeBanner`, `HomeBreadcrumbs`, `HomeToolbar`) while preserving drag/drop, filter panel, and view-toggle behavior.
+- Home drag/drop and selection transitions were extracted into reusable helpers (`homeDocumentActions`) and covered by dedicated unit tests.
 - `ResearchModals` has already been decomposed into focused modal components under `src/components/research/modals/`.
-- Current hotspot pressure shifted away from Home/Research mega-files; remaining higher-coupling surface is now `useCanvasPageController`.
+- Current hotspot pressure shifted away from Home/Research mega-files; remaining higher-coupling surface is now Canvas section grouping (`useCanvasPageSections`) and workspace surface orchestration.
 
 ### Work Items
 
@@ -180,6 +186,12 @@
 ---
 
 ## Phase 10.5 (P3): Reliability + Test Coverage + Observability
+
+### Progress Snapshot (2026-02-19)
+
+- Added `canvasCrudUtils` to centralize destructive-path guard logic and payload shaping for Canvas CRUD flows (delete confirmation, rename/tag update payloads, settings payload normalization).
+- Added dedicated unit coverage for these Canvas CRUD helpers (`canvasCrudUtils.test.js`) to reduce regression risk around delete/rename/settings behavior.
+- Test/build gates remain green after reliability updates (`npm run test`, `npm run build`).
 
 ### Work Items
 

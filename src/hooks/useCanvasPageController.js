@@ -1,7 +1,7 @@
-import { useMemo } from "react";
 import { useCanvasData } from "./canvas-page/useCanvasData";
 import { useCanvasCrudActions } from "./canvas-page/useCanvasCrudActions";
 import { useCanvasEntityActions } from "./canvas-page/useCanvasEntityActions";
+import { useCanvasPageSections } from "./canvas-page/useCanvasPageSections";
 
 export const useCanvasPageController = ({
   currentDoc,
@@ -98,55 +98,30 @@ export const useCanvasPageController = ({
     allProjects,
   });
 
-  const listView = useMemo(
-    () => ({
-      isLoading,
+  return useCanvasPageSections({
+    data: {
+      activeCanvas,
       filteredCanvases,
+      handleOpenCanvas,
+      isLoading,
       searchTerm,
+      setActiveCanvas,
       setSearchTerm,
-    }),
-    [filteredCanvases, isLoading, searchTerm, setSearchTerm]
-  );
-
-  const workspaceView = useMemo(
-    () => ({
-      activeCanvas,
-      setActiveCanvas,
-      workspaceCharacters,
-      workspacePlaces,
-      workspaceScenes,
-    }),
-    [
-      activeCanvas,
-      setActiveCanvas,
-      workspaceCharacters,
-      workspacePlaces,
-      workspaceScenes,
-    ]
-  );
-
-  const listOverlays = useMemo(
-    () => ({
-      showNewCanvasModal,
-      setShowNewCanvasModal,
-      newCanvasName,
-      setNewCanvasName,
-      contextMenu,
-      setContextMenu,
-      renameModal,
-      setRenameModal,
-      tagModal,
-      setTagModal,
-      tagInput,
-      setTagInput,
-      settingsModal,
-      setSettingsModal,
-      deleteConfirmModal,
-      setDeleteConfirmModal,
-    }),
-    [
+    },
+    crud: {
+      confirmDeleteCanvas,
       contextMenu,
       deleteConfirmModal,
+      handleCoverUpload,
+      handleCreateBenchmarkCanvas,
+      handleCreateCanvas,
+      handleCreateTagFromInput,
+      handleDeleteCanvas,
+      handleOpenSettings,
+      handleRenameCanvas,
+      handleSaveCanvas,
+      handleSaveSettings,
+      handleUpdateTags,
       newCanvasName,
       renameModal,
       setContextMenu,
@@ -161,31 +136,16 @@ export const useCanvasPageController = ({
       showNewCanvasModal,
       tagInput,
       tagModal,
-    ]
-  );
-
-  const workspaceOverlays = useMemo(
-    () => ({
-      showCreateCharModal,
-      setShowCreateCharModal,
-      showCreatePlaceModal,
-      setShowCreatePlaceModal,
-      newCharName,
-      setNewCharName,
-      newCharRole,
-      setNewCharRole,
-      newPlaceName,
-      setNewPlaceName,
-      newPlaceType,
-      setNewPlaceType,
-      editCharacterModal,
-      setEditCharacterModal,
-      editPlaceModal,
-      setEditPlaceModal,
-    }),
-    [
+    },
+    entity: {
       editCharacterModal,
       editPlaceModal,
+      handleCreateCharacter,
+      handleCreatePlace,
+      handleNavigateToScene,
+      handleOpenProfile,
+      handleSaveCharacter,
+      handleSavePlace,
       newCharName,
       newCharRole,
       newPlaceName,
@@ -200,67 +160,11 @@ export const useCanvasPageController = ({
       setShowCreatePlaceModal,
       showCreateCharModal,
       showCreatePlaceModal,
-    ]
-  );
-
-  const listActions = useMemo(
-    () => ({
-      handleCreateCanvas,
-      handleCreateBenchmarkCanvas,
-      handleSaveCanvas,
-      handleDeleteCanvas,
-      confirmDeleteCanvas,
-      handleRenameCanvas,
-      handleUpdateTags,
-      handleCreateTagFromInput,
-      handleOpenSettings,
-      handleSaveSettings,
-      handleCoverUpload,
-      handleOpenCanvas,
-    }),
-    [
-      confirmDeleteCanvas,
-      handleCoverUpload,
-      handleCreateBenchmarkCanvas,
-      handleCreateCanvas,
-      handleCreateTagFromInput,
-      handleDeleteCanvas,
-      handleOpenCanvas,
-      handleOpenSettings,
-      handleRenameCanvas,
-      handleSaveCanvas,
-      handleSaveSettings,
-      handleUpdateTags,
-    ]
-  );
-
-  const workspaceActions = useMemo(
-    () => ({
-      handleCreateCharacter,
-      handleCreatePlace,
-      handleOpenProfile,
-      handleSaveCharacter,
-      handleSavePlace,
-      handleNavigateToScene,
-    }),
-    [
-      handleCreateCharacter,
-      handleCreatePlace,
-      handleNavigateToScene,
-      handleOpenProfile,
-      handleSaveCharacter,
-      handleSavePlace,
-    ]
-  );
-
-  return {
-    listView,
-    workspaceView,
-    listOverlays,
-    workspaceOverlays,
-    listActions,
-    workspaceActions,
-  };
+      workspaceCharacters,
+      workspacePlaces,
+      workspaceScenes,
+    },
+  });
 };
 
 export default useCanvasPageController;

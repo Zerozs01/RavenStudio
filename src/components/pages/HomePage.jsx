@@ -5,9 +5,17 @@
  * ⚠️ DO NOT MODIFY UX/UI - This is a direct extraction from App.jsx
  */
 
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo } from "react";
 import { useVisibleDocs } from "../../hooks/useVisibleDocs";
 import useHomeFilters from "../../hooks/useHomeFilters";
+import {
+    DRAG_MULTI_DOC_MIME,
+    appendFolderToPath,
+    buildDragDocumentIds,
+    moveDocumentsToParent as moveHomeDocumentsToParent,
+    parseDraggedDocumentIds,
+    toggleSelectionById,
+} from "../../hooks/home-file-manager/homeDocumentActions";
 import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from "../../stores";
 import HomeBanner from "./home/HomeBanner";
 import HomeBreadcrumbs from "./home/HomeBreadcrumbs";
@@ -88,48 +96,22 @@ const HomePage = ({
         return new Map(dbTags.map((tag) => [tag.id, tag]));
     }, [dbTags]);
 
-    const DRAG_MULTI_DOC_MIME = "application/raven-doc-ids";
+    const moveDocumentsToParent = useCallback(
+        async (draggedIds, targetParentId, { excludeId } = {}) =>
+            moveHomeDocumentsToParent({
+                draggedIds,
+                targetParentId,
+                excludeId,
+                dbDocuments,
+                updateDocumentById,
+            }),
+        [dbDocuments, updateDocumentById]
+    );
 
-    const moveDocumentsToParent = async (draggedIds, targetParentId, { excludeId } = {}) => {
-        const normalizedTargetParentId = targetParentId ?? null;
-        const uniqueIds = [...new Set((draggedIds || []).filter(Boolean))]
-            .filter((id) => id !== excludeId);
+    const getDraggedDocumentIds = useCallback((e) => parseDraggedDocumentIds(e?.dataTransfer), []);
 
-        for (const draggedId of uniqueIds) {
-            const draggedDoc = dbDocuments.find((doc) => doc.id === draggedId);
-            if (!draggedDoc) continue;
-
-            const fromParentId = draggedDoc.parentId ?? null;
-            if (fromParentId === normalizedTargetParentId) continue;
-
-            await updateDocumentById(draggedId, {
-                parentId: normalizedTargetParentId,
-                updatedAt: new Date().toISOString(),
-            });
-        }
-    };
-
-    const getDraggedDocumentIds = (e) => {
-        const rawMultiIds = e.dataTransfer.getData(DRAG_MULTI_DOC_MIME);
-        if (rawMultiIds) {
-            try {
-                const parsed = JSON.parse(rawMultiIds);
-                if (Array.isArray(parsed)) {
-                    const ids = parsed.filter((id) => typeof id === "string" && id.length > 0);
-                    if (ids.length > 0) return ids;
-                }
-            } catch {
-                // Fallback to single-id payload below.
-            }
-        }
-
-        const singleId = e.dataTransfer.getData("application/raven-doc");
-        return singleId ? [singleId] : [];
-    };
-
-    const setDocumentDragPayload = (e, draggedId) => {
-        const draggedIds = selection.includes(draggedId) ? selection : [draggedId];
-        const uniqueIds = [...new Set(draggedIds)];
+    const setDocumentDragPayload = useCallback((e, draggedId) => {
+        const uniqueIds = buildDragDocumentIds({ selection, draggedId });
 
         e.dataTransfer.setData("application/raven-doc", draggedId);
         e.dataTransfer.setData(DRAG_MULTI_DOC_MIME, JSON.stringify(uniqueIds));
@@ -138,20 +120,20 @@ const HomePage = ({
         if (!selection.includes(draggedId)) {
             setSelection([draggedId]);
         }
-    };
+    }, [selection, setSelection]);
 
-    const toggleDocumentSelection = (docId) => {
+    const toggleDocumentSelection = useCallback((docId) => {
         setSelection((prev) =>
-            prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
+            toggleSelectionById(prev, docId)
         );
-    };
+    }, [setSelection]);
 
-    const openFolder = (doc, { clearSelectionAfter = false } = {}) => {
-        setCurrentPath([...currentPath, { id: doc.id, title: doc.title }]);
+    const openFolder = useCallback((doc, { clearSelectionAfter = false } = {}) => {
+        setCurrentPath(appendFolderToPath(currentPath, doc));
         if (clearSelectionAfter) {
             setSelection([]);
         }
-    };
+    }, [currentPath, setCurrentPath, setSelection]);
 
     return (
               <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">

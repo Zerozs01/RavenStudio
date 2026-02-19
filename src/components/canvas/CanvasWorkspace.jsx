@@ -1,6 +1,5 @@
 import React, { useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { useNodesState, useEdgesState } from 'reactflow';
 import 'reactflow/dist/style.css';
 import '@reactflow/node-resizer/dist/style.css';
 
@@ -8,16 +7,7 @@ import CanvasEntityPalette from './workspace/CanvasEntityPalette';
 import CanvasFlowSurface from './workspace/CanvasFlowSurface';
 import CanvasWorkspaceModals from './workspace/CanvasWorkspaceModals';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS } from './workspace/canvasConstants';
-import useCanvasHistory from './workspace/useCanvasHistory';
-import useCanvasNodeActions from './workspace/useCanvasNodeActions';
-import useCanvasPersistence from './workspace/useCanvasPersistence';
-import useCanvasEdgeActions from './workspace/useCanvasEdgeActions';
-import useCanvasNodeSync from './workspace/useCanvasNodeSync';
-import useCanvasInitialLoadGuard from './workspace/useCanvasInitialLoadGuard';
-import useCanvasKeyboardShortcuts from './workspace/useCanvasKeyboardShortcuts';
-import useCanvasWorkspaceState from './workspace/useCanvasWorkspaceState';
-import useCanvasChangeTracking from './workspace/useCanvasChangeTracking';
-import useCanvasModalHandlers from './workspace/useCanvasModalHandlers';
+import useCanvasWorkspaceController from './workspace/useCanvasWorkspaceController';
 
 const CanvasWorkspace = ({ 
   canvasId, 
@@ -36,136 +26,63 @@ const CanvasWorkspace = ({
   onNavigateToScene,     // Callback to navigate to editor (docId, chapterIdx, sceneIdx)
 }) => {
   const reactFlowWrapper = useRef(null);
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const {
-    reactFlowInstance,
-    setReactFlowInstance,
-    selectedEdgeStyle,
-    setSelectedEdgeStyle,
-    hasUnsavedChanges,
-    setHasUnsavedChanges,
-    saveStatus,
-    setSaveStatus,
-    editingEdge,
-    setEditingEdge,
-    edgeLabelInput,
-    setEdgeLabelInput,
-    edgeStyleInput,
-    setEdgeStyleInput,
+    addCharacterNode,
+    addImageNode,
+    addImageNodeFromResearch,
+    addPlaceNode,
+    addSceneNode,
+    addTextNode,
+    closeEdgeEditor,
+    closeResearchBrowser,
+    closeScenePicker,
+    deleteEdge,
     edgeDashedInput,
-    setEdgeDashedInput,
-    scenePicker,
-    setScenePicker,
-    showResearchBrowser,
-    setShowResearchBrowser,
-    isPaletteCollapsed,
-    isEdgeColorChartVisible,
+    edgeLabelInput,
+    edgeStyleInput,
+    edges,
+    editingEdge,
     handleFitView,
-    handleResetView,
     handleOpenResearchBrowser,
+    handleRedo,
+    handleResetView,
+    handleSave,
+    handleSceneSelect,
+    handleUndo,
+    hasUnsavedChanges,
+    isEdgeColorChartVisible,
+    isMiniMapVisible,
+    isPaletteCollapsed,
+    nodes,
+    onConnect,
+    onEdgeClick,
+    onEdgesChangeTracked,
+    onNodesChangeTracked,
+    saveStatus,
+    scenePicker,
+    selectedEdgeStyle,
+    setEdgeDashedInput,
+    setEdgeLabelInput,
+    setEdgeStyleInput,
+    setReactFlowInstance,
+    setSelectedEdgeStyle,
+    showResearchBrowser,
     togglePaletteCollapsed,
     toggleEdgeColorChartVisible,
-    isMiniMapVisible,
     toggleMiniMapVisible,
-  } = useCanvasWorkspaceState();
-
-  // Track if this is the initial load (to prevent marking as changed on load)
-  const isInitialLoadRef = useCanvasInitialLoadGuard();
-
-  const { handleUndo, handleRedo } = useCanvasHistory({
-    nodes,
-    edges,
-    setNodes,
-    setEdges,
-  });
-
-  const { updateNodeData, markAsChanged, onNodesChangeTracked, onEdgesChangeTracked } = useCanvasChangeTracking({
-    setNodes,
-    setHasUnsavedChanges,
-    isInitialLoadRef,
-    onNodesChange,
-    onEdgesChange,
-  });
-  const {
-    closeEdgeEditor,
-    closeScenePicker,
-    closeResearchBrowser,
-    handleSceneSelect,
-  } = useCanvasModalHandlers({
-    scenePicker,
-    setScenePicker,
-    setEditingEdge,
-    setShowResearchBrowser,
-  });
-
-  useCanvasNodeSync({
-    setNodes,
+    updateEdge,
+  } = useCanvasWorkspaceController({
+    canvasId,
+    projectId,
+    canvasName,
     characters,
     places,
     scenes,
-    updateNodeData,
-    onOpenProfile,
-    onNavigateToScene,
-    setScenePicker,
-  });
-
-  const { onConnect, onEdgeClick, updateEdge, deleteEdge } = useCanvasEdgeActions({
-    selectedEdgeStyle,
-    edgeStyles: EDGE_STYLES,
-    setEdges,
-    markAsChanged,
-    editingEdge,
-    edgeLabelInput,
-    edgeStyleInput,
-    edgeDashedInput,
-    setEditingEdge,
-    setEdgeLabelInput,
-    setEdgeStyleInput,
-    setEdgeDashedInput,
-  });
-
-  const {
-    addTextNode,
-    addSceneNode,
-    addImageNode,
-    addImageNodeFromResearch,
-    addCharacterNode,
-    addPlaceNode,
-    deleteSelectedNodes,
-  } = useCanvasNodeActions({
-    setNodes,
-    setEdges,
-    updateNodeData,
-    markAsChanged,
-    onOpenProfile,
-    onNavigateToScene,
-    setScenePicker,
-    setShowResearchBrowser,
-  });
-
-  const { handleSave } = useCanvasPersistence({
-    canvasId,
-    canvasName,
-    projectId,
-    nodes,
-    edges,
-    reactFlowInstance,
+    initialNodes,
+    initialEdges,
     onSave,
-    hasUnsavedChanges,
-    setHasUnsavedChanges,
-    saveStatus,
-    setSaveStatus,
-    isInitialLoadRef,
-  });
-
-  useCanvasKeyboardShortcuts({
-    deleteSelectedNodes,
-    handleSave,
-    handleUndo,
-    handleRedo,
-    editingEdge,
-    clearEditingEdge: closeEdgeEditor,
+    onOpenProfile,
+    onNavigateToScene,
   });
 
   return (

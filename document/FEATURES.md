@@ -81,6 +81,7 @@ This document summarizes the current feature set and architecture after the rece
 - Debug logging is gated to development mode.
 - Keyboard shortcut handling is centralized through reusable hooks.
 - Home delete hotkey flow is centralized via helper actions (`home-file-manager/deleteHotkeyActions`) for safer confirm/delete/focus wiring.
+- Home drag/drop + selection state transitions are centralized via helper actions (`home-file-manager/homeDocumentActions`) for better testability and safer folder move behavior.
 - Trash destructive delete actions now share confirm/focus helper wiring (`pages/trash/trashDeleteActions`).
 - Empty Trash data cleanup now runs via dedicated helper (`pages/trash/emptyTrashActions`) to keep delete/clear flow testable.
 - Global flush-before-quit now includes writer timeline layout pending debounce saves.
@@ -173,6 +174,7 @@ This document summarizes the current feature set and architecture after the rece
 ### Canvas Hook Decomposition
 
 - `src/components/canvas/CanvasWorkspace.jsx` now delegates initialization/shortcut/state-tracking concerns to:
+  - `src/components/canvas/workspace/useCanvasWorkspaceController.js`
   - `src/components/canvas/workspace/useCanvasInitialLoadGuard.js`
   - `src/components/canvas/workspace/useCanvasKeyboardShortcuts.js`
   - `src/components/canvas/workspace/useCanvasWorkspaceState.js`
@@ -183,7 +185,11 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/canvas/workspace/CanvasWorkspaceModals.jsx`
   - `src/components/canvas/workspace/canvasBenchmarkScenario.js`
   - This keeps workspace-level orchestration cleaner while preserving existing keyboard behavior.
-- `src/hooks/useCanvasPageController.js` now exposes grouped view-model blocks for list/workspace/overlays/actions, reducing `CanvasPage` orchestration coupling and long prop wiring chains.
+- `src/hooks/useCanvasPageController.js` now focuses on orchestration and delegates section view-model grouping to:
+  - `src/hooks/canvas-page/useCanvasPageSections.js`
+  - This keeps grouped list/workspace/overlay/action contracts stable while reducing controller-level prop coupling.
+- Canvas CRUD payload shaping/guard rules for delete-confirm, rename/tag updates, and settings modal normalization are centralized in:
+  - `src/hooks/canvas-page/canvasCrudUtils.js`
 - Canvas save/rename/tag/settings/delete actions now update local canvas list state (upsert/remove) instead of reloading the full list after each save, reducing autosave overhead in heavy canvases.
 - Canvas project source loading now resolves candidate documents in parallel and skips re-fetch when manuscript scenes are already present in list rows.
 - Canvas list/tag overlays now use memoized `tagById` lookup maps to avoid repeated `dbTags.find(...)` scans during card/tag rendering.
@@ -262,6 +268,9 @@ Baseline test coverage includes:
 - `src/components/pages/settings/preflightUtils.test.js`
 - `src/components/pages/settings/preflightRunners.test.js`
 - `src/hooks/home-file-manager/deleteHotkeyActions.test.js`
+- `src/hooks/home-file-manager/homeDocumentActions.test.js`
+- `src/hooks/canvas-page/useCanvasPageSections.test.js`
+- `src/hooks/canvas-page/canvasCrudUtils.test.js`
 - `src/components/pages/trash/trashDeleteActions.test.js`
 - `src/components/pages/trash/emptyTrashActions.test.js`
 - `src/components/canvas/workspace/useCanvasChangeTracking.test.js`
@@ -272,8 +281,8 @@ Baseline test coverage includes:
 
 Priority hotspots still worth further decomposition:
 
-1. `src/components/canvas/CanvasWorkspace.jsx`
-2. `src/hooks/useCanvasPageController.js`
+1. `src/components/canvas/workspace/useCanvasWorkspaceController.js`
+2. `src/hooks/canvas-page/useCanvasPageSections.js`
 3. UI-level integration tests for Settings/Trash/Canvas destructive flows
 
 For the detailed refactor queue and latest measurements, see:
