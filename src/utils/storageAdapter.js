@@ -55,7 +55,12 @@ const isSyntheticTagName = (value) => {
   return /^tag_\d+/i.test(text) || /^raven_\d+/i.test(text);
 };
 
-const SQLITE_PARTIAL_ROW_CATEGORIES = new Set(["characters", "places", "canvases"]);
+const SQLITE_PARTIAL_ROW_CATEGORIES = new Set([
+  "characters",
+  "places",
+  "canvases",
+  "atlas",
+]);
 
 const mergeRowsWithVaultMirror = async (category, rows, force = false) => {
   if (!SQLITE_PARTIAL_ROW_CATEGORIES.has(category) || !Array.isArray(rows) || rows.length === 0) {

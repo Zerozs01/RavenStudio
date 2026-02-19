@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { deleteItem, getItem, saveItem } from "../../utils/storageAdapter";
 import { makeEntityId } from "./shared";
 import {
+  buildBenchmarkCanvasData,
+  buildNewCanvasData,
+  buildNewTagData,
   buildRenamedCanvas,
   buildSettingsModalState,
   buildSettingsUpdatedCanvas,
@@ -10,6 +13,8 @@ import {
   createDeleteConfirmModal,
   createEmptyContextMenu,
   createEmptyDeleteConfirmModal,
+  createEmptySettingsModalState,
+  createRandomHexColor,
   normalizeCanvasForSettings,
   resolveCanvasForDelete,
 } from "./canvasCrudUtils";
@@ -27,14 +32,6 @@ export const useCanvasCrudActions = ({
   removeCanvasLocal,
   notifyVaultChange,
 }) => {
-  const createEmptySettingsModal = () => ({
-    visible: false,
-    canvas: null,
-    size: "0 KB",
-    tempCover: "",
-    coverFile: null,
-  });
-
   const [showNewCanvasModal, setShowNewCanvasModal] = useState(false);
   const [newCanvasName, setNewCanvasName] = useState("");
   const [contextMenu, setContextMenu] = useState(createEmptyContextMenu);
@@ -45,7 +42,7 @@ export const useCanvasCrudActions = ({
   });
   const [tagModal, setTagModal] = useState({ visible: false, canvas: null, tags: [] });
   const [tagInput, setTagInput] = useState("");
-  const [settingsModal, setSettingsModal] = useState(createEmptySettingsModal);
+  const [settingsModal, setSettingsModal] = useState(createEmptySettingsModalState);
   const [deleteConfirmModal, setDeleteConfirmModal] = useState(createEmptyDeleteConfirmModal);
 
   useEffect(() => {
@@ -57,17 +54,13 @@ export const useCanvasCrudActions = ({
   const handleCreateCanvas = useCallback(async () => {
     if (!newCanvasName.trim()) return;
 
-    const canvasData = {
-      id: makeEntityId("canvas"),
-      name: newCanvasName.trim(),
+    const nowIso = new Date().toISOString();
+    const canvasData = buildNewCanvasData({
+      canvasId: makeEntityId("canvas"),
+      name: newCanvasName,
       projectId: currentDoc?.id || null,
-      nodes: [],
-      edges: [],
-      tags: [],
-      viewport: { x: 0, y: 0, zoom: 1 },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+      nowIso,
+    });
 
     try {
       await saveItem("canvases", canvasData.id, canvasData);
@@ -85,20 +78,14 @@ export const useCanvasCrudActions = ({
     const benchmarkFixture = createCanvasBenchmarkFixture(
       DEFAULT_CANVAS_BENCHMARK_SCENARIO
     );
-    const now = new Date().toISOString();
+    const nowIso = new Date().toISOString();
 
-    const canvasData = {
-      id: makeEntityId("canvas"),
-      name: `Benchmark ${benchmarkFixture.meta.nodeCount}N-${benchmarkFixture.meta.edgeCount}E`,
+    const canvasData = buildBenchmarkCanvasData({
+      canvasId: makeEntityId("canvas"),
       projectId: currentDoc?.id || null,
-      nodes: benchmarkFixture.nodes,
-      edges: benchmarkFixture.edges,
-      tags: [],
-      viewport: benchmarkFixture.viewport,
-      benchmarkScenario: benchmarkFixture.meta,
-      createdAt: now,
-      updatedAt: now,
-    };
+      benchmarkFixture,
+      nowIso,
+    });
 
     try {
       await saveItem("canvases", canvasData.id, canvasData);
@@ -195,14 +182,11 @@ export const useCanvasCrudActions = ({
       const name = rawInput.trim();
       if (!name) return;
 
-      const newColor =
-        "#" + Math.floor(Math.random() * 16777215).toString(16).padStart(6, "0");
-      const newTagData = {
-        id: "tag_" + Date.now(),
-        title: name,
-        color: newColor,
-        parentId: null,
-      };
+      const newTagData = buildNewTagData({
+        name,
+        nowTs: Date.now(),
+        color: createRandomHexColor(),
+      });
 
       try {
         await saveItem("tags", newTagData.id, newTagData);
@@ -248,7 +232,7 @@ export const useCanvasCrudActions = ({
 
       await saveItem("canvases", updatedCanvas.id, updatedCanvas);
       upsertCanvasLocal?.(updatedCanvas);
-      setSettingsModal(createEmptySettingsModal());
+      setSettingsModal(createEmptySettingsModalState());
     } catch (err) {
       console.error("Failed to save settings:", err);
     }

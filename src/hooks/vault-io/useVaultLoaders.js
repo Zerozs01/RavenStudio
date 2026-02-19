@@ -1,15 +1,6 @@
 import { useCallback } from "react";
 import { listItems } from "../../utils/storageAdapter";
-
-const processAtlasItems = (atlasItems = []) => {
-  const processedAtlas = { standing: [], sitting: [], laying_down: [] };
-  atlasItems.forEach((item) => {
-    if (processedAtlas[item.category]) {
-      processedAtlas[item.category].push(item);
-    }
-  });
-  return processedAtlas;
-};
+import { buildAtlasCategoryMap } from "../../utils/atlas";
 
 export const useVaultLoaders = ({
   setDbDocuments,
@@ -51,7 +42,7 @@ export const useVaultLoaders = ({
     setDbIdeas(ideas || []);
     setDbPlaces(places || []);
     setDbResearch(research || []);
-    setDbAtlas(processAtlasItems(atlasItems || []));
+    setDbAtlas(buildAtlasCategoryMap(atlasItems || []));
     setDbCanvases(canvases || []);
   }, [
     setDbLibrary,

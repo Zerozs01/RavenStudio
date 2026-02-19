@@ -13,6 +13,7 @@
 
 import { create } from "zustand";
 import { deleteItem, listItems, saveItem } from "../utils/storageAdapter";
+import { buildAtlasCategoryMap } from "../utils/atlas";
 
 export const useVaultStore = create((set, get) => ({
   // === DATA ===
@@ -57,18 +58,10 @@ export const useVaultStore = create((set, get) => ({
           listItems("tags"),
         ]);
 
-      // Process Atlas into categories
-      const processedAtlas = { standing: [], sitting: [], laying_down: [] };
-      (atlasItems || []).forEach((item) => {
-        if (processedAtlas[item.category]) {
-          processedAtlas[item.category].push(item);
-        }
-      });
-
       set({
         dbCharacters: chars || [],
         dbLibrary: library || [],
-        dbAtlas: processedAtlas,
+        dbAtlas: buildAtlasCategoryMap(atlasItems || []),
         dbIdeas: ideas || [],
         dbPlaces: places || [],
         dbResearch: research || [],

@@ -190,6 +190,7 @@
 ### Progress Snapshot (2026-02-19)
 
 - Added `canvasCrudUtils` to centralize destructive-path guard logic and payload shaping for Canvas CRUD flows (delete confirmation, rename/tag update payloads, settings payload normalization).
+- Expanded `canvasCrudUtils` coverage to include new-canvas/benchmark payload builders and deterministic tag payload/color helpers.
 - Added dedicated unit coverage for these Canvas CRUD helpers (`canvasCrudUtils.test.js`) to reduce regression risk around delete/rename/settings behavior.
 - Test/build gates remain green after reliability updates (`npm run test`, `npm run build`).
 

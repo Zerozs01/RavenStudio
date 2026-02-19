@@ -1,20 +1,61 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { GitGraph, RefreshCw } from "lucide-react";
 
+const ATLAS_CATEGORY_OPTIONS = [
+  { value: "standing", label: "STANDING" },
+  { value: "sitting", label: "SITTING" },
+  { value: "laying_down", label: "LAYING DOWN" },
+  { value: "custom", label: "CUSTOM" },
+];
+
+const readImageAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("Unable to read file"));
+    reader.readAsDataURL(file);
+  });
+
 const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
+  const fileInputRef = useRef(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState("");
+  const [categoryValue, setCategoryValue] = useState("standing");
+  const [customCategory, setCustomCategory] = useState("");
+
+  useEffect(() => {
+    if (modals.active !== "editPose" && modals.active !== "addPose") return;
+
+    const savedCategory = String(
+      modals.data?.category || modals.data?.type || "standing"
+    ).trim();
+    const isKnownCategory = ATLAS_CATEGORY_OPTIONS.some(
+      (option) => option.value === savedCategory
+    );
+
+    setCategoryValue(isKnownCategory ? savedCategory : "custom");
+    setCustomCategory(isKnownCategory ? "" : savedCategory);
+    setThumbnailPreview(modals.data?.thumbnail || "");
+  }, [modals.active, modals.data]);
+
   if (modals.active === "editPose" || modals.active === "addPose") {
     return (
       <form
         onSubmit={async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
+          const resolvedCategory =
+            categoryValue === "custom"
+              ? String(customCategory || "").trim() || "uncategorized"
+              : categoryValue;
           const data = {
             id: modals.data?.id,
             name: fd.get("name"),
             target: fd.get("target"),
             desc: fd.get("desc"),
             icon: fd.get("icon") || "✨",
-            category: fd.get("category"),
+            category: resolvedCategory,
+            type: resolvedCategory,
+            thumbnail: String(fd.get("thumbnail") || "").trim(),
           };
           await saveToVault("atlas", data);
         }}
@@ -63,13 +104,79 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
             </label>
             <select
               name="category"
-              defaultValue={modals.data?.category || "standing"}
+              value={categoryValue}
+              onChange={(e) => setCategoryValue(e.target.value)}
               className="w-full bg-black border border-white/5 rounded-3xl p-6 text-white outline-none focus:border-indigo-600 shadow-inner text-lg font-black uppercase"
             >
-              <option value="standing">STANDING</option>
-              <option value="sitting">SITTING</option>
-              <option value="laying_down">LAYING DOWN</option>
+              {ATLAS_CATEGORY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
+            {categoryValue === "custom" && (
+              <input
+                type="text"
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                className="mt-3 w-full bg-black border border-white/5 rounded-2xl p-4 text-white outline-none focus:border-indigo-600 shadow-inner text-sm"
+                placeholder="custom category key"
+                required
+              />
+            )}
+          </div>
+        </div>
+        <div className="space-y-4">
+          <label className="text-[10px] font-black text-gray-600 block uppercase tracking-[0.2em]">
+            Thumbnail
+          </label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              try {
+                const dataUrl = await readImageAsDataUrl(file);
+                setThumbnailPreview(dataUrl);
+              } catch (error) {
+                console.error("Failed to read atlas thumbnail:", error);
+              } finally {
+                event.target.value = "";
+              }
+            }}
+          />
+          <div className="grid grid-cols-[1fr_auto] gap-3">
+            <input
+              name="thumbnail"
+              type="text"
+              value={thumbnailPreview}
+              onChange={(e) => setThumbnailPreview(e.target.value)}
+              className="w-full bg-black border border-white/5 rounded-2xl p-4 text-white outline-none focus:border-indigo-600 shadow-inner text-sm font-mono"
+              placeholder="https://... or data:image/..."
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="px-4 rounded-2xl bg-[#141414] border border-white/10 text-[11px] font-black text-gray-200 hover:text-white hover:border-indigo-500/60 transition-colors uppercase"
+            >
+              Upload
+            </button>
+          </div>
+          <div className="h-28 w-full rounded-2xl overflow-hidden border border-white/10 bg-[#080808] flex items-center justify-center">
+            {thumbnailPreview ? (
+              <img
+                src={thumbnailPreview}
+                alt="Pose thumbnail preview"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="text-[10px] font-black text-gray-600 uppercase tracking-[0.18em]">
+                No Thumbnail
+              </span>
+            )}
           </div>
         </div>
         <div>

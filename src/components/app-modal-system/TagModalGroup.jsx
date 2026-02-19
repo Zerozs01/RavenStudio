@@ -1,6 +1,7 @@
 import React from "react";
 import { RenameTagModal, IdeaFormModal } from "../TagInput";
 import { NewTagModal } from "../ui";
+import { applyRenamedTagToList, resolveRenamedTagPayload } from "./tagModalUtils";
 
 const TagModalGroup = ({
   modals,
@@ -56,16 +57,14 @@ const TagModalGroup = ({
         tag={modals.data}
         onClose={closeModals}
         onSubmit={async (updatedTag) => {
-          const newTags = [...dbTags];
-          const idx = newTags.findIndex((tag) => tag.id === updatedTag.id);
-          if (idx !== -1) {
-            newTags[idx] = {
-              ...newTags[idx],
-              title: updatedTag.title,
-              updatedAt: new Date().toISOString(),
-            };
-            await saveToVault("tags", newTags[idx]);
-          }
+          const renamedTag = resolveRenamedTagPayload({
+            dbTags,
+            updatedTag,
+            nowIso: new Date().toISOString(),
+          });
+          await saveToVault("tags", renamedTag);
+          setDbTags((prev) => applyRenamedTagToList(prev, renamedTag));
+          closeModals();
         }}
       />
     );

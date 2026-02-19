@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildBenchmarkCanvasData,
+  buildNewCanvasData,
+  buildNewTagData,
   buildRenamedCanvas,
   buildSettingsModalState,
   buildSettingsUpdatedCanvas,
   buildTaggedCanvas,
   canConfirmCanvasDelete,
+  createEmptySettingsModalState,
+  createRandomHexColor,
   createDeleteConfirmModal,
   createEmptyContextMenu,
   createEmptyDeleteConfirmModal,
@@ -25,6 +30,13 @@ describe("canvasCrudUtils", () => {
       visible: false,
       canvas: null,
       confirmName: "",
+    });
+    expect(createEmptySettingsModalState()).toEqual({
+      visible: false,
+      canvas: null,
+      size: "0 KB",
+      tempCover: "",
+      coverFile: null,
     });
   });
 
@@ -130,5 +142,69 @@ describe("canvasCrudUtils", () => {
     expect(modal.tempCover).toBe("cover-url");
     expect(modal.coverFile).toBeNull();
     expect(typeof modal.size).toBe("string");
+  });
+
+  it("builds create/benchmark canvas payloads", () => {
+    expect(
+      buildNewCanvasData({
+        canvasId: "canvas-1",
+        name: "  Plot Main  ",
+        projectId: "doc-1",
+        nowIso: "2026-02-19T13:00:00.000Z",
+      })
+    ).toEqual({
+      id: "canvas-1",
+      name: "Plot Main",
+      projectId: "doc-1",
+      nodes: [],
+      edges: [],
+      tags: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+      createdAt: "2026-02-19T13:00:00.000Z",
+      updatedAt: "2026-02-19T13:00:00.000Z",
+    });
+
+    const benchmarkFixture = {
+      meta: { nodeCount: 320, edgeCount: 480 },
+      nodes: [{ id: "n1" }],
+      edges: [{ id: "e1" }],
+      viewport: { x: 10, y: 20, zoom: 0.8 },
+    };
+    expect(
+      buildBenchmarkCanvasData({
+        canvasId: "canvas-b",
+        projectId: null,
+        benchmarkFixture,
+        nowIso: "2026-02-19T13:10:00.000Z",
+      })
+    ).toEqual({
+      id: "canvas-b",
+      name: "Benchmark 320N-480E",
+      projectId: null,
+      nodes: [{ id: "n1" }],
+      edges: [{ id: "e1" }],
+      tags: [],
+      viewport: { x: 10, y: 20, zoom: 0.8 },
+      benchmarkScenario: { nodeCount: 320, edgeCount: 480 },
+      createdAt: "2026-02-19T13:10:00.000Z",
+      updatedAt: "2026-02-19T13:10:00.000Z",
+    });
+  });
+
+  it("builds deterministic color and tag payload", () => {
+    expect(createRandomHexColor(() => 0)).toBe("#000000");
+    expect(createRandomHexColor(() => 1)).toBe("#ffffff");
+    expect(
+      buildNewTagData({
+        name: "  Lore  ",
+        nowTs: 1771319000000,
+        color: "#112233",
+      })
+    ).toEqual({
+      id: "tag_1771319000000",
+      title: "Lore",
+      color: "#112233",
+      parentId: null,
+    });
   });
 });

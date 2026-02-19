@@ -167,10 +167,24 @@ const AppPageContent = ({
             />
           )}
 
-          {activeTab === "library" && <LibraryPage dbLibrary={dbLibrary} setModals={setModals} />}
+          {activeTab === "library" && (
+            <LibraryPage
+              dbLibrary={dbLibrary}
+              setModals={setModals}
+              deleteVaultItem={deleteVaultItem}
+              saveVaultItem={saveVaultItem}
+              loadVault={loadVault}
+            />
+          )}
 
           {activeTab === "atlas_page" && (
-            <AtlasPage dbAtlas={dbAtlas} setModals={setModals} insertText={insertText} />
+            <AtlasPage
+              dbAtlas={dbAtlas}
+              setModals={setModals}
+              insertText={insertText}
+              deleteVaultItem={deleteVaultItem}
+              loadVault={loadVault}
+            />
           )}
 
           {activeTab === "characters" && <CharactersPage setModals={setModals} />}

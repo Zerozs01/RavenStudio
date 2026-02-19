@@ -77,7 +77,7 @@ describe("useVaultDocumentOps", () => {
     expect(setHasUnsavedChanges).toHaveBeenCalledWith(false);
     expect(setLastSavedContent).toHaveBeenCalledWith("");
     expect(setSelectedScene).toHaveBeenCalledWith(null);
-    expect(setSelectedChapter).toHaveBeenCalledWith(null);
+    expect(setSelectedChapter).toHaveBeenCalledWith(0);
     expect(setActiveTab).toHaveBeenCalledWith("writing");
   });
 
@@ -156,4 +156,3 @@ describe("useVaultDocumentOps", () => {
     expect(loadVault).toHaveBeenCalledTimes(1);
   });
 });
-

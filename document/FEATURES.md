@@ -190,6 +190,7 @@ This document summarizes the current feature set and architecture after the rece
   - This keeps grouped list/workspace/overlay/action contracts stable while reducing controller-level prop coupling.
 - Canvas CRUD payload shaping/guard rules for delete-confirm, rename/tag updates, and settings modal normalization are centralized in:
   - `src/hooks/canvas-page/canvasCrudUtils.js`
+- Canvas creation payloads (blank canvas, benchmark canvas) and tag payload/color generation are also centralized in `canvasCrudUtils` for deterministic test coverage.
 - Canvas save/rename/tag/settings/delete actions now update local canvas list state (upsert/remove) instead of reloading the full list after each save, reducing autosave overhead in heavy canvases.
 - Canvas project source loading now resolves candidate documents in parallel and skips re-fetch when manuscript scenes are already present in list rows.
 - Canvas list/tag overlays now use memoized `tagById` lookup maps to avoid repeated `dbTags.find(...)` scans during card/tag rendering.

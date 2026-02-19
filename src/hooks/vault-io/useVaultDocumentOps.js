@@ -1,5 +1,20 @@
 import { useCallback } from "react";
 
+const findFirstScene = (manuscript = []) => {
+  if (!Array.isArray(manuscript)) return null;
+
+  for (let chapterIdx = 0; chapterIdx < manuscript.length; chapterIdx += 1) {
+    const scenes = Array.isArray(manuscript[chapterIdx]?.scenes)
+      ? manuscript[chapterIdx].scenes
+      : [];
+    if (scenes.length > 0) {
+      return { chapterIdx, sceneIdx: 0, scene: scenes[0] };
+    }
+  }
+
+  return null;
+};
+
 export const useVaultDocumentOps = ({
   currentDoc,
   flushPendingSave,
@@ -29,28 +44,62 @@ export const useVaultDocumentOps = ({
         setCurrentDoc(fullDoc);
         const hasManuscript = Array.isArray(fullDoc.manuscript) && fullDoc.manuscript.length > 0;
         if (hasManuscript) {
-          setContentSilent("");
+          const firstScene = findFirstScene(fullDoc.manuscript);
+          if (firstScene) {
+            const sceneContent = firstScene.scene?.content || "";
+            setSelectedScene({
+              chapterIdx: firstScene.chapterIdx,
+              sceneIdx: firstScene.sceneIdx,
+            });
+            setSelectedChapter(null);
+            setContentSilent(sceneContent);
+            setLastSavedContent(sceneContent);
+          } else {
+            setSelectedScene(null);
+            setSelectedChapter(0);
+            setContentSilent("");
+            setLastSavedContent("");
+          }
           setHasUnsavedChanges(false);
-          setLastSavedContent("");
         } else {
           const restoredContent = fullDoc.content || "";
           setContentSilent(restoredContent);
           setHasUnsavedChanges(false);
           setLastSavedContent(restoredContent);
+          setSelectedScene(null);
+          setSelectedChapter(null);
         }
-        setSelectedScene(null);
-        setSelectedChapter(null);
         setActiveTab("writing");
         return fullDoc;
       }
 
       setCurrentDoc(doc);
-      const restoredContent = doc.content || "";
-      setContentSilent(restoredContent);
+      const hasManuscript = Array.isArray(doc.manuscript) && doc.manuscript.length > 0;
+      if (hasManuscript) {
+        const firstScene = findFirstScene(doc.manuscript);
+        if (firstScene) {
+          const sceneContent = firstScene.scene?.content || "";
+          setSelectedScene({
+            chapterIdx: firstScene.chapterIdx,
+            sceneIdx: firstScene.sceneIdx,
+          });
+          setSelectedChapter(null);
+          setContentSilent(sceneContent);
+          setLastSavedContent(sceneContent);
+        } else {
+          setSelectedScene(null);
+          setSelectedChapter(0);
+          setContentSilent("");
+          setLastSavedContent("");
+        }
+      } else {
+        const restoredContent = doc.content || "";
+        setContentSilent(restoredContent);
+        setLastSavedContent(restoredContent);
+        setSelectedScene(null);
+        setSelectedChapter(null);
+      }
       setHasUnsavedChanges(false);
-      setLastSavedContent(restoredContent);
-      setSelectedScene(null);
-      setSelectedChapter(null);
       setActiveTab("writing");
       return doc;
     },

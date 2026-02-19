@@ -11,6 +11,14 @@ export const createEmptyDeleteConfirmModal = () => ({
   confirmName: "",
 });
 
+export const createEmptySettingsModalState = () => ({
+  visible: false,
+  canvas: null,
+  size: "0 KB",
+  tempCover: "",
+  coverFile: null,
+});
+
 export const createDeleteConfirmModal = (canvas) => ({
   visible: true,
   canvas,
@@ -53,6 +61,46 @@ export const buildSettingsModalState = (canvas) => {
   };
 };
 
+export const buildNewCanvasData = ({ canvasId, name, projectId, nowIso }) => ({
+  id: canvasId,
+  name: name.trim(),
+  projectId: projectId ?? null,
+  nodes: [],
+  edges: [],
+  tags: [],
+  viewport: { x: 0, y: 0, zoom: 1 },
+  createdAt: nowIso,
+  updatedAt: nowIso,
+});
+
+export const buildBenchmarkCanvasData = ({
+  canvasId,
+  projectId,
+  benchmarkFixture,
+  nowIso,
+}) => ({
+  id: canvasId,
+  name: `Benchmark ${benchmarkFixture.meta.nodeCount}N-${benchmarkFixture.meta.edgeCount}E`,
+  projectId: projectId ?? null,
+  nodes: benchmarkFixture.nodes,
+  edges: benchmarkFixture.edges,
+  tags: [],
+  viewport: benchmarkFixture.viewport,
+  benchmarkScenario: benchmarkFixture.meta,
+  createdAt: nowIso,
+  updatedAt: nowIso,
+});
+
+export const createRandomHexColor = (random = Math.random) =>
+  "#" + Math.floor(random() * 16777215).toString(16).padStart(6, "0");
+
+export const buildNewTagData = ({ name, nowTs, color }) => ({
+  id: `tag_${nowTs}`,
+  title: name.trim(),
+  color,
+  parentId: null,
+});
+
 export const buildRenamedCanvas = ({ canvas, newName, nowIso }) => ({
   ...canvas,
   name: newName.trim(),
@@ -72,11 +120,16 @@ export const buildSettingsUpdatedCanvas = ({ canvas, tempCover, nowIso }) => ({
 });
 
 export default {
+  buildBenchmarkCanvasData,
+  buildNewCanvasData,
+  buildNewTagData,
   buildRenamedCanvas,
   buildSettingsModalState,
   buildSettingsUpdatedCanvas,
   buildTaggedCanvas,
   canConfirmCanvasDelete,
+  createEmptySettingsModalState,
+  createRandomHexColor,
   createDeleteConfirmModal,
   createEmptyContextMenu,
   createEmptyDeleteConfirmModal,

@@ -230,6 +230,10 @@ export const TagInputWithAutocomplete = ({
 export const RenameTagModal = ({ tag, onSubmit, onClose }) => {
   const [title, setTitle] = useState(tag?.title || '');
 
+  useEffect(() => {
+    setTitle(tag?.title || '');
+  }, [tag?.id, tag?.title]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (title.trim()) {
