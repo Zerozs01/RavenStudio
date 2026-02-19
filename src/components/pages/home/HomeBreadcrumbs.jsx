@@ -7,9 +7,10 @@ const HomeBreadcrumbs = ({
   setSelection,
   getDraggedDocumentIds,
   moveDocumentsToParent,
+  className = "",
 }) => {
   return (
-    <div className="flex items-center gap-2 mb-2 text-sm">
+    <div className={`flex items-center gap-2 text-sm min-w-0 ${className}`}>
       <div
         onDragOver={(e) => {
           e.preventDefault();

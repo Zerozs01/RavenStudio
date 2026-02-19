@@ -57,6 +57,9 @@ const HomePage = ({
     const setModalsStore = useUIStore((state) => state.setModals);
     const showContextMenuStore = useUIStore((state) => state.showContextMenu);
     const singleClickNav = useSettingsStore((state) => state.singleClickNav);
+    const homeBannerCover = useSettingsStore((state) => state.homeBannerCover);
+    const homeBannerMaskOpacity = useSettingsStore((state) => state.homeBannerMaskOpacity);
+    const homeBannerPosition = useSettingsStore((state) => state.homeBannerPosition);
     const getVisibleDocsStore = useVisibleDocs();
 
     const dbDocuments = dbDocumentsProp ?? dbDocumentsStore;
@@ -136,28 +139,23 @@ const HomePage = ({
     }, [currentPath, setCurrentPath, setSelection]);
 
     return (
-              <div className="max-w-5xl mx-auto pb-40 animate-in fade-in duration-500">
+              <div className="w-full px-6 pt-2 pb-36 animate-in fade-in duration-500">
                 <HomeBanner
-                  title={currentDoc?.title || "RavenStudio"}
+                  coverImage={homeBannerCover}
+                  maskOpacity={homeBannerMaskOpacity}
+                  position={homeBannerPosition}
                   onChangeCover={() => setModals({ active: "changeCover", data: null })}
                 />
 
-                <HomeBreadcrumbs
-                  currentPath={currentPath}
-                  setCurrentPath={setCurrentPath}
-                  setSelection={setSelection}
-                  getDraggedDocumentIds={getDraggedDocumentIds}
-                  moveDocumentsToParent={moveDocumentsToParent}
-                />
-
-                {/* Documents Grid */}
-                <div 
-                    className="mb-8 min-h-[50vh]"
-                    onContextMenu={(e) => {
-                        e.preventDefault();
-                        showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
-                    }}
-                >
+                <div className="mb-2 flex items-center justify-between gap-4">
+                  <HomeBreadcrumbs
+                    currentPath={currentPath}
+                    setCurrentPath={setCurrentPath}
+                    setSelection={setSelection}
+                    getDraggedDocumentIds={getDraggedDocumentIds}
+                    moveDocumentsToParent={moveDocumentsToParent}
+                    className="flex-1"
+                  />
                   <HomeToolbar
                     currentPath={currentPath}
                     visibleCount={visibleDocs.length}
@@ -169,7 +167,22 @@ const HomePage = ({
                     hasActiveFilters={hasActiveFilters}
                     homeViewMode={homeViewMode}
                     setHomeViewMode={setHomeViewMode}
+                    hideTitle
                   />
+                </div>
+
+                {/* Documents Grid */}
+                <div 
+                    className="mb-8 min-h-[50vh]"
+                    onContextMenu={(e) => {
+                        e.preventDefault();
+                        showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
+                    }}
+                >
+                  <h3 className="mb-3 text-[10px] font-black text-gray-500 uppercase tracking-[0.24em]">
+                    {currentPath.length > 0 ? currentPath[currentPath.length - 1].title : "All Documents"} (
+                    {visibleDocs.length})
+                  </h3>
 
                 <HomeDocumentViews
                   visibleDocs={visibleDocs}

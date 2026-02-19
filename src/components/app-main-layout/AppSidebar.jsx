@@ -135,19 +135,31 @@ const AppSidebar = ({
       <div className="border-t border-[#1a1a1a] bg-[#0b0b0b] p-1.5">
         <button
           onClick={() => handleTabSwitch("settings")}
-          className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 transition-all ${
+          className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 transition-all group ${
             activeTab === "settings"
-              ? "bg-[#171717] text-white border border-indigo-500/60"
-              : "text-gray-500 hover:text-gray-200 hover:bg-[#131313] border border-transparent"
+              ? "bg-indigo-950/45 border border-indigo-500/80"
+              : "hover:bg-[#131313] border border-transparent"
           }`}
           title="Settings"
         >
           <Settings
             size={16}
-            className={activeTab === "settings" ? "text-indigo-400" : "text-gray-500"}
+            className={`transition-all ${
+              activeTab === "settings"
+                ? "text-[#ffd24a] drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
+                : "text-slate-500 group-hover:text-amber-300 group-hover:drop-shadow-[0_0_12px_rgba(249,115,22,0.35)]"
+            }`}
           />
           {isSidebarOpen && (
-            <span className="text-[12px] font-black uppercase tracking-[0.18em]">Settings</span>
+            <span
+              className={`text-[12px] font-black uppercase tracking-[0.18em] transition-all ${
+                activeTab === "settings"
+                  ? "text-[#ffd24a]"
+                  : "text-slate-500 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-300 group-hover:to-yellow-400"
+              }`}
+            >
+              Settings
+            </span>
           )}
         </button>
       </div>

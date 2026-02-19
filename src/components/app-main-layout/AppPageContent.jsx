@@ -83,7 +83,10 @@ const AppPageContent = ({
   return (
     <div
       className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${
-        activeTab === "writing" || activeTab === "research" || activeTab === "canvas"
+        activeTab === "home" ||
+        activeTab === "writing" ||
+        activeTab === "research" ||
+        activeTab === "canvas"
           ? "p-0"
           : "p-12"
       }`}

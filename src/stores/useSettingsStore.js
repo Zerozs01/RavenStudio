@@ -10,6 +10,14 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  DEFAULT_HOME_BANNER_MASK_OPACITY,
+  DEFAULT_HOME_BANNER_POSITION,
+  DEFAULT_HOME_BANNER_URL,
+  normalizeHomeBannerMaskOpacity,
+  normalizeHomeBannerPosition,
+  normalizeHomeBannerUrl,
+} from "../constants/homeBanner";
 
 export const useSettingsStore = create(
   persist(
@@ -25,6 +33,12 @@ export const useSettingsStore = create(
       useSQLite: false, // Toggle between SQLite and JSON files
       sqliteMigrated: false, // Track if migration has been done
       sqliteDocumentsEnabled: false, // Guarded rollout for documents-on-SQLite
+
+      // === HOME BANNER ===
+      homeBannerCover: DEFAULT_HOME_BANNER_URL,
+      homeBannerHistory: [],
+      homeBannerMaskOpacity: DEFAULT_HOME_BANNER_MASK_OPACITY,
+      homeBannerPosition: DEFAULT_HOME_BANNER_POSITION,
 
       // === ACTIONS ===
       setScreenshotProtection: (enabled) =>
@@ -53,6 +67,62 @@ export const useSettingsStore = create(
           sqliteDocumentsEnabled:
             state.useSQLite && state.sqliteMigrated ? enabled : false,
         })),
+      setHomeBannerCover: (url) =>
+        set({
+          homeBannerCover: normalizeHomeBannerUrl(url),
+        }),
+      setHomeBannerMaskOpacity: (opacity) =>
+        set({
+          homeBannerMaskOpacity: normalizeHomeBannerMaskOpacity(opacity),
+        }),
+      setHomeBannerPosition: (position) =>
+        set({
+          homeBannerPosition: normalizeHomeBannerPosition(position),
+        }),
+      addHomeBannerHistory: (url) =>
+        set((state) => {
+          const normalized = normalizeHomeBannerUrl(url);
+          if (!normalized || normalized === DEFAULT_HOME_BANNER_URL) {
+            return state;
+          }
+
+          const nextHistory = [
+            normalized,
+            ...(state.homeBannerHistory || []).filter((item) => item !== normalized),
+          ].slice(0, 12);
+
+          return {
+            homeBannerCover: normalized,
+            homeBannerHistory: nextHistory,
+          };
+        }),
+      removeHomeBannerHistory: (url) =>
+        set((state) => {
+          const normalized = normalizeHomeBannerUrl(url);
+          const nextHistory = (state.homeBannerHistory || []).filter(
+            (item) => item !== normalized
+          );
+
+          return {
+            homeBannerHistory: nextHistory,
+            homeBannerCover:
+              state.homeBannerCover === normalized
+                ? DEFAULT_HOME_BANNER_URL
+                : state.homeBannerCover,
+          };
+        }),
+      resetHomeBannerCover: () =>
+        set({
+          homeBannerCover: DEFAULT_HOME_BANNER_URL,
+        }),
+      resetHomeBannerMaskOpacity: () =>
+        set({
+          homeBannerMaskOpacity: DEFAULT_HOME_BANNER_MASK_OPACITY,
+        }),
+      resetHomeBannerPosition: () =>
+        set({
+          homeBannerPosition: DEFAULT_HOME_BANNER_POSITION,
+        }),
 
       toggleScreenshotProtection: () =>
         set((state) => ({
