@@ -42,6 +42,7 @@ export const useVaultIO = ({
   const setSelectedScene = useBinderStore((state) => state.setSelectedScene);
   const setSelectedChapter = useBinderStore((state) => state.setSelectedChapter);
   const setActiveTab = useUIStore((state) => state.setActiveTab);
+  const setSidebarOpen = useUIStore((state) => state.setSidebarOpen);
   const closeModals = useUIStore((state) => state.closeModals);
 
   const {
@@ -112,6 +113,7 @@ export const useVaultIO = ({
     setLastSavedContent,
     setSelectedScene,
     setSelectedChapter,
+    setSidebarOpen,
     setActiveTab,
     getFullVaultItem,
     saveVaultItem,

@@ -128,15 +128,28 @@ const AppSidebar = ({
               onClick={() => handleTabSwitch("trash")}
               isOpen={isSidebarOpen}
             />
-            <NavItem
-              icon={<Settings size={18} />}
-              label="Settings"
-              active={activeTab === "settings"}
-              onClick={() => handleTabSwitch("settings")}
-              isOpen={isSidebarOpen}
-            />
           </div>
         </div>
+      </div>
+
+      <div className="border-t border-[#1a1a1a] bg-[#0b0b0b] p-1.5">
+        <button
+          onClick={() => handleTabSwitch("settings")}
+          className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 transition-all ${
+            activeTab === "settings"
+              ? "bg-[#171717] text-white border border-indigo-500/60"
+              : "text-gray-500 hover:text-gray-200 hover:bg-[#131313] border border-transparent"
+          }`}
+          title="Settings"
+        >
+          <Settings
+            size={16}
+            className={activeTab === "settings" ? "text-indigo-400" : "text-gray-500"}
+          />
+          {isSidebarOpen && (
+            <span className="text-[12px] font-black uppercase tracking-[0.18em]">Settings</span>
+          )}
+        </button>
       </div>
 
       <div className="p-4 border-t border-[#1a1a1a] bg-[#080808]">

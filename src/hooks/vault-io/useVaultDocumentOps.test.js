@@ -21,6 +21,7 @@ describe("useVaultDocumentOps", () => {
   let setLastSavedContent;
   let setSelectedScene;
   let setSelectedChapter;
+  let setSidebarOpen;
   let setActiveTab;
   let getFullVaultItem;
   let saveVaultItem;
@@ -35,6 +36,7 @@ describe("useVaultDocumentOps", () => {
     setLastSavedContent = vi.fn();
     setSelectedScene = vi.fn();
     setSelectedChapter = vi.fn();
+    setSidebarOpen = vi.fn();
     setActiveTab = vi.fn();
     getFullVaultItem = vi.fn();
     saveVaultItem = vi.fn().mockResolvedValue(undefined);
@@ -60,6 +62,7 @@ describe("useVaultDocumentOps", () => {
       setLastSavedContent,
       setSelectedScene,
       setSelectedChapter,
+      setSidebarOpen,
       setActiveTab,
       getFullVaultItem,
       saveVaultItem,
@@ -78,6 +81,7 @@ describe("useVaultDocumentOps", () => {
     expect(setLastSavedContent).toHaveBeenCalledWith("");
     expect(setSelectedScene).toHaveBeenCalledWith(null);
     expect(setSelectedChapter).toHaveBeenCalledWith(0);
+    expect(setSidebarOpen).toHaveBeenCalledWith(false);
     expect(setActiveTab).toHaveBeenCalledWith("writing");
   });
 
@@ -94,6 +98,7 @@ describe("useVaultDocumentOps", () => {
       setLastSavedContent,
       setSelectedScene,
       setSelectedChapter,
+      setSidebarOpen,
       setActiveTab,
       getFullVaultItem,
       saveVaultItem,
@@ -107,6 +112,7 @@ describe("useVaultDocumentOps", () => {
     expect(setCurrentDoc).toHaveBeenCalledWith(doc);
     expect(setContentSilent).toHaveBeenCalledWith("restored content");
     expect(setLastSavedContent).toHaveBeenCalledWith("restored content");
+    expect(setSidebarOpen).toHaveBeenCalledWith(false);
   });
 
   it("updates document by id and syncs db/current doc", async () => {
@@ -125,6 +131,7 @@ describe("useVaultDocumentOps", () => {
       setLastSavedContent,
       setSelectedScene,
       setSelectedChapter,
+      setSidebarOpen,
       setActiveTab,
       getFullVaultItem,
       saveVaultItem,

@@ -24,6 +24,7 @@ export const useVaultDocumentOps = ({
   setLastSavedContent,
   setSelectedScene,
   setSelectedChapter,
+  setSidebarOpen,
   setActiveTab,
   getFullVaultItem,
   saveVaultItem,
@@ -69,6 +70,9 @@ export const useVaultDocumentOps = ({
           setSelectedScene(null);
           setSelectedChapter(null);
         }
+        if (typeof setSidebarOpen === "function") {
+          setSidebarOpen(false);
+        }
         setActiveTab("writing");
         return fullDoc;
       }
@@ -100,6 +104,9 @@ export const useVaultDocumentOps = ({
         setSelectedChapter(null);
       }
       setHasUnsavedChanges(false);
+      if (typeof setSidebarOpen === "function") {
+        setSidebarOpen(false);
+      }
       setActiveTab("writing");
       return doc;
     },
@@ -112,6 +119,7 @@ export const useVaultDocumentOps = ({
       setLastSavedContent,
       setSelectedScene,
       setSelectedChapter,
+      setSidebarOpen,
       setActiveTab,
       getFullVaultItem,
     ]

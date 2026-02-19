@@ -629,6 +629,9 @@ const App = () => {
       closeDocument();
       setSelectedScene(null);
       setSelectedChapter(null);
+
+      // Restore expanded navigation outside writer for easier page switching.
+      setSidebarOpen(true);
     }
     
     // Switch Tab AFTER Save

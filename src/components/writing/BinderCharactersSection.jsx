@@ -12,16 +12,16 @@ const BinderCharactersSection = ({
 }) => {
   return (
     <div className="px-2 mb-3">
-      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
+      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-purple-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
         <Users size={14} />
-        <span className="flex-1">ตัวละคร</span>
+        <span className="flex-1">Character</span>
         <div className="hidden group-hover:flex items-center gap-1">
           <button
             onClick={(e) => {
               e.stopPropagation();
               setEditingProjectChar({ isNew: true });
             }}
-            className="p-0.5 hover:bg-blue-600 rounded text-blue-400 hover:text-white transition-colors"
+            className="p-0.5 hover:bg-purple-600 rounded text-purple-400 hover:text-white transition-colors"
             title="เพิ่มตัวละครใหม่"
           >
             <Plus size={10} />
