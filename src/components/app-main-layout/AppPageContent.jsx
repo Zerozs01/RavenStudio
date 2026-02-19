@@ -99,6 +99,7 @@ const AppPageContent = ({
               dbTags={dbTags}
               setDbTags={setDbTags}
               dbDocuments={dbDocuments}
+              dbCanvases={dbCanvases}
               tagPath={tagPath}
               setTagPath={setTagPath}
               settings={settings}

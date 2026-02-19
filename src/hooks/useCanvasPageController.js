@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useCanvasData } from "./canvas-page/useCanvasData";
 import { useCanvasCrudActions } from "./canvas-page/useCanvasCrudActions";
 import { useCanvasEntityActions } from "./canvas-page/useCanvasEntityActions";
@@ -97,66 +98,168 @@ export const useCanvasPageController = ({
     allProjects,
   });
 
+  const listView = useMemo(
+    () => ({
+      isLoading,
+      filteredCanvases,
+      searchTerm,
+      setSearchTerm,
+    }),
+    [filteredCanvases, isLoading, searchTerm, setSearchTerm]
+  );
+
+  const workspaceView = useMemo(
+    () => ({
+      activeCanvas,
+      setActiveCanvas,
+      workspaceCharacters,
+      workspacePlaces,
+      workspaceScenes,
+    }),
+    [
+      activeCanvas,
+      setActiveCanvas,
+      workspaceCharacters,
+      workspacePlaces,
+      workspaceScenes,
+    ]
+  );
+
+  const listOverlays = useMemo(
+    () => ({
+      showNewCanvasModal,
+      setShowNewCanvasModal,
+      newCanvasName,
+      setNewCanvasName,
+      contextMenu,
+      setContextMenu,
+      renameModal,
+      setRenameModal,
+      tagModal,
+      setTagModal,
+      tagInput,
+      setTagInput,
+      settingsModal,
+      setSettingsModal,
+      deleteConfirmModal,
+      setDeleteConfirmModal,
+    }),
+    [
+      contextMenu,
+      deleteConfirmModal,
+      newCanvasName,
+      renameModal,
+      setContextMenu,
+      setDeleteConfirmModal,
+      setNewCanvasName,
+      setRenameModal,
+      setSettingsModal,
+      setShowNewCanvasModal,
+      setTagInput,
+      setTagModal,
+      settingsModal,
+      showNewCanvasModal,
+      tagInput,
+      tagModal,
+    ]
+  );
+
+  const workspaceOverlays = useMemo(
+    () => ({
+      showCreateCharModal,
+      setShowCreateCharModal,
+      showCreatePlaceModal,
+      setShowCreatePlaceModal,
+      newCharName,
+      setNewCharName,
+      newCharRole,
+      setNewCharRole,
+      newPlaceName,
+      setNewPlaceName,
+      newPlaceType,
+      setNewPlaceType,
+      editCharacterModal,
+      setEditCharacterModal,
+      editPlaceModal,
+      setEditPlaceModal,
+    }),
+    [
+      editCharacterModal,
+      editPlaceModal,
+      newCharName,
+      newCharRole,
+      newPlaceName,
+      newPlaceType,
+      setEditCharacterModal,
+      setEditPlaceModal,
+      setNewCharName,
+      setNewCharRole,
+      setNewPlaceName,
+      setNewPlaceType,
+      setShowCreateCharModal,
+      setShowCreatePlaceModal,
+      showCreateCharModal,
+      showCreatePlaceModal,
+    ]
+  );
+
+  const listActions = useMemo(
+    () => ({
+      handleCreateCanvas,
+      handleCreateBenchmarkCanvas,
+      handleSaveCanvas,
+      handleDeleteCanvas,
+      confirmDeleteCanvas,
+      handleRenameCanvas,
+      handleUpdateTags,
+      handleCreateTagFromInput,
+      handleOpenSettings,
+      handleSaveSettings,
+      handleCoverUpload,
+      handleOpenCanvas,
+    }),
+    [
+      confirmDeleteCanvas,
+      handleCoverUpload,
+      handleCreateBenchmarkCanvas,
+      handleCreateCanvas,
+      handleCreateTagFromInput,
+      handleDeleteCanvas,
+      handleOpenCanvas,
+      handleOpenSettings,
+      handleRenameCanvas,
+      handleSaveCanvas,
+      handleSaveSettings,
+      handleUpdateTags,
+    ]
+  );
+
+  const workspaceActions = useMemo(
+    () => ({
+      handleCreateCharacter,
+      handleCreatePlace,
+      handleOpenProfile,
+      handleSaveCharacter,
+      handleSavePlace,
+      handleNavigateToScene,
+    }),
+    [
+      handleCreateCharacter,
+      handleCreatePlace,
+      handleNavigateToScene,
+      handleOpenProfile,
+      handleSaveCharacter,
+      handleSavePlace,
+    ]
+  );
+
   return {
-    activeCanvas,
-    setActiveCanvas,
-    isLoading,
-    searchTerm,
-    setSearchTerm,
-    showNewCanvasModal,
-    setShowNewCanvasModal,
-    newCanvasName,
-    setNewCanvasName,
-    contextMenu,
-    setContextMenu,
-    renameModal,
-    setRenameModal,
-    tagModal,
-    setTagModal,
-    tagInput,
-    setTagInput,
-    settingsModal,
-    setSettingsModal,
-    deleteConfirmModal,
-    setDeleteConfirmModal,
-    showCreateCharModal,
-    setShowCreateCharModal,
-    showCreatePlaceModal,
-    setShowCreatePlaceModal,
-    newCharName,
-    setNewCharName,
-    newCharRole,
-    setNewCharRole,
-    newPlaceName,
-    setNewPlaceName,
-    newPlaceType,
-    setNewPlaceType,
-    editCharacterModal,
-    setEditCharacterModal,
-    editPlaceModal,
-    setEditPlaceModal,
-    filteredCanvases,
-    workspaceCharacters,
-    workspacePlaces,
-    workspaceScenes,
-    handleCreateCanvas,
-    handleCreateBenchmarkCanvas,
-    handleSaveCanvas,
-    handleDeleteCanvas,
-    confirmDeleteCanvas,
-    handleRenameCanvas,
-    handleUpdateTags,
-    handleCreateTagFromInput,
-    handleOpenSettings,
-    handleSaveSettings,
-    handleCoverUpload,
-    handleOpenCanvas,
-    handleCreateCharacter,
-    handleCreatePlace,
-    handleOpenProfile,
-    handleSaveCharacter,
-    handleSavePlace,
-    handleNavigateToScene,
+    listView,
+    workspaceView,
+    listOverlays,
+    workspaceOverlays,
+    listActions,
+    workspaceActions,
   };
 };
 

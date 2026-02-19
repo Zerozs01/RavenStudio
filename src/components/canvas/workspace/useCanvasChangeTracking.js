@@ -1,9 +1,28 @@
 import { useCallback } from "react";
 
+export const shouldTrackNodeChange = (change) => {
+  const type = change?.type;
+  return (
+    type === "position" ||
+    type === "dimensions" ||
+    type === "remove" ||
+    type === "add" ||
+    type === "replace" ||
+    type === "reset"
+  );
+};
+
+export const shouldTrackEdgeChange = (change) => {
+  const type = change?.type;
+  return type === "remove" || type === "add" || type === "replace" || type === "reset";
+};
+
 const useCanvasChangeTracking = ({
   setNodes,
   setHasUnsavedChanges,
   isInitialLoadRef,
+  onNodesChange,
+  onEdgesChange,
 }) => {
   const markAsChanged = useCallback(() => {
     if (!isInitialLoadRef.current) {
@@ -23,11 +42,36 @@ const useCanvasChangeTracking = ({
     [setNodes, markAsChanged]
   );
 
+  const onNodesChangeTracked = useCallback(
+    (changes) => {
+      if (typeof onNodesChange === "function") {
+        onNodesChange(changes);
+      }
+      if (Array.isArray(changes) && changes.some(shouldTrackNodeChange)) {
+        markAsChanged();
+      }
+    },
+    [markAsChanged, onNodesChange]
+  );
+
+  const onEdgesChangeTracked = useCallback(
+    (changes) => {
+      if (typeof onEdgesChange === "function") {
+        onEdgesChange(changes);
+      }
+      if (Array.isArray(changes) && changes.some(shouldTrackEdgeChange)) {
+        markAsChanged();
+      }
+    },
+    [markAsChanged, onEdgesChange]
+  );
+
   return {
     markAsChanged,
     updateNodeData,
+    onNodesChangeTracked,
+    onEdgesChangeTracked,
   };
 };
 
 export default useCanvasChangeTracking;
-

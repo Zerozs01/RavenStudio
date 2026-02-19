@@ -1,7 +1,8 @@
-import React, { memo, useRef, useState, useEffect } from 'react';
-import { Handle, Position } from 'reactflow';
+import React, { memo, useRef, useState, useEffect, useCallback } from 'react';
 import { Image as ImageIcon, X, Upload, Settings2, Maximize, Minimize, Square } from 'lucide-react';
 import { showAlert } from '../../utils/dialogs';
+import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 
 /**
  * ImageNode - Node for mood boarding with images
@@ -16,10 +17,6 @@ const ImageNode = memo(({ data, selected, id }) => {
   // Size settings modal state
   const [showSizeModal, setShowSizeModal] = useState(false);
   
-  // Resize state
-  const [isResizing, setIsResizing] = useState(false);
-  const resizeRef = useRef({ startX: 0, startY: 0, startW: 0, startH: 0 });
-
   // Current size (default 200x200)
   const width = data.width || 200;
   const height = data.height || 200;
@@ -98,41 +95,16 @@ const ImageNode = memo(({ data, selected, id }) => {
     };
   };
 
-  // Resize via drag handle
-  const handleResizeMouseDown = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    
-    setIsResizing(true);
-    resizeRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      startW: width,
-      startH: height,
-    };
-
-    const handleMouseMove = (moveEvent) => {
-      const deltaX = moveEvent.clientX - resizeRef.current.startX;
-      const deltaY = moveEvent.clientY - resizeRef.current.startY;
-      
-      // Use the larger delta for uniform scaling, or separate for free resize
-      const newWidth = Math.max(50, Math.min(1000, resizeRef.current.startW + deltaX));
-      const newHeight = Math.max(50, Math.min(1000, resizeRef.current.startH + deltaY));
-      
-      if (data.updateNodeData) {
-        data.updateNodeData(id, { width: newWidth, height: newHeight });
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsResizing(false);
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-  };
+  const handleNodeResize = useCallback(
+    (_event, params) => {
+      if (!data.updateNodeData) return;
+      data.updateNodeData(id, {
+        width: Math.round(params.width),
+        height: Math.round(params.height),
+      });
+    },
+    [data, id]
+  );
 
   return (
     <>
@@ -146,11 +118,20 @@ const ImageNode = memo(({ data, selected, id }) => {
         `}
         style={{ width: `${width}px`, height: `${height}px` }}
       >
+        <CanvasNodeResizer
+          isVisible={selected}
+          minWidth={80}
+          minHeight={80}
+          maxWidth={1200}
+          maxHeight={1200}
+          onResize={handleNodeResize}
+        />
+
         {/* Connection Handles */}
-        <Handle type="target" position={Position.Top} className="!w-2 !h-2 !bg-pink-500 !border-none" />
-        <Handle type="source" position={Position.Bottom} className="!w-2 !h-2 !bg-pink-400 !border-none" />
-        <Handle type="target" position={Position.Left} id="left" className="!w-2 !h-2 !bg-pink-500 !border-none" />
-        <Handle type="source" position={Position.Right} id="right" className="!w-2 !h-2 !bg-pink-400 !border-none" />
+        <CanvasDirectionalHandles
+          targetClassName="!w-2 !h-2 !bg-pink-500 !border-none"
+          sourceClassName="!w-2 !h-2 !bg-pink-400 !border-none"
+        />
 
         {data.src ? (
           /* Image Display */
@@ -241,23 +222,6 @@ const ImageNode = memo(({ data, selected, id }) => {
           className="hidden"
           onChange={handleImageUpload}
         />
-
-        {/* RESIZE HANDLE - Bottom Right Corner */}
-        <div
-          className={`
-            absolute -bottom-2 -right-2 w-4 h-4 
-            bg-pink-500 hover:bg-pink-400 
-            rounded-full cursor-nwse-resize z-50
-            flex items-center justify-center
-            opacity-0 hover:opacity-100 transition-opacity
-            ${selected ? 'opacity-70' : ''}
-            nodrag
-          `}
-          onMouseDown={handleResizeMouseDown}
-          title="ลากเพื่อปรับขนาด"
-        >
-          <Maximize size={8} className="text-white rotate-90" />
-        </div>
 
         {/* Glow effect when selected */}
         {selected && (

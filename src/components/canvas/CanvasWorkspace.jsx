@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useNodesState, useEdgesState } from 'reactflow';
 import 'reactflow/dist/style.css';
+import '@reactflow/node-resizer/dist/style.css';
 
 import CanvasEntityPalette from './workspace/CanvasEntityPalette';
 import CanvasFlowSurface from './workspace/CanvasFlowSurface';
@@ -79,10 +80,12 @@ const CanvasWorkspace = ({
     setEdges,
   });
 
-  const { updateNodeData, markAsChanged } = useCanvasChangeTracking({
+  const { updateNodeData, markAsChanged, onNodesChangeTracked, onEdgesChangeTracked } = useCanvasChangeTracking({
     setNodes,
     setHasUnsavedChanges,
     isInitialLoadRef,
+    onNodesChange,
+    onEdgesChange,
   });
   const {
     closeEdgeEditor,
@@ -203,8 +206,8 @@ const CanvasWorkspace = ({
         <CanvasFlowSurface
           nodes={nodes}
           edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
+          onNodesChange={onNodesChangeTracked}
+          onEdgesChange={onEdgesChangeTracked}
           onConnect={onConnect}
           onEdgeClick={onEdgeClick}
           onInit={setReactFlowInstance}

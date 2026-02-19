@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getItem, listItems } from "../../utils/storageAdapter";
 import { isEntityActive } from "./shared";
+import { collectProjectsWithScenes } from "./canvasProjectUtils";
 
 export const useCanvasData = () => {
   const [canvases, setCanvases] = useState([]);
@@ -54,17 +55,10 @@ export const useCanvasData = () => {
   const loadAllProjects = useCallback(async () => {
     try {
       const result = await listItems("documents");
-      const projectsWithScenes = [];
-      for (const doc of result || []) {
-        try {
-          const fullDoc = await getItem("documents", doc.id);
-          if (fullDoc && fullDoc.manuscript && fullDoc.manuscript.length > 0) {
-            projectsWithScenes.push(fullDoc);
-          }
-        } catch (err) {
-          // Ignore malformed/invalid docs and continue.
-        }
-      }
+      const projectsWithScenes = await collectProjectsWithScenes({
+        documents: result || [],
+        loadFullDocument: (docId) => getItem("documents", docId),
+      });
       setAllProjects(projectsWithScenes);
     } catch (err) {
       console.error("Failed to load projects:", err);

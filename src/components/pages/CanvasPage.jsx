@@ -22,65 +22,12 @@ const CanvasPage = ({
   const { dbPlaces } = usePlaceStore();
 
   const {
-    activeCanvas,
-    setActiveCanvas,
-    isLoading,
-    searchTerm,
-    setSearchTerm,
-    showNewCanvasModal,
-    setShowNewCanvasModal,
-    newCanvasName,
-    setNewCanvasName,
-    contextMenu,
-    setContextMenu,
-    renameModal,
-    setRenameModal,
-    tagModal,
-    setTagModal,
-    tagInput,
-    setTagInput,
-    settingsModal,
-    setSettingsModal,
-    deleteConfirmModal,
-    setDeleteConfirmModal,
-    showCreateCharModal,
-    setShowCreateCharModal,
-    showCreatePlaceModal,
-    setShowCreatePlaceModal,
-    newCharName,
-    setNewCharName,
-    newCharRole,
-    setNewCharRole,
-    newPlaceName,
-    setNewPlaceName,
-    newPlaceType,
-    setNewPlaceType,
-    editCharacterModal,
-    setEditCharacterModal,
-    editPlaceModal,
-    setEditPlaceModal,
-    filteredCanvases,
-    workspaceCharacters,
-    workspacePlaces,
-    workspaceScenes,
-    handleCreateCanvas,
-    handleCreateBenchmarkCanvas,
-    handleSaveCanvas,
-    handleDeleteCanvas,
-    confirmDeleteCanvas,
-    handleRenameCanvas,
-    handleUpdateTags,
-    handleCreateTagFromInput,
-    handleOpenSettings,
-    handleSaveSettings,
-    handleCoverUpload,
-    handleOpenCanvas,
-    handleCreateCharacter,
-    handleCreatePlace,
-    handleOpenProfile,
-    handleSaveCharacter,
-    handleSavePlace,
-    handleNavigateToScene,
+    listView,
+    workspaceView,
+    listOverlays,
+    workspaceOverlays,
+    listActions,
+    workspaceActions,
   } = useCanvasPageController({
     currentDoc,
     loadVault,
@@ -90,39 +37,39 @@ const CanvasPage = ({
     dbPlaces,
   });
 
-  if (activeCanvas) {
+  if (workspaceView.activeCanvas) {
     return (
       <CanvasWorkspaceMode
-        activeCanvas={activeCanvas}
-        workspaceCharacters={workspaceCharacters}
-        workspacePlaces={workspacePlaces}
-        workspaceScenes={workspaceScenes}
-        onSaveCanvas={handleSaveCanvas}
-        onCloseCanvas={() => setActiveCanvas(null)}
-        onShowCreateCharacter={() => setShowCreateCharModal(true)}
-        onShowCreatePlace={() => setShowCreatePlaceModal(true)}
-        onOpenProfile={handleOpenProfile}
-        onNavigateToScene={handleNavigateToScene}
-        showCreateCharModal={showCreateCharModal}
-        setShowCreateCharModal={setShowCreateCharModal}
-        newCharName={newCharName}
-        setNewCharName={setNewCharName}
-        newCharRole={newCharRole}
-        setNewCharRole={setNewCharRole}
-        onCreateCharacter={handleCreateCharacter}
-        showCreatePlaceModal={showCreatePlaceModal}
-        setShowCreatePlaceModal={setShowCreatePlaceModal}
-        newPlaceName={newPlaceName}
-        setNewPlaceName={setNewPlaceName}
-        newPlaceType={newPlaceType}
-        setNewPlaceType={setNewPlaceType}
-        onCreatePlace={handleCreatePlace}
-        editCharacterModal={editCharacterModal}
-        setEditCharacterModal={setEditCharacterModal}
-        onSaveCharacter={handleSaveCharacter}
-        editPlaceModal={editPlaceModal}
-        setEditPlaceModal={setEditPlaceModal}
-        onSavePlace={handleSavePlace}
+        activeCanvas={workspaceView.activeCanvas}
+        workspaceCharacters={workspaceView.workspaceCharacters}
+        workspacePlaces={workspaceView.workspacePlaces}
+        workspaceScenes={workspaceView.workspaceScenes}
+        onSaveCanvas={listActions.handleSaveCanvas}
+        onCloseCanvas={() => workspaceView.setActiveCanvas(null)}
+        onShowCreateCharacter={() => workspaceOverlays.setShowCreateCharModal(true)}
+        onShowCreatePlace={() => workspaceOverlays.setShowCreatePlaceModal(true)}
+        onOpenProfile={workspaceActions.handleOpenProfile}
+        onNavigateToScene={workspaceActions.handleNavigateToScene}
+        showCreateCharModal={workspaceOverlays.showCreateCharModal}
+        setShowCreateCharModal={workspaceOverlays.setShowCreateCharModal}
+        newCharName={workspaceOverlays.newCharName}
+        setNewCharName={workspaceOverlays.setNewCharName}
+        newCharRole={workspaceOverlays.newCharRole}
+        setNewCharRole={workspaceOverlays.setNewCharRole}
+        onCreateCharacter={workspaceActions.handleCreateCharacter}
+        showCreatePlaceModal={workspaceOverlays.showCreatePlaceModal}
+        setShowCreatePlaceModal={workspaceOverlays.setShowCreatePlaceModal}
+        newPlaceName={workspaceOverlays.newPlaceName}
+        setNewPlaceName={workspaceOverlays.setNewPlaceName}
+        newPlaceType={workspaceOverlays.newPlaceType}
+        setNewPlaceType={workspaceOverlays.setNewPlaceType}
+        onCreatePlace={workspaceActions.handleCreatePlace}
+        editCharacterModal={workspaceOverlays.editCharacterModal}
+        setEditCharacterModal={workspaceOverlays.setEditCharacterModal}
+        onSaveCharacter={workspaceActions.handleSaveCharacter}
+        editPlaceModal={workspaceOverlays.editPlaceModal}
+        setEditPlaceModal={workspaceOverlays.setEditPlaceModal}
+        onSavePlace={workspaceActions.handleSavePlace}
       />
     );
   }
@@ -130,19 +77,19 @@ const CanvasPage = ({
   return (
     <>
       <CanvasListMode
-        isLoading={isLoading}
-        filteredCanvases={filteredCanvases}
-        searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
-        onOpenNewCanvas={() => setShowNewCanvasModal(true)}
-        onCreateBenchmarkCanvas={handleCreateBenchmarkCanvas}
-        onOpenCanvas={handleOpenCanvas}
-        onOpenSettings={handleOpenSettings}
-        onDeleteCanvas={handleDeleteCanvas}
+        isLoading={listView.isLoading}
+        filteredCanvases={listView.filteredCanvases}
+        searchTerm={listView.searchTerm}
+        setSearchTerm={listView.setSearchTerm}
+        onOpenNewCanvas={() => listOverlays.setShowNewCanvasModal(true)}
+        onCreateBenchmarkCanvas={listActions.handleCreateBenchmarkCanvas}
+        onOpenCanvas={listActions.handleOpenCanvas}
+        onOpenSettings={listActions.handleOpenSettings}
+        onDeleteCanvas={listActions.handleDeleteCanvas}
         onOpenContextMenu={(event, canvas) => {
           event.preventDefault();
           event.stopPropagation();
-          setContextMenu({
+          listOverlays.setContextMenu({
             visible: true,
             x: event.clientX,
             y: event.clientY,
@@ -153,31 +100,31 @@ const CanvasPage = ({
       />
 
       <CanvasListOverlays
-        showNewCanvasModal={showNewCanvasModal}
-        setShowNewCanvasModal={setShowNewCanvasModal}
-        newCanvasName={newCanvasName}
-        setNewCanvasName={setNewCanvasName}
-        onCreateCanvas={handleCreateCanvas}
-        contextMenu={contextMenu}
-        setContextMenu={setContextMenu}
-        renameModal={renameModal}
-        setRenameModal={setRenameModal}
-        onRenameCanvas={handleRenameCanvas}
-        tagModal={tagModal}
-        setTagModal={setTagModal}
-        tagInput={tagInput}
-        setTagInput={setTagInput}
+        showNewCanvasModal={listOverlays.showNewCanvasModal}
+        setShowNewCanvasModal={listOverlays.setShowNewCanvasModal}
+        newCanvasName={listOverlays.newCanvasName}
+        setNewCanvasName={listOverlays.setNewCanvasName}
+        onCreateCanvas={listActions.handleCreateCanvas}
+        contextMenu={listOverlays.contextMenu}
+        setContextMenu={listOverlays.setContextMenu}
+        renameModal={listOverlays.renameModal}
+        setRenameModal={listOverlays.setRenameModal}
+        onRenameCanvas={listActions.handleRenameCanvas}
+        tagModal={listOverlays.tagModal}
+        setTagModal={listOverlays.setTagModal}
+        tagInput={listOverlays.tagInput}
+        setTagInput={listOverlays.setTagInput}
         dbTags={dbTags}
-        onUpdateTags={handleUpdateTags}
-        onCreateTagFromInput={handleCreateTagFromInput}
-        onDeleteCanvas={handleDeleteCanvas}
-        settingsModal={settingsModal}
-        setSettingsModal={setSettingsModal}
-        onSaveSettings={handleSaveSettings}
-        onCoverUpload={handleCoverUpload}
-        deleteConfirmModal={deleteConfirmModal}
-        setDeleteConfirmModal={setDeleteConfirmModal}
-        onConfirmDeleteCanvas={confirmDeleteCanvas}
+        onUpdateTags={listActions.handleUpdateTags}
+        onCreateTagFromInput={listActions.handleCreateTagFromInput}
+        onDeleteCanvas={listActions.handleDeleteCanvas}
+        settingsModal={listOverlays.settingsModal}
+        setSettingsModal={listOverlays.setSettingsModal}
+        onSaveSettings={listActions.handleSaveSettings}
+        onCoverUpload={listActions.handleCoverUpload}
+        deleteConfirmModal={listOverlays.deleteConfirmModal}
+        setDeleteConfirmModal={listOverlays.setDeleteConfirmModal}
+        onConfirmDeleteCanvas={listActions.confirmDeleteCanvas}
       />
     </>
   );

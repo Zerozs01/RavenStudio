@@ -96,6 +96,10 @@
 - เพิ่ม deterministic benchmark fixture generator (`320 nodes / 480 edges`) สำหรับโหลด stress canvas ได้ทันทีใน dev mode
 - แยก ReactFlow surface + modal layer เพิ่ม (`CanvasFlowSurface`, `CanvasWorkspaceModals`) เพื่อลดความบวมของ `CanvasWorkspace`
 - Canvas CRUD path now uses local upsert/remove state updates for save/rename/tag/settings/delete flows (avoids full canvas list re-fetch on autosave).
+- Canvas project loading now hydrates documents in parallel and reuses docs that already include manuscript scenes (reduces Canvas page initial load latency).
+- `useCanvasPageController` now returns grouped concern blocks (`listView`, `workspaceView`, `listOverlays`, `workspaceOverlays`, `listActions`, `workspaceActions`) to reduce page-level prop coupling.
+- Added shared canvas node resize/handle primitives and enabled resize + 4-direction bidirectional connectors for `character/place/scene/note` nodes.
+- Canvas node-change tracking now marks unsaved state for resize/position/dimension mutations from ReactFlow change events, improving auto-save reliability on abrupt page switches.
 - คง behavior เดิมและผ่าน `npm run test` + `npm run build`
 
 ### Work Items

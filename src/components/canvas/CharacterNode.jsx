@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
-import { Handle, Position } from 'reactflow';
 import { User, Heart, Skull, Crown, Sparkles, Expand } from 'lucide-react';
+import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 
 /**
  * CharacterNode - Custom node for displaying character cards on canvas
@@ -37,8 +38,9 @@ const CharacterNode = memo(({ data, selected, id }) => {
   return (
     <div 
       className={`
-        relative bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
-        min-w-[140px] transition-all duration-300 cursor-pointer
+        relative flex h-full w-full min-h-[180px] min-w-[150px] flex-col
+        bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
+        transition-all duration-300 cursor-pointer
         ${selected 
           ? 'border-indigo-500 shadow-[0_0_30px_rgba(99,102,241,0.3)]' 
           : 'border-white/10 hover:border-white/30'
@@ -46,32 +48,16 @@ const CharacterNode = memo(({ data, selected, id }) => {
       `}
       onDoubleClick={handleDoubleClick}
     >
+      <CanvasNodeResizer isVisible={selected} minWidth={150} minHeight={180} />
+
       {/* Connection Handles */}
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!w-3 !h-3 !bg-indigo-500 !border-2 !border-[#0d0d0d]"
-      />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!w-3 !h-3 !bg-pink-500 !border-2 !border-[#0d0d0d]"
-      />
-      <Handle
-        type="target"
-        position={Position.Left}
-        id="left"
-        className="!w-3 !h-3 !bg-indigo-500 !border-2 !border-[#0d0d0d]"
-      />
-      <Handle
-        type="source"
-        position={Position.Right}
-        id="right"
-        className="!w-3 !h-3 !bg-pink-500 !border-2 !border-[#0d0d0d]"
+      <CanvasDirectionalHandles
+        targetClassName="!w-3 !h-3 !bg-indigo-500 !border-2 !border-[#0d0d0d]"
+        sourceClassName="!w-3 !h-3 !bg-pink-500 !border-2 !border-[#0d0d0d]"
       />
 
       {/* Avatar */}
-      <div className="w-full aspect-square bg-gradient-to-br from-indigo-900/30 to-black overflow-hidden relative group">
+      <div className="w-full min-h-[96px] flex-1 bg-gradient-to-br from-indigo-900/30 to-black overflow-hidden relative group">
         {data.avatar ? (
           <img 
             src={data.avatar} 

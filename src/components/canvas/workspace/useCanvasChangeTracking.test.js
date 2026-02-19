@@ -1,7 +1,10 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import useCanvasChangeTracking from "./useCanvasChangeTracking";
+import useCanvasChangeTracking, {
+  shouldTrackEdgeChange,
+  shouldTrackNodeChange,
+} from "./useCanvasChangeTracking";
 
 const mountHook = (props) => {
   let result;
@@ -23,6 +26,8 @@ describe("useCanvasChangeTracking", () => {
       setNodes,
       setHasUnsavedChanges,
       isInitialLoadRef,
+      onNodesChange: vi.fn(),
+      onEdgesChange: vi.fn(),
     });
 
     tracking.updateNodeData("node-1", { label: "Updated" });
@@ -49,6 +54,8 @@ describe("useCanvasChangeTracking", () => {
       setNodes,
       setHasUnsavedChanges,
       isInitialLoadRef,
+      onNodesChange: vi.fn(),
+      onEdgesChange: vi.fn(),
     });
 
     tracking.markAsChanged();
@@ -57,5 +64,34 @@ describe("useCanvasChangeTracking", () => {
     expect(setNodes).toHaveBeenCalledTimes(1);
     expect(setHasUnsavedChanges).not.toHaveBeenCalled();
   });
-});
 
+  it("tracks node/edge change events that mutate canvas structure", () => {
+    const setNodes = vi.fn();
+    const setHasUnsavedChanges = vi.fn();
+    const onNodesChange = vi.fn();
+    const onEdgesChange = vi.fn();
+    const isInitialLoadRef = { current: false };
+
+    const tracking = mountHook({
+      setNodes,
+      setHasUnsavedChanges,
+      isInitialLoadRef,
+      onNodesChange,
+      onEdgesChange,
+    });
+
+    tracking.onNodesChangeTracked([{ type: "dimensions", id: "node-1" }]);
+    tracking.onEdgesChangeTracked([{ type: "remove", id: "edge-1" }]);
+
+    expect(onNodesChange).toHaveBeenCalledTimes(1);
+    expect(onEdgesChange).toHaveBeenCalledTimes(1);
+    expect(setHasUnsavedChanges).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores non-mutating node selection changes", () => {
+    expect(shouldTrackNodeChange({ type: "select" })).toBe(false);
+    expect(shouldTrackNodeChange({ type: "position" })).toBe(true);
+    expect(shouldTrackEdgeChange({ type: "select" })).toBe(false);
+    expect(shouldTrackEdgeChange({ type: "add" })).toBe(true);
+  });
+});

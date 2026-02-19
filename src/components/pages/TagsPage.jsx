@@ -6,12 +6,42 @@
  */
 
 import React from 'react';
-import { Hash, ChevronRight, Plus } from 'lucide-react';
+import { Hash, ChevronRight, Plus, Network } from 'lucide-react';
+import { requireIpcRenderer } from '../../utils/electronBridge';
+
+const ipcRenderer = requireIpcRenderer();
+
+const flattenResearchItems = (items = [], parentPath = []) => {
+    const flattened = [];
+    items.forEach((item) => {
+        if (!item || !item.id) return;
+        const tags = Array.isArray(item.tags) ? item.tags : [];
+        const entry = {
+            id: item.id,
+            title: item.displayName || item.name || item.originalName || item.id,
+            itemType: item.type === 'folder' ? 'research_folder' : 'research_file',
+            tags,
+            parentPath,
+        };
+        flattened.push(entry);
+
+        if (item.type === 'folder' && Array.isArray(item.children) && item.children.length > 0) {
+            flattened.push(
+                ...flattenResearchItems(item.children, [
+                    ...parentPath,
+                    { id: item.id, name: item.name || item.displayName || item.id },
+                ])
+            );
+        }
+    });
+    return flattened;
+};
 
 const TagsPage = ({
     dbTags,
     setDbTags,
     dbDocuments,
+    dbCanvases,
     tagPath,
     setTagPath,
     settings,
@@ -23,6 +53,132 @@ const TagsPage = ({
     openDocument,
     showContextMenu
 }) => {
+    const [researchItems, setResearchItems] = React.useState([]);
+
+    const activeTagId = tagPath[tagPath.length - 1]?.id;
+
+    const loadResearchItems = React.useCallback(async () => {
+        try {
+            const result = await ipcRenderer.invoke('vault:list', { category: 'research' });
+            setResearchItems(flattenResearchItems(result || []));
+        } catch (error) {
+            console.error('Failed to load research tagged index:', error);
+            setResearchItems([]);
+        }
+    }, []);
+
+    React.useEffect(() => {
+        loadResearchItems();
+
+        const handleRefresh = () => {
+            void loadResearchItems();
+        };
+        window.addEventListener('raven:refresh-vault', handleRefresh);
+        return () => window.removeEventListener('raven:refresh-vault', handleRefresh);
+    }, [loadResearchItems]);
+
+    const taggedDocuments = React.useMemo(
+        () =>
+            activeTagId
+                ? dbDocuments.filter((d) => (d.tags || []).includes(activeTagId))
+                : [],
+        [activeTagId, dbDocuments]
+    );
+
+    const taggedCanvases = React.useMemo(
+        () =>
+            activeTagId
+                ? (dbCanvases || []).filter(
+                      (canvas) =>
+                          (canvas.tags || []).includes(activeTagId) &&
+                          canvas.isTrashed !== true &&
+                          canvas.parentId !== 'trash'
+                  )
+                : [],
+        [activeTagId, dbCanvases]
+    );
+
+    const taggedResearchItems = React.useMemo(
+        () =>
+            activeTagId
+                ? researchItems.filter((item) => item.tags.includes(activeTagId))
+                : [],
+        [activeTagId, researchItems]
+    );
+
+    const taggedItems = React.useMemo(() => {
+        return [
+            ...taggedDocuments.map((doc) => ({
+                id: `doc:${doc.id}`,
+                sourceId: doc.id,
+                title: doc.title,
+                subType: doc.type,
+                icon: doc.icon || (doc.type === 'folder' ? '📁' : '📄'),
+                itemType: 'document',
+                payload: doc,
+            })),
+            ...taggedCanvases.map((canvas) => ({
+                id: `canvas:${canvas.id}`,
+                sourceId: canvas.id,
+                title: canvas.name || 'Untitled Canvas',
+                subType: 'canvas',
+                icon: '🕸️',
+                itemType: 'canvas',
+                payload: canvas,
+            })),
+            ...taggedResearchItems.map((item) => ({
+                id: `research:${item.id}`,
+                sourceId: item.id,
+                title: item.title,
+                subType: item.itemType === 'research_folder' ? 'research folder' : 'research file',
+                icon: item.itemType === 'research_folder' ? '📚' : '🧪',
+                itemType: item.itemType,
+                payload: item,
+            })),
+        ];
+    }, [taggedCanvases, taggedDocuments, taggedResearchItems]);
+
+    const openTaggedItem = (item) => {
+        if (!item) return;
+
+        if (item.itemType === 'document') {
+            const doc = item.payload;
+            if (doc.type === 'folder') {
+                setActiveTab('home');
+                setTimeout(() => {
+                    setCurrentPath([{ id: doc.id, title: doc.title }]);
+                }, 50);
+                return;
+            }
+            openDocument(doc);
+            return;
+        }
+
+        if (item.itemType === 'canvas') {
+            setActiveTab('canvas');
+            setTimeout(() => {
+                window.dispatchEvent(
+                    new CustomEvent('raven:open-canvas', {
+                        detail: { canvasId: item.sourceId },
+                    })
+                );
+            }, 50);
+            return;
+        }
+
+        if (item.itemType === 'research_file' || item.itemType === 'research_folder') {
+            setActiveTab('research');
+            localStorage.setItem(
+                'raven-research-navigate',
+                JSON.stringify({
+                    path: item.payload.parentPath || [],
+                    highlightId: item.sourceId,
+                    timestamp: Date.now(),
+                })
+            );
+        }
+    };
+
     return (
               <div className="max-w-6xl mx-auto animate-in fade-in duration-500 py-8 px-4">
                 {/* Breadcrumbs */}
@@ -192,33 +348,29 @@ const TagsPage = ({
                 {tagPath.length > 0 && (
                   <div>
                     <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em] mb-6">
-                       Tagged Items ({dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length})
+                       Tagged Items ({taggedItems.length})
                     </h3>
                     
                     <div className="grid grid-cols-4 gap-4">
-                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).map(doc => (
+                        {taggedItems.map(item => (
                            <div 
-                               key={doc.id} 
+                               key={item.id} 
                                className="p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3 cursor-pointer hover:border-indigo-500/50 transition-all opacity-80 hover:opacity-100"
-                               onClick={() => {
-                                   if (doc.type === 'folder') {
-                                       setActiveTab('home');
-                                       setTimeout(() => {
-                                          setCurrentPath([{id: doc.id, title: doc.title}]); 
-                                       }, 50);
-                                   } else {
-                                       openDocument(doc);
-                                   }
-                               }}
+                               onClick={() => openTaggedItem(item)}
                            >
-                               <span className="text-xl" style={doc.folderColor ? {filter: `drop-shadow(0 0 5px ${doc.folderColor})`} : {}}>{doc.icon || (doc.type === 'folder' ? '📁' : '📄')}</span>
+                               <span className="text-xl">
+                                   {item.icon}
+                               </span>
                                <div className="min-w-0">
-                                   <h4 className="text-xs font-bold text-white truncate">{doc.title}</h4>
-                                   <p className="text-[9px] text-gray-600 uppercase font-mono">{doc.type}</p>
+                                   <h4 className="text-xs font-bold text-white truncate">{item.title}</h4>
+                                   <p className="text-[9px] text-gray-600 uppercase font-mono flex items-center gap-1">
+                                       {item.itemType === 'canvas' && <Network size={9} />}
+                                       {item.subType}
+                                   </p>
                                </div>
                            </div>
                         ))}
-                        {dbDocuments.filter(d => (d.tags||[]).includes(tagPath[tagPath.length-1].id)).length === 0 && (
+                        {taggedItems.length === 0 && (
                             <div className="col-span-4 text-center text-gray-600 py-4 italic text-xs">No items tagged with this tag</div>
                         )}
                     </div>

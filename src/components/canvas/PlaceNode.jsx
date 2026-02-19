@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
-import { Handle, Position } from 'reactflow';
 import { MapPin, Lock, Unlock, Eye, Expand } from 'lucide-react';
+import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 
 /**
  * PlaceNode - Custom node for displaying place/location cards on canvas
@@ -34,8 +35,9 @@ const PlaceNode = memo(({ data, selected, id }) => {
   return (
     <div 
       className={`
-        relative bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
-        min-w-[160px] transition-all duration-300 cursor-pointer
+        relative flex h-full w-full min-h-[170px] min-w-[160px] flex-col
+        bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
+        transition-all duration-300 cursor-pointer
         ${selected 
           ? 'border-emerald-500 shadow-[0_0_30px_rgba(16,185,129,0.3)]' 
           : 'border-white/10 hover:border-white/30'
@@ -43,32 +45,16 @@ const PlaceNode = memo(({ data, selected, id }) => {
       `}
       onDoubleClick={handleDoubleClick}
     >
+      <CanvasNodeResizer isVisible={selected} minWidth={160} minHeight={170} />
+
       {/* Connection Handles */}
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-[#0d0d0d]"
-      />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!w-3 !h-3 !bg-emerald-400 !border-2 !border-[#0d0d0d]"
-      />
-      <Handle
-        type="target"
-        position={Position.Left}
-        id="left"
-        className="!w-3 !h-3 !bg-emerald-500 !border-2 !border-[#0d0d0d]"
-      />
-      <Handle
-        type="source"
-        position={Position.Right}
-        id="right"
-        className="!w-3 !h-3 !bg-emerald-400 !border-2 !border-[#0d0d0d]"
+      <CanvasDirectionalHandles
+        targetClassName="!w-3 !h-3 !bg-emerald-500 !border-2 !border-[#0d0d0d]"
+        sourceClassName="!w-3 !h-3 !bg-emerald-400 !border-2 !border-[#0d0d0d]"
       />
 
       {/* Cover Image */}
-      <div className="w-full h-24 bg-gradient-to-br from-emerald-900/30 to-black overflow-hidden relative group">
+      <div className="w-full min-h-[84px] flex-1 bg-gradient-to-br from-emerald-900/30 to-black overflow-hidden relative group">
         {data.cover ? (
           <img 
             src={data.cover} 

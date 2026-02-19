@@ -50,6 +50,7 @@ This document summarizes the current feature set and architecture after the rece
 - Library page for archived material.
 - Ideas management.
 - Tag system with hierarchy and color.
+- Tags page tagged-items panel now aggregates tagged results across Home documents, Research items, and Canvases (not documents-only).
 
 ### Research Workspace
 
@@ -178,7 +179,11 @@ This document summarizes the current feature set and architecture after the rece
   - `src/components/canvas/workspace/CanvasWorkspaceModals.jsx`
   - `src/components/canvas/workspace/canvasBenchmarkScenario.js`
   - This keeps workspace-level orchestration cleaner while preserving existing keyboard behavior.
+- `src/hooks/useCanvasPageController.js` now exposes grouped view-model blocks for list/workspace/overlays/actions, reducing `CanvasPage` orchestration coupling and long prop wiring chains.
 - Canvas save/rename/tag/settings/delete actions now update local canvas list state (upsert/remove) instead of reloading the full list after each save, reducing autosave overhead in heavy canvases.
+- Canvas project source loading now resolves candidate documents in parallel and skips re-fetch when manuscript scenes are already present in list rows.
+- Canvas nodes (`character/place/scene/note`) now support direct resize on selection and expose bidirectional connection handles on all four sides (top/bottom/left/right).
+- Canvas resize hit-area now supports edge-based resize interaction (not corner-only), and node drag/resize dimension changes are tracked as unsaved state for auto-save on page leave/quit.
 
 ### Vault I/O Decomposition
 
