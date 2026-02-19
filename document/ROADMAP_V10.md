@@ -155,6 +155,13 @@
 - Home drag/drop and selection transitions were extracted into reusable helpers (`homeDocumentActions`) and covered by dedicated unit tests.
 - `ResearchModals` has already been decomposed into focused modal components under `src/components/research/modals/`.
 - Current hotspot pressure shifted away from Home/Research mega-files; remaining higher-coupling surface is now Canvas section grouping (`useCanvasPageSections`) and workspace surface orchestration.
+- Home banner customization moved from static card to full `Cover Settings` flow:
+  - upload/default/history selection
+  - persisted dark-mask intensity control
+  - persisted focal-position control with drag-to-pan preview
+- Sidebar nav visual language was standardized for clarity in dark theme:
+  - hover intent (orange/yellow accent)
+  - active-page confirmation (purple highlight + yellow text)
 
 ### Work Items
 
@@ -249,9 +256,13 @@
 
 ## Immediate Start Queue (Next Actions)
 
-1. Freeze baseline และเก็บ benchmark ก่อนเริ่ม P0/P1
-2. ลงมือ Phase 10.2 โดยเริ่มจาก migration validation + cutover policy
-3. หลัง P0 ผ่าน gate ค่อยเปิดงาน Phase 10.3 (Canvas hotspot)
+1. Freeze current Home/Sidebar UX baseline + capture screenshots for cross-machine QA parity.
+2. Continue Phase 10.2 hardening:
+   - migrate validation edge-cases
+   - sqlite/json rollback drills
+3. Continue Phase 10.3 Canvas hotspot pass:
+   - workspace controller split follow-up
+   - render-pressure profiling on heavy benchmark data.
 
 ---
 

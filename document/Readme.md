@@ -22,6 +22,8 @@ Core goals:
 - App shell and overlay systems are split into modular orchestrators.
 - Vault I/O logic is separated into focused hooks (`loaders`, `document ops`, `trash ops`, `global cleanup`).
 - Lazy loading is active for major pages and editor-heavy modules.
+- Home UI now includes configurable banner controls (cover history, darkness mask, focal-position pan) with persisted user preferences.
+- Sidebar navigation states are standardized for dark-theme clarity (hover accent vs active-route highlight).
 - `npm run test` and `npm run build` both pass on the latest snapshot.
 
 Reference:

@@ -79,12 +79,22 @@ This document summarizes the current feature set and architecture after the rece
 - Native confirmation dialogs for destructive actions (`dialog:confirm`).
 - Native informational/error dialogs for notices (`dialog:alert`).
 - Debug logging is gated to development mode.
+- Home banner now uses a configurable cover-settings workflow:
+  - upload custom image
+  - switch back to default image
+  - history list with per-item reuse/delete
+  - adjustable dark-mask intensity (`0-60%`, persisted)
+  - adjustable picture focal position (`x/y`) with drag-to-pan preview + slider controls (persisted)
+- Sidebar navigation now uses clearer visual states:
+  - hover = orange/yellow accent for icon + label
+  - active page = purple highlight background/border with yellow icon + text
 - Keyboard shortcut handling is centralized through reusable hooks.
 - Home delete hotkey flow is centralized via helper actions (`home-file-manager/deleteHotkeyActions`) for safer confirm/delete/focus wiring.
 - Home drag/drop + selection state transitions are centralized via helper actions (`home-file-manager/homeDocumentActions`) for better testability and safer folder move behavior.
 - Trash destructive delete actions now share confirm/focus helper wiring (`pages/trash/trashDeleteActions`).
 - Empty Trash data cleanup now runs via dedicated helper (`pages/trash/emptyTrashActions`) to keep delete/clear flow testable.
 - Global flush-before-quit now includes writer timeline layout pending debounce saves.
+- Banner settings modal store subscription now uses shallow-stable selection to avoid React/Zustand snapshot update-loop risk in modal render path.
 
 ---
 
@@ -150,6 +160,8 @@ This document summarizes the current feature set and architecture after the rece
 - Document rendering modes were extracted to:
   - `src/components/pages/home/HomeDocumentViews.jsx`
   - This centralizes empty/grid/corkboard/outliner view rendering and keeps drag/drop + selection behavior unchanged.
+- Home banner presentation is now intentionally image-first (removed title/subtitle overlay text on banner surface).
+- Home banner top-right action now opens `Cover Settings` (image source/history + mask + focal-position controls) instead of image-only switching.
 
 ### Vocabulary Module Decomposition
 

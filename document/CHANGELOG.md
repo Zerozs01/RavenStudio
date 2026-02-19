@@ -6,13 +6,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
-## [Unreleased] - 2026-02-14 (Refactor Stabilization)
+## [Unreleased] - 2026-02-19 (Refactor Stabilization + Home UX Pass)
 
 ### ✅ Fixed
+- Resolved React/Zustand modal update-loop risk in banner settings flow by using shallow-stable store selection in `DocumentModalGroup`.
 - Replaced renderer `alert()` usage with native Electron message dialogs (`dialog:alert`) to keep focus/UX consistent.
 - Reduced noisy runtime logs by moving debug-only logs behind `import.meta.env.DEV`.
 
 ### ✨ Added
+- Home banner cover settings controls:
+  - mask darkness tuning (`0-60%`, persisted)
+  - picture focal position (`x/y`) with drag-to-pan preview + slider controls (persisted)
+- Home banner cover-management modal now supports upload/default/history workflow with reusable history entries.
 - `src/utils/dialogs.js` for centralized info/warning/error dialogs in renderer code.
 - `src/utils/debug.js` as shared debug logger utility.
 - Baseline unit tests for vault trash restore logic:
@@ -20,6 +25,10 @@ All notable changes to this project will be documented in this file.
 - `npm run test` script (`vitest run`) in `package.json`.
 
 ### 🔧 Changed
+- Home banner surface is now image-first (removed title/subtitle overlay text) and uses `Cover Settings` action label.
+- Sidebar navigation visual states were tuned:
+  - hover intent = orange/yellow accents
+  - active route = purple highlight with yellow icon/text
 - `useExportDossier` now reports success/failure via native dialogs.
 - `App`, `TrashPage`, `TimelineView`, `CharacterProfileModal`, `PlaceProfileModal`, and `ImageNode` migrated away from direct `alert()` calls.
 - `VocabularyManager` custom-word save flow now persists to local storage (`raven:vocabulary:custom_words`).
