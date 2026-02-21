@@ -171,12 +171,10 @@ src/hooks/canvas-page/useCanvasPageSections.js
 
 #### งานที่เหลือ:
 
-- [ ] **D1.** แยก `SettingsPage.jsx` (754 lines):
-  - `settings/SettingsGeneralSection.jsx`
-  - `settings/SettingsSQLiteSection.jsx`
-  - `settings/SettingsMigrationCard.jsx`
-  - `settings/SettingsPreflightPanel.jsx`
-  - `SettingsPage.jsx` → orchestrator only
+- [x] **D1.** แยก `SettingsPage.jsx` (754 → ~115 lines, 85% reduction): ✅
+  - `settings/StorageEngineSection.jsx` — SQLite toggles, migration, preflight (~380 lines)
+  - `settings/SettingsToggle.jsx` — Reusable toggle component (~65 lines)
+  - `SettingsPage.jsx` → lean orchestrator
 
 - [ ] **D2.** แยก `CharacterProfileModal.jsx` (331 lines):
   - แยก form sections เป็น components:
@@ -193,10 +191,10 @@ src/hooks/canvas-page/useCanvasPageSections.js
   - `research-browser/ResearchBrowserGrid.jsx`
   - `research-browser/ResearchBrowserBreadcrumbs.jsx`
 
-- [ ] **D5.** แยก `TiptapEditor.jsx` (539 lines):
-  - `editor/useTiptapConfig.js` (extensions + slash command config)
-  - `editor/EditorDropHandler.jsx` or hook
-  - `TiptapEditor.jsx` → orchestrator
+- [x] **D5.** แยก `TiptapEditor.jsx` (539 → ~135 lines, 75% reduction): ✅
+  - `editor/TiptapEditor.css` — ProseMirror styles (~280 lines)
+  - `editor/useTiptapConfig.js` — Extension config + slash command suggestion (~145 lines)
+  - `TiptapEditor.jsx` → lean orchestrator
 
 - [ ] **D6.** แยก `TrashPage.jsx` (447 lines):
   - `trash/TrashProjectCard.jsx` (repetitive confirm pattern → abstract)

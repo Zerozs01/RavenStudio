@@ -6,12 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ---
 
-## [Unreleased] - 2026-02-21 (Phase A + B1: SQLite Hardening + Backend Decomposition)
+## [Unreleased] - 2026-02-21 (Phase A + B1 + C2 + D1: Refactoring Sprint)
 
 ### ✅ Fixed
 - **[Data Integrity]** `_buildSaveParams` in `database.cjs` now accepts both `createdAt` (camelCase) and `created_at` (snake_case) for **all categories** (characters, atlas, places, archive, ideas, canvases). Previously only snake_case was accepted, causing timestamp loss during JSON→SQLite migration.
 - **[Data Integrity]** `_parseJsonFields` now outputs `createdAt`/`updatedAt` camelCase aliases for **all categories** generically. Previously only documents and tags received these aliases.
 - Removed duplicate timestamp alias logic from documents-specific block (now handled generically).
+- **[Dead Code]** Removed duplicate `return` statement in `vault.cjs` `loadData()`.
 
 ### 🏗️ Refactored (Phase B1: main.cjs Decomposition)
 - **`electron/main.cjs`** reduced from **1,168 → ~160 lines** (86% reduction).
@@ -22,6 +23,23 @@ All notable changes to this project will be documented in this file.
   - `electron/ipc/exportHandlers.cjs` — file/folder export + tag embed + timestamps (~240 lines)
   - `electron/ipc/systemHandlers.cjs` — content protection, window focus, flush (~100 lines)
 - `main.cjs` now purely orchestrates: protocol registration, window creation, module registration, app lifecycle.
+
+### 🏗️ Refactored (Phase C2: TimelineView Decomposition)
+- **`TimelineView.jsx`** reduced from **595 → ~260 lines** (56% reduction).
+- Extracted 4 sub-components to `writing/timeline/`:
+  - `timelineConstants.js`, `TimelineCard.jsx`, `LaneEditorModal.jsx`, `TimelineLane.jsx`
+
+### 🏗️ Refactored (Phase D1: SettingsPage Decomposition)
+- **`SettingsPage.jsx`** reduced from **754 → ~115 lines** (85% reduction).
+- Extracted 2 components to `pages/settings/`:
+  - `StorageEngineSection.jsx` — Full SQLite management UI (~380 lines)
+  - `SettingsToggle.jsx` — Reusable toggle switch component (~65 lines)
+
+### 🏗️ Refactored (Phase D5: TiptapEditor Decomposition)
+- **`TiptapEditor.jsx`** reduced from **539 → ~135 lines** (75% reduction).
+- Extracted 2 modules to `components/editor/`:
+  - `TiptapEditor.css` — ProseMirror styles (~280 lines, was inline `<style>`)
+  - `useTiptapConfig.js` — Extension config + slash command suggestion (~145 lines)
 
 ### 🧪 Added Tests (Phase A)
 - `src/utils/storageAdapter.test.js` — 13 tests: category normalization, `canUseSQLite` gating, pipeline.
