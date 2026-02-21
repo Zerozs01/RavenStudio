@@ -1,3 +1,5 @@
+/** @format */
+
 import { describe, expect, it } from "vitest";
 import {
   buildMigrationCategoryReport,
@@ -31,10 +33,14 @@ describe("preflightUtils", () => {
   it("builds engine preflight message for mismatch without critical gaps", () => {
     const message = formatSQLiteEnginePreflightMessage({
       critical: [],
-      mismatch: [{ label: "Tags", sqliteCount: 3, vaultCount: 3, extraCount: 1 }],
+      mismatch: [
+        { label: "Tags", sqliteCount: 3, vaultCount: 3, extraCount: 1 },
+      ],
     });
 
-    expect(message).toContain("Preflight found coverage mismatches: Tags 3/3 (extra 1)");
+    expect(message).toContain(
+      "Preflight found coverage mismatches: Tags 3/3 (extra 1)",
+    );
   });
 
   it("formats document preflight warning when sqlite lags vault", () => {
@@ -79,7 +85,7 @@ describe("preflightUtils", () => {
         missingCount: 1,
         missingIdsSample: ["doc_1"],
         sqliteInferredSoftDeletedCount: 1,
-      })
+      }),
     );
     expect(report.mismatch).toHaveLength(2);
     expect(report.critical).toHaveLength(2);
@@ -106,14 +112,16 @@ describe("preflightUtils", () => {
         vaultCount: 12,
         missingCount: 2,
         extraCount: 2,
-      })
+      }),
     );
   });
 
   it("extracts documents coverage using category when present", () => {
     const result = buildSQLiteDocumentsCoverage({
       stats: { documents: 2 },
-      categories: [{ sourceCategory: "documents", sqliteCount: 9, sourceCount: 10 }],
+      categories: [
+        { sourceCategory: "documents", sqliteCount: 9, sourceCount: 10 },
+      ],
     });
 
     expect(result).toEqual({
@@ -138,7 +146,7 @@ describe("preflightUtils", () => {
           isValid: false,
         },
       },
-      { previewLimit: 1 }
+      { previewLimit: 1 },
     );
 
     expect(report).toEqual([
@@ -156,6 +164,41 @@ describe("preflightUtils", () => {
         missingIdsPreview: ["doc_c"],
         extraIdsPreview: ["doc_x"],
         isValid: false,
+      }),
+    ]);
+  });
+
+  it("handles null or missing entries in migration results gracefully (edge case)", () => {
+    const report = buildMigrationCategoryReport({
+      empty: null,
+      missingCount: {
+        sourceCount: 5,
+        migratedCount: 5,
+        // no missingCount property, should default to 0
+      },
+      textVal: "should be ignored and return zero counts",
+    });
+
+    expect(report).toEqual([
+      expect.objectContaining({
+        key: "empty",
+        sourceCount: 0,
+        migratedCount: 0,
+        isValid: true,
+      }),
+      expect.objectContaining({
+        key: "missingCount",
+        sourceCount: 5,
+        migratedCount: 5,
+        missingCount: 0,
+        extraCount: 0,
+        isValid: true,
+      }),
+      expect.objectContaining({
+        key: "textVal",
+        sourceCount: 0,
+        migratedCount: 0,
+        isValid: true,
       }),
     ]);
   });

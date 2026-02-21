@@ -67,7 +67,7 @@
 **ความยาก:** 🔥🔥🔥 สูง → ใช้ **Claude Opus 4.6**
 **เหตุผล:** เกี่ยวข้องกับ data integrity, migration edge cases, rollback safety ที่ผิดพลาดไม่ได้
 
-#### งานที่เหลือ:
+#### งานที่เหลือ
 
 - [x] **A1.** Finalize cutover policy (new vault = SQLite default, existing = migrate-once + toggle) ✅ verified in bootstrap logic
 - [x] **A2.** Migration validation edge-cases: category mapping consistency (`archive/library`), field aliases ✅ fixed createdAt alias
@@ -82,7 +82,8 @@
   - [ ] Backup/restore works (manual test)
 - [x] **A5.** อัปเดต `document/CHANGELOG.md` + `REFACTOR_REMAINING_PHASES.md` ✅
 
-#### Target Files:
+#### Target Files
+
 ```
 electron/main.cjs (SQLite IPC section)
 electron/services/database.cjs
@@ -99,7 +100,7 @@ src/components/pages/SettingsPage.jsx
 **ความยาก:** 🔥🔥 ปานกลาง-สูง → ใช้ **Claude Opus 4.6** (เพราะ Electron IPC + data flow ซับซ้อน)
 **เหตุผล:** main.cjs/vault.cjs/database.cjs เป็น God Files ที่ใหญ่ที่สุดของโปรเจกต์
 
-#### งานที่เหลือ:
+#### งานที่เหลือ
 
 - [ ] **B1.** แยก `electron/main.cjs` (1,168 lines) เป็นโมดูล IPC:
   - `ipc/vaultHandlers.cjs` - vault CRUD/export operations
@@ -118,12 +119,13 @@ src/components/pages/SettingsPage.jsx
 
 - [ ] **B3.** แยก `electron/services/database.cjs` (1,183 lines):
   - `database/databaseCore.cjs` - init, close, getStats, checkpoint, backup
-  - `database/databaseSchema.cjs` - _createSchema, _upgradeSchema
+  - `database/databaseSchema.cjs` - _createSchema,_upgradeSchema
   - `database/databaseStatements.cjs` - _prepareStatements
   - `database/databaseCrud.cjs` - list, get, save, delete, bulkInsert, search
-  - `database/databaseHelpers.cjs` - _parseJsonFields, _buildSaveParams, _capitalize, _singularize
+  - `database/databaseHelpers.cjs` - _parseJsonFields,_buildSaveParams, _capitalize,_singularize
 
-#### Target Files:
+#### Target Files
+
 ```
 electron/main.cjs → แตกเป็น ipc/*.cjs
 electron/services/vault.cjs → แตกเป็น vault/*.cjs
@@ -138,7 +140,7 @@ electron/services/database.cjs → แตกเป็น database/*.cjs
 **ความยาก:** 🔥🔥 ปานกลาง → ใช้ **Gemini 3.1 Pro** ได้ (pattern ชัดเจน, แยก file)
 **เหตุผล:** Canvas decomposition ทำไปมากแล้ว เหลือ optimize + profiling
 
-#### งานที่เหลือ:
+#### งานที่เหลือ
 
 - [ ] **C1.** Render pressure optimization:
   - memoized selectors + stable callbacks ใน canvas components
@@ -154,7 +156,8 @@ electron/services/database.cjs → แตกเป็น database/*.cjs
 - [ ] **C4.** Canvas `useCanvasWorkspaceController.js` (192 lines) - ยังมี room สำหรับแยกเพิ่ม
 - [ ] **C5.** Canvas `useCanvasPageSections.js` (249 lines) - hotspot สูงสุดใน canvas hooks
 
-#### Target Files:
+#### Target Files
+
 ```
 src/components/writing/TimelineView.jsx
 src/components/canvas/workspace/useCanvasWorkspaceController.js
@@ -169,7 +172,7 @@ src/hooks/canvas-page/useCanvasPageSections.js
 **ความยาก:** 🔥 ต่ำ-ปานกลาง → ใช้ **Gemini 3.1 Pro** ได้ (mechanical split)
 **เหตุผล:** แยก component ขนาดใหญ่ที่เป็น form/UI-heavy ออกเป็นชิ้นเล็ก
 
-#### งานที่เหลือ:
+#### งานที่เหลือ
 
 - [x] **D1.** แยก `SettingsPage.jsx` (754 → ~115 lines, 85% reduction): ✅
   - `settings/StorageEngineSection.jsx` — SQLite toggles, migration, preflight (~380 lines)
@@ -202,7 +205,8 @@ src/hooks/canvas-page/useCanvasPageSections.js
   - `tags/TagCard.jsx` — individual tag card with DnD + context menu (~110 lines)
   - `TagsPage.jsx` → lean orchestrator
 
-#### Target Files:
+#### Target Files
+
 ```
 src/components/pages/SettingsPage.jsx
 src/components/CharacterProfileModal.jsx
@@ -221,18 +225,18 @@ src/components/pages/TagsPage.jsx
 **ความยาก:** 🔥 ต่ำ-ปานกลาง → ใช้ **Gemini 3.1 Pro** ได้
 **เหตุผล:** `App.jsx` ลดลงมากแล้ว (890 lines) แต่ยังมี legacy functions ที่ควรย้ายออก
 
-#### งานที่เหลือ:
+#### งานที่เหลือ
 
-- [ ] **E1.** ย้าย delete/trash functions ออกจาก App.jsx:
-  - `requestDelete`, `confirmDelete`, `deleteChapter`, `deleteScene` → hook/utils
-- [ ] **E2.** ย้าย `navigateToSceneFromCanvas` ไป canvas-related hook
-- [ ] **E3.** ย้าย `applyFormat` ไป editor-related hook
-- [ ] **E4.** ย้าย `insertText`, `insertResearchImage` ไป editor-related hook
-- [ ] **E5.** ย้าย `flattenResearchItems` ไป utils (มี duplicate ระหว่าง App.jsx กับ TagsPage.jsx)
-- [ ] **E6.** ย้าย `bootstrapNewVaultStorageMode` ไป vault-related hook
-- [ ] **E7.** ย้าย `runOrphanTagCleanup` ไป data maintenance hook
+- [x] **E1.** ย้าย delete/trash functions ออกจาก App.jsx → `useDeleteHandler.js` ✅
+- [x] **E2.** ย้าย `navigateToSceneFromCanvas` ไป → `useCanvasNavigation.js` ✅
+- [x] **E3.** ย้าย `applyFormat` ไป → `useEditorCommands.js` ✅
+- [x] **E4.** ย้าย `insertText`, `insertResearchImage` ไป → `useEditorCommands.js` ✅
+- [x] **E5.** ย้าย `flattenResearchItems` ไป utils → `utils/researchUtils.js` ✅
+- [x] **E6.** ย้าย `bootstrapNewVaultStorageMode` ไป → `useVaultBootstrap.js` ✅
+- [x] **E7.** ย้าย `runOrphanTagCleanup` ไป → `useMaintenance.js` ✅
 
-#### Target Files:
+#### Target Files
+
 ```
 src/App.jsx
 src/hooks/ (new hooks)
@@ -247,14 +251,14 @@ src/utils/ (shared utilities)
 **ความยาก:** 🔥 ต่ำ → ใช้ **Gemini 3.1 Pro** ได้
 **เหตุผล:** เพิ่ม test coverage ในจุดที่ขาด
 
-#### งานที่เหลือ:
+#### งานที่เหลือ
 
-- [ ] **F1.** เพิ่ม unit tests สำหรับ:
-  - vault full-item safety rules
-  - sqlite migration validation (edge cases)
-  - canvas save/restore paths
-  - tag descendant cycle prevention
-  - mixed restore/delete ordering
+- [x] **F1.** เพิ่ม unit tests สำหรับ:
+  - [x] vault full-item safety rules
+  - [x] sqlite migration validation (edge cases)
+  - [x] canvas save/restore paths
+  - [x] tag descendant cycle prevention
+  - [x] mixed restore/delete ordering
 
 - [ ] **F2.** เพิ่ม integration smoke tests:
   - Settings page SQLite toggle flow
@@ -278,7 +282,7 @@ src/utils/ (shared utilities)
 **ความยาก:** 🔥🔥🔥 สูง → ใช้ **Claude Opus 4.6** (UX design + data architecture)
 **เหตุผล:** เป็น feature ใหม่ที่ต้องออกแบบ UX + data flow ใหม่
 
-#### งานที่เหลือ:
+#### งานที่เหลือ
 
 - [ ] **G1.** Version History UX ใน Writer:
   - timeline snapshots UI

@@ -1,0 +1,68 @@
+
+[1m[46m RUN [49m[22m [36mv4.0.18 [39m[90mE:/CODE/Personal project/Electron/2026/RavenStudio[39m
+
+ [31mΓ¥»[39m src/components/canvas/workspace/useCanvasPersistence.test.js [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 33[2mms[22m[39m
+[31m     [31m├ù[31m handles explicit save correctly[39m[32m 28[2mms[22m[39m
+     [32mΓ£ô[39m does not save if reactFlowInstance is missing[32m 3[2mms[22m[39m
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  src/components/canvas/workspace/useCanvasPersistence.test.js > useCanvasPersistence (Canvas Save/Restore Paths) > handles explicit save correctly
+AssertionError: expected "vi.fn()" to be called with arguments: [ ObjectContaining{ΓÇª} ]
+
+Received: 
+
+  1st vi.fn() call:
+
+@@ -1,20 +1,30 @@
+  [
+-   ObjectContaining {
++   {
+      "edges": [],
+      "id": "c1",
+      "name": "Test Canvas",
+      "nodes": [
+        {
++         "data": {
++           "onColorChange": undefined,
++           "onImageChange": undefined,
++           "onNavigateToScene": undefined,
++           "onOpenProfile": undefined,
++           "onOpenScenePicker": undefined,
++           "onTextChange": undefined,
++           "updateNodeData": undefined,
++         },
+          "id": "n1",
+          "position": {
+            "x": 0,
+            "y": 0,
+          },
+        },
+      ],
+      "projectId": "p1",
++     "updatedAt": "2026-02-21T11:51:37.827Z",
+      "viewport": {
+        "x": 10,
+        "y": 10,
+        "zoom": 1,
+      },
+
+
+Number of calls: 1
+
+ Γ¥» src/components/canvas/workspace/useCanvasPersistence.test.js:62:20
+     60| 
+     61|     expect(setSaveStatus).toHaveBeenCalledWith("saving");
+     62|     expect(onSave).toHaveBeenCalledWith(
+       |                    ^
+     63|       expect.objectContaining({
+     64|         id: "c1",
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 18:51:36
+[2m   Duration [22m 1.16s[2m (transform 106ms, setup 0ms, import 206ms, tests 33ms, environment 0ms)[22m
+

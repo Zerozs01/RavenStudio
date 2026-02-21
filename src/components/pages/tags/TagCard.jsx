@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import { canDropTag } from '../../app-modal-system/tagModalUtils';
 
 /**
  * @param {object} props
@@ -41,7 +42,9 @@ const TagCard = ({
     e.preventDefault();
     e.currentTarget.classList.remove('border-purple-500', 'bg-purple-900/20');
     const draggedId = e.dataTransfer.getData('application/raven-tag');
-    if (!draggedId || draggedId === tag.id) return;
+    
+    if (!canDropTag(draggedId, tag.id, dbTags)) return;
+    
     const newTags = [...dbTags];
     const idx = newTags.findIndex(t => t.id === draggedId);
     if (idx !== -1) {

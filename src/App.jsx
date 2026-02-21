@@ -9,6 +9,12 @@ import { showAlert } from './utils/dialogs';
 import { debugLog } from './utils/debug';
 import { requireIpcRenderer } from './utils/electronBridge';
 import db from './utils/database';
+import { flattenResearchItemsContextual } from './utils/researchUtils';
+import { useDeleteHandler } from './hooks/useDeleteHandler';
+import { useCanvasNavigation } from './hooks/useCanvasNavigation';
+import { useEditorCommands } from './hooks/useEditorCommands';
+import { useVaultBootstrap } from './hooks/useVaultBootstrap';
+import { useMaintenance } from './hooks/useMaintenance';
 
 // === UTILS ===
 
@@ -371,17 +377,7 @@ const App = () => {
     return () => window.removeEventListener('raven:refresh-vault', handleRefresh);
   }, [loadVault]);
 
-  // Helper: Flatten research items (recursive tree to flat array)
-  const flattenResearchItems = (items) => {
-    let result = [];
-    for (const item of items) {
-      result.push({ ...item, _source: 'research', title: item.name });
-      if (item.children && item.children.length > 0) {
-        result = result.concat(flattenResearchItems(item.children));
-      }
-    }
-    return result;
-  };
+
 
   // Helper: Notify all components to refresh vault data
   const notifyVaultChange = () => {
@@ -407,7 +403,7 @@ const App = () => {
   // Combined taggable items (documents + research + canvases)
   const allTaggableItems = [
       ...dbDocuments, 
-      ...flattenResearchItems(dbResearch),
+      ...flattenResearchItemsContextual(dbResearch),
       ...(dbCanvases || []).map(c => ({...c, _source: 'canvas', title: c.name, type: 'canvas'}))
   ];
 
@@ -453,63 +449,25 @@ const App = () => {
   };
 
   // --- MAINTENANCE: Cleanup orphan tags ---
-  const runOrphanTagCleanup = async () => {
-    const cleanedCount = await runOrphanTagCleanupIO();
-    await showAlert({
-      title: 'Maintenance Complete',
-      message: `Cleaned ${cleanedCount} items.`,
-      type: 'info',
-    });
-  };
+  const { runOrphanTagCleanup } = useMaintenance({ runOrphanTagCleanupIO });
 
   // === INITIAL LOAD: Use Fast Pattern for Quick UI ===
-  useEffect(() => {
-    const bootstrapNewVaultStorageMode = async () => {
-      try {
-        // Respect existing persisted preference for existing users.
-        const persisted = localStorage.getItem('raven-settings');
-        if (persisted) return;
-
-        const initResult = await db.init();
-        if (!initResult?.success) return;
-
-        // New-vault heuristic: if active JSON source has no data, default to SQLite.
-        const preflight = await db.preflight();
-        if (!preflight?.success) return;
-
-        const totalActiveSource = (preflight.categories || []).reduce(
-          (sum, item) => sum + Number(item.sourceCount || 0),
-          0
-        );
-        if (totalActiveSource > 0) return;
-
-        setSqliteMigrated(true);
-        setUseSQLite(true);
-        setSqliteDocumentsEnabled(true);
-      } catch (error) {
-        console.warn('SQLite bootstrap skipped:', error);
-      }
-    };
-
-    bootstrapNewVaultStorageMode();
-  }, [setSqliteDocumentsEnabled, setSqliteMigrated, setUseSQLite]);
+  useVaultBootstrap({
+    setSqliteMigrated,
+    setUseSQLite,
+    setSqliteDocumentsEnabled,
+  });
 
   useEffect(() => {
     loadVaultFast();
   }, [loadVaultFast]);
   
-  // Request delete - DIRECT delete (no confirmation for move to trash)
-  const requestDelete = async (type, chapterIdx, sceneIdx = null) => {
-    setDeleteConfirm({ show: false, type, chapterIdx, sceneIdx });
-    await requestDeleteAction(type, chapterIdx, sceneIdx);
-  };
-  
-  // Confirm delete - move to PROJECT-SPECIFIC Trash (inside currentDoc.trash)
-  const confirmDelete = async () => {
-    const { type, chapterIdx, sceneIdx } = deleteConfirm;
-    await requestDeleteAction(type, chapterIdx, sceneIdx);
-    setDeleteConfirm({ show: false, type: null, chapterIdx: null, sceneIdx: null });
-  };
+  // Delete Handlers
+  const { requestDelete, confirmDelete, deleteChapter, deleteScene } = useDeleteHandler({
+    requestDeleteAction,
+    deleteConfirm,
+    setDeleteConfirm
+  });
   
   // Delete research file from project
   const deleteResearchFile = async (researchId) => {
@@ -532,37 +490,7 @@ const App = () => {
     });
   };
   
-  // Insert research image into editor at current cursor position
-  const insertResearchImage = (imageSrc, imageName) => {
-    debugLog('🖼️ insertResearchImage called:', { imageSrc, imageName, editorRef: !!editorRef });
-    
-    if (!editorRef) {
-      console.warn('Editor not available');
-      return;
-    }
-    
-    // Insert image at current cursor position using TipTap's image extension
-    editorRef.chain()
-      .focus()
-      .setImage({ 
-        src: imageSrc, 
-        alt: imageName,
-        title: imageName 
-      })
-      .run();
-      
-    debugLog('✅ Image inserted:', imageSrc);
-  };
 
-  
-  // Legacy functions (kept for backwards compatibility)
-  const deleteChapter = async (chapterIdx) => {
-    requestDelete('chapter', chapterIdx);
-  };
-  
-  const deleteScene = async (chapterIdx, sceneIdx) => {
-    requestDelete('scene', chapterIdx, sceneIdx);
-  };
 
   const {
     selectChapter,
@@ -583,43 +511,11 @@ const App = () => {
     updateSceneMetadata,
   });
   
-  // Special function for Canvas navigation - handles everything atomically
-  // This bypasses the async state issue by using the loaded doc directly
-  const navigateToSceneFromCanvas = async (docId, chapterIdx, sceneIdx) => {
-    try {
-      debugLog('🎯 Canvas navigation:', { docId, chapterIdx, sceneIdx });
-
-      // Reuse centralized open logic so currentDoc/session state stays consistent.
-      const fullDoc = await openDocument({ id: docId });
-
-      if (!fullDoc) {
-        console.error('Document not found:', docId);
-        return false;
-      }
-
-      // Get scene content directly from fullDoc (not from state!)
-      const scene = fullDoc.manuscript?.[chapterIdx]?.scenes?.[sceneIdx];
-
-      if (scene) {
-        setSelectedChapter(null);
-        setSelectedScene({ chapterIdx, sceneIdx });
-        setContentSilent(scene.content || '');
-        setHasUnsavedChanges(false);
-        setViewMode('document');
-        debugLog('✅ Scene loaded:', scene.title, 'content length:', (scene.content || '').length);
-      } else {
-        console.warn('Scene not found at:', chapterIdx, sceneIdx);
-      }
-      
-      // Switch to writing tab
-      setActiveTab('writing');
-      
-      return true;
-    } catch (err) {
-      console.error('Failed to navigate:', err);
-      return false;
-    }
-  };
+  // Canvas Navigation Hook
+  const { navigateToSceneFromCanvas } = useCanvasNavigation({
+    openDocument, setSelectedChapter, setSelectedScene, 
+    setContentSilent, setHasUnsavedChanges, setViewMode, setActiveTab
+  });
   
   const handleTabSwitch = async (newTab) => {
     if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
@@ -668,11 +564,7 @@ const App = () => {
     setModals,
   });
 
-  const insertText = (text) => {
-    if (editorRef) {
-        editorRef.chain().focus().insertContent(" " + text).run();
-    }
-  };
+
 
   const { saveStatus, saveCurrentDoc } = useManualDocumentSave({
     selectedScene,
@@ -699,26 +591,8 @@ const App = () => {
     loadVault,
   });
 
-  const applyFormat = (type, val) => {
-    if (!editorRef) return;
-
-    switch (type) {
-      case 'color': editorRef.chain().focus().setColor(val).run(); break;
-      case 'bold': editorRef.chain().focus().toggleBold().run(); break;
-      case 'italic': editorRef.chain().focus().toggleItalic().run(); break;
-      case 'underline': editorRef.chain().focus().toggleUnderline().run(); break;
-      case 'strike': editorRef.chain().focus().toggleStrike().run(); break;
-      case 'h1': editorRef.chain().focus().toggleHeading({ level: 1 }).run(); break;
-      case 'h2': editorRef.chain().focus().toggleHeading({ level: 2 }).run(); break;
-      case 'quote': editorRef.chain().focus().toggleBlockquote().run(); break;
-      case 'callout': editorRef.chain().focus().setParagraph().setMark('textStyle', { color: '#fb923c' }).insertContent("> [!CALLOUT] ").run(); break; // Simplified for now
-      case 'center': editorRef.chain().focus().setTextAlign('center').run(); break;
-      case 'right': editorRef.chain().focus().setTextAlign('right').run(); break;
-      case 'justify': editorRef.chain().focus().setTextAlign('justify').run(); break;
-      case 'left': editorRef.chain().focus().setTextAlign('left').run(); break;
-      default: return;
-    }
-  };
+  // Editor Commands
+  const { insertText, insertResearchImage, applyFormat } = useEditorCommands({ editorRef });
 
   const css = `
     .custom-scrollbar::-webkit-scrollbar { width: 3px; }

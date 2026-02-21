@@ -1,3 +1,5 @@
+/** @format */
+
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -142,14 +144,14 @@ describe("useVaultDocumentOps", () => {
     const updated = await ops.updateDocumentById(
       "doc-3",
       (doc) => ({ ...doc, title: "Updated" }),
-      { refreshVault: true, syncCurrentDoc: true }
+      { refreshVault: true, syncCurrentDoc: true },
     );
 
     expect(updated.title).toBe("Updated");
     expect(saveVaultItem).toHaveBeenCalledWith(
       "documents",
       "doc-3",
-      expect.objectContaining({ id: "doc-3", title: "Updated" })
+      expect.objectContaining({ id: "doc-3", title: "Updated" }),
     );
     expect(setDbDocuments).toHaveBeenCalledTimes(1);
     const dbUpdater = setDbDocuments.mock.calls[0][0];
@@ -158,8 +160,38 @@ describe("useVaultDocumentOps", () => {
       expect.objectContaining({ id: "doc-3", title: "Updated" }),
     ]);
     expect(setCurrentDoc).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "doc-3", title: "Updated" })
+      expect.objectContaining({ id: "doc-3", title: "Updated" }),
     );
     expect(loadVault).toHaveBeenCalledTimes(1);
+  });
+
+  it("safely aborts update if getFullVaultItem returns null (full-item safety rule)", async () => {
+    getFullVaultItem.mockResolvedValueOnce(null);
+
+    const ops = mountHook({
+      currentDoc: { id: "doc-missing" },
+      flushPendingSave,
+      setCurrentDoc,
+      setContentSilent,
+      setHasUnsavedChanges,
+      setLastSavedContent,
+      setSelectedScene,
+      setSelectedChapter,
+      setSidebarOpen,
+      setActiveTab,
+      getFullVaultItem,
+      saveVaultItem,
+      loadVault,
+      setDbDocuments,
+    });
+
+    const updated = await ops.updateDocumentById("doc-missing", (doc) => ({
+      ...doc,
+      title: "Wipe attempt",
+    }));
+
+    expect(updated).toBeNull();
+    expect(saveVaultItem).not.toHaveBeenCalled();
+    expect(setDbDocuments).not.toHaveBeenCalled();
   });
 });
