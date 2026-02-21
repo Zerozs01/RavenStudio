@@ -1,0 +1,341 @@
+# 🔧 RavenStudio - Refactor/Optimize Remaining Phases
+
+> สร้าง: 21 กุมภาพันธ์ 2026
+> Baseline: v11.x (refactor stabilization pass complete)
+> วัตถุประสงค์: สรุปงานค้าง → แบ่ง Phase ตามความสำคัญ + ระดับความยาก → มอบหมายโมเดลให้เหมาะสม
+
+---
+
+## 📊 สถานะปัจจุบัน (Executive Summary)
+
+### ✅ งานที่เสร็จแล้ว (Completed)
+
+| Area | สถานะ | Lines |
+|------|--------|-------|
+| `App.jsx` orchestration | ✅ เสร็จ | ~890 lines (ลดจาก 7,219) |
+| `useVaultIO` decomposition | ✅ เสร็จ | แยก 5 modules + tests |
+| `AppModalSystem` split | ✅ เสร็จ | 5 groups (78 lines) |
+| `AppContextMenu` split | ✅ เสร็จ | 8 sections (162 lines) |
+| `VocabularyManager` split | ✅ เสร็จ | 11 sub-modules (138 lines) |
+| `HomePage` decomposition | ✅ เสร็จ | banner/breadcrumbs/toolbar/views (330 lines) |
+| `ResearchModals` split | ✅ เสร็จ | 6 focused modals |
+| `useResearchContextActions` | ✅ เสร็จ | 4 action hooks (166 lines) |
+| `CanvasWorkspace` extraction | ✅ ส่วนใหญ่เสร็จ | 25+ workspace sub-modules (~163 lines) |
+| `useCanvasPageController` | ✅ เสร็จ | sections/crud/entity hooks (165 lines) |
+| Electron IPC Bridge | ✅ เสร็จ | electronBridge + preload allow-list |
+| Page Lazy Loading | ✅ เสร็จ | AppPageContent + WriterCenterPane |
+| Native Dialogs | ✅ เสร็จ | dialog:confirm + dialog:alert |
+| Debug Logging | ✅ เสร็จ | gated to DEV mode |
+| Unit Tests | ✅ 15 test files / 44+ tests | vault-io, canvas, trash, settings, home |
+
+### 🔴 Hotspot ที่ยังใหญ่ (File Size Analysis)
+
+| File | Lines | KB | หมายเหตุ |
+|------|-------|----|----------|
+| `electron/services/vault.cjs` | 1,253 | 45.7 | ❗ ใหญ่สุด - ผสม CRUD + research scan + trash + versioning |
+| `electron/services/database.cjs` | 1,183 | 36.9 | ❗ schema/upgrade/prepared statements ผสมกัน |
+| `electron/main.cjs` | 1,168 | 35.7 | ❗ IPC handlers ทุกอย่างอยู่ในไฟล์เดียว |
+| `src/components/pages/SettingsPage.jsx` | 754 | 31.5 | ❗ UI + migration logic + preflight ผสมกัน |
+| `App.jsx` | 890 | 29.8 | ⚠️ ยังมี legacy functions (delete/navigate/format) |
+| `src/components/pages/TrashPage.jsx` | 447 | 28.4 | ⚠️ JSX heavy, repetitive confirm patterns |
+| `src/components/CharacterProfileModal.jsx` | 331 | 22.3 | ⚠️ form + avatar + JSX ผสมกัน |
+| `src/components/writing/TimelineView.jsx` | 595 | 20.1 | ⚠️ 4 components ใน 1 ไฟล์ (Card/LaneEditor/Lane/Timeline) |
+| `src/components/TiptapEditor.jsx` | 539 | 18.3 | ⚠️ editor config + event handlers + JSX |
+| `src/components/PlaceProfileModal.jsx` | 293 | 17.8 | ⚠️ form + cover + JSX |
+| `src/components/pages/TagsPage.jsx` | 384 | 17.7 | ⚠️ tag tree + tagged items panel |
+| `src/components/ResearchBrowserModal.jsx` | 410 | 16.2 | ⚠️ browser + search + selection logic |
+| `src/components/pages/ResearchPage.jsx` | ~400 | 14.9 | อยู่ในระดับที่ยอมรับได้ |
+| `src/components/canvas/SceneNode.jsx` | ~400 | 14.0 | node-specific, ยอมรับได้ |
+| `src/components/canvas/ImageNode.jsx` | ~380 | 13.4 | node-specific, ยอมรับได้ |
+
+### 📦 Build Snapshot
+
+- `npm run test` ✅ ผ่าน (12 files / 44 tests)
+- `npm run build` ✅ ผ่าน
+- ไม่มี chunk > 500KB warning
+- Chunk ใหญ่สุด: `editor-vendor` 378.50 kB, `vendor` 339.70 kB
+
+---
+
+## 🎯 Phase Plan (เรียงตามความสำคัญ)
+
+---
+
+### Phase A (P0): SQLite Cutover Hardening 🔴
+
+**ความสำคัญ:** สูงสุด - เป็นฐานของทุกฟีเจอร์ใหม่
+**ความยาก:** 🔥🔥🔥 สูง → ใช้ **Claude Opus 4.6**
+**เหตุผล:** เกี่ยวข้องกับ data integrity, migration edge cases, rollback safety ที่ผิดพลาดไม่ได้
+
+#### งานที่เหลือ:
+
+- [ ] **A1.** Finalize cutover policy (new vault = SQLite default, existing = migrate-once + toggle)
+- [ ] **A2.** Migration validation edge-cases: category mapping consistency (`archive/library`), field aliases
+- [ ] **A3.** SQLite/JSON rollback drills - ทดสอบ toggle กลับไป JSON ได้จริง
+- [ ] **A4.** Testing & Cleanup (Week 4 ของ SQLITE_MIGRATION_PLAN) - ยังไม่ได้เริ่ม
+  - [ ] DB creates correctly on fresh install
+  - [ ] Migration preserves all existing data
+  - [ ] FTS search works
+  - [ ] WAL checkpoint works
+  - [ ] Backup/restore works
+- [ ] **A5.** อัปเดต `document/SQLITE_MIGRATION_PLAN.md` version notes
+
+#### Target Files:
+```
+electron/main.cjs (SQLite IPC section)
+electron/services/database.cjs
+electron/services/vault.cjs
+src/utils/storageAdapter.js
+src/components/pages/SettingsPage.jsx
+```
+
+---
+
+### Phase B (P1): Electron Backend Decomposition 🟠
+
+**ความสำคัญ:** สูง - ไฟล์ backend ใหญ่สุด 3 ไฟล์ รวม 3,600+ lines
+**ความยาก:** 🔥🔥 ปานกลาง-สูง → ใช้ **Claude Opus 4.6** (เพราะ Electron IPC + data flow ซับซ้อน)
+**เหตุผล:** main.cjs/vault.cjs/database.cjs เป็น God Files ที่ใหญ่ที่สุดของโปรเจกต์
+
+#### งานที่เหลือ:
+
+- [ ] **B1.** แยก `electron/main.cjs` (1,168 lines) เป็นโมดูล IPC:
+  - `ipc/vaultHandlers.cjs` - vault CRUD/export operations
+  - `ipc/sqliteHandlers.cjs` - SQLite CRUD/migrate/preflight
+  - `ipc/dialogHandlers.cjs` - dialog:confirm/alert/openFiles/selectFolder
+  - `ipc/exportHandlers.cjs` - vault:exportFile/exportFolder + helpers
+  - `ipc/systemHandlers.cjs` - screenshot protection, content-protection, window management
+  - เหลือ `main.cjs` เป็น window setup + app lifecycle เท่านั้น
+
+- [ ] **B2.** แยก `electron/services/vault.cjs` (1,253 lines):
+  - `vault/vaultCore.cjs` - init, save, load, delete, move
+  - `vault/vaultResearch.cjs` - scanDirectory, research meta CRUD
+  - `vault/vaultTrash.cjs` - moveToTrash, restoreFromTrash, listTrash, emptyTrash
+  - `vault/vaultVersioning.cjs` - createSnapshot, listVersions, getVersion, pruneOldVersions
+  - `vault/vaultCache.cjs` - isCacheValid, invalidateCache, getCachedList
+
+- [ ] **B3.** แยก `electron/services/database.cjs` (1,183 lines):
+  - `database/databaseCore.cjs` - init, close, getStats, checkpoint, backup
+  - `database/databaseSchema.cjs` - _createSchema, _upgradeSchema
+  - `database/databaseStatements.cjs` - _prepareStatements
+  - `database/databaseCrud.cjs` - list, get, save, delete, bulkInsert, search
+  - `database/databaseHelpers.cjs` - _parseJsonFields, _buildSaveParams, _capitalize, _singularize
+
+#### Target Files:
+```
+electron/main.cjs → แตกเป็น ipc/*.cjs
+electron/services/vault.cjs → แตกเป็น vault/*.cjs
+electron/services/database.cjs → แตกเป็น database/*.cjs
+```
+
+---
+
+### Phase C (P1): Canvas Performance + Remaining Hotspots 🟠
+
+**ความสำคัญ:** สูง - กำหนด UX เมื่อข้อมูลโต
+**ความยาก:** 🔥🔥 ปานกลาง → ใช้ **Gemini 3.1 Pro** ได้ (pattern ชัดเจน, แยก file)
+**เหตุผล:** Canvas decomposition ทำไปมากแล้ว เหลือ optimize + profiling
+
+#### งานที่เหลือ:
+
+- [ ] **C1.** Render pressure optimization:
+  - memoized selectors + stable callbacks ใน canvas components
+  - batch updates สำหรับ node/edge operations
+  - debounce/throttle autosave ให้เหมาะกับ ReactFlow
+- [ ] **C2.** แยก `TimelineView.jsx` (595 lines, 4 components):
+  - `writing/timeline/TimelineCard.jsx`
+  - `writing/timeline/LaneEditorModal.jsx`
+  - `writing/timeline/TimelineLane.jsx`
+  - `writing/TimelineView.jsx` (orchestrator)
+- [ ] **C3.** Canvas benchmark profiling กับ 300+ node fixture (มี fixture แล้ว)
+- [ ] **C4.** Canvas `useCanvasWorkspaceController.js` (192 lines) - ยังมี room สำหรับแยกเพิ่ม
+- [ ] **C5.** Canvas `useCanvasPageSections.js` (249 lines) - hotspot สูงสุดใน canvas hooks
+
+#### Target Files:
+```
+src/components/writing/TimelineView.jsx
+src/components/canvas/workspace/useCanvasWorkspaceController.js
+src/hooks/canvas-page/useCanvasPageSections.js
+```
+
+---
+
+### Phase D (P2): Large Component Decomposition 🟡
+
+**ความสำคัญ:** ปานกลาง - ลด maintenance burden
+**ความยาก:** 🔥 ต่ำ-ปานกลาง → ใช้ **Gemini 3.1 Pro** ได้ (mechanical split)
+**เหตุผล:** แยก component ขนาดใหญ่ที่เป็น form/UI-heavy ออกเป็นชิ้นเล็ก
+
+#### งานที่เหลือ:
+
+- [ ] **D1.** แยก `SettingsPage.jsx` (754 lines):
+  - `settings/SettingsGeneralSection.jsx`
+  - `settings/SettingsSQLiteSection.jsx`
+  - `settings/SettingsMigrationCard.jsx`
+  - `settings/SettingsPreflightPanel.jsx`
+  - `SettingsPage.jsx` → orchestrator only
+
+- [ ] **D2.** แยก `CharacterProfileModal.jsx` (331 lines):
+  - แยก form sections เป็น components:
+    - `character/CharacterBasicInfo.jsx`
+    - `character/CharacterSensorySection.jsx`
+    - `character/CharacterRelationshipSection.jsx`
+
+- [ ] **D3.** แยก `PlaceProfileModal.jsx` (293 lines):
+  - `place/PlaceBasicInfo.jsx`
+  - `place/PlaceSensorySection.jsx`
+
+- [ ] **D4.** แยก `ResearchBrowserModal.jsx` (410 lines):
+  - `research-browser/ResearchBrowserSearch.jsx`
+  - `research-browser/ResearchBrowserGrid.jsx`
+  - `research-browser/ResearchBrowserBreadcrumbs.jsx`
+
+- [ ] **D5.** แยก `TiptapEditor.jsx` (539 lines):
+  - `editor/useTiptapConfig.js` (extensions + slash command config)
+  - `editor/EditorDropHandler.jsx` or hook
+  - `TiptapEditor.jsx` → orchestrator
+
+- [ ] **D6.** แยก `TrashPage.jsx` (447 lines):
+  - `trash/TrashProjectCard.jsx` (repetitive confirm pattern → abstract)
+  - `trash/TrashGlobalSection.jsx`
+  - `trash/TrashIdeasSection.jsx`
+
+- [ ] **D7.** แยก `TagsPage.jsx` (384 lines):
+  - `tags/TagTree.jsx`
+  - `tags/TaggedItemsPanel.jsx`
+
+#### Target Files:
+```
+src/components/pages/SettingsPage.jsx
+src/components/CharacterProfileModal.jsx
+src/components/PlaceProfileModal.jsx
+src/components/ResearchBrowserModal.jsx
+src/components/TiptapEditor.jsx
+src/components/pages/TrashPage.jsx
+src/components/pages/TagsPage.jsx
+```
+
+---
+
+### Phase E (P2): App.jsx Final Cleanup 🟡
+
+**ความสำคัญ:** ปานกลาง - ลด legacy code accumulation
+**ความยาก:** 🔥 ต่ำ-ปานกลาง → ใช้ **Gemini 3.1 Pro** ได้
+**เหตุผล:** `App.jsx` ลดลงมากแล้ว (890 lines) แต่ยังมี legacy functions ที่ควรย้ายออก
+
+#### งานที่เหลือ:
+
+- [ ] **E1.** ย้าย delete/trash functions ออกจาก App.jsx:
+  - `requestDelete`, `confirmDelete`, `deleteChapter`, `deleteScene` → hook/utils
+- [ ] **E2.** ย้าย `navigateToSceneFromCanvas` ไป canvas-related hook
+- [ ] **E3.** ย้าย `applyFormat` ไป editor-related hook
+- [ ] **E4.** ย้าย `insertText`, `insertResearchImage` ไป editor-related hook
+- [ ] **E5.** ย้าย `flattenResearchItems` ไป utils (มี duplicate ระหว่าง App.jsx กับ TagsPage.jsx)
+- [ ] **E6.** ย้าย `bootstrapNewVaultStorageMode` ไป vault-related hook
+- [ ] **E7.** ย้าย `runOrphanTagCleanup` ไป data maintenance hook
+
+#### Target Files:
+```
+src/App.jsx
+src/hooks/ (new hooks)
+src/utils/ (shared utilities)
+```
+
+---
+
+### Phase F (P3): Test Coverage + Quality Gates 🟢
+
+**ความสำคัญ:** ปานกลาง-ต่ำ - เสริมความมั่นคง
+**ความยาก:** 🔥 ต่ำ → ใช้ **Gemini 3.1 Pro** ได้
+**เหตุผล:** เพิ่ม test coverage ในจุดที่ขาด
+
+#### งานที่เหลือ:
+
+- [ ] **F1.** เพิ่ม unit tests สำหรับ:
+  - vault full-item safety rules
+  - sqlite migration validation (edge cases)
+  - canvas save/restore paths
+  - tag descendant cycle prevention
+  - mixed restore/delete ordering
+
+- [ ] **F2.** เพิ่ม integration smoke tests:
+  - Settings page SQLite toggle flow
+  - Trash destructive delete end-to-end
+  - Canvas create/edit/delete lifecycle
+
+- [ ] **F3.** สร้าง release checklist ที่ใช้ซ้ำได้:
+  - trash restore/delete all
+  - migrate + search + fallback
+  - writer autosave + snapshot restore
+
+- [ ] **F4.** เพิ่ม performance observability:
+  - save/migrate timing logs
+  - cache hit/miss metrics ในจุดสำคัญ
+
+---
+
+### Phase G (P4): Recovery UX + Search Expansion 🔵
+
+**ความสำคัญ:** ต่ำ - nice-to-have features
+**ความยาก:** 🔥🔥🔥 สูง → ใช้ **Claude Opus 4.6** (UX design + data architecture)
+**เหตุผล:** เป็น feature ใหม่ที่ต้องออกแบบ UX + data flow ใหม่
+
+#### งานที่เหลือ:
+
+- [ ] **G1.** Version History UX ใน Writer:
+  - timeline snapshots UI
+  - preview/restore แบบปลอดภัย
+  - (vault versioning backend มีอยู่แล้วใน vault.cjs)
+
+- [ ] **G2.** Search quality expansion:
+  - ปรับ ranking สำหรับ documents/characters/places/research
+  - เพิ่ม filter UX ตาม category/status/tag
+  - FTS5 tuning สำหรับ Thai text
+
+---
+
+## 🤖 Model Delegation Matrix
+
+| Phase | Priority | Difficulty | แนะนำ Model | เหตุผล |
+|-------|----------|------------|-------------|--------|
+| **A** SQLite Cutover | P0 | 🔥🔥🔥 | **Claude Opus 4.6** | Data integrity, edge cases, rollback safety |
+| **B** Backend Decomposition | P1 | 🔥🔥 | **Claude Opus 4.6** | Electron IPC flow complexity, module boundaries |
+| **C** Canvas Performance | P1 | 🔥🔥 | **Gemini 3.1 Pro** | Pattern ชัด, profiling + mechanical split |
+| **D** Component Decomposition | P2 | 🔥 | **Gemini 3.1 Pro** | Mechanical file splitting, clear boundaries |
+| **E** App.jsx Cleanup | P2 | 🔥 | **Gemini 3.1 Pro** | ย้าย functions ออก, straightforward refactor |
+| **F** Test Coverage | P3 | 🔥 | **Gemini 3.1 Pro** | Write tests ตาม patterns ที่มีอยู่ |
+| **G** Recovery UX + Search | P4 | 🔥🔥🔥 | **Claude Opus 4.6** | Feature design + complex data architecture |
+
+---
+
+## 🏎️ Suggested Sprint Plan
+
+| Sprint | Scope | Duration | Model |
+|--------|-------|----------|-------|
+| Sprint 1 | Phase A (SQLite Cutover) | 1-2 สัปดาห์ | Claude Opus 4.6 |
+| Sprint 2 | Phase B (Backend Decomposition) | 1-2 สัปดาห์ | Claude Opus 4.6 |
+| Sprint 3 | Phase C + D (Canvas + Components) | 1-2 สัปดาห์ | Gemini 3.1 Pro |
+| Sprint 4 | Phase E + F (App Cleanup + Tests) | 1 สัปดาห์ | Gemini 3.1 Pro |
+| Sprint 5 | Phase G (Recovery UX + Search) | 2 สัปดาห์ | Claude Opus 4.6 |
+
+---
+
+## ⚡ Quick Win Queue (ทำได้เลยด้วย Gemini 3.1 Pro)
+
+งานเหล่านี้ทำได้เลยโดยไม่ต้องพึ่ง Claude Opus:
+
+1. **C2** - แยก `TimelineView.jsx` → 4 ไฟล์ (mechanical split)
+2. **D1** - แยก `SettingsPage.jsx` → sections (largest renderer hotspot)
+3. **D7** - แยก `TagsPage.jsx` → tree + panel
+4. **E5** - ย้าย `flattenResearchItems` ไป utils (ลบ duplicate)
+5. **F1** - เพิ่ม unit tests ตาม patterns ที่มี
+
+---
+
+## 📎 Related Documents
+
+- `document/CHANGELOG.md` - ประวัติการเปลี่ยนแปลงทั้งหมด
+- `document/REFACTOR_PLAN_V2.md` - แผน refactor ปัจจุบัน
+- `document/ROADMAP_V10.md` - roadmap ระยะยาว
+- `document/SQLITE_MIGRATION_PLAN.md` - แผน SQLite migration
+- `document/FEATURES.md` - สรุปฟีเจอร์ปัจจุบัน
