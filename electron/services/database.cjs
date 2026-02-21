@@ -24,7 +24,7 @@ class DatabaseService {
    */
   init(vaultPath) {
     this.dbPath = path.join(vaultPath, "raven.db");
-    
+
     // Create backup folder
     const backupDir = path.join(vaultPath, ".backup");
     if (!fs.existsSync(backupDir)) {
@@ -32,29 +32,29 @@ class DatabaseService {
     }
 
     console.log(`📦 SQLite: Opening database at ${this.dbPath}`);
-    
+
     this.db = new Database(this.dbPath);
 
     // === PERFORMANCE OPTIMIZATIONS (From Crow Value) ===
-    this.db.pragma("journal_mode = WAL");      // Write-Ahead Logging
-    this.db.pragma("synchronous = NORMAL");    // Balanced durability/speed
-    this.db.pragma("cache_size = -64000");     // 64MB cache
-    this.db.pragma("foreign_keys = ON");       // Referential integrity
-    this.db.pragma("temp_store = MEMORY");     // Temp tables in RAM
-    
+    this.db.pragma("journal_mode = WAL"); // Write-Ahead Logging
+    this.db.pragma("synchronous = NORMAL"); // Balanced durability/speed
+    this.db.pragma("cache_size = -64000"); // 64MB cache
+    this.db.pragma("foreign_keys = ON"); // Referential integrity
+    this.db.pragma("temp_store = MEMORY"); // Temp tables in RAM
+
     console.log("⚡ SQLite: WAL mode enabled, 64MB cache");
 
     // Create schema if needed
     this._createSchema();
-    
+
     // Upgrade schema if needed (for existing databases)
     this._upgradeSchema();
-    
+
     // Prepare frequently used statements
     this._prepareStatements();
 
     console.log("✅ SQLite: Database initialized");
-    
+
     return this;
   }
 
@@ -64,10 +64,12 @@ class DatabaseService {
    */
   _createSchema() {
     // Check if tables exist
-    const tableCheck = this.db.prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name='documents'"
-    ).get();
-    
+    const tableCheck = this.db
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='documents'",
+      )
+      .get();
+
     if (tableCheck) {
       console.log("📋 SQLite: Schema already exists");
       return;
@@ -76,7 +78,7 @@ class DatabaseService {
     console.log("🔨 SQLite: Creating schema...");
 
     // === CORE TABLES ===
-    
+
     this.db.exec(`
       -- Documents (manuscripts, notes, etc.)
       CREATE TABLE IF NOT EXISTS documents (
@@ -195,7 +197,7 @@ class DatabaseService {
     `);
 
     // === PERFORMANCE INDEXES ===
-    
+
     this.db.exec(`
       -- Single column indexes
       CREATE INDEX IF NOT EXISTS idx_documents_updated ON documents(updated_at DESC);
@@ -212,7 +214,7 @@ class DatabaseService {
     `);
 
     // === FULL-TEXT SEARCH (FTS5) ===
-    
+
     this.db.exec(`
       -- Documents FTS
       CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
@@ -298,10 +300,9 @@ class DatabaseService {
     `);
 
     // Set version
-    this.db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)").run(
-      "schema_version",
-      "1.2.0"
-    );
+    this.db
+      .prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)")
+      .run("schema_version", "1.2.0");
 
     console.log("✅ SQLite: Schema created with FTS5 support");
   }
@@ -312,40 +313,49 @@ class DatabaseService {
    */
   _upgradeSchema() {
     // Check current version
-    const versionRow = this.db.prepare(
-      "SELECT value FROM _meta WHERE key = 'schema_version'"
-    ).get();
-    
+    const versionRow = this.db
+      .prepare("SELECT value FROM _meta WHERE key = 'schema_version'")
+      .get();
+
     const currentVersion = versionRow?.value || "1.0.0";
     const targetVersion = "1.2.0";
-    
+
     if (currentVersion !== targetVersion) {
-      console.log(`🔄 SQLite: Upgrading schema from ${currentVersion} to ${targetVersion}...`);
+      console.log(
+        `🔄 SQLite: Upgrading schema from ${currentVersion} to ${targetVersion}...`,
+      );
     }
-    
+
     try {
       const getColumns = (table) => {
         const rows = this.db.prepare(`PRAGMA table_info('${table}')`).all();
-        return rows.map(r => r.name);
+        return rows.map((r) => r.name);
       };
 
-      const hasAll = (columns, expected) => expected.every(col => columns.includes(col));
+      const hasAll = (columns, expected) =>
+        expected.every((col) => columns.includes(col));
 
       const expectedCharacterCols = ["name", "desc", "role", "relationship"];
       const expectedPlaceCols = ["name", "type", "sensory", "hidden_features"];
 
-      const charFtsExists = this.db.prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='characters_fts'"
-      ).get();
-      const placesFtsExists = this.db.prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='places_fts'"
-      ).get();
+      const charFtsExists = this.db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name='characters_fts'",
+        )
+        .get();
+      const placesFtsExists = this.db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name='places_fts'",
+        )
+        .get();
 
       const charCols = charFtsExists ? getColumns("characters_fts") : [];
       const placeCols = placesFtsExists ? getColumns("places_fts") : [];
 
-      const rebuildCharacters = !charFtsExists || !hasAll(charCols, expectedCharacterCols);
-      const rebuildPlaces = !placesFtsExists || !hasAll(placeCols, expectedPlaceCols);
+      const rebuildCharacters =
+        !charFtsExists || !hasAll(charCols, expectedCharacterCols);
+      const rebuildPlaces =
+        !placesFtsExists || !hasAll(placeCols, expectedPlaceCols);
 
       const tagCols = getColumns("tags");
       if (!tagCols.includes("parent_id")) {
@@ -441,12 +451,15 @@ class DatabaseService {
         `);
       }
 
-      this.db.prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)").run(
-        "schema_version",
-        targetVersion
-      );
+      this.db
+        .prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)")
+        .run("schema_version", targetVersion);
 
-      if (currentVersion !== targetVersion || rebuildCharacters || rebuildPlaces) {
+      if (
+        currentVersion !== targetVersion ||
+        rebuildCharacters ||
+        rebuildPlaces
+      ) {
         console.log(`✅ SQLite: Schema upgraded to ${targetVersion}`);
       }
     } catch (error) {
@@ -465,132 +478,132 @@ class DatabaseService {
       FROM documents 
       ORDER BY pinned DESC, updated_at DESC
     `);
-    
+
     this.statements.getDocument = this.db.prepare(
-      "SELECT * FROM documents WHERE id = ?"
+      "SELECT * FROM documents WHERE id = ?",
     );
-    
+
     this.statements.saveDocument = this.db.prepare(`
       INSERT OR REPLACE INTO documents 
       (id, title, content, type, icon, pinned, manuscript, meta, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
-    
+
     this.statements.deleteDocument = this.db.prepare(
-      "DELETE FROM documents WHERE id = ?"
+      "DELETE FROM documents WHERE id = ?",
     );
 
     // === CHARACTERS ===
     this.statements.listCharacters = this.db.prepare(`
       SELECT * FROM characters ORDER BY name ASC
     `);
-    
+
     this.statements.getCharacter = this.db.prepare(
-      "SELECT * FROM characters WHERE id = ?"
+      "SELECT * FROM characters WHERE id = ?",
     );
-    
+
     this.statements.saveCharacter = this.db.prepare(`
       INSERT OR REPLACE INTO characters 
       (id, name, role, desc, stamina, kinks, relationship, avatar, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
-    
+
     this.statements.deleteCharacter = this.db.prepare(
-      "DELETE FROM characters WHERE id = ?"
+      "DELETE FROM characters WHERE id = ?",
     );
 
     // === ATLAS ===
     this.statements.listAtlas = this.db.prepare(`
       SELECT * FROM atlas ORDER BY updated_at DESC
     `);
-    
+
     this.statements.getAtlas = this.db.prepare(
-      "SELECT * FROM atlas WHERE id = ?"
+      "SELECT * FROM atlas WHERE id = ?",
     );
-    
+
     this.statements.saveAtlas = this.db.prepare(`
       INSERT OR REPLACE INTO atlas 
       (id, name, type, desc, tags, linked_to, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
-    
+
     this.statements.deleteAtlas = this.db.prepare(
-      "DELETE FROM atlas WHERE id = ?"
+      "DELETE FROM atlas WHERE id = ?",
     );
 
     // === PLACES ===
     this.statements.listPlaces = this.db.prepare(`
       SELECT * FROM places ORDER BY updated_at DESC
     `);
-    
+
     this.statements.getPlace = this.db.prepare(
-      "SELECT * FROM places WHERE id = ?"
+      "SELECT * FROM places WHERE id = ?",
     );
-    
+
     this.statements.savePlace = this.db.prepare(`
       INSERT OR REPLACE INTO places 
       (id, name, type, cover, sensory, hidden_features, project_id, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
-    
+
     this.statements.deletePlace = this.db.prepare(
-      "DELETE FROM places WHERE id = ?"
+      "DELETE FROM places WHERE id = ?",
     );
 
     // === ARCHIVE ===
     this.statements.listArchive = this.db.prepare(`
       SELECT * FROM archive ORDER BY updated_at DESC
     `);
-    
+
     this.statements.getArchive = this.db.prepare(
-      "SELECT * FROM archive WHERE id = ?"
+      "SELECT * FROM archive WHERE id = ?",
     );
-    
+
     this.statements.saveArchive = this.db.prepare(`
       INSERT OR REPLACE INTO archive 
       (id, title, author, link, type, notes, rating, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
-    
+
     this.statements.deleteArchive = this.db.prepare(
-      "DELETE FROM archive WHERE id = ?"
+      "DELETE FROM archive WHERE id = ?",
     );
 
     // === IDEAS ===
     this.statements.listIdeas = this.db.prepare(`
       SELECT * FROM ideas ORDER BY heat DESC, updated_at DESC
     `);
-    
+
     this.statements.getIdea = this.db.prepare(
-      "SELECT * FROM ideas WHERE id = ?"
+      "SELECT * FROM ideas WHERE id = ?",
     );
-    
+
     this.statements.saveIdea = this.db.prepare(`
       INSERT OR REPLACE INTO ideas 
       (id, title, desc, heat, tags, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
-    
+
     this.statements.deleteIdea = this.db.prepare(
-      "DELETE FROM ideas WHERE id = ?"
+      "DELETE FROM ideas WHERE id = ?",
     );
 
     // === TAGS ===
     this.statements.listTags = this.db.prepare(`
       SELECT id, name, parent_id, color, created_at FROM tags ORDER BY name ASC
     `);
-    
+
     this.statements.getTag = this.db.prepare(
-      "SELECT id, name, parent_id, color, created_at FROM tags WHERE id = ?"
+      "SELECT id, name, parent_id, color, created_at FROM tags WHERE id = ?",
     );
-    
+
     this.statements.saveTag = this.db.prepare(`
       INSERT OR REPLACE INTO tags (id, name, parent_id, color, created_at)
       VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')))
     `);
-    
+
     this.statements.deleteTag = this.db.prepare(
-      "DELETE FROM tags WHERE id = ?"
+      "DELETE FROM tags WHERE id = ?",
     );
 
     // === CANVASES ===
@@ -598,19 +611,19 @@ class DatabaseService {
       SELECT id, name, viewport, created_at, updated_at FROM canvases 
       ORDER BY updated_at DESC
     `);
-    
+
     this.statements.getCanvas = this.db.prepare(
-      "SELECT * FROM canvases WHERE id = ?"
+      "SELECT * FROM canvases WHERE id = ?",
     );
-    
+
     this.statements.saveCanvas = this.db.prepare(`
       INSERT OR REPLACE INTO canvases 
       (id, name, nodes, edges, viewport, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
-    
+
     this.statements.deleteCanvas = this.db.prepare(
-      "DELETE FROM canvases WHERE id = ?"
+      "DELETE FROM canvases WHERE id = ?",
     );
 
     // === SEARCH ===
@@ -653,16 +666,16 @@ class DatabaseService {
   list(category) {
     const stmtKey = `list${this._capitalize(category)}`;
     const stmt = this.statements[stmtKey];
-    
+
     if (!stmt) {
       console.warn(`SQLite: No list statement for ${category}`);
       return [];
     }
 
     const rows = stmt.all();
-    
+
     // Parse JSON fields
-    return rows.map(row => this._parseJsonFields(category, row));
+    return rows.map((row) => this._parseJsonFields(category, row));
   }
 
   /**
@@ -700,7 +713,7 @@ class DatabaseService {
   get(category, id) {
     const stmtKey = `get${this._capitalize(this._singularize(category))}`;
     const stmt = this.statements[stmtKey];
-    
+
     if (!stmt) {
       console.warn(`SQLite: No get statement for ${category}`);
       return null;
@@ -721,7 +734,7 @@ class DatabaseService {
     try {
       const stmtKey = `save${this._capitalize(this._singularize(category))}`;
       const stmt = this.statements[stmtKey];
-      
+
       if (!stmt) {
         return { success: false, error: `No save statement for ${category}` };
       }
@@ -747,7 +760,7 @@ class DatabaseService {
     try {
       const stmtKey = `delete${this._capitalize(this._singularize(category))}`;
       const stmt = this.statements[stmtKey];
-      
+
       if (!stmt) {
         console.warn(`SQLite: No delete statement for ${category}`);
         return false;
@@ -769,43 +782,47 @@ class DatabaseService {
   search(query) {
     try {
       // Escape special FTS5 characters
-      const safeQuery = query.replace(/['"]/g, '').trim();
+      const safeQuery = query.replace(/['"]/g, "").trim();
       if (!safeQuery) return [];
-      
+
       const ftsQuery = `"${safeQuery}"*`;
       const results = [];
 
       // Search documents
       try {
         const docs = this.statements.searchDocuments.all(ftsQuery);
-        docs.forEach(row => {
-          const parsed = this._parseJsonFields('documents', row);
-          results.push({ ...parsed, _category: 'documents' });
+        docs.forEach((row) => {
+          const parsed = this._parseJsonFields("documents", row);
+          results.push({ ...parsed, _category: "documents" });
         });
       } catch (e) {
-        console.warn('FTS search documents failed:', e.message);
+        console.warn("FTS search documents failed:", e.message);
       }
 
       // Search characters
       try {
         const chars = this.statements.searchCharacters.all(ftsQuery);
-        chars.forEach(row => {
-          const parsed = this._parseJsonFields('characters', row);
-          results.push({ ...parsed, _category: 'characters', title: parsed.name });
+        chars.forEach((row) => {
+          const parsed = this._parseJsonFields("characters", row);
+          results.push({
+            ...parsed,
+            _category: "characters",
+            title: parsed.name,
+          });
         });
       } catch (e) {
-        console.warn('FTS search characters failed:', e.message);
+        console.warn("FTS search characters failed:", e.message);
       }
 
       // Search places
       try {
         const places = this.statements.searchPlaces.all(ftsQuery);
-        places.forEach(row => {
-          const parsed = this._parseJsonFields('places', row);
-          results.push({ ...parsed, _category: 'places', title: parsed.name });
+        places.forEach((row) => {
+          const parsed = this._parseJsonFields("places", row);
+          results.push({ ...parsed, _category: "places", title: parsed.name });
         });
       } catch (e) {
-        console.warn('FTS search places failed:', e.message);
+        console.warn("FTS search places failed:", e.message);
       }
 
       return results.slice(0, 50); // Limit total results
@@ -862,12 +879,15 @@ class DatabaseService {
    * @returns {string} Backup file path
    */
   backup(backupDir) {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[:.]/g, "-")
+      .slice(0, 19);
     const backupPath = path.join(backupDir, `raven_${timestamp}.db`);
-    
+
     this.db.backup(backupPath);
     console.log(`💾 SQLite: Backup created at ${backupPath}`);
-    
+
     return backupPath;
   }
 
@@ -876,20 +896,31 @@ class DatabaseService {
    * @returns {Object} Stats object
    */
   getStats() {
-    const tables = ["documents", "characters", "atlas", "places", "archive", "ideas", "tags", "canvases"];
+    const tables = [
+      "documents",
+      "characters",
+      "atlas",
+      "places",
+      "archive",
+      "ideas",
+      "tags",
+      "canvases",
+    ];
     const stats = {};
-    
+
     for (const table of tables) {
-      const row = this.db.prepare(`SELECT COUNT(*) as count FROM ${table}`).get();
+      const row = this.db
+        .prepare(`SELECT COUNT(*) as count FROM ${table}`)
+        .get();
       stats[table] = row.count;
     }
-    
+
     // Get file size
     if (fs.existsSync(this.dbPath)) {
       const stat = fs.statSync(this.dbPath);
       stats.fileSizeMB = (stat.size / 1024 / 1024).toFixed(2);
     }
-    
+
     return stats;
   }
 
@@ -899,28 +930,28 @@ class DatabaseService {
   rebuildFTSIndex() {
     try {
       console.log("🔨 SQLite: Rebuilding FTS indexes...");
-      
+
       // Clear and rebuild documents FTS
       this.db.exec(`DELETE FROM documents_fts`);
       this.db.exec(`
         INSERT INTO documents_fts(rowid, title, content)
         SELECT rowid, title, content FROM documents
       `);
-      
+
       // Clear and rebuild characters FTS
       this.db.exec(`DELETE FROM characters_fts`);
       this.db.exec(`
         INSERT INTO characters_fts(rowid, name, desc, role, relationship)
         SELECT rowid, name, desc, role, relationship FROM characters
       `);
-      
+
       // Clear and rebuild places FTS
       this.db.exec(`DELETE FROM places_fts`);
       this.db.exec(`
         INSERT INTO places_fts(rowid, name, type, sensory, hidden_features)
         SELECT rowid, name, type, sensory, hidden_features FROM places
       `);
-      
+
       console.log("✅ SQLite: FTS indexes rebuilt");
     } catch (error) {
       console.error("❌ SQLite: FTS rebuild failed:", error);
@@ -957,7 +988,7 @@ class DatabaseService {
       archive: "Archive",
       ideas: "Idea",
       tags: "Tag",
-      canvases: "Canvas"
+      canvases: "Canvas",
     };
     return map[str] || str;
   }
@@ -968,7 +999,7 @@ class DatabaseService {
    */
   _parseJsonFields(category, row) {
     if (!row) return null;
-    
+
     const result = { ...row };
 
     if (category === "tags") {
@@ -982,7 +1013,7 @@ class DatabaseService {
         result.createdAt = result.created_at;
       }
     }
-    
+
     // Fields that are stored as JSON strings
     const jsonFields = {
       documents: ["manuscript", "meta"],
@@ -991,9 +1022,9 @@ class DatabaseService {
       places: ["sensory", "hidden_features"],
       ideas: ["tags"],
       canvases: ["nodes", "edges", "viewport"],
-      research_meta: ["tags"]
+      research_meta: ["tags"],
     };
-    
+
     const fields = jsonFields[category] || [];
     for (const field of fields) {
       if (result[field] && typeof result[field] === "string") {
@@ -1006,7 +1037,11 @@ class DatabaseService {
     }
 
     if (category === "documents") {
-      if (result.meta && typeof result.meta === "object" && !Array.isArray(result.meta)) {
+      if (
+        result.meta &&
+        typeof result.meta === "object" &&
+        !Array.isArray(result.meta)
+      ) {
         const docMeta = result.meta;
         delete result.meta;
         Object.assign(result, docMeta, result);
@@ -1014,12 +1049,6 @@ class DatabaseService {
         delete result.meta;
       }
 
-      if (result.createdAt === undefined && result.created_at) {
-        result.createdAt = result.created_at;
-      }
-      if (result.updatedAt === undefined && result.updated_at) {
-        result.updatedAt = result.updated_at;
-      }
       if (result.parentId === undefined && result.parent_id !== undefined) {
         result.parentId = result.parent_id;
       }
@@ -1031,7 +1060,15 @@ class DatabaseService {
         }
       }
     }
-    
+
+    // Ensure camelCase timestamp aliases are always present for renderer parity
+    if (result.createdAt === undefined && result.created_at) {
+      result.createdAt = result.created_at;
+    }
+    if (result.updatedAt === undefined && result.updated_at) {
+      result.updatedAt = result.updated_at;
+    }
+
     return result;
   }
 
@@ -1040,12 +1077,11 @@ class DatabaseService {
    * @private
    */
   _buildSaveParams(category, id, data) {
-    const stringify = (val) => 
+    const stringify = (val) =>
       val && typeof val === "object" ? JSON.stringify(val) : val;
 
     switch (category) {
-      case "documents":
-        {
+      case "documents": {
         const normalizedDoc = {
           ...data,
           id,
@@ -1067,10 +1103,10 @@ class DatabaseService {
           normalizedDoc.pinned,
           stringify(normalizedDoc.manuscript),
           stringify(normalizedDoc),
-          normalizedDoc.createdAt
+          normalizedDoc.createdAt,
         ];
-        }
-      
+      }
+
       case "characters":
         return [
           id,
@@ -1081,9 +1117,9 @@ class DatabaseService {
           stringify(data.kinks),
           data.relationship || null,
           data.avatar || null,
-          data.created_at || null
+          data.createdAt || data.created_at || null,
         ];
-      
+
       case "atlas":
         return [
           id,
@@ -1092,9 +1128,9 @@ class DatabaseService {
           data.desc || null,
           stringify(data.tags),
           stringify(data.linkedTo || data.linked_to),
-          data.created_at || null
+          data.createdAt || data.created_at || null,
         ];
-      
+
       case "places":
         return [
           id,
@@ -1104,9 +1140,9 @@ class DatabaseService {
           stringify(data.sensory),
           stringify(data.hiddenFeatures || data.hidden_features),
           data.projectId || data.project_id || null,
-          data.created_at || null
+          data.createdAt || data.created_at || null,
         ];
-      
+
       case "archive":
         return [
           id,
@@ -1116,9 +1152,9 @@ class DatabaseService {
           data.type || null,
           data.notes || null,
           data.rating || 0,
-          data.created_at || null
+          data.createdAt || data.created_at || null,
         ];
-      
+
       case "ideas":
         return [
           id,
@@ -1126,18 +1162,18 @@ class DatabaseService {
           data.desc || null,
           data.heat || 50,
           stringify(data.tags),
-          data.created_at || null
+          data.createdAt || data.created_at || null,
         ];
-      
+
       case "tags":
         return [
           id,
           data.name || data.title || id,
           data.parentId || data.parent_id || null,
           data.color || null,
-          data.created_at || data.createdAt || null
+          data.created_at || data.createdAt || null,
         ];
-      
+
       case "canvases":
         return [
           id,
@@ -1145,9 +1181,9 @@ class DatabaseService {
           stringify(data.nodes),
           stringify(data.edges),
           stringify(data.viewport),
-          data.created_at || null
+          data.createdAt || data.created_at || null,
         ];
-      
+
       default:
         throw new Error(`Unknown category: ${category}`);
     }
@@ -1169,7 +1205,7 @@ module.exports = {
     }
     return instance;
   },
-  
+
   /**
    * Close database connection
    */
@@ -1178,5 +1214,5 @@ module.exports = {
       instance.close();
       instance = null;
     }
-  }
+  },
 };

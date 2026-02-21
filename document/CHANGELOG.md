@@ -6,6 +6,24 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased] - 2026-02-21 (Phase A: SQLite Cutover Hardening)
+
+### ✅ Fixed
+- **[Data Integrity]** `_buildSaveParams` in `database.cjs` now accepts both `createdAt` (camelCase) and `created_at` (snake_case) for **all categories** (characters, atlas, places, archive, ideas, canvases). Previously only snake_case was accepted, causing timestamp loss during JSON→SQLite migration.
+- **[Data Integrity]** `_parseJsonFields` now outputs `createdAt`/`updatedAt` camelCase aliases for **all categories** generically. Previously only documents and tags received these aliases.
+- Removed duplicate timestamp alias logic from documents-specific block (now handled generically).
+
+### 🧪 Added Tests (Phase A)
+- `src/utils/storageAdapter.test.js` — 13 tests: category normalization, `canUseSQLite` gating, pipeline.
+- `src/utils/databaseParams.test.js` — 31 tests: `_buildSaveParams` createdAt alias for all 8 categories + timestamp output.
+- `src/stores/settingsRollback.test.js` — 8 tests: SQLite rollback safety cascades.
+- Total: **23 files / 130 tests** ✅ (up from 20/78)
+
+### 📋 Added
+- `document/REFACTOR_REMAINING_PHASES.md` — 7-phase refactor tracking with model delegation matrix.
+
+---
+
 ## [Unreleased] - 2026-02-19 (Refactor Stabilization + Home UX Pass)
 
 ### ✅ Fixed
