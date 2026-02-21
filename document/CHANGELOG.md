@@ -41,6 +41,32 @@ All notable changes to this project will be documented in this file.
   - `TiptapEditor.css` — ProseMirror styles (~280 lines, was inline `<style>`)
   - `useTiptapConfig.js` — Extension config + slash command suggestion (~145 lines)
 
+### 🏗️ Refactored (Phase D4: ResearchBrowserModal Decomposition)
+- **`ResearchBrowserModal.jsx`** reduced from **410 → ~225 lines** (45% reduction).
+- Extracted 2 modules to `components/research-browser/`:
+  - `researchBrowserUtils.js` — file checks, navigation, search (~115 lines)
+  - `ResearchBrowserGrid.jsx` — folder/image/link grid (~150 lines)
+
+### 🏗️ Refactored (Phase D2+D3: Profile Modal Decomposition)
+- **`CharacterProfileModal.jsx`** reduced from **331 → ~215 lines** (35% reduction).
+- **`PlaceProfileModal.jsx`** reduced from **293 → ~215 lines** (27% reduction).
+- Created 3 shared components in `components/profile/`:
+  - `useImageUpload.js` — reusable upload hook with validation (~60 lines)
+  - `ImageUploadArea.jsx` — upload drop zone UI (~75 lines)
+  - `ProfileTabHeader.jsx` — data-driven tab header (~45 lines)
+
+### 🗑️ Refactored (Phase D6: Trash Page Decomposition)
+- **`TrashPage.jsx`** reduced from **447 → ~230 lines** (49% reduction).
+- Extracted to `components/pages/trash/`:
+  - `TrashItemSection.jsx` — reusable Ideas/Tags section (~70 lines).
+  - `restoreDocument.js` — complex document smart-restore logic (~120 lines).
+
+### 🏷️ Refactored (Phase D7: Tags Page Decomposition)
+- **`TagsPage.jsx`** reduced from **384 → ~220 lines** (43% reduction).
+- Extracted to `components/pages/tags/`:
+  - `TagCard.jsx` — handles DnD, Context Menu, and rendering single tag (~110 lines).
+
+
 ### 🧪 Added Tests (Phase A)
 - `src/utils/storageAdapter.test.js` — 13 tests: category normalization, `canUseSQLite` gating, pipeline.
 - `src/utils/databaseParams.test.js` — 31 tests: `_buildSaveParams` createdAt alias for all 8 categories + timestamp output.

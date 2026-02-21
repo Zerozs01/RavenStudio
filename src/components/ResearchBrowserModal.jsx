@@ -2,14 +2,27 @@
  * ResearchBrowserModal - Browse and insert images from Research Vault
  * Supports both local images (vault://) and Link items with image URLs
  * 
+ * v11.x Phase D4: Decomposed into focused modules.
+ * - research-browser/researchBrowserUtils.js — file checks, navigation, search
+ * - research-browser/ResearchBrowserGrid.jsx — folder/image/link grid
+ * 
  * Triggered by:
  * - Slash command /image
  * - Custom event 'raven:open-research-browser'
+ * 
+ * @format
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { X, Search, Image as ImageIcon, Folder, ChevronRight, Check, Link, ExternalLink } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { X, Search, Image as ImageIcon, Folder, ChevronRight } from 'lucide-react';
 import { requireIpcRenderer } from '../utils/electronBridge';
+import {
+  getCurrentContent,
+  filterContent,
+  flattenFiles,
+  getImageSrc,
+} from './research-browser/researchBrowserUtils';
+import ResearchBrowserGrid from './research-browser/ResearchBrowserGrid';
 
 const ipcRenderer = requireIpcRenderer();
 
@@ -25,7 +38,6 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage, mode = 'insert' 
   const loadFiles = useCallback(async () => {
     setLoading(true);
     try {
-      // Use vault:list (same as ResearchPage)
       const result = await ipcRenderer.invoke('vault:list', { category: 'research' });
       setFiles(result || []);
     } catch (err) {
@@ -44,90 +56,45 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage, mode = 'insert' 
     }
   }, [isOpen, loadFiles]);
 
-  // Get current directory contents
-  const getCurrentContent = useCallback(() => {
-    if (currentPath.length === 0) return files;
-    
-    let current = files;
-    for (const folder of currentPath) {
-      const found = current.find(item => item.name === folder.name && item.type === 'folder');
-      if (found) {
-        current = found.children || [];
-      } else {
-        return [];
-      }
-    }
-    return current;
-  }, [files, currentPath]);
+  // Derived content
+  const currentContent = useMemo(
+    () => getCurrentContent(files, currentPath),
+    [files, currentPath]
+  );
+  const filteredContent = useMemo(
+    () => filterContent(currentContent, searchQuery),
+    [currentContent, searchQuery]
+  );
 
-  // Filter images only (exclude folders in search)
-  const getFilteredContent = useCallback(() => {
-    const content = getCurrentContent();
-    
-    if (!searchQuery.trim()) {
-      return content;
-    }
-    
-    const q = searchQuery.toLowerCase();
-    
-    // Recursive search for images
-    const searchRecursive = (items) => {
-      let results = [];
-      for (const item of items) {
-        if (item.type === 'folder') {
-          results = [...results, ...searchRecursive(item.children || [])];
-        } else if (item.name.toLowerCase().includes(q)) {
-          results.push(item);
-        }
-      }
-      return results;
-    };
-    
-    return searchRecursive(content);
-  }, [getCurrentContent, searchQuery]);
-
-  // Handle folder navigation
+  // Navigation
   const enterFolder = (folder) => {
     setCurrentPath([...currentPath, folder]);
-    setSelectedImage(null);
+    setSelectedItem(null);
   };
 
-  // Handle breadcrumb click
   const navigateTo = (index) => {
     if (index === -1) {
       setCurrentPath([]);
     } else {
       setCurrentPath(currentPath.slice(0, index + 1));
     }
-    setSelectedImage(null);
+    setSelectedItem(null);
   };
 
-  // Handle image selection
+  // Selection
   const handleSelectImage = (item) => {
     if (item.type !== 'folder') {
       setSelectedItem(item);
     }
   };
 
-  const flattenFiles = (items) => {
-    let results = [];
-    for (const entry of items) {
-      if (entry.type === 'folder') {
-        results = results.concat(flattenFiles(entry.children || []));
-      } else if (isImageFile(entry) || isLinkWithImageUrl(entry)) {
-        results.push(entry);
-      }
-    }
-    return results;
-  };
-
   const handleSelectFolder = () => {
     const name = currentPath.length > 0 ? currentPath[currentPath.length - 1].name : 'Research';
-    const items = getCurrentContent();
+    const items = currentContent;
     setSelectedItem({ type: 'folder', name, items });
   };
 
-  // Handle confirm
+  // Confirm
   const handleConfirm = () => {
     if (!selectedItem || !onSelectImage) return;
 
@@ -145,45 +112,7 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage, mode = 'insert' 
     }
   };
 
-  // Check if item is an image (local file)
-  const isImageFile = (item) => {
-    if (!item || item.type === 'folder' || item.type === 'link') return false;
-    
-    // Check by extension
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp', '.ico'];
-    const ext = item.name?.toLowerCase().match(/\.[^.]+$/)?.[0];
-    if (ext && imageExtensions.includes(ext)) return true;
-    
-    // Check by fileType
-    if (item.fileType) {
-      return item.fileType.startsWith('image/');
-    }
-    
-    return false;
-  };
-  
-  // Check if item is a Link with image URL
-  const isLinkWithImageUrl = (item) => {
-    if (!item || item.type !== 'link' || !item.url) return false;
-    
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp'];
-    return imageExtensions.some(ext => item.url.toLowerCase().includes(ext));
-  };
-  
-  // Get image source for display
-  const getImageSrc = (item) => {
-    if (item.type === 'link' && item.url) {
-      return item.url;
-    }
-    return item.path;
-  };
-
   if (!isOpen) return null;
-
-  const filteredContent = getFilteredContent();
-  const imageItems = filteredContent.filter(item => item.type !== 'folder' && isImageFile(item));
-  const linkImageItems = filteredContent.filter(item => isLinkWithImageUrl(item));
-  const folderItems = filteredContent.filter(item => item.type === 'folder');
 
   return (
     <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -258,116 +187,13 @@ const ResearchBrowserModal = ({ isOpen, onClose, onSelectImage, mode = 'insert' 
 
         {/* Content Grid */}
         <div className="flex-1 overflow-y-auto p-4">
-          {loading ? (
-            <div className="flex items-center justify-center h-40">
-              <div className="animate-spin rounded-full h-8 w-8 border-2 border-cyan-500 border-t-transparent" />
-            </div>
-          ) : filteredContent.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-40 text-gray-500">
-              <ImageIcon size={32} className="mb-2 opacity-50" />
-              <p className="text-sm">ไม่พบรูปภาพ</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-5 gap-3">
-              {/* Folders first */}
-              {folderItems.map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => enterFolder(item)}
-                  className="aspect-square bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:bg-white/10 hover:border-cyan-500/50 transition-all group"
-                >
-                  <Folder 
-                    size={32} 
-                    className="text-amber-400 mb-2 group-hover:scale-110 transition-transform"
-                    style={{ color: item.color || '#eab308' }}
-                  />
-                  <span className="text-[10px] text-gray-400 text-center px-2 truncate w-full">
-                    {item.name}
-                  </span>
-                </div>
-              ))}
-              
-              {/* Images */}
-              {imageItems.map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => handleSelectImage(item)}
-                  className={`aspect-square bg-black/30 border rounded-xl overflow-hidden cursor-pointer transition-all relative group ${
-                    selectedItem?.id === item.id 
-                      ? 'border-cyan-500 ring-2 ring-cyan-500/50' 
-                      : 'border-white/10 hover:border-cyan-500/50'
-                  }`}
-                >
-                  <img
-                    src={getImageSrc(item)}
-                    alt={item.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    loading="lazy"
-                  />
-                  
-                  {/* Selected Indicator */}
-                  {selectedItem?.id === item.id && (
-                    <div className="absolute inset-0 bg-cyan-500/20 flex items-center justify-center">
-                      <div className="p-2 bg-cyan-500 rounded-full">
-                        <Check size={16} className="text-white" />
-                      </div>
-                    </div>
-                  )}
-                  
-                  {/* Name Overlay */}
-                  <div className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
-                    <span className="text-[9px] text-white truncate block">
-                      {item.name}
-                    </span>
-                  </div>
-                </div>
-              ))}
-              
-              {/* Link Items with Image URLs */}
-              {linkImageItems.map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => handleSelectImage(item)}
-                  className={`aspect-square bg-black/30 border rounded-xl overflow-hidden cursor-pointer transition-all relative group ${
-                    selectedItem?.id === item.id 
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/50' 
-                      : 'border-white/10 hover:border-emerald-500/50'
-                  }`}
-                >
-                  <img
-                    src={item.url}
-                    alt={item.title || item.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                    loading="lazy"
-                    onError={(e) => { e.target.style.display = 'none'; }}
-                  />
-                  
-                  {/* Link Badge */}
-                  <div className="absolute top-2 right-2 p-1 bg-emerald-600/80 rounded backdrop-blur-sm">
-                    <ExternalLink size={10} className="text-white" />
-                  </div>
-                  
-                  {/* Selected Indicator */}
-                  {selectedItem?.id === item.id && (
-                    <div className="absolute inset-0 bg-emerald-500/20 flex items-center justify-center">
-                      <div className="p-2 bg-emerald-500 rounded-full">
-                        <Check size={16} className="text-white" />
-                      </div>
-                    </div>
-                  )}
-                  
-                  {/* Name Overlay */}
-                  <div className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-black/80 to-transparent">
-                    <span className="text-[9px] text-white truncate block">
-                      {item.title || item.url?.split('/').pop()?.split('?')[0] || 'Link'}
-                    </span>
-                    <span className="text-[8px] text-emerald-400">🔗 {item.siteName || 'Link'}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <ResearchBrowserGrid
+            filteredContent={filteredContent}
+            selectedItem={selectedItem}
+            loading={loading}
+            onEnterFolder={enterFolder}
+            onSelectImage={handleSelectImage}
+          />
         </div>
 
         {/* Footer */}

@@ -176,34 +176,31 @@ src/hooks/canvas-page/useCanvasPageSections.js
   - `settings/SettingsToggle.jsx` — Reusable toggle component (~65 lines)
   - `SettingsPage.jsx` → lean orchestrator
 
-- [ ] **D2.** แยก `CharacterProfileModal.jsx` (331 lines):
-  - แยก form sections เป็น components:
-    - `character/CharacterBasicInfo.jsx`
-    - `character/CharacterSensorySection.jsx`
-    - `character/CharacterRelationshipSection.jsx`
+- [x] **D2.** แยก `CharacterProfileModal.jsx` (331 → ~215 lines, 35% reduction): ✅
+  - Shared: `profile/useImageUpload.js` — reusable upload hook (~60 lines)
+  - Shared: `profile/ImageUploadArea.jsx` — upload UI (~75 lines)
+  - Shared: `profile/ProfileTabHeader.jsx` — tab header (~45 lines)
 
-- [ ] **D3.** แยก `PlaceProfileModal.jsx` (293 lines):
-  - `place/PlaceBasicInfo.jsx`
-  - `place/PlaceSensorySection.jsx`
+- [x] **D3.** แยก `PlaceProfileModal.jsx` (293 → ~215 lines, 27% reduction): ✅
+  - Uses same shared profile components as D2
 
-- [ ] **D4.** แยก `ResearchBrowserModal.jsx` (410 lines):
-  - `research-browser/ResearchBrowserSearch.jsx`
-  - `research-browser/ResearchBrowserGrid.jsx`
-  - `research-browser/ResearchBrowserBreadcrumbs.jsx`
+- [x] **D4.** แยก `ResearchBrowserModal.jsx` (410 → ~225 lines, 45% reduction): ✅
+  - `research-browser/researchBrowserUtils.js` — file checks, navigation, search (~115 lines)
+  - `research-browser/ResearchBrowserGrid.jsx` — folder/image/link grid (~150 lines)
 
 - [x] **D5.** แยก `TiptapEditor.jsx` (539 → ~135 lines, 75% reduction): ✅
   - `editor/TiptapEditor.css` — ProseMirror styles (~280 lines)
   - `editor/useTiptapConfig.js` — Extension config + slash command suggestion (~145 lines)
   - `TiptapEditor.jsx` → lean orchestrator
 
-- [ ] **D6.** แยก `TrashPage.jsx` (447 lines):
-  - `trash/TrashProjectCard.jsx` (repetitive confirm pattern → abstract)
-  - `trash/TrashGlobalSection.jsx`
-  - `trash/TrashIdeasSection.jsx`
+- [x] **D6.** แยก `TrashPage.jsx` (447 → ~230 lines, 49% reduction): ✅
+  - `trash/TrashItemSection.jsx` — reusable section for simple items (Ideas, Tags) (~70 lines)
+  - `trash/restoreDocument.js` — smart document restore logic (~120 lines)
+  - `TrashPage.jsx` → lean orchestrator
 
-- [ ] **D7.** แยก `TagsPage.jsx` (384 lines):
-  - `tags/TagTree.jsx`
-  - `tags/TaggedItemsPanel.jsx`
+- [x] **D7.** แยก `TagsPage.jsx` (384 → ~220 lines, 43% reduction): ✅
+  - `tags/TagCard.jsx` — individual tag card with DnD + context menu (~110 lines)
+  - `TagsPage.jsx` → lean orchestrator
 
 #### Target Files:
 ```
