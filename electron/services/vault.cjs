@@ -15,48 +15,48 @@ class VaultService {
     // In-memory cache to avoid decrypting full content on every list
     // Structure: { category: { id: { title, icon, updatedAt, ... } } }
     this.metadataCache = {};
-    
+
     // === CACHE TIMESTAMPS (Phase 10: Performance Optimization) ===
     // Track when each category was last loaded for smart cache invalidation
     // Structure: { category: timestamp }
     this.cacheTimestamps = {};
-    
+
     // === RESEARCH CACHE (Phase 10) ===
     // Separate cache for research directory tree (expensive recursive scan)
     this.researchCache = null;
     this.researchCacheTime = 0;
-    
+
     // Cache TTL in milliseconds (5 seconds for dev, consider longer for production)
     this.CACHE_TTL = 5000;
 
     this.initVault();
   }
-  
+
   // === NEW: Cache Validation Helper (Phase 10) ===
   isCacheValid(category) {
     const timestamp = this.cacheTimestamps[category];
     if (!timestamp) return false;
-    return (Date.now() - timestamp) < this.CACHE_TTL;
+    return Date.now() - timestamp < this.CACHE_TTL;
   }
-  
+
   // === NEW: Invalidate Cache for Category ===
   invalidateCache(category) {
     this.cacheTimestamps[category] = 0;
-    if (category === 'research') {
+    if (category === "research") {
       this.researchCache = null;
       this.researchCacheTime = 0;
     }
   }
-  
+
   // === NEW: Get Cached List (Fast Path) ===
   getCachedList(category) {
     if (!this.isCacheValid(category)) return null;
     if (!this.metadataCache[category]) return null;
-    
+
     // Return array of cached items
     return Object.entries(this.metadataCache[category]).map(([id, data]) => ({
       id,
-      ...data
+      ...data,
     }));
   }
 
@@ -477,7 +477,6 @@ class VaultService {
       const fileContent = fs.readFileSync(filePath, "utf-8");
       const encrypted = JSON.parse(fileContent);
       return security.decrypt(encrypted);
-      return security.decrypt(encrypted);
     } catch (error) {
       console.error("Vault Load Error:", error);
       return null;
@@ -626,13 +625,16 @@ class VaultService {
       // === RESEARCH HANDLING (File System Explorer) ===
       if (category === "research") {
         // Phase 10: Use cached research tree if valid
-        if (this.researchCache && (Date.now() - this.researchCacheTime) < this.CACHE_TTL) {
-          console.log('📦 Research: Using cached tree');
+        if (
+          this.researchCache &&
+          Date.now() - this.researchCacheTime < this.CACHE_TTL
+        ) {
+          console.log("📦 Research: Using cached tree");
           return this.researchCache;
         }
-        
+
         // Cache miss - scan directory
-        console.log('🔍 Research: Scanning directory...');
+        console.log("🔍 Research: Scanning directory...");
         const result = this.scanDirectory(dirPath);
         this.researchCache = result;
         this.researchCacheTime = Date.now();
@@ -642,10 +644,12 @@ class VaultService {
       // === PHASE 10: FAST PATH - Return cached list if valid ===
       const cachedList = this.getCachedList(category);
       if (cachedList && cachedList.length > 0) {
-        console.log(`📦 ${category}: Using cached list (${cachedList.length} items)`);
+        console.log(
+          `📦 ${category}: Using cached list (${cachedList.length} items)`,
+        );
         return cachedList;
       }
-      
+
       console.log(`🔍 ${category}: Loading from disk...`);
 
       // === PLACES HANDLING (Folder Structure) ===
@@ -682,7 +686,7 @@ class VaultService {
             return null;
           })
           .filter(Boolean);
-        
+
         // Mark cache as valid
         this.cacheTimestamps[category] = Date.now();
         return result;
@@ -736,7 +740,7 @@ class VaultService {
 
         return { id, ...data };
       });
-      
+
       // Phase 10: Mark cache as valid after loading
       this.cacheTimestamps[category] = Date.now();
       return result;
@@ -769,7 +773,7 @@ class VaultService {
             fs.unlinkSync(itemPath);
           }
           // Phase 10: Invalidate research cache
-          this.invalidateCache('research');
+          this.invalidateCache("research");
           return true;
         }
         return false;
@@ -829,7 +833,7 @@ class VaultService {
 
           fs.renameSync(oldPath, newPath);
           // Phase 10: Invalidate research cache
-          this.invalidateCache('research');
+          this.invalidateCache("research");
           return { success: true };
         }
         return { success: false, error: "Source not found" };
@@ -889,8 +893,8 @@ class VaultService {
       );
 
       // Phase 10: Invalidate research cache
-      this.invalidateCache('research');
-      
+      this.invalidateCache("research");
+
       console.log(`🗑️ Moved to trash: ${itemPath} → .trash/${trashName}`);
       return { success: true, trashPath: `.trash/${trashName}` };
     } catch (error) {
@@ -960,8 +964,8 @@ class VaultService {
       }
 
       // Phase 10: Invalidate research cache
-      this.invalidateCache('research');
-      
+      this.invalidateCache("research");
+
       console.log(`♻️ Restored from trash: ${trashName} → ${originalPath}`);
       return { success: true, restoredPath: originalPath };
     } catch (error) {

@@ -144,7 +144,8 @@ electron/services/database.cjs → แตกเป็น database/*.cjs
   - memoized selectors + stable callbacks ใน canvas components
   - batch updates สำหรับ node/edge operations
   - debounce/throttle autosave ให้เหมาะกับ ReactFlow
-- [ ] **C2.** แยก `TimelineView.jsx` (595 lines, 4 components):
+- [x] **C2.** แยก `TimelineView.jsx` (595 → ~260 lines, 4 components): ✅
+  - `writing/timeline/timelineConstants.js`
   - `writing/timeline/TimelineCard.jsx`
   - `writing/timeline/LaneEditorModal.jsx`
   - `writing/timeline/TimelineLane.jsx`
