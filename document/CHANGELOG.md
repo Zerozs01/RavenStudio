@@ -6,12 +6,22 @@ All notable changes to this project will be documented in this file.
 
 ---
 
-## [Unreleased] - 2026-02-21 (Phase A: SQLite Cutover Hardening)
+## [Unreleased] - 2026-02-21 (Phase A + B1: SQLite Hardening + Backend Decomposition)
 
 ### ✅ Fixed
 - **[Data Integrity]** `_buildSaveParams` in `database.cjs` now accepts both `createdAt` (camelCase) and `created_at` (snake_case) for **all categories** (characters, atlas, places, archive, ideas, canvases). Previously only snake_case was accepted, causing timestamp loss during JSON→SQLite migration.
 - **[Data Integrity]** `_parseJsonFields` now outputs `createdAt`/`updatedAt` camelCase aliases for **all categories** generically. Previously only documents and tags received these aliases.
 - Removed duplicate timestamp alias logic from documents-specific block (now handled generically).
+
+### 🏗️ Refactored (Phase B1: main.cjs Decomposition)
+- **`electron/main.cjs`** reduced from **1,168 → ~160 lines** (86% reduction).
+- Extracted 5 focused IPC handler modules:
+  - `electron/ipc/vaultHandlers.cjs` — vault CRUD, trash, versions, import, links (~200 lines)
+  - `electron/ipc/sqliteHandlers.cjs` — SQLite init/CRUD/search/preflight/migrate (~400 lines)
+  - `electron/ipc/dialogHandlers.cjs` — native dialog wrappers (~100 lines)
+  - `electron/ipc/exportHandlers.cjs` — file/folder export + tag embed + timestamps (~240 lines)
+  - `electron/ipc/systemHandlers.cjs` — content protection, window focus, flush (~100 lines)
+- `main.cjs` now purely orchestrates: protocol registration, window creation, module registration, app lifecycle.
 
 ### 🧪 Added Tests (Phase A)
 - `src/utils/storageAdapter.test.js` — 13 tests: category normalization, `canUseSQLite` gating, pipeline.
