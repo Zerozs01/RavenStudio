@@ -1,6 +1,7 @@
 import React, { memo, useState, useRef, useEffect } from 'react';
-import { Handle, Position } from 'reactflow';
 import { StickyNote, Palette } from 'lucide-react';
+import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 
 /**
  * TextNode - Sticky note style text node for canvas
@@ -75,35 +76,19 @@ const TextNode = memo(({ data, selected, id }) => {
   return (
     <div 
       className={`
-        relative border-2 rounded-xl overflow-hidden shadow-xl
-        min-w-[180px] max-w-[300px] transition-all duration-300
+        relative h-full w-full min-h-[120px] min-w-[180px] border-2 rounded-xl overflow-hidden shadow-xl
+        transition-all duration-300
         ${currentColor.bg} ${currentColor.border}
         ${selected ? 'shadow-[0_0_20px_rgba(251,191,36,0.3)]' : ''}
       `}
       onDoubleClick={handleDoubleClick}
     >
+      <CanvasNodeResizer isVisible={selected} minWidth={180} minHeight={120} />
+
       {/* Connection Handles */}
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!w-2 !h-2 !bg-white/50 !border-none"
-      />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!w-2 !h-2 !bg-white/50 !border-none"
-      />
-      <Handle
-        type="target"
-        position={Position.Left}
-        id="left"
-        className="!w-2 !h-2 !bg-white/50 !border-none"
-      />
-      <Handle
-        type="source"
-        position={Position.Right}
-        id="right"
-        className="!w-2 !h-2 !bg-white/50 !border-none"
+      <CanvasDirectionalHandles
+        targetClassName="!w-2 !h-2 !bg-white/50 !border-none"
+        sourceClassName="!w-2 !h-2 !bg-white/50 !border-none"
       />
 
       {/* Header with color picker */}

@@ -1,0 +1,337 @@
+
+ RUN  v4.0.18 E:/CODE/Personal project/Electron/2026/RavenStudio
+
+ Γ¥» src/components/pages/CanvasLifecycle.test.jsx (1 test | 1 failed) 1581ms
+     ├ù renders CanvasPage list mode, creates a canvas, and deletes it 1579ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  src/components/pages/CanvasLifecycle.test.jsx > Canvas Lifecycle End-to-End > renders CanvasPage list mode, creates a canvas, and deletes it
+TestingLibraryElementError: Unable to find an element with the text: My Awesome E2E Canvas. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+<body>
+  <div>
+    <div
+      class="w-full h-full flex bg-[#0a0a0a]"
+    >
+      <div
+        class="w-64 bg-[#0d0d0d] border-r border-white/10 flex flex-col"
+      >
+        <div
+          class="p-4 border-b border-white/5 flex items-start justify-between gap-2"
+        >
+          <div>
+            <h3
+              class="text-xs font-black text-white uppercase tracking-widest"
+            >
+              Entity Palette
+            </h3>
+            <p
+              class="text-[9px] text-gray-600 mt-1"
+            >
+              α╕Ñα╕▓α╕üα╕½α╕úα╕╖α╕¡α╕äα╕Ñα╕┤α╕üα╣Çα╕₧α╕╖α╣êα╕¡α╣Çα╕₧α╕┤α╣êα╕íα╕Ñα╕çα╕üα╕úα╕░α╕öα╕▓α╕Ö
+            </p>
+          </div>
+          <button
+            aria-label="Hide entity palette"
+            class="p-1 rounded hover:bg-white/5 text-gray-500 hover:text-white transition-colors"
+            title="α╕ïα╣êα╕¡α╕Ö Entity Palette"
+          >
+            <svg
+              class="lucide lucide-chevron-left"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="m15 18-6-6 6-6"
+              />
+            </svg>
+          </button>
+        </div>
+        <div
+          class="p-3 border-b border-white/5 grid grid-cols-2 gap-2"
+        >
+          <button
+            class="flex items-center gap-2 p-2 bg-yellow-950/30 hover:bg-yellow-900/50 border border-yellow-900/30 rounded-lg text-yellow-500 text-[10px] font-bold transition-colors"
+          >
+            <svg
+              class="lucide lucide-sticky-note"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"
+              />
+              <path
+                d="M15 3v6h6"
+              />
+            </svg>
+             Note
+          </button>
+          <button
+            class="flex items-center gap-2 p-2 bg-amber-950/30 hover:bg-amber-900/50 border border-amber-900/30 rounded-lg text-amber-500 text-[10px] font-bold transition-colors"
+          >
+            <svg
+              class="lucide lucide-film"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect
+                height="18"
+                rx="2"
+                width="18"
+                x="3"
+                y="3"
+              />
+              <path
+                d="M7 3v18"
+              />
+              <path
+                d="M3 7.5h4"
+              />
+              <path
+                d="M3 12h18"
+              />
+              <path
+                d="M3 16.5h4"
+              />
+              <path
+                d="M17 3v18"
+              />
+              <path
+                d="M17 7.5h4"
+              />
+              <path
+                d="M17 16.5h4"
+              />
+            </svg>
+             Scene
+          </button>
+          <button
+            class="flex items-center gap-2 p-2 bg-pink-950/30 hover:bg-pink-900/50 border border-pink-900/30 rounded-lg text-pink-500 text-[10px] font-bold transition-colors"
+          >
+            <svg
+              class="lucide lucide-image"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="14"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <rect
+                height="18"
+                rx="2"
+                ry="2"
+                width="18"
+                x="3"
+                y="3"
+              />
+              <circle
+                cx="9"
+                cy="9"
+                r="2"
+              />
+              <path
+                d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"
+              />
+            </svg>
+             Image
+          </button>
+          <button
+            class="flex items-center gap-2 p-2 bg-cyan-950/30 hover:bg-cyan-900/50 border border-cyan-900/30 rou...
+
+Ignored nodes: comments, script, style
+<html>
+  <head />
+  <body>
+    <div>
+      <div
+        class="w-full h-full flex bg-[#0a0a0a]"
+      >
+        <div
+          class="w-64 bg-[#0d0d0d] border-r border-white/10 flex flex-col"
+        >
+          <div
+            class="p-4 border-b border-white/5 flex items-start justify-between gap-2"
+          >
+            <div>
+              <h3
+                class="text-xs font-black text-white uppercase tracking-widest"
+              >
+                Entity Palette
+              </h3>
+              <p
+                class="text-[9px] text-gray-600 mt-1"
+              >
+                α╕Ñα╕▓α╕üα╕½α╕úα╕╖α╕¡α╕äα╕Ñα╕┤α╕üα╣Çα╕₧α╕╖α╣êα╕¡α╣Çα╕₧α╕┤α╣êα╕íα╕Ñα╕çα╕üα╕úα╕░α╕öα╕▓α╕Ö
+              </p>
+            </div>
+            <button
+              aria-label="Hide entity palette"
+              class="p-1 rounded hover:bg-white/5 text-gray-500 hover:text-white transition-colors"
+              title="α╕ïα╣êα╕¡α╕Ö Entity Palette"
+            >
+              <svg
+                class="lucide lucide-chevron-left"
+                fill="none"
+                height="14"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="14"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="m15 18-6-6 6-6"
+                />
+              </svg>
+            </button>
+          </div>
+          <div
+            class="p-3 border-b border-white/5 grid grid-cols-2 gap-2"
+          >
+            <button
+              class="flex items-center gap-2 p-2 bg-yellow-950/30 hover:bg-yellow-900/50 border border-yellow-900/30 rounded-lg text-yellow-500 text-[10px] font-bold transition-colors"
+            >
+              <svg
+                class="lucide lucide-sticky-note"
+                fill="none"
+                height="14"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="14"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"
+                />
+                <path
+                  d="M15 3v6h6"
+                />
+              </svg>
+               Note
+            </button>
+            <button
+              class="flex items-center gap-2 p-2 bg-amber-950/30 hover:bg-amber-900/50 border border-amber-900/30 rounded-lg text-amber-500 text-[10px] font-bold transition-colors"
+            >
+              <svg
+                class="lucide lucide-film"
+                fill="none"
+                height="14"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="14"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <rect
+                  height="18"
+                  rx="2"
+                  width="18"
+                  x="3"
+                  y="3"
+                />
+                <path
+                  d="M7 3v18"
+                />
+                <path
+                  d="M3 7.5h4"
+                />
+                <path
+                  d="M3 12h18"
+                />
+                <path
+                  d="M3 16.5h4"
+                />
+                <path
+                  d="M17 3v18"
+                />
+                <path
+                  d="M17 7.5h4"
+                />
+                <path
+                  d="M17 16.5h4"
+                />
+              </svg>
+               Scene
+            </button>
+            <button
+              class="flex items-center gap-2 p-2 bg-pink-950/30 hover:bg-pink-900/50 border border-pink-900/30 rounded-lg text-pink-500 text-[10px] font-bold transition-colors"
+            >
+              <svg
+                class="lucide lucide-image"
+                fill="none"
+                height="14"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="14"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <rect
+                  height="18"
+                  rx="2"
+                  ry="2"
+                  width="18"
+                  x="3"
+                  y="3"
+                />
+                <circle
+                  cx="9"
+                  cy="9"
+                  r="2"
+                />
+                <path
+                ...
+ Γ¥» Proxy.waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ Γ¥» src/components/pages/CanvasLifecycle.test.jsx:108:11
+    106|     // Creating a canvas automatically opens it in workspace mode.
+    107|     // Workspace mode renders a 'Close' button to go back to list mode.
+    108|     await waitFor(() => {
+       |           ^
+    109|       expect(screen.getByText('My Awesome E2E Canvas')).toBeTruthy();
+    110|     });
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  20:41:38
+   Duration  7.48s (transform 1.33s, setup 0ms, import 2.50s, tests 1.58s, environment 2.97s)
+

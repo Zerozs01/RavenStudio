@@ -80,7 +80,7 @@ const PlaceItem = ({
     <div className="relative group/place">
       <div
         className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-colors ${
-          isSelected ? "bg-emerald-900/40 text-white" : "text-gray-500 hover:bg-white/5 hover:text-white"
+          isSelected ? "bg-emerald-900/35 text-white" : "text-gray-500 hover:bg-white/5 hover:text-white"
         }`}
         onClick={(e) => {
           e.stopPropagation();

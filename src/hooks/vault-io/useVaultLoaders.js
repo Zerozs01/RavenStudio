@@ -1,17 +1,8 @@
 import { useCallback } from "react";
-
-const processAtlasItems = (atlasItems = []) => {
-  const processedAtlas = { standing: [], sitting: [], laying_down: [] };
-  atlasItems.forEach((item) => {
-    if (processedAtlas[item.category]) {
-      processedAtlas[item.category].push(item);
-    }
-  });
-  return processedAtlas;
-};
+import { listItems } from "../../utils/storageAdapter";
+import { buildAtlasCategoryMap } from "../../utils/atlas";
 
 export const useVaultLoaders = ({
-  ipcRenderer,
   setDbDocuments,
   setDbTags,
   setDbLibrary,
@@ -24,9 +15,9 @@ export const useVaultLoaders = ({
 }) => {
   const loadVaultCritical = useCallback(async () => {
     const [docs, chars, tags] = await Promise.all([
-      ipcRenderer.invoke("vault:list", { category: "documents" }),
-      ipcRenderer.invoke("vault:list", { category: "characters" }),
-      ipcRenderer.invoke("vault:list", { category: "tags" }),
+      listItems("documents"),
+      listItems("characters"),
+      listItems("tags"),
     ]);
 
     setDbDocuments(docs);
@@ -34,27 +25,26 @@ export const useVaultLoaders = ({
     setDbTags(tags || []);
 
     return { docs, chars, tags };
-  }, [ipcRenderer, setDbDocuments, setDbCharacters, setDbTags]);
+  }, [setDbDocuments, setDbCharacters, setDbTags]);
 
   const loadVaultSecondary = useCallback(async () => {
     const [library, atlasItems, ideas, places, research, canvases] =
       await Promise.all([
-        ipcRenderer.invoke("vault:list", { category: "archive" }),
-        ipcRenderer.invoke("vault:list", { category: "atlas" }),
-        ipcRenderer.invoke("vault:list", { category: "ideas" }),
-        ipcRenderer.invoke("vault:list", { category: "places", force: true }),
-        ipcRenderer.invoke("vault:list", { category: "research" }),
-        ipcRenderer.invoke("vault:list", { category: "canvases" }),
+        listItems("archive"),
+        listItems("atlas"),
+        listItems("ideas"),
+        listItems("places", { force: true }),
+        listItems("research"),
+        listItems("canvases"),
       ]);
 
     setDbLibrary(library);
     setDbIdeas(ideas || []);
     setDbPlaces(places || []);
     setDbResearch(research || []);
-    setDbAtlas(processAtlasItems(atlasItems || []));
+    setDbAtlas(buildAtlasCategoryMap(atlasItems || []));
     setDbCanvases(canvases || []);
   }, [
-    ipcRenderer,
     setDbLibrary,
     setDbIdeas,
     setDbPlaces,

@@ -1,0 +1,105 @@
+import React, { memo, useMemo } from "react";
+import ReactFlow, {
+  Controls,
+  MiniMap,
+  Background,
+  ConnectionLineType,
+  Panel,
+} from "reactflow";
+
+import CanvasTopToolbar from "./CanvasTopToolbar";
+import CanvasViewControls from "./CanvasViewControls";
+import { EDGE_STYLES, getMiniMapNodeColor } from "./canvasConstants";
+import { CANVAS_NODE_TYPES, DEFAULT_EDGE_OPTIONS } from "./canvasFlowConfig";
+
+const CanvasFlowSurface = ({
+  nodes,
+  edges,
+  onNodesChange,
+  onEdgesChange,
+  onConnect,
+  onEdgeClick,
+  onInit,
+  selectedEdgeStyle,
+  onUndo,
+  onRedo,
+  onSave,
+  onClose,
+  saveStatus,
+  hasUnsavedChanges,
+  onFitView,
+  onResetView,
+  onToggleMiniMap,
+  isMiniMapVisible,
+}) => {
+  const connectionLineStyle = useMemo(
+    () => ({
+      stroke: EDGE_STYLES[selectedEdgeStyle].stroke,
+      strokeWidth: 2,
+    }),
+    [selectedEdgeStyle]
+  );
+
+  return (
+    <ReactFlow
+      nodes={nodes}
+      edges={edges}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      onEdgeClick={onEdgeClick}
+      onInit={onInit}
+      nodeTypes={CANVAS_NODE_TYPES}
+      defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
+      connectionLineType={ConnectionLineType.SmoothStep}
+      connectionLineStyle={connectionLineStyle}
+      fitView
+      snapToGrid
+      snapGrid={[15, 15]}
+      className="bg-[#0a0a0a]"
+    >
+      <Panel position="top-right" className="flex gap-2">
+        <CanvasTopToolbar
+          onUndo={onUndo}
+          onRedo={onRedo}
+          onSave={onSave}
+          onClose={onClose}
+          saveStatus={saveStatus}
+          hasUnsavedChanges={hasUnsavedChanges}
+          onToggleMiniMap={onToggleMiniMap}
+          isMiniMapVisible={isMiniMapVisible}
+        />
+      </Panel>
+
+      <Panel position="bottom-right">
+        <CanvasViewControls
+          onFitView={onFitView}
+          onResetView={onResetView}
+          onToggleMiniMap={onToggleMiniMap}
+          isMiniMapVisible={isMiniMapVisible}
+        />
+      </Panel>
+
+      <Background variant="dots" gap={20} size={1} color="#1a1a1a" />
+
+      {isMiniMapVisible && (
+        <MiniMap
+          nodeStrokeColor="#333"
+          nodeColor={getMiniMapNodeColor}
+          nodeBorderRadius={4}
+          maskColor="rgba(0, 0, 0, 0.8)"
+          className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"
+        />
+      )}
+
+      <Controls
+        className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl !shadow-xl"
+        showZoom={true}
+        showFitView={false}
+        showInteractive={false}
+      />
+    </ReactFlow>
+  );
+};
+
+export default memo(CanvasFlowSurface);

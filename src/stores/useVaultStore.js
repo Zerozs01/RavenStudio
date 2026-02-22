@@ -12,8 +12,8 @@
  */
 
 import { create } from "zustand";
-
-const { ipcRenderer } = window.require("electron");
+import { deleteItem, listItems, saveItem } from "../utils/storageAdapter";
+import { buildAtlasCategoryMap } from "../utils/atlas";
 
 export const useVaultStore = create((set, get) => ({
   // === DATA ===
@@ -47,29 +47,21 @@ export const useVaultStore = create((set, get) => ({
     try {
       const [chars, library, atlasItems, ideas, places, research, docs, canvases, tags] =
         await Promise.all([
-          ipcRenderer.invoke("vault:list", { category: "characters" }),
-          ipcRenderer.invoke("vault:list", { category: "archive" }),
-          ipcRenderer.invoke("vault:list", { category: "atlas" }),
-          ipcRenderer.invoke("vault:list", { category: "ideas" }),
-          ipcRenderer.invoke("vault:list", { category: "places" }),
-          ipcRenderer.invoke("vault:list", { category: "research" }),
-          ipcRenderer.invoke("vault:list", { category: "documents" }),
-          ipcRenderer.invoke("vault:list", { category: "canvases" }),
-          ipcRenderer.invoke("vault:list", { category: "tags" }),
+          listItems("characters"),
+          listItems("archive"),
+          listItems("atlas"),
+          listItems("ideas"),
+          listItems("places"),
+          listItems("research"),
+          listItems("documents"),
+          listItems("canvases"),
+          listItems("tags"),
         ]);
-
-      // Process Atlas into categories
-      const processedAtlas = { standing: [], sitting: [], laying_down: [] };
-      (atlasItems || []).forEach((item) => {
-        if (processedAtlas[item.category]) {
-          processedAtlas[item.category].push(item);
-        }
-      });
 
       set({
         dbCharacters: chars || [],
         dbLibrary: library || [],
-        dbAtlas: processedAtlas,
+        dbAtlas: buildAtlasCategoryMap(atlasItems || []),
         dbIdeas: ideas || [],
         dbPlaces: places || [],
         dbResearch: research || [],
@@ -87,17 +79,13 @@ export const useVaultStore = create((set, get) => ({
   // Save to vault
   saveToVault: async (category, data) => {
     const id = data.id || `raven_${Date.now()}`;
-    await ipcRenderer.invoke("vault:save", {
-      category,
-      id,
-      data: { ...data, id },
-    });
+    await saveItem(category, id, { ...data, id });
     await get().loadVault();
   },
 
   // Delete from vault
   deleteFromVault: async (category, id) => {
-    await ipcRenderer.invoke("vault:delete", { category, id });
+    await deleteItem(category, id);
     await get().loadVault();
   },
 

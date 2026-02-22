@@ -5,6 +5,7 @@ import TimelineView from "./TimelineView";
 import CorkboardView from "./CorkboardView";
 import OutlinerView from "./OutlinerView";
 import WriterViewToolbar from "./WriterViewToolbar";
+import WriterEditorLoadingFallback from "./WriterEditorLoadingFallback";
 
 const TiptapEditor = React.lazy(() => import("../TiptapEditor"));
 
@@ -58,13 +59,7 @@ const WriterCenterPane = ({
           <EditorToolbar editor={editorRef?.current} />
 
           <div className="flex-1 overflow-y-auto custom-scrollbar">
-            <Suspense
-              fallback={
-                <div className="h-full flex items-center justify-center text-xs text-gray-500 font-mono uppercase tracking-widest">
-                  Loading editor...
-                </div>
-              }
-            >
+            <Suspense fallback={<WriterEditorLoadingFallback />}>
               <TiptapEditor
                 content={content}
                 onChange={setContent}

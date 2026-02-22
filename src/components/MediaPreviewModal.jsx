@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ExternalLink, X, ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, FileText } from 'lucide-react';
+import { requireIpcRenderer } from '../utils/electronBridge';
 
-const { ipcRenderer } = window.require('electron');
+const ipcRenderer = requireIpcRenderer();
 
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
 const VIDEO_TYPES = ['mp4', 'webm', 'ogg'];

@@ -17,6 +17,7 @@ import { useVaultLoaders } from "./vault-io/useVaultLoaders";
 import { useVaultDocumentOps } from "./vault-io/useVaultDocumentOps";
 import { useVaultTrashOps } from "./vault-io/useVaultTrashOps";
 import { useVaultGlobalDeleteCleanup } from "./vault-io/useVaultGlobalDeleteCleanup";
+import { deleteItem, getItem, getStorageBackend, saveItem } from "../utils/storageAdapter";
 
 export const useVaultIO = ({
   ipcRenderer,
@@ -41,6 +42,7 @@ export const useVaultIO = ({
   const setSelectedScene = useBinderStore((state) => state.setSelectedScene);
   const setSelectedChapter = useBinderStore((state) => state.setSelectedChapter);
   const setActiveTab = useUIStore((state) => state.setActiveTab);
+  const setSidebarOpen = useUIStore((state) => state.setSidebarOpen);
   const closeModals = useUIStore((state) => state.closeModals);
 
   const {
@@ -49,7 +51,6 @@ export const useVaultIO = ({
     loadVault,
     loadVaultFast,
   } = useVaultLoaders({
-    ipcRenderer,
     setDbDocuments,
     setDbTags,
     setDbLibrary,
@@ -64,29 +65,33 @@ export const useVaultIO = ({
   const saveToVault = useCallback(
     async (category, data) => {
       const id = data.id || `raven_${Date.now()}`;
-      await ipcRenderer.invoke("vault:save", { category, id, data: { ...data, id } });
+      await saveItem(category, id, { ...data, id });
       await loadVault();
       if (typeof closeModals === "function") closeModals();
     },
-    [closeModals, ipcRenderer, loadVault]
+    [closeModals, loadVault]
   );
 
   const saveVaultItem = useCallback(
     async (category, id, data) => {
-      await ipcRenderer.invoke("vault:save", { category, id, data });
+      await saveItem(category, id, data);
     },
-    [ipcRenderer]
+    []
   );
 
   const deleteVaultItem = useCallback(
     async (category, id) => {
-      await ipcRenderer.invoke("vault:delete", { category, id });
+      await deleteItem(category, id);
     },
-    [ipcRenderer]
+    []
   );
 
   const getFullVaultItem = useCallback(
     async (category, id) => {
+      const backend = await getStorageBackend();
+      if (backend === "sqlite") {
+        return getItem(category, id);
+      }
       return ipcRenderer.invoke("vault:getFullItem", { category, id });
     },
     [ipcRenderer]
@@ -100,7 +105,6 @@ export const useVaultIO = ({
   );
 
   const { openDocument, updateDocumentById } = useVaultDocumentOps({
-    ipcRenderer,
     currentDoc,
     flushPendingSave,
     setCurrentDoc,
@@ -109,6 +113,7 @@ export const useVaultIO = ({
     setLastSavedContent,
     setSelectedScene,
     setSelectedChapter,
+    setSidebarOpen,
     setActiveTab,
     getFullVaultItem,
     saveVaultItem,
@@ -132,7 +137,6 @@ export const useVaultIO = ({
 
   const { runOrphanTagCleanup, deleteGlobalItemWithCleanup } =
     useVaultGlobalDeleteCleanup({
-      ipcRenderer,
       loadVault,
       deleteVaultItem,
       getFullVaultItem,

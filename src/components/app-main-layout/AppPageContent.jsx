@@ -83,7 +83,10 @@ const AppPageContent = ({
   return (
     <div
       className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${
-        activeTab === "writing" || activeTab === "research" || activeTab === "canvas"
+        activeTab === "home" ||
+        activeTab === "writing" ||
+        activeTab === "research" ||
+        activeTab === "canvas"
           ? "p-0"
           : "p-12"
       }`}
@@ -99,6 +102,7 @@ const AppPageContent = ({
               dbTags={dbTags}
               setDbTags={setDbTags}
               dbDocuments={dbDocuments}
+              dbCanvases={dbCanvases}
               tagPath={tagPath}
               setTagPath={setTagPath}
               settings={settings}
@@ -166,10 +170,24 @@ const AppPageContent = ({
             />
           )}
 
-          {activeTab === "library" && <LibraryPage dbLibrary={dbLibrary} setModals={setModals} />}
+          {activeTab === "library" && (
+            <LibraryPage
+              dbLibrary={dbLibrary}
+              setModals={setModals}
+              deleteVaultItem={deleteVaultItem}
+              saveVaultItem={saveVaultItem}
+              loadVault={loadVault}
+            />
+          )}
 
           {activeTab === "atlas_page" && (
-            <AtlasPage dbAtlas={dbAtlas} setModals={setModals} insertText={insertText} />
+            <AtlasPage
+              dbAtlas={dbAtlas}
+              setModals={setModals}
+              insertText={insertText}
+              deleteVaultItem={deleteVaultItem}
+              loadVault={loadVault}
+            />
           )}
 
           {activeTab === "characters" && <CharactersPage setModals={setModals} />}

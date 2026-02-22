@@ -13,8 +13,7 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-
-const { ipcRenderer } = window.require("electron");
+import { listItems, saveItem } from "../utils/storageAdapter";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
@@ -45,10 +44,7 @@ export const usePlaceStore = create((set, get) => ({
   loadPlaces: async ({ force = false } = {}) => {
     set({ isLoading: true });
     try {
-      const places = await ipcRenderer.invoke("vault:list", {
-        category: "places",
-        force,
-      });
+      const places = await listItems("places", { force });
       set({ dbPlaces: places || [], isLoading: false });
     } catch (err) {
       console.error("Failed to load places:", err);
@@ -98,11 +94,7 @@ export const usePlaceStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -119,11 +111,7 @@ export const usePlaceStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -153,11 +141,7 @@ export const usePlaceStore = create((set, get) => ({
     delete globalPlace.projectId;
 
     // Save to Global database
-    await ipcRenderer.invoke("vault:save", {
-      category: "places",
-      id: globalPlace.id,
-      data: globalPlace,
-    });
+    await saveItem("places", globalPlace.id, globalPlace);
 
     // Update dbPlaces immediately
     set((state) => ({
@@ -184,11 +168,7 @@ export const usePlaceStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     return globalPlace;
   },
@@ -210,15 +190,8 @@ export const usePlaceStore = create((set, get) => ({
         trashedAt: new Date().toISOString(),
       };
 
-      await ipcRenderer.invoke("vault:save", {
-        category: "places",
-        id: placeId,
-        data: trashedPlace,
-      });
-      const refreshed = await ipcRenderer.invoke("vault:list", {
-        category: "places",
-        force: true,
-      });
+      await saveItem("places", placeId, trashedPlace);
+      const refreshed = await listItems("places", { force: true });
       set({ dbPlaces: refreshed || [] });
     } catch (err) {
       console.error("Failed to trash place:", err);

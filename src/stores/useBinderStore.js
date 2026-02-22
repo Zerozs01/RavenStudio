@@ -13,8 +13,7 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-
-const { ipcRenderer } = window.require("electron");
+import { saveItem } from "../utils/storageAdapter";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
@@ -110,11 +109,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -145,11 +140,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     return {
       chapterIdx,
@@ -177,11 +168,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     set({ isRenamingBinder: null, renameValue: "" });
   },
@@ -205,11 +192,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     set({ isRenamingBinder: null, renameValue: "" });
   },
@@ -268,11 +251,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
 
     setTimeout(() => window.focus(), 100);
   },
@@ -326,11 +305,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -354,11 +329,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   // === ACTIONS: Drag & Drop ===
@@ -381,11 +352,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -396,8 +363,29 @@ export const useBinderStore = create((set, get) => ({
     if (!currentDoc) return;
 
     const manuscript = [...(currentDoc.manuscript || [])];
-    const [movedScene] = manuscript[fromChapterIdx].scenes.splice(fromSceneIdx, 1);
-    manuscript[toChapterIdx].scenes.splice(toSceneIdx, 0, movedScene);
+    const sourceChapter = manuscript[fromChapterIdx];
+    const targetChapter = manuscript[toChapterIdx];
+    if (!sourceChapter || !targetChapter) return;
+
+    sourceChapter.scenes = Array.isArray(sourceChapter.scenes) ? sourceChapter.scenes : [];
+    targetChapter.scenes = Array.isArray(targetChapter.scenes) ? targetChapter.scenes : [];
+    if (!sourceChapter.scenes[fromSceneIdx]) return;
+
+    const [movedScene] = sourceChapter.scenes.splice(fromSceneIdx, 1);
+
+    // toSceneIdx is interpreted as insertion index in the original list.
+    // When moving downward in the same chapter, compensate for the removed source item.
+    let insertIdx = Number.isInteger(toSceneIdx) ? toSceneIdx : targetChapter.scenes.length;
+    if (fromChapterIdx === toChapterIdx && fromSceneIdx < insertIdx) {
+      insertIdx -= 1;
+    }
+
+    const boundedInsertIdx = Math.max(0, Math.min(insertIdx, targetChapter.scenes.length));
+    if (fromChapterIdx === toChapterIdx && fromSceneIdx === boundedInsertIdx) {
+      return;
+    }
+
+    targetChapter.scenes.splice(boundedInsertIdx, 0, movedScene);
 
     const updatedDoc = {
       ...currentDoc,
@@ -406,11 +394,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   // === ACTIONS: Scene Metadata ===
@@ -437,11 +421,7 @@ export const useBinderStore = create((set, get) => ({
     };
 
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   // === ACTIONS: UI State ===

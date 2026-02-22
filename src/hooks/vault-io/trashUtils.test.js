@@ -1,3 +1,5 @@
+/** @format */
+
 import { describe, expect, it } from "vitest";
 import { restoreTrashItemToManuscript } from "./trashUtils";
 
@@ -47,5 +49,39 @@ describe("restoreTrashItemToManuscript", () => {
     expect(result[0].title).toBe("Restored Items");
     expect(result[0].scenes).toHaveLength(1);
     expect(result[0].scenes[0].title).toBe("Recovered Scene");
+  });
+
+  it("handles mixed restore ordering (restoring scenes before chapters)", () => {
+    // Edge case: User deletes a Chapter, and then deletes a Scene inside it.
+    // They then restore the Scene BEFORE the Chapter is restored.
+    // The the Scene goes to "Restored Items", then the Chapter is restored.
+    let manuscript = [];
+
+    const sceneTrash = {
+      type: "scene",
+      originalChapterTitle: "Original Chapter",
+      data: { id: "sc_2", title: "Lost Scene", content: "..." },
+    };
+
+    // 1. Restore scene first (Chapter is missing)
+    manuscript = restoreTrashItemToManuscript(manuscript, sceneTrash);
+    expect(manuscript).toHaveLength(1);
+    expect(manuscript[0].title).toBe("Restored Items"); // Fallback chapter created
+    expect(manuscript[0].scenes[0].title).toBe("Lost Scene");
+
+    const chapterTrash = {
+      type: "chapter",
+      originalIndex: 0,
+      data: { id: "ch_orig", title: "Original Chapter", scenes: [] },
+    };
+
+    // 2. Restore chapter later
+    manuscript = restoreTrashItemToManuscript(manuscript, chapterTrash);
+
+    // Result should have 2 chapters: Original Chapter (restored at index 0) and Restored Items (which holds the scene).
+    expect(manuscript).toHaveLength(2);
+    expect(manuscript[0].title).toBe("Original Chapter");
+    expect(manuscript[1].title).toBe("Restored Items");
+    expect(manuscript[1].scenes[0].title).toBe("Lost Scene");
   });
 });

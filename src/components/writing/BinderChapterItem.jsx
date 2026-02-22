@@ -57,18 +57,40 @@ const BinderChapterItem = ({
           e.dataTransfer.effectAllowed = "move";
         }}
         onDragOver={(e) => {
+          const hasChapterDrag = e.dataTransfer.types.includes("binder-chapter");
+          const hasSceneDrag = e.dataTransfer.types.includes("binder-scene");
+          if (!hasChapterDrag && !hasSceneDrag) return;
           e.preventDefault();
-          e.currentTarget.classList.add("border-t-2", "border-indigo-500");
+          if (hasChapterDrag) {
+            e.currentTarget.classList.add("border-t-2", "border-indigo-500");
+          }
+          if (hasSceneDrag) {
+            e.currentTarget.classList.add("bg-amber-700/20");
+          }
         }}
         onDragLeave={(e) => {
           e.currentTarget.classList.remove("border-t-2", "border-indigo-500");
+          e.currentTarget.classList.remove("bg-amber-700/20");
         }}
         onDrop={(e) => {
           e.preventDefault();
           e.currentTarget.classList.remove("border-t-2", "border-indigo-500");
-          const fromIdx = parseInt(e.dataTransfer.getData("binder-chapter"), 10);
-          if (!Number.isNaN(fromIdx)) {
-            moveChapter(fromIdx, chapterIdx);
+          e.currentTarget.classList.remove("bg-amber-700/20");
+
+          const chapterData = e.dataTransfer.getData("binder-chapter");
+          if (chapterData) {
+            const fromIdx = parseInt(chapterData, 10);
+            if (!Number.isNaN(fromIdx)) {
+              moveChapter(fromIdx, chapterIdx);
+            }
+            return;
+          }
+
+          const sceneData = e.dataTransfer.getData("binder-scene");
+          if (sceneData) {
+            const source = JSON.parse(sceneData);
+            const appendIdx = (chapter.scenes || []).length;
+            moveScene(source.chapterIdx, source.sceneIdx, chapterIdx, appendIdx);
           }
         }}
         className={`flex items-center gap-1 px-1 py-1 mx-1 rounded cursor-pointer transition-all group
@@ -118,7 +140,32 @@ const BinderChapterItem = ({
       </div>
 
       {isExpanded && (
-        <div className="ml-4 border-l border-[#1a1a1a]/50">
+        <div
+          className="ml-4 border-l border-[#1a1a1a]/50 min-h-[6px]"
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes("binder-scene")) return;
+            e.preventDefault();
+            if (e.target === e.currentTarget) {
+              e.currentTarget.classList.add("bg-indigo-500/10");
+            }
+          }}
+          onDragLeave={(e) => {
+            if (e.target === e.currentTarget) {
+              e.currentTarget.classList.remove("bg-indigo-500/10");
+            }
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.types.includes("binder-scene")) return;
+            if (e.target !== e.currentTarget) return;
+            e.preventDefault();
+            e.currentTarget.classList.remove("bg-indigo-500/10");
+            const data = e.dataTransfer.getData("binder-scene");
+            if (!data) return;
+            const source = JSON.parse(data);
+            const appendIdx = (chapter.scenes || []).length;
+            moveScene(source.chapterIdx, source.sceneIdx, chapterIdx, appendIdx);
+          }}
+        >
           {(chapter.scenes || []).map((scene, sceneIdx) => (
             <BinderSceneItem
               key={scene.id || sceneIdx}

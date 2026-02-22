@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useMemo } from "react";
+
+const ensureDeletedLabel = (value, fallbackText) => {
+  const baseText =
+    typeof value === "string" && value.trim().length > 0 ? value : fallbackText;
+  return baseText.includes("(Deleted)") ? baseText : `${baseText} (Deleted)`;
+};
+
+const setIfChanged = (target, key, value) => {
+  if (target[key] === value) {
+    return null;
+  }
+  return { ...target, [key]: value };
+};
+
+export const buildSceneMap = (scenes = []) => {
+  const map = new Map();
+  scenes.forEach((project) => {
+    project.chapters?.forEach((chapter) => {
+      chapter.scenes?.forEach((scene) => {
+        if (scene?.id) {
+          map.set(scene.id, { ...scene, projectTitle: project.projectTitle });
+        }
+      });
+    });
+  });
+  return map;
+};
+
+export const syncCanvasNodes = ({
+  nodes = [],
+  characterMap = new Map(),
+  placeMap = new Map(),
+  sceneMap = new Map(),
+  updateNodeData,
+  onOpenProfile,
+  onNavigateToScene,
+  onOpenScenePicker,
+}) => {
+  let hasChanges = false;
+
+  const nextNodes = nodes.map((node) => {
+    const nodeData = node?.data || {};
+    let nextData = nodeData;
+
+    const apply = (key, value) => {
+      const updated = setIfChanged(nextData, key, value);
+      if (updated) {
+        nextData = updated;
+      }
+    };
+
+    apply("updateNodeData", updateNodeData);
+
+    if (node.type === "characterNode") {
+      apply("onOpenProfile", onOpenProfile);
+      if (nodeData.refId) {
+        const liveCharacter = characterMap.get(nodeData.refId);
+        if (liveCharacter) {
+          apply("label", liveCharacter.name || nodeData.label || "Unknown Character");
+          apply("avatar", liveCharacter.avatar);
+          apply("role", liveCharacter.role);
+          apply("isOrphan", false);
+        } else {
+          apply("label", ensureDeletedLabel(nodeData.label, "Unknown Character"));
+          apply("isOrphan", true);
+          apply("status", "unknown");
+        }
+      }
+    }
+
+    if (node.type === "placeNode") {
+      apply("onOpenProfile", onOpenProfile);
+      if (nodeData.refId) {
+        const livePlace = placeMap.get(nodeData.refId);
+        if (livePlace) {
+          apply("label", livePlace.name || nodeData.label || "Unknown Place");
+          apply("cover", livePlace.cover);
+          apply("type", livePlace.type || "Public");
+          apply("isOrphan", false);
+        } else {
+          apply("label", ensureDeletedLabel(nodeData.label, "Unknown Place"));
+          apply("isOrphan", true);
+          apply("type", "Unknown");
+        }
+      }
+    }
+
+    if (node.type === "sceneNode") {
+      apply("onNavigateToScene", onNavigateToScene);
+      apply("onOpenScenePicker", onOpenScenePicker);
+
+      if (nodeData.refId) {
+        const liveScene = sceneMap.get(nodeData.refId);
+        if (liveScene) {
+          apply("title", liveScene.title || nodeData.title || "Untitled Scene");
+          apply("status", liveScene.status || nodeData.status || "draft");
+          apply("isOrphan", false);
+        } else {
+          apply("title", ensureDeletedLabel(nodeData.title, "Untitled Scene"));
+          apply("status", "unknown");
+          apply("isOrphan", true);
+        }
+      }
+    }
+
+    if (nextData !== nodeData) {
+      hasChanges = true;
+      return { ...node, data: nextData };
+    }
+
+    return node;
+  });
+
+  return hasChanges ? nextNodes : nodes;
+};
+
+const useCanvasNodeSync = ({
+  setNodes,
+  characters,
+  places,
+  scenes,
+  updateNodeData,
+  onOpenProfile,
+  onNavigateToScene,
+  setScenePicker,
+}) => {
+  const characterMap = useMemo(
+    () =>
+      new Map((characters || []).map((character) => [character?.id, character]).filter(([id]) => id)),
+    [characters]
+  );
+
+  const placeMap = useMemo(
+    () => new Map((places || []).map((place) => [place?.id, place]).filter(([id]) => id)),
+    [places]
+  );
+
+  const sceneMap = useMemo(() => buildSceneMap(scenes), [scenes]);
+
+  const handleOpenScenePicker = useCallback(
+    (nodeId, onSelectCallback) => {
+      setScenePicker({ nodeId, onSelect: onSelectCallback });
+    },
+    [setScenePicker]
+  );
+
+  useEffect(() => {
+    setNodes((currentNodes) =>
+      syncCanvasNodes({
+        nodes: currentNodes,
+        characterMap,
+        placeMap,
+        sceneMap,
+        updateNodeData,
+        onOpenProfile,
+        onNavigateToScene,
+        onOpenScenePicker: handleOpenScenePicker,
+      })
+    );
+  }, [
+    setNodes,
+    characterMap,
+    placeMap,
+    sceneMap,
+    updateNodeData,
+    onOpenProfile,
+    onNavigateToScene,
+    handleOpenScenePicker,
+  ]);
+};
+
+export default useCanvasNodeSync;

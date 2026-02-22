@@ -15,7 +15,14 @@
 |------|---------------|----------|
 | `App.jsx` | **750 lines** | ลดลงต่อเนื่องจากยุค God Component และเหลือหน้าที่ orchestration เป็นหลัก |
 | `useVaultIO` | ✅ แตกเป็นโมดูลย่อยแล้ว | แยก `loaders`, `document ops`, `trash ops`, `global delete cleanup` + `trashUtils` |
+| `CanvasWorkspace.jsx` | 🔄 กำลังแตกส่วนย่อย (**275 lines**) | แยก `workspace/*` แล้ว (palette/toolbar/modal + history/node-actions/persistence + edge/sync hooks + keyboard/initial-load + workspace-state/change-tracking/modal-handlers/flow-config hooks) |
 | `CanvasPage.jsx` | ✅ ลดขนาดแล้ว (**178 lines**) | แยกส่วนหนักไปที่ `CanvasWorkspaceMode` / `CanvasListMode` / overlays |
+| `useCanvasPageController` | ✅ แตกเป็น hooks ย่อยแล้ว (**154 lines**) | แยกเป็น `useCanvasData`, `useCanvasCrudActions`, `useCanvasEntityActions` |
+| `HomePage.jsx` | ✅ แตกโหมดแสดงผลแล้ว (**330 lines**) | ย้าย empty/grid/corkboard/outliner ไป `pages/home/HomeDocumentViews.jsx` |
+| `useResearchContextActions.js` | ✅ แตก actions แล้ว (**166 lines**) | แยกเป็น menu-auto-close + folder/file/export action hooks |
+| `VocabularyManager.jsx` | ✅ แตก UI sections แล้ว (**138 lines**) | แยกเป็น header/toolbar/sidebar/results/footer components |
+| `vocabularyData` loading | ✅ lazy-load แล้ว | ย้าย `CATEGORY_DEFINITIONS` ไปไฟล์เบาและโหลด dataset ผ่าน dynamic import |
+| Electron IPC bridge | ✅ Baseline complete | ใช้ `src/utils/electronBridge.js` + preload exposure (`window.ravenElectron.ipcRenderer`) ครบ flow หลัก, ปิด direct `window.require` fallback ฝั่ง renderer, เปิด `contextIsolation: true` + `nodeIntegration: false`, และเพิ่ม IPC channel allow-list ใน preload |
 | `AppModalSystem.jsx` | ✅ แตกแล้ว (**78 lines**) | แยกเป็น `Document/Tag/Entity/Atlas/Export` groups |
 | `AppContextMenu.jsx` | ✅ แตกแล้ว (**162 lines**) | แยก section ตาม appearance/tag/status/actions |
 | Page Lazy Loading | ✅ ใช้งานแล้ว | อยู่ใน `src/components/app-main-layout/AppPageContent.jsx` |
@@ -23,7 +30,7 @@
 
 ### Build/Test Snapshot (14 ก.พ. 2026)
 
-- `npm run test` ✅ ผ่าน (1 file / 3 tests)
+- `npm run test` ✅ ผ่าน (12 files / 44 tests)
 - `npm run build` ✅ ผ่าน
 - ไม่เจอ warning chunk > 500KB
 
@@ -33,8 +40,9 @@
 |------|------|
 | `editor-vendor-*.js` | 378.50 kB |
 | `vendor-*.js` | 339.70 kB |
-| `index-*.js` | 269.49 kB |
-| `CanvasPage-*.js` | 76.13 kB |
+| `index-*.js` | 218.67 kB |
+| `vocabularyData-*.js` | 53.99 kB (async chunk) |
+| `CanvasPage-*.js` | 88.04 kB |
 | `WriterPage-*.js` | 73.90 kB |
 | `ResearchPage-*.js` | 73.77 kB |
 
@@ -56,6 +64,17 @@
 พร้อม baseline tests:
 
 - `src/hooks/vault-io/trashUtils.test.js`
+- `src/hooks/vault-io/useVaultTrashOps.test.js`
+- `src/hooks/vault-io/useVaultDocumentOps.test.js`
+- `src/hooks/vault-io/useVaultGlobalDeleteCleanup.test.js`
+- `src/hooks/research-context/contextActionUtils.test.js`
+- `src/utils/database.test.js`
+- `src/components/pages/settings/preflightUtils.test.js`
+- `src/components/pages/settings/preflightRunners.test.js`
+- `src/hooks/home-file-manager/deleteHotkeyActions.test.js`
+- `src/components/pages/trash/trashDeleteActions.test.js`
+- `src/components/pages/trash/emptyTrashActions.test.js`
+- `src/components/canvas/workspace/useCanvasChangeTracking.test.js`
 
 ### P0/P1 - Component decomposition
 
@@ -83,31 +102,21 @@
 
 ### P0 (แนะนำทำก่อน)
 
-1. `src/components/canvas/CanvasWorkspace.jsx` (**1129 lines**)  
-   แนะนำแตกเพิ่มเป็น `CanvasToolbar`, `CanvasActionsBar`, `CanvasAutosaveController`, `CanvasNodeFactory`
+1. `src/components/canvas/CanvasWorkspace.jsx` (**275 lines**)  
+   ความคืบหน้า: แตก `workspace/*` + ย้าย autosave/history/node factory/edge/sync/state-tracking/modal-handler/flow-config ออกแล้ว เหลือ orchestration เป็นหลัก
 
-2. `src/hooks/useCanvasPageController.js` (**560 lines**)  
-   แนะนำแตก logic เป็น hooks ย่อย (selection/layout/persistence)
+2. `src/hooks/useCanvasPageController.js` (**154 lines**)  
+   แตกแล้วในรอบล่าสุด โดยย้าย logic ไป `src/hooks/canvas-page/` และคง API เดิมให้ `CanvasPage`
 
 ### P1 (ทำต่อได้หลัง P0)
 
-3. `src/components/pages/HomePage.jsx` (**644 lines**)  
-   ยังมี section rendering ขนาดใหญ่ที่แยกเป็น subcomponents ได้
-
-4. `src/components/VocabularyManager.jsx` (**583 lines**)  
-   ตอนนี้เพิ่ม persistence สำหรับ custom words แล้ว แต่ยังสามารถแยก modal/form logic ออกจาก list renderer ได้
-
-5. `src/components/research/ResearchModals.jsx` (**459 lines**)  
-   แนะนำแยก modal ตามชนิด import/export/preview
+3. ขยายไปสู่ UI-level integration tests สำหรับเส้นทางสำคัญที่พึ่ง IPC (Settings/Trash page action wiring)  
+   ความคืบหน้า: แยกและเพิ่ม coverage ให้ Home + Trash action wiring แล้ว (confirm/delete/focus + empty-trash cleanup)
 
 ### P2 (ปรับแต่งเพิ่มเมื่อมีเวลา)
 
-6. `src/data/vocabularyData.js` (**3616 lines**) เป็น data-heavy module  
-   ถ้าต้องลด initial parse cost เพิ่ม ให้แยก dataset หรือ lazy-load ตาม category
-
-7. ลด `window.require('electron')` usage ให้ไปผ่าน `preload` + `contextBridge` เพิ่มความปลอดภัยในระยะยาว
-
-8. เพิ่ม test coverage ให้ `useVaultGlobalDeleteCleanup` และ `useVaultDocumentOps`
+6. เติม edge-case tests เพิ่มเติม (tag descendant cycles, mixed restore/delete ordering, db preflight error branches)  
+   ความคืบหน้า: ครอบคลุมเพิ่มแล้วสำหรับ cyclic tag deletion และ preflight runner init/preflight failure branches
 
 ---
 

@@ -1,0 +1,167 @@
+/**
+ * useTiptapConfig — Editor extensions + slash command suggestion config
+ *
+ * Extracted from TiptapEditor.jsx (Phase D5) to isolate
+ * the Tiptap extension wiring from the component UI.
+ *
+ * @format
+ */
+
+import { useCallback } from "react";
+import { ReactRenderer } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import TextAlign from "@tiptap/extension-text-align";
+import { TextStyle } from "@tiptap/extension-text-style";
+import { Color } from "@tiptap/extension-color";
+import Highlight from "@tiptap/extension-highlight";
+import Placeholder from "@tiptap/extension-placeholder";
+import Dropcursor from "@tiptap/extension-dropcursor";
+import { ResizableImage } from "../../extensions/ResizableImage";
+import GlobalDragHandle from "tiptap-extension-global-drag-handle";
+import { Callout } from "../../extensions/Callout";
+import { CustomBlockquote } from "../../extensions/CustomBlockquote";
+import {
+  ToggleItem,
+  ToggleSummary,
+  ToggleContent,
+} from "../../extensions/ToggleList";
+import {
+  SlashCommands,
+  slashCommandItems,
+} from "../../extensions/SlashCommands";
+import SlashCommandList from "../SlashCommandList";
+import tippy from "tippy.js";
+
+/**
+ * Returns the slash command suggestion config object for Tiptap.
+ * Wrapped in useCallback to keep a stable reference.
+ */
+export function useSlashCommandSuggestion() {
+  return useCallback(
+    () => ({
+      items: ({ query }) => {
+        const q = query.toLowerCase().trim();
+        if (!q) return slashCommandItems.slice(0, 10);
+
+        return slashCommandItems
+          .filter((item) => {
+            const title = item.title.toLowerCase();
+            const aliases = item.aliases || [];
+
+            if (title.includes(q) || title.startsWith(q)) return true;
+
+            for (const alias of aliases) {
+              if (
+                alias.toLowerCase().includes(q) ||
+                alias.toLowerCase().startsWith(q)
+              )
+                return true;
+            }
+
+            const qNoSpace = q.replace(/\s+/g, "");
+            if (title.replace(/\s+/g, "").includes(qNoSpace)) return true;
+
+            return false;
+          })
+          .slice(0, 10);
+      },
+      render: () => {
+        let component;
+        let popup;
+
+        return {
+          onStart: (props) => {
+            component = new ReactRenderer(SlashCommandList, {
+              props,
+              editor: props.editor,
+            });
+
+            if (!props.clientRect) return;
+
+            popup = tippy("body", {
+              getReferenceClientRect: props.clientRect,
+              appendTo: () => document.body,
+              content: component.element,
+              showOnCreate: true,
+              interactive: true,
+              trigger: "manual",
+              placement: "bottom-start",
+              theme: "dark",
+            });
+          },
+          onUpdate(props) {
+            component?.updateProps(props);
+            if (!props.clientRect) return;
+            popup?.[0]?.setProps({
+              getReferenceClientRect: props.clientRect,
+            });
+          },
+          onKeyDown(props) {
+            if (props.event.key === "Escape") {
+              popup?.[0]?.hide();
+              return true;
+            }
+            return component?.ref?.onKeyDown(props);
+          },
+          onExit() {
+            popup?.[0]?.destroy();
+            component?.destroy();
+          },
+        };
+      },
+    }),
+    [],
+  );
+}
+
+/**
+ * Builds the Tiptap extensions array.
+ * @param {object} options
+ * @param {Function} options.getSuggestionConfig — from useSlashCommandSuggestion()
+ * @returns {import('@tiptap/core').Extension[]}
+ */
+export function buildEditorExtensions({ getSuggestionConfig }) {
+  return [
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+      blockquote: false,
+      dropcursor: false,
+    }),
+    CustomBlockquote,
+    TextAlign.configure({
+      types: ["heading", "paragraph"],
+    }),
+    TextStyle,
+    Color,
+    Highlight.configure({ multicolor: true }),
+    Callout,
+    ResizableImage.configure({
+      inline: false,
+      allowBase64: false,
+    }),
+    SlashCommands.configure({
+      suggestion: getSuggestionConfig(),
+    }),
+    Dropcursor.configure({
+      color: "#6366f1",
+      width: 3,
+    }),
+    GlobalDragHandle.configure({
+      dragHandleWidth: 20,
+      scrollTreshold: 100,
+    }),
+    Placeholder.configure({
+      placeholder: "พิมพ์ / เพื่อเรียกใช้คำสั่ง...",
+    }),
+    ToggleItem,
+    ToggleSummary,
+    ToggleContent,
+  ];
+}
+
+/**
+ * Generates the prose class string based on editor modes.
+ */
+export function getEditorProseClass(isIncognito, isRawMode) {
+  return `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 font-serif leading-relaxed ${isIncognito ? "blur-3xl opacity-5 select-none grayscale" : "opacity-100"} ${isRawMode ? "prose-red" : "prose-indigo"}`;
+}

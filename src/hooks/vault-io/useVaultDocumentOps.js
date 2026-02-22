@@ -1,7 +1,21 @@
 import { useCallback } from "react";
 
+const findFirstScene = (manuscript = []) => {
+  if (!Array.isArray(manuscript)) return null;
+
+  for (let chapterIdx = 0; chapterIdx < manuscript.length; chapterIdx += 1) {
+    const scenes = Array.isArray(manuscript[chapterIdx]?.scenes)
+      ? manuscript[chapterIdx].scenes
+      : [];
+    if (scenes.length > 0) {
+      return { chapterIdx, sceneIdx: 0, scene: scenes[0] };
+    }
+  }
+
+  return null;
+};
+
 export const useVaultDocumentOps = ({
-  ipcRenderer,
   currentDoc,
   flushPendingSave,
   setCurrentDoc,
@@ -10,6 +24,7 @@ export const useVaultDocumentOps = ({
   setLastSavedContent,
   setSelectedScene,
   setSelectedChapter,
+  setSidebarOpen,
   setActiveTab,
   getFullVaultItem,
   saveVaultItem,
@@ -24,51 +39,89 @@ export const useVaultDocumentOps = ({
         await flushPendingSave();
       }
 
-      const fullDoc = await ipcRenderer.invoke("vault:getFullItem", {
-        category: "documents",
-        id: doc.id,
-      });
+      const fullDoc = await getFullVaultItem("documents", doc.id);
 
       if (fullDoc) {
         setCurrentDoc(fullDoc);
         const hasManuscript = Array.isArray(fullDoc.manuscript) && fullDoc.manuscript.length > 0;
         if (hasManuscript) {
-          setContentSilent("");
+          const firstScene = findFirstScene(fullDoc.manuscript);
+          if (firstScene) {
+            const sceneContent = firstScene.scene?.content || "";
+            setSelectedScene({
+              chapterIdx: firstScene.chapterIdx,
+              sceneIdx: firstScene.sceneIdx,
+            });
+            setSelectedChapter(null);
+            setContentSilent(sceneContent);
+            setLastSavedContent(sceneContent);
+          } else {
+            setSelectedScene(null);
+            setSelectedChapter(0);
+            setContentSilent("");
+            setLastSavedContent("");
+          }
           setHasUnsavedChanges(false);
-          setLastSavedContent("");
         } else {
           const restoredContent = fullDoc.content || "";
           setContentSilent(restoredContent);
           setHasUnsavedChanges(false);
           setLastSavedContent(restoredContent);
+          setSelectedScene(null);
+          setSelectedChapter(null);
         }
-        setSelectedScene(null);
-        setSelectedChapter(null);
+        if (typeof setSidebarOpen === "function") {
+          setSidebarOpen(false);
+        }
         setActiveTab("writing");
         return fullDoc;
       }
 
       setCurrentDoc(doc);
-      const restoredContent = doc.content || "";
-      setContentSilent(restoredContent);
+      const hasManuscript = Array.isArray(doc.manuscript) && doc.manuscript.length > 0;
+      if (hasManuscript) {
+        const firstScene = findFirstScene(doc.manuscript);
+        if (firstScene) {
+          const sceneContent = firstScene.scene?.content || "";
+          setSelectedScene({
+            chapterIdx: firstScene.chapterIdx,
+            sceneIdx: firstScene.sceneIdx,
+          });
+          setSelectedChapter(null);
+          setContentSilent(sceneContent);
+          setLastSavedContent(sceneContent);
+        } else {
+          setSelectedScene(null);
+          setSelectedChapter(0);
+          setContentSilent("");
+          setLastSavedContent("");
+        }
+      } else {
+        const restoredContent = doc.content || "";
+        setContentSilent(restoredContent);
+        setLastSavedContent(restoredContent);
+        setSelectedScene(null);
+        setSelectedChapter(null);
+      }
       setHasUnsavedChanges(false);
-      setLastSavedContent(restoredContent);
-      setSelectedScene(null);
-      setSelectedChapter(null);
+      if (typeof setSidebarOpen === "function") {
+        setSidebarOpen(false);
+      }
       setActiveTab("writing");
       return doc;
     },
     [
       currentDoc,
       flushPendingSave,
-      ipcRenderer,
       setCurrentDoc,
       setContentSilent,
       setHasUnsavedChanges,
       setLastSavedContent,
       setSelectedScene,
       setSelectedChapter,
+      setSidebarOpen,
       setActiveTab,
+      getFullVaultItem,
     ]
   );
 

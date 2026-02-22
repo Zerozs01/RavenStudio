@@ -5,6 +5,7 @@ import {
   extractMetadata,
   generateAlchemyDossier,
   generateAtmosphereDossier,
+  generateCanvasGraphContext,
   generateCharacterDossier,
 } from "../utils/exportDossier";
 import { showAlert } from "../utils/dialogs";
@@ -13,6 +14,7 @@ export const useExportDossier = ({
   selectedScene,
   content,
   getManuscript,
+  dbCanvases,
   exportVaultData,
   closeModals,
   setModals,
@@ -43,6 +45,7 @@ export const useExportDossier = ({
 
         bundle += generateCharacterDossier(currentDoc);
         bundle += generateAtmosphereDossier(currentDoc);
+        bundle += generateCanvasGraphContext(currentDoc, dbCanvases);
 
         const currentSceneData = selectedScene
           ? currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[
@@ -66,6 +69,7 @@ export const useExportDossier = ({
 
         bundle += generateCharacterDossier(currentDoc);
         bundle += generateAtmosphereDossier(currentDoc);
+        bundle += generateCanvasGraphContext(currentDoc, dbCanvases);
 
         bundle += `---\n\n`;
         bundle += `# 📖 STORY CONTENT\n\n`;
@@ -114,6 +118,7 @@ export const useExportDossier = ({
       closeModals,
       content,
       currentDoc,
+      dbCanvases,
       exportVaultData,
       getManuscript,
       selectedScene,

@@ -1,9 +1,10 @@
 import React, { memo, useState, useRef, useEffect } from 'react';
-import { Handle, Position } from 'reactflow';
 import { 
   Film, CheckCircle2, Circle, Clock, AlertCircle, Edit3, 
-  Link2, Unlink, ExternalLink, FolderOpen, ChevronRight
+  Link2, Unlink, ExternalLink, FolderOpen
 } from 'lucide-react';
+import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 
 /**
  * SceneNode - Node for representing scenes/chapters in the plot timeline
@@ -17,7 +18,6 @@ import {
  */
 const SceneNode = memo(({ data, selected, id }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [showScenePicker, setShowScenePicker] = useState(false);
   const [localTitle, setLocalTitle] = useState(data.title || 'New Scene');
   const [localSummary, setLocalSummary] = useState(data.summary || '');
   const [localStatus, setLocalStatus] = useState(data.status || 'draft');
@@ -93,7 +93,6 @@ const SceneNode = memo(({ data, selected, id }) => {
         linkedScenePath: scenePath, // For display: "Chapter 1 > Scene 2"
       });
     }
-    setShowScenePicker(false);
   };
 
   // Unlink document
@@ -126,8 +125,8 @@ const SceneNode = memo(({ data, selected, id }) => {
     return (
       <div 
         className={`
-          relative bg-[#0d0d0d] border-2 rounded-xl overflow-hidden shadow-2xl
-          w-[220px] transition-all duration-300 cursor-pointer
+          relative h-full w-full min-h-[190px] min-w-[220px] bg-[#0d0d0d] border-2 rounded-xl overflow-hidden shadow-2xl
+          transition-all duration-300 cursor-pointer
           ${selected 
             ? 'border-amber-500 shadow-[0_0_30px_rgba(245,158,11,0.3)]' 
             : isLinked 
@@ -137,16 +136,12 @@ const SceneNode = memo(({ data, selected, id }) => {
         `}
         onDoubleClick={handleDoubleClick}
       >
+        <CanvasNodeResizer isVisible={selected} minWidth={220} minHeight={190} />
+
         {/* Connection Handles */}
-        <Handle
-          type="target"
-          position={Position.Left}
-          className="!w-3 !h-3 !bg-amber-500 !border-2 !border-[#0d0d0d]"
-        />
-        <Handle
-          type="source"
-          position={Position.Right}
-          className="!w-3 !h-3 !bg-amber-400 !border-2 !border-[#0d0d0d]"
+        <CanvasDirectionalHandles
+          targetClassName="!w-3 !h-3 !bg-amber-500 !border-2 !border-[#0d0d0d]"
+          sourceClassName="!w-3 !h-3 !bg-amber-400 !border-2 !border-[#0d0d0d]"
         />
 
         {/* Header */}
@@ -238,20 +233,16 @@ const SceneNode = memo(({ data, selected, id }) => {
   // Edit mode
   return (
     <div 
-      className="relative bg-[#0d0d0d] border-2 border-amber-500 rounded-xl overflow-hidden shadow-2xl w-[300px] shadow-[0_0_30px_rgba(245,158,11,0.3)] nodrag nopan nowheel"
+      className="relative h-full w-full min-h-[260px] min-w-[300px] bg-[#0d0d0d] border-2 border-amber-500 rounded-xl overflow-hidden shadow-2xl shadow-[0_0_30px_rgba(245,158,11,0.3)] nodrag nopan nowheel"
       onKeyDown={handleKeyDown}
       onMouseDown={(e) => e.stopPropagation()}
     >
+      <CanvasNodeResizer isVisible={selected} minWidth={300} minHeight={260} />
+
       {/* Connection Handles */}
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!w-3 !h-3 !bg-amber-500 !border-2 !border-[#0d0d0d]"
-      />
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!w-3 !h-3 !bg-amber-400 !border-2 !border-[#0d0d0d]"
+      <CanvasDirectionalHandles
+        targetClassName="!w-3 !h-3 !bg-amber-500 !border-2 !border-[#0d0d0d]"
+        sourceClassName="!w-3 !h-3 !bg-amber-400 !border-2 !border-[#0d0d0d]"
       />
 
       {/* Header */}

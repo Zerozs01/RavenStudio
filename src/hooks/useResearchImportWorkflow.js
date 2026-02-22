@@ -1,4 +1,12 @@
 import { useRef, useState } from "react";
+import {
+  buildResearchTargetFolder,
+  collectUniqueExtractedTags,
+  createEmptyGhostPreview,
+  createEmptyImportProgress,
+  isLikelyImageUrlForQuickSave,
+} from "./research-import/importWorkflowUtils";
+import createResearchExternalDropHandlers from "./research-import/externalDropHandlers";
 
 export const useResearchImportWorkflow = ({
   ipcRenderer,
@@ -10,22 +18,64 @@ export const useResearchImportWorkflow = ({
   const [quickLinkInput, setQuickLinkInput] = useState("");
   const [linkSaving, setLinkSaving] = useState(false);
 
-  const [ghostPreview, setGhostPreview] = useState({
-    active: false,
-    targetFolder: null,
-    fileCount: 0,
-    fileTypes: [],
-  });
+  const [ghostPreview, setGhostPreview] = useState(() => createEmptyGhostPreview());
 
-  const [importProgress, setImportProgress] = useState({
-    active: false,
-    current: 0,
-    total: 0,
-    currentFile: "",
-  });
+  const [importProgress, setImportProgress] = useState(() => createEmptyImportProgress());
 
   const fileInputRef = useRef(null);
   const dragCounter = useRef(0);
+  const resetGhostPreview = () => setGhostPreview(createEmptyGhostPreview());
+  const resetImportProgress = () => setImportProgress(createEmptyImportProgress());
+
+  const refreshResearchData = async ({ includeVault = false } = {}) => {
+    if (includeVault) {
+      await loadVault();
+    }
+    loadFiles();
+    notifyVaultChange();
+  };
+
+  const importFromSourcePaths = async (sourcePaths, targetFolder) =>
+    ipcRenderer.invoke("vault:importFiles", {
+      sourcePaths,
+      targetFolder,
+      options: { preserveOriginal: false, useUUID: true },
+    });
+
+  const syncExtractedTags = async (importedItems = []) => {
+    const uniqueTags = collectUniqueExtractedTags(importedItems);
+    if (uniqueTags.length === 0) return [];
+
+    const tagMapping = await ipcRenderer.invoke("vault:syncTags", {
+      extractedTags: uniqueTags,
+    });
+
+    return Array.isArray(tagMapping) ? tagMapping : [];
+  };
+
+  const saveImportedTagMetadata = async (importedItems = [], tagMapping = []) => {
+    if (importedItems.length === 0 || tagMapping.length === 0) return;
+
+    const tagIdByName = new Map(tagMapping.map((tag) => [tag.name, tag.id]));
+
+    for (const imported of importedItems) {
+      if (!imported.extractedTags?.length) continue;
+
+      const tagIds = imported.extractedTags
+        .map((tagName) => tagIdByName.get(tagName))
+        .filter(Boolean);
+
+      const existingMeta =
+        (await ipcRenderer.invoke("vault:loadResearchMeta", {
+          itemPath: imported.id,
+        })) || {};
+
+      await ipcRenderer.invoke("vault:saveResearchMeta", {
+        itemPath: imported.id,
+        meta: { ...existingMeta, tags: tagIds },
+      });
+    }
+  };
 
   const isExternalFileDrag = (e) => {
     if (e.dataTransfer.types.includes("application/raven-research")) return false;
@@ -35,6 +85,46 @@ export const useResearchImportWorkflow = ({
   const isExternalUrlDrag = (e) => {
     if (e.dataTransfer.types.includes("application/raven-research")) return false;
     return e.dataTransfer.types.includes("text/uri-list");
+  };
+
+  const saveUrlToResearch = async (
+    trimmedUrl,
+    { targetFolder, clearInput = false, refreshOnSuccess = true } = {}
+  ) => {
+    const effectiveTargetFolder = targetFolder ?? buildResearchTargetFolder(currentPath);
+    const isLikelyImage = isLikelyImageUrlForQuickSave(trimmedUrl);
+
+    if (isLikelyImage) {
+      const downloadResult = await ipcRenderer.invoke("vault:downloadImage", {
+        url: trimmedUrl,
+        targetFolder: effectiveTargetFolder,
+      });
+
+      if (downloadResult?.success) {
+        if (clearInput) setQuickLinkInput("");
+        if (refreshOnSuccess) {
+          await refreshResearchData();
+        }
+        return true;
+      }
+    }
+
+    const result = await ipcRenderer.invoke("vault:saveLink", {
+      url: trimmedUrl,
+      targetFolder: effectiveTargetFolder,
+      options: { autoFetch: true },
+    });
+
+    if (result.success) {
+      if (clearInput) setQuickLinkInput("");
+      if (refreshOnSuccess) {
+        await refreshResearchData();
+      }
+      return true;
+    }
+
+    console.error("Failed to save link:", result.error);
+    return false;
   };
 
   const handleQuickSaveLink = async (url) => {
@@ -51,56 +141,10 @@ export const useResearchImportWorkflow = ({
 
     setLinkSaving(true);
     try {
-      const targetFolder = currentPath.map((f) => f.name).join("/");
-      const imageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg"];
-      const imageHosts = [
-        "static.wikia.nocookie.net",
-        "i.imgur.com",
-        "pbs.twimg.com",
-        "media.discordapp.net",
-        "cdn.discordapp.com",
-        "i.pinimg.com",
-        "images.unsplash.com",
-        "googleusercontent.com",
-        "ggpht.com",
-        "gstatic.com",
-        "pixiv.net",
-        "artstation.com",
-        "deviantart.com",
-        "pximg.net",
-      ];
-
-      const isLikelyImage =
-        imageExtensions.some((ext) => trimmedUrl.toLowerCase().includes(ext)) ||
-        imageHosts.some((host) => trimmedUrl.toLowerCase().includes(host));
-
-      if (isLikelyImage) {
-        const downloadResult = await ipcRenderer.invoke("vault:downloadImage", {
-          url: trimmedUrl,
-          targetFolder,
-        });
-
-        if (downloadResult?.success) {
-          setQuickLinkInput("");
-          loadFiles();
-          notifyVaultChange();
-          return;
-        }
-      }
-
-      const result = await ipcRenderer.invoke("vault:saveLink", {
-        url: trimmedUrl,
-        targetFolder,
-        options: { autoFetch: true },
+      await saveUrlToResearch(trimmedUrl, {
+        clearInput: true,
+        refreshOnSuccess: true,
       });
-
-      if (result.success) {
-        setQuickLinkInput("");
-        loadFiles();
-        notifyVaultChange();
-      } else {
-        console.error("Failed to save link:", result.error);
-      }
     } catch (err) {
       console.error("Save link error:", err);
     } finally {
@@ -113,26 +157,12 @@ export const useResearchImportWorkflow = ({
       const result = await ipcRenderer.invoke("dialog:openFiles");
       if (!result || result.length === 0) return;
 
-      const targetFolder = currentPath.map((f) => f.name).join("/");
-
-      const importResult = await ipcRenderer.invoke("vault:importFiles", {
-        sourcePaths: result,
-        targetFolder,
-        options: {
-          preserveOriginal: false,
-          useUUID: true,
-        },
-      });
+      const targetFolder = buildResearchTargetFolder(currentPath);
+      const importResult = await importFromSourcePaths(result, targetFolder);
 
       if (importResult.success || importResult.imported?.length > 0) {
-        const allExtractedTags = importResult.imported?.flatMap((f) => f.extractedTags || []) || [];
-        if (allExtractedTags.length > 0) {
-          const uniqueTags = [...new Set(allExtractedTags)];
-          await ipcRenderer.invoke("vault:syncTags", { extractedTags: uniqueTags });
-        }
-
-        loadFiles();
-        notifyVaultChange();
+        await syncExtractedTags(importResult.imported || []);
+        await refreshResearchData();
       }
 
       if (importResult.failed?.length > 0) {
@@ -150,26 +180,16 @@ export const useResearchImportWorkflow = ({
     const filePaths = selectedFiles.map((f) => f.path).filter(Boolean);
 
     if (filePaths.length > 0) {
-      const targetFolder = currentPath.map((f) => f.name).join("/");
-      const importResult = await ipcRenderer.invoke("vault:importFiles", {
-        sourcePaths: filePaths,
-        targetFolder,
-        options: { preserveOriginal: false, useUUID: true },
-      });
+      const targetFolder = buildResearchTargetFolder(currentPath);
+      const importResult = await importFromSourcePaths(filePaths, targetFolder);
 
       if (importResult.imported?.length > 0) {
-        const allExtractedTags = importResult.imported.flatMap((f) => f.extractedTags || []);
-        if (allExtractedTags.length > 0) {
-          await ipcRenderer.invoke("vault:syncTags", {
-            extractedTags: [...new Set(allExtractedTags)],
-          });
-        }
+        await syncExtractedTags(importResult.imported);
       }
 
-      loadFiles();
-      notifyVaultChange();
+      await refreshResearchData();
     } else {
-      const pathString = currentPath.map((f) => f.name).join("/");
+      const pathString = buildResearchTargetFolder(currentPath);
 
       for (const file of selectedFiles) {
         const reader = new FileReader();
@@ -204,220 +224,54 @@ export const useResearchImportWorkflow = ({
       const sourcePaths = files.map((f) => f.path).filter((p) => p);
 
       if (sourcePaths.length === 0) {
-        setImportProgress({ active: false, current: 0, total: 0, currentFile: "" });
+        resetImportProgress();
         return;
       }
 
-      const result = await ipcRenderer.invoke("vault:importFiles", {
-        sourcePaths,
-        targetFolder,
-        options: { preserveOriginal: false, useUUID: true },
-      });
+      const result = await importFromSourcePaths(sourcePaths, targetFolder);
 
       if (result.success || result.imported?.length > 0) {
-        const allExtractedTags = [];
-        result.imported?.forEach((item) => {
-          item.extractedTags?.forEach((tag) => {
-            if (!allExtractedTags.includes(tag)) allExtractedTags.push(tag);
-          });
-        });
-
-        if (allExtractedTags.length > 0) {
-          const tagMapping = await ipcRenderer.invoke("vault:syncTags", {
-            extractedTags: allExtractedTags,
-          });
-
-          for (const imported of result.imported || []) {
-            if (imported.extractedTags?.length > 0) {
-              const tagIds = imported.extractedTags
-                .map((tagName) => tagMapping.find((t) => t.name === tagName)?.id)
-                .filter(Boolean);
-
-              const existingMeta =
-                (await ipcRenderer.invoke("vault:loadResearchMeta", {
-                  itemPath: imported.id,
-                })) || {};
-              await ipcRenderer.invoke("vault:saveResearchMeta", {
-                itemPath: imported.id,
-                meta: { ...existingMeta, tags: tagIds },
-              });
-            }
-          }
-
-          await loadVault();
+        const tagMapping = await syncExtractedTags(result.imported || []);
+        if (tagMapping.length > 0) {
+          await saveImportedTagMetadata(result.imported || [], tagMapping);
+          await refreshResearchData({ includeVault: true });
+        } else {
+          await refreshResearchData();
         }
-
-        loadFiles();
-        notifyVaultChange();
       }
     } catch (err) {
       console.error("Import error:", err);
     } finally {
-      setImportProgress({ active: false, current: 0, total: 0, currentFile: "" });
+      resetImportProgress();
     }
   };
 
-  const handleExternalDragEnter = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const isFileDrag = isExternalFileDrag(e);
-    const isUrlDrag = isExternalUrlDrag(e);
-
-    if (!isFileDrag && !isUrlDrag) return;
-
-    dragCounter.current += 1;
-
-    if (dragCounter.current === 1) {
-      if (isUrlDrag) {
-        setGhostPreview({
-          active: true,
-          targetFolder: null,
-          fileCount: 1,
-          fileTypes: ["🔗 Link"],
-        });
-      } else {
-        const files = e.dataTransfer.items;
-        const fileCount = files.length;
-        const fileTypes = [];
-
-        for (let i = 0; i < files.length; i += 1) {
-          if (files[i].kind === "file") {
-            const ext = files[i].type?.split("/")[1] || "unknown";
-            if (!fileTypes.includes(ext)) fileTypes.push(ext);
-          }
-        }
-
-        setGhostPreview({
-          active: true,
-          targetFolder: null,
-          fileCount,
-          fileTypes,
-        });
-      }
-    }
-  };
-
-  const handleExternalDragLeave = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    dragCounter.current -= 1;
-    if (dragCounter.current === 0) {
-      setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
-    }
-  };
-
-  const handleExternalDragOver = (e) => {
-    if (!isExternalFileDrag(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = "copy";
-  };
-
-  const handleExternalDropOnFolder = async (e, folder) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCounter.current = 0;
-    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
-
-    if (!isExternalFileDrag(e)) return;
-    const files = Array.from(e.dataTransfer.files);
-    if (files.length === 0) return;
-
-    await processExternalImport(files, folder?.id || "");
-  };
-
-  const handleExternalDropOnPage = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dragCounter.current = 0;
-    setGhostPreview({ active: false, targetFolder: null, fileCount: 0, fileTypes: [] });
-
-    const targetPath = currentPath.map((f) => f.name).join("/");
-
-    if (isExternalFileDrag(e)) {
-      const files = Array.from(e.dataTransfer.files);
-      if (files.length > 0) {
-        const hasValidPaths = files.some((f) => f.path);
-        if (hasValidPaths) {
-          await processExternalImport(files, targetPath);
-          return;
-        }
-      }
-    }
-
-    if (isExternalUrlDrag(e)) {
-      const uriList = e.dataTransfer.getData("text/uri-list");
-      const urls = uriList.split("\n").filter((u) => u.startsWith("http"));
-
-      if (urls.length > 0) {
-        for (const url of urls) {
-          const trimmedUrl = url.trim();
-          const imageHosts = [
-            "static.wikia.nocookie.net",
-            "i.imgur.com",
-            "pbs.twimg.com",
-            "media.discordapp.net",
-            "cdn.discordapp.com",
-            "i.pinimg.com",
-            "images.unsplash.com",
-            "googleusercontent.com",
-            "ggpht.com",
-            "gstatic.com",
-            "pixiv.net/img",
-            "artstation.com/p/assets",
-          ];
-          const imageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg"];
-          const isLikelyImage =
-            imageExtensions.some((ext) => trimmedUrl.toLowerCase().includes(ext)) ||
-            trimmedUrl.toLowerCase().includes("image/") ||
-            imageHosts.some((host) => trimmedUrl.toLowerCase().includes(host));
-
-          if (isLikelyImage) {
-            try {
-              const result = await ipcRenderer.invoke("vault:downloadImage", {
-                url: trimmedUrl,
-                targetFolder: targetPath,
-              });
-              if (!result?.success) {
-                await handleQuickSaveLink(trimmedUrl);
-              }
-            } catch (err) {
-              console.error("Download error:", err);
-              await handleQuickSaveLink(trimmedUrl);
-            }
-          } else {
-            await handleQuickSaveLink(trimmedUrl);
-          }
-        }
-
-        loadFiles();
-        notifyVaultChange();
-        return;
-      }
-    }
-
-    const plainText = e.dataTransfer.getData("text/plain");
-    if (plainText && plainText.startsWith("http")) {
-      await handleQuickSaveLink(plainText.trim());
-      loadFiles();
-      notifyVaultChange();
-    }
-  };
-
-  const handleFolderDragEnterForGhost = (e, folder) => {
-    if (!ghostPreview.active) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setGhostPreview((prev) => ({ ...prev, targetFolder: folder }));
-  };
-
-  const handleFolderDragLeaveForGhost = (e) => {
-    if (!ghostPreview.active) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
+  const {
+    handleExternalDragEnter,
+    handleExternalDragLeave,
+    handleExternalDragOver,
+    handleExternalDropOnFolder,
+    handleExternalDropOnPage,
+    handleFolderDragEnterForGhost,
+    handleFolderDragLeaveForGhost,
+  } = createResearchExternalDropHandlers({
+    ipcRenderer,
+    currentPath,
+    dragCounter,
+    ghostPreview,
+    setGhostPreview,
+    resetGhostPreview,
+    isExternalFileDrag,
+    isExternalUrlDrag,
+    processExternalImport,
+    saveUrlWithoutRefresh: (url, targetFolder) =>
+      saveUrlToResearch(url, {
+        targetFolder,
+        clearInput: false,
+        refreshOnSuccess: false,
+      }),
+    refreshResearchData,
+  });
 
   return {
     quickLinkInput,

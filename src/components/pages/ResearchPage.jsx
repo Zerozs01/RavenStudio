@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-
-const { ipcRenderer } = window.require('electron');
+import { requireIpcRenderer } from '../../utils/electronBridge';
 import { useSettingsStore } from '../../stores';
 import { useVaultStore } from '../../stores';
 import useResearchContextActions from '../../hooks/useResearchContextActions';
@@ -17,6 +16,8 @@ import ResearchPreviewPanel from '../research/ResearchPreviewPanel';
 import ResearchFilterPanel from '../research/ResearchFilterPanel';
 import ResearchModals from '../research/ResearchModals';
 import ResearchImportOverlays from '../research/ResearchImportOverlays';
+
+const ipcRenderer = requireIpcRenderer();
 
 /**
  * ResearchPage - The Alchemist's Library

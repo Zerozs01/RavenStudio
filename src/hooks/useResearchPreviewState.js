@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-
-const EMPTY_PROPERTIES_POPUP = {
-  visible: false,
-  item: null,
-  sourceUrl: "",
-  artistUrl: "",
-  notes: "",
-};
+import { createEmptyPropertiesPopup } from "../utils/researchModalDefaults";
 
 export const useResearchPreviewState = ({
   ipcRenderer,
@@ -21,7 +14,9 @@ export const useResearchPreviewState = ({
   const [panelWidth, setPanelWidth] = useState(500);
   const [compareSplit, setCompareSplit] = useState(50);
   const [pinnedItems, setPinnedItems] = useState([]);
-  const [propertiesPopup, setPropertiesPopup] = useState(EMPTY_PROPERTIES_POPUP);
+  const [propertiesPopup, setPropertiesPopup] = useState(() =>
+    createEmptyPropertiesPopup()
+  );
 
   const selectedItem = useMemo(() => {
     if (!selectedId) return null;
@@ -129,7 +124,7 @@ export const useResearchPreviewState = ({
       meta: newMeta,
     });
 
-    setPropertiesPopup(EMPTY_PROPERTIES_POPUP);
+    setPropertiesPopup(createEmptyPropertiesPopup());
     loadFiles();
     notifyVaultChange();
   };

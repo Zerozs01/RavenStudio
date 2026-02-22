@@ -1,24 +1,30 @@
 /** @format */
 
-const {
-  app,
-  BrowserWindow,
-  ipcMain,
-  shell,
-  dialog,
-  protocol,
-  net,
-  session,
-} = require("electron");
+/**
+ * Raven Studio — Electron Main Process
+ *
+ * v11.x Phase B1: Decomposed into focused IPC handler modules.
+ * This file is now purely the app lifecycle orchestrator:
+ *   - Window creation & protocol registration
+ *   - Import IPC handler modules
+ *   - App event lifecycle (ready, quit, activate)
+ */
+
+const { app, BrowserWindow, ipcMain, protocol } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const vault = require("./services/vault.cjs");
 const importService = require("./services/importService.cjs");
-const linkService = require("./services/linkService.cjs");
-const { getDatabase, closeDatabase } = require("./services/database.cjs");
+const { closeDatabase } = require("./services/database.cjs");
+
+// === IPC Handler Modules (Phase B1) ===
+const vaultHandlers = require("./ipc/vaultHandlers.cjs");
+const sqliteHandlers = require("./ipc/sqliteHandlers.cjs");
+const dialogHandlers = require("./ipc/dialogHandlers.cjs");
+const exportHandlers = require("./ipc/exportHandlers.cjs");
+const systemHandlers = require("./ipc/systemHandlers.cjs");
 
 // === CRITICAL: Register custom protocol BEFORE app is ready ===
-// This is required for vault:// protocol to work in production builds
-// Must be called before app.whenReady() according to Electron docs
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "vault",
@@ -27,637 +33,29 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       supportFetchAPI: true,
       corsEnabled: true,
-      stream: true, // Required for video streaming
+      stream: true,
     },
   },
 ]);
 
-// --- IPC HANDLERS ---
-ipcMain.handle("vault:save", async (event, { category, id, data }) => {
-  return vault.saveData(category, id, data);
-});
-
-ipcMain.handle("vault:load", async (event, { category, id }) => {
-  return vault.loadData(category, id);
-});
-
-ipcMain.handle("vault:list", async (event, { category, force }) => {
-  if (force) {
-    vault.invalidateCache(category);
-  }
-  return vault.listItems(category);
-});
-
-ipcMain.handle("vault:delete", async (event, { category, id }) => {
-  return vault.deleteItem(category, id);
-});
-
-ipcMain.handle("vault:move", async (event, { category, oldId, newId }) => {
-  return vault.moveItem(category, oldId, newId);
-});
-
-// === NEW: Get Full Item with Content (Phase 1.2) ===
-// Use this when opening a document for editing
-ipcMain.handle("vault:getFullItem", async (event, { category, id }) => {
-  return vault.getFullItem(category, id);
-});
-
-ipcMain.handle("vault:export", async (event, { filename, content }) => {
-  return vault.exportData(filename, content);
-});
-
-// =============================================================
-// === SQLite Database IPC Handlers (Phase 11) ===
-// =============================================================
-
-// Initialize database (call this early in app lifecycle)
-ipcMain.handle("db:init", async () => {
-  try {
-    const db = getDatabase(vault.vaultPath);
-    return { success: true, stats: db.getStats() };
-  } catch (error) {
-    console.error("DB Init Error:", error);
-    return { success: false, error: error.message };
-  }
-});
-
-// List items from database
-ipcMain.handle("db:list", async (event, { category }) => {
-  const db = getDatabase(vault.vaultPath);
-  return db.list(category);
-});
-
-// Get single item from database
-ipcMain.handle("db:get", async (event, { category, id }) => {
-  const db = getDatabase(vault.vaultPath);
-  return db.get(category, id);
-});
-
-// Save item to database
-ipcMain.handle("db:save", async (event, { category, id, data }) => {
-  const db = getDatabase(vault.vaultPath);
-  return db.save(category, id, data);
-});
-
-// Delete item from database
-ipcMain.handle("db:delete", async (event, { category, id }) => {
-  const db = getDatabase(vault.vaultPath);
-  return db.delete(category, id);
-});
-
-// Search documents (FTS5)
-ipcMain.handle("db:search", async (event, { query }) => {
-  const db = getDatabase(vault.vaultPath);
-  return db.search(query);
-});
-
-// Get database stats
-ipcMain.handle("db:stats", async () => {
-  const db = getDatabase(vault.vaultPath);
-  return db.getStats();
-});
-
-// Backup database
-ipcMain.handle("db:backup", async () => {
-  const db = getDatabase(vault.vaultPath);
-  const backupDir = path.join(vault.vaultPath, ".backup");
-  return db.backup(backupDir);
-});
-
-// Migrate data from JSON files to SQLite
-ipcMain.handle("db:migrate", async () => {
-  try {
-    const db = getDatabase(vault.vaultPath);
-    const results = {};
-    
-    // Categories to migrate (excluding research - stays file-based)
-    const categories = ['documents', 'characters', 'atlas', 'places', 'archive', 'ideas', 'tags', 'canvases'];
-    
-    for (const category of categories) {
-      const items = vault.listItems(category);
-      
-      if (items && items.length > 0) {
-        // For documents, we need to load full content
-        const fullItems = category === 'documents' 
-          ? items.map(item => vault.getFullItem(category, item.id) || item)
-          : items;
-        
-        const result = db.bulkInsert(category, fullItems);
-        results[category] = result.count;
-        console.log(`📦 Migrated ${result.count} ${category}`);
-      } else {
-        results[category] = 0;
-      }
-    }
-    
-    // Rebuild FTS indexes for all migrated data
-    db.rebuildFTSIndex();
-    
-    return { success: true, results };
-  } catch (error) {
-    console.error("Migration Error:", error);
-    return { success: false, error: error.message };
-  }
-});
-
-// =============================================================
-
-ipcMain.handle("vault:open-folder", async () => {
-  const result = await shell.openPath(vault.vaultPath);
-  return result; // returns empty string if success, error message if failure
-});
-
-// Save metadata for research items (tags, color)
-ipcMain.handle("vault:saveResearchMeta", async (event, { itemPath, meta }) => {
-  return vault.saveResearchMeta(itemPath, meta);
-});
-
-// Load metadata for research items
-ipcMain.handle("vault:loadResearchMeta", async (event, { itemPath }) => {
-  return vault.loadResearchMeta(itemPath);
-});
-
-ipcMain.handle("shell:open", async (event, filePath) => {
-  let targetPath = filePath;
-  // If protocol path, resolve to absolute path
-  if (filePath.startsWith("vault://")) {
-    const relative = filePath.replace(/^vault:\/\//, "");
-    targetPath = path.join(vault.vaultPath, decodeURI(relative));
-  }
-  return await shell.openPath(targetPath);
-});
-
-// === CONFIRM DIALOG ===
-// Use Electron's native dialog instead of browser confirm() to maintain focus
-ipcMain.handle("dialog:confirm", async (_, { message, title = "Confirm" }) => {
-  if (!mainWindow) return false;
-
-  const result = dialog.showMessageBoxSync(mainWindow, {
-    type: "warning",
-    buttons: ["Cancel", "OK"],
-    defaultId: 1,
-    cancelId: 0,
-    title: title,
-    message: message,
-  });
-
-  // result === 1 means "OK" was clicked
-  return result === 1;
-});
-
-// === ALERT DIALOG ===
-// Use native dialog for informational/error messages instead of browser alert()
-ipcMain.handle(
-  "dialog:alert",
-  async (_, { message, title = "Notice", type = "info" }) => {
-    if (!mainWindow) return false;
-
-    const normalizedType = ["none", "info", "error", "warning", "question"].includes(type)
-      ? type
-      : "info";
-
-    await dialog.showMessageBox(mainWindow, {
-      type: normalizedType,
-      buttons: ["OK"],
-      defaultId: 0,
-      cancelId: 0,
-      title,
-      message,
-    });
-
-    return true;
-  }
-);
-
-// === OPEN DIRECTORY DIALOG ===
-ipcMain.handle("dialog:openDirectory", async () => {
-  if (!mainWindow) return null;
-
-  const result = await dialog.showOpenDialog(mainWindow, {
-    properties: ["openDirectory", "createDirectory"],
-    title: "Select Export Destination",
-  });
-
-  return result.canceled ? null : result.filePaths[0];
-});
-
-// === OPEN FILE(S) DIALOG FOR IMPORT ===
-ipcMain.handle("dialog:openFiles", async () => {
-  if (!mainWindow) return null;
-
-  const result = await dialog.showOpenDialog(mainWindow, {
-    properties: ["openFile", "multiSelections"],
-    title: "Select Files to Import",
-    filters: [
-      {
-        name: "Images",
-        extensions: ["jpg", "jpeg", "png", "gif", "webp", "bmp", "svg"],
-      },
-      { name: "Documents", extensions: ["pdf", "txt", "md", "doc", "docx"] },
-      { name: "Videos", extensions: ["mp4", "webm", "mov", "avi", "mkv"] },
-      { name: "All Files", extensions: ["*"] },
-    ],
-  });
-
-  return result.canceled ? null : result.filePaths;
-});
-// === EXPORT FOLDER/FILE ===
-// Copies files with optional tag embedding + timestamp preservation
-
-// Export single file
-ipcMain.handle(
-  "vault:exportFile",
-  async (event, { category, filePath, destination, withTags }) => {
-    const fs = require("fs");
-    const sourcePath = path.join(vault.vaultPath, category, filePath);
-    const fileName = path.basename(filePath);
-
-    // Try to get original name and timestamps from metadata
-    const meta = vault.loadResearchMeta(filePath);
-    const exportName = meta?.originalName || fileName;
-    const destPath = path.join(destination, exportName);
-
-    try {
-      // Get original timestamps from source file (in vault)
-      const sourceStat = await fs.promises.stat(sourcePath);
-
-      // Copy file
-      await fs.promises.copyFile(sourcePath, destPath);
-
-      // Handle tags
-      if (withTags && meta?.tags?.length > 0) {
-        await embedTagsToFile(destPath, meta.tags);
-      } else {
-        await stripTagsFromFile(destPath);
-      }
-
-      // === RESTORE ORIGINAL TIMESTAMPS ===
-      // Use stored birthtime from meta (original file) or source file timestamps
-      const originalBirthtime = meta?.birthtime
-        ? new Date(meta.birthtime)
-        : sourceStat.birthtime;
-      const originalMtime = meta?.mtime
-        ? new Date(meta.mtime)
-        : sourceStat.mtime;
-
-      await restoreFileTimestamps(destPath, originalBirthtime, originalMtime);
-
-      return { success: true, exportedPath: destPath };
-    } catch (err) {
-      console.error("Export File Error:", err);
-      return { success: false, error: err.message };
-    }
-  },
-);
-
-// Export folder with optional tag embedding
-ipcMain.handle(
-  "vault:exportFolder",
-  async (event, { category, folderPath, destination, withTags }) => {
-    const fs = require("fs");
-    const sourcePath = path.join(vault.vaultPath, category, folderPath);
-    const folderName = path.basename(folderPath);
-    const destPath = path.join(destination, folderName);
-
-    try {
-      // Create destination folder
-      await fs.promises.mkdir(destPath, { recursive: true });
-
-      // Get all files recursively
-      const exportedFiles = await exportFolderRecursive(
-        sourcePath,
-        destPath,
-        folderPath,
-        withTags,
-      );
-
-      return { success: true, count: exportedFiles, destPath };
-    } catch (err) {
-      console.error("Export Folder Error:", err);
-      return { success: false, error: err.message };
-    }
-  },
-);
-
-// Helper: Recursively export folder
-async function exportFolderRecursive(
-  sourcePath,
-  destPath,
-  relativeBase,
-  withTags,
-) {
-  const fs = require("fs");
-  let count = 0;
-
-  const items = await fs.promises.readdir(sourcePath, { withFileTypes: true });
-
-  for (const item of items) {
-    // Skip meta files
-    if (item.name.endsWith(".meta.json")) continue;
-
-    const srcItem = path.join(sourcePath, item.name);
-    const destItem = path.join(destPath, item.name);
-    const relPath = path.join(relativeBase, item.name).replace(/\\/g, "/");
-
-    if (item.isDirectory()) {
-      await fs.promises.mkdir(destItem, { recursive: true });
-      count += await exportFolderRecursive(
-        srcItem,
-        destItem,
-        relPath,
-        withTags,
-      );
-    } else {
-      // Get metadata and source timestamps
-      const meta = vault.loadResearchMeta(relPath);
-      const sourceStat = await fs.promises.stat(srcItem);
-      const exportName = meta?.originalName || item.name;
-      const finalDest = path.join(destPath, exportName);
-
-      await fs.promises.copyFile(srcItem, finalDest);
-      count++;
-
-      // Handle tags
-      if (withTags && meta?.tags?.length > 0) {
-        await embedTagsToFile(finalDest, meta.tags);
-      } else {
-        await stripTagsFromFile(finalDest);
-      }
-
-      // Restore original timestamps
-      const originalBirthtime = meta?.birthtime
-        ? new Date(meta.birthtime)
-        : sourceStat.birthtime;
-      const originalMtime = meta?.mtime
-        ? new Date(meta.mtime)
-        : sourceStat.mtime;
-      await restoreFileTimestamps(finalDest, originalBirthtime, originalMtime);
-    }
-  }
-
-  return count;
-}
-
-// Helper: Embed tags to file using exiftool
-async function embedTagsToFile(filePath, tagIds) {
-  try {
-    // Get tag titles from IDs
-    const allTags = vault.listItems("tags");
-    const tagNames = tagIds
-      .map((id) => allTags.find((t) => t.id === id)?.title)
-      .filter(Boolean);
-
-    if (tagNames.length === 0) return;
-
-    // Use exiftool to embed tags
-    const { exiftool } = require("exiftool-vendored");
-
-    await exiftool.write(
-      filePath,
-      {
-        Keywords: tagNames,
-        Subject: tagNames,
-        XPKeywords: tagNames.join("; "),
-      },
-      ["-overwrite_original"],
-    );
-
-    console.log(
-      `📋 Embedded ${tagNames.length} tags to ${path.basename(filePath)}`,
-    );
-  } catch (err) {
-    console.error("Embed tags error:", err);
-    // Don't fail export just because tag embedding failed
-  }
-}
-
-// Helper: Strip all keyword tags from file using exiftool (for "No Tags" export)
-async function stripTagsFromFile(filePath) {
-  try {
-    const { exiftool } = require("exiftool-vendored");
-
-    // Remove all keyword-related metadata
-    await exiftool.write(
-      filePath,
-      {
-        Keywords: null, // IPTC
-        Subject: null, // XMP
-        XPKeywords: null, // Windows
-        HierarchicalSubject: null, // Lightroom hierarchy
-        TagsList: null, // Other apps
-        Categories: null, // Categories
-      },
-      ["-overwrite_original"],
-    );
-
-    console.log(`🧹 Stripped tags from ${path.basename(filePath)}`);
-  } catch (err) {
-    console.error("Strip tags error:", err);
-    // Don't fail export - file may not support metadata
-  }
-}
-
-// Helper: Restore original file timestamps (Created/Modified dates)
-// On Windows, uses PowerShell to set CreationTime (birthtime)
-// Uses fs.utimes for mtime/atime (works on all platforms)
-async function restoreFileTimestamps(filePath, birthtime, mtime) {
-  const fs = require("fs");
-  const { exec } = require("child_process");
-  const util = require("util");
-  const execPromise = util.promisify(exec);
-
-  try {
-    // 1. Restore mtime/atime using fs.utimes (cross-platform)
-    const atime = mtime; // Use mtime for atime as well
-    await fs.promises.utimes(filePath, atime, mtime);
-
-    // 2. Restore birthtime (CreationTime) - Windows only via PowerShell
-    if (process.platform === "win32" && birthtime) {
-      const isoDate = birthtime.toISOString();
-      // PowerShell command to set CreationTime
-      const psCommand = `(Get-Item -LiteralPath '${filePath.replace(
-        /'/g,
-        "''",
-      )}').CreationTime = [DateTime]::Parse('${isoDate}')`;
-
-      try {
-        await execPromise(`powershell -Command "${psCommand}"`, {
-          windowsHide: true,
-        });
-      } catch (psErr) {
-        // If PowerShell fails, try alternative method
-        console.warn("PowerShell birthtime restore warning:", psErr.message);
-      }
-    }
-
-    console.log(`📅 Restored timestamps for ${path.basename(filePath)}`);
-  } catch (err) {
-    console.error("Restore timestamps error:", err);
-    // Don't fail export just because timestamp restoration failed
-  }
-}
-
-// === SCREENSHOT PROTECTION ===
-// Toggle content protection from renderer
+// === Window State ===
 let mainWindow = null;
+let isQuitFinalizing = false;
 
-ipcMain.handle("toggle-content-protection", async (_, enabled) => {
-  if (mainWindow) {
-    mainWindow.setContentProtection(enabled);
-    console.log(`🛡️ Content protection: ${enabled ? "ON" : "OFF"}`);
-    return true;
-  }
-  return false;
-});
+const getMainWindow = () => mainWindow;
 
-// === WINDOW FOCUS ===
-// Fix: Restore focus to BrowserWindow after native confirm() dialog
-ipcMain.handle("window:focus", async () => {
-  if (mainWindow) {
-    mainWindow.focus();
-    mainWindow.webContents.focus();
-    return true;
-  }
-  return false;
-});
+// === Register All IPC Handlers ===
+vaultHandlers.register(ipcMain);
+sqliteHandlers.register(ipcMain);
+dialogHandlers.register(ipcMain, getMainWindow);
+exportHandlers.register(ipcMain);
+systemHandlers.register(ipcMain, getMainWindow);
 
-// === 🗑️ RESEARCH TRASH SYSTEM ===
-ipcMain.handle("vault:moveToTrash", async (_, { itemPath }) => {
-  return vault.moveToTrash(itemPath);
-});
+// Flush-before-quit helper (needs mainWindow reference)
+const requestRendererFlushBeforeQuit =
+  systemHandlers.createFlushRequester(getMainWindow);
 
-ipcMain.handle("vault:restoreFromTrash", async (_, { trashName }) => {
-  return vault.restoreFromTrash(trashName);
-});
-
-ipcMain.handle("vault:listTrash", async () => {
-  return vault.listTrash();
-});
-
-ipcMain.handle("vault:permanentDelete", async (_, { trashName }) => {
-  return vault.permanentDelete(trashName);
-});
-
-ipcMain.handle("vault:emptyTrash", async () => {
-  return vault.emptyTrash();
-});
-
-// === PHASE 3: VERSION HISTORY ===
-ipcMain.handle("vault:createSnapshot", async (_, { docId, data }) => {
-  return vault.createSnapshot(docId, data);
-});
-
-ipcMain.handle("vault:listVersions", async (_, { docId }) => {
-  return vault.listVersions(docId);
-});
-
-ipcMain.handle("vault:getVersion", async (_, { docId, snapshotId }) => {
-  return vault.getVersion(docId, snapshotId);
-});
-
-ipcMain.handle("vault:deleteAllVersions", async (_, { docId }) => {
-  vault.deleteAllVersions(docId);
-  return true;
-});
-
-// === 🌑 SHADOW RELOCATION: Intelligent File Import ===
-// Imports files with partition-aware move/copy and auto-tag extraction
-ipcMain.handle(
-  "vault:importFiles",
-  async (_, { sourcePaths, targetFolder, options }) => {
-    return await importService.importFiles(sourcePaths, targetFolder, options);
-  },
-);
-
-// Import single file
-ipcMain.handle(
-  "vault:importFile",
-  async (_, { sourcePath, targetFolder, options }) => {
-    return await importService.importFile(sourcePath, targetFolder, options);
-  },
-);
-
-// Sync extracted tags with vault tag database
-// This creates new tags if they don't exist and returns tag ID mappings
-ipcMain.handle("vault:syncTags", async (_, { extractedTags }) => {
-  const results = [];
-
-  for (const tagName of extractedTags) {
-    // Load existing tags
-    const existingTags = vault.listItems("tags");
-    let existingTag = existingTags.find(
-      (t) => t.title?.toLowerCase() === tagName.toLowerCase(),
-    );
-
-    if (!existingTag) {
-      // Create new tag
-      const newTagId = `tag_${Date.now()}_${Math.random()
-        .toString(36)
-        .slice(2, 7)}`;
-      const newTag = {
-        id: newTagId,
-        title: tagName,
-        color: getRandomTagColor(),
-        createdAt: new Date().toISOString(),
-      };
-      vault.saveData("tags", newTagId, newTag);
-      existingTag = newTag;
-    }
-
-    results.push({ name: tagName, id: existingTag.id });
-  }
-
-  return results;
-});
-
-// Helper: Random tag color
-function getRandomTagColor() {
-  const colors = [
-    "#ef4444",
-    "#f97316",
-    "#f59e0b",
-    "#84cc16",
-    "#22c55e",
-    "#10b981",
-    "#06b6d4",
-    "#3b82f6",
-    "#6366f1",
-    "#8b5cf6",
-    "#a855f7",
-    "#ec4899",
-  ];
-  return colors[Math.floor(Math.random() * colors.length)];
-}
-
-// === 🌐 WEB ALCHEMIST: Link Management IPC Handlers ===
-
-// Save a web link with auto-fetched Open Graph metadata
-ipcMain.handle("vault:saveLink", async (_, { url, targetFolder, options }) => {
-  return await linkService.saveLink(url, targetFolder, options);
-});
-
-// Load link data from .link.json file
-ipcMain.handle("vault:loadLink", async (_, { linkPath }) => {
-  return linkService.loadLink(linkPath);
-});
-
-// Update link metadata (title, description, tags, rating)
-ipcMain.handle("vault:updateLink", async (_, { linkPath, updates }) => {
-  return linkService.updateLink(linkPath, updates);
-});
-
-// Open link in system browser
-ipcMain.handle("vault:openLink", async (_, { url }) => {
-  return await shell.openExternal(url);
-});
-
-// Download image from URL and save to vault
-// Pinterest has strict hotlink protection - may not work for all URLs
-ipcMain.handle("vault:downloadImage", async (_, { url, targetFolder }) => {
-  return await linkService.downloadImage(url, targetFolder);
-});
-
-// --------------------
+// === Window Creation ===
 
 function createWindow() {
   const isDev = !app.isPackaged;
@@ -668,31 +66,25 @@ function createWindow() {
     backgroundColor: "#050505",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
-      nodeIntegration: true,
-      contextIsolation: false, // For direct FS access in Sovereign mode
-      webSecurity: false, // Often needed for local file loading in dev
+      nodeIntegration: false,
+      contextIsolation: true,
+      webSecurity: false,
     },
   });
 
-  // Store reference for IPC
   mainWindow = win;
 
-  // === CONTENT PROTECTION ===
-  // ON in production, OFF in dev for debugging
-  // Can be toggled via Settings UI
+  // Content protection: ON in production, OFF in dev
   win.setContentProtection(!isDev);
   console.log(
     `🛡️ Initial content protection: ${!isDev ? "ON" : "OFF (dev mode)"}`,
   );
 
-  // === UI CLEANUP ===
-  // Remove default menu bar (File, Edit, View, etc.)
+  // Remove default menu bar
   win.setMenuBarVisibility(false);
 
-  // === CUSTOM SHORTCUTS ===
-  // Handle DevTools toggle since menu is removed
+  // DevTools shortcut (since menu is removed)
   win.webContents.on("before-input-event", (event, input) => {
-    // Toggle DevTools: Ctrl+Shift+I or F12
     if (
       (input.control && input.shift && input.key.toLowerCase() === "i") ||
       input.key === "F12"
@@ -708,50 +100,32 @@ function createWindow() {
 
   if (isDev) {
     win.loadURL("http://localhost:5173");
-    // win.webContents.openDevTools()
   } else {
     win.loadFile(path.join(__dirname, "../dist/index.html"));
   }
 }
 
+// === App Lifecycle ===
+
 app.whenReady().then(() => {
-  // === REGISTER VAULT PROTOCOL (SECURE STREAMING) ===
-  // Implements Crow Explorer Architecture:
-  // 1. Internal Protocol Serving (No direct file access)
-  // 2. HTTP Range Headers (Video seeking / lazy loading)
-  // 3. Security Headers
+  // Register vault:// protocol for secure file streaming
   protocol.handle("vault", async (request) => {
-    const fs = require("fs");
-
     try {
-      // Parse URL: vault://category/path/to/file
-      // Note: request.url is the full URL
       const url = request.url.replace(/^vault:\/\//, "");
-      const decodedUrl = decodeURI(url); // e.g., "research/myfolder/image.png"
-
-      // DEBUG: Log what's being requested
-      console.log(`🔍 [vault://] Request: ${request.url}`);
-      console.log(`🔍 [vault://] Decoded URL: ${decodedUrl}`);
-      console.log(`🔍 [vault://] Vault Path: ${vault.vaultPath}`);
-
+      const decodedUrl = decodeURI(url);
       const filePath = path.join(vault.vaultPath, decodedUrl);
-      console.log(`🔍 [vault://] Resolved Path: ${filePath}`);
 
-      // Security Check: Prevent Path Traversal
+      // Security: prevent path traversal
       if (!filePath.startsWith(vault.vaultPath)) {
         console.error("❌ [vault://] Access Denied - Path Traversal Attempt");
         return new Response("Access Denied", { status: 403 });
       }
 
-      // Check if file exists BEFORE trying to serve
       if (!fs.existsSync(filePath)) {
         console.error(`❌ [vault://] File NOT FOUND: ${filePath}`);
         return new Response("File not found", { status: 404 });
       }
 
-      console.log(`✅ [vault://] File EXISTS, serving: ${filePath}`);
-
-      // Serve the file
       try {
         return await require("./services/protocolHandler.cjs").handleFileRequest(
           request,
@@ -782,8 +156,23 @@ app.on("window-all-closed", () => {
   }
 });
 
-// Cleanup ExifTool and Database on app exit
-app.on("before-quit", async () => {
+// Flush renderer saves + cleanup on app exit
+app.on("before-quit", async (event) => {
+  if (!isQuitFinalizing) {
+    event.preventDefault();
+    const flushResult = await requestRendererFlushBeforeQuit(4000);
+    if (!flushResult.ok) {
+      console.warn(
+        "Renderer flush before quit did not fully complete:",
+        flushResult,
+      );
+    }
+
+    isQuitFinalizing = true;
+    app.quit();
+    return;
+  }
+
   await importService.cleanup();
-  closeDatabase(); // Close SQLite connection
+  closeDatabase();
 });

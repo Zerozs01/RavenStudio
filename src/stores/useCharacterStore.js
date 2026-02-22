@@ -12,8 +12,7 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-
-const { ipcRenderer } = window.require("electron");
+import { listItems, saveItem } from "../utils/storageAdapter";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
@@ -44,10 +43,7 @@ export const useCharacterStore = create((set, get) => ({
   loadCharacters: async ({ force = false } = {}) => {
     set({ isLoading: true });
     try {
-      const chars = await ipcRenderer.invoke("vault:list", {
-        category: "characters",
-        force,
-      });
+      const chars = await listItems("characters", { force });
       set({ dbCharacters: chars || [], isLoading: false });
     } catch (err) {
       console.error("Failed to load characters:", err);
@@ -111,11 +107,7 @@ export const useCharacterStore = create((set, get) => ({
     };
     
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
     
     return newChar;
   },
@@ -140,11 +132,7 @@ export const useCharacterStore = create((set, get) => ({
     };
     
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -166,11 +154,7 @@ export const useCharacterStore = create((set, get) => ({
     };
     
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -189,11 +173,7 @@ export const useCharacterStore = create((set, get) => ({
     };
     
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
     
     setTimeout(() => window.focus(), 100);
   },
@@ -222,11 +202,7 @@ export const useCharacterStore = create((set, get) => ({
     };
     
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
   /**
@@ -256,11 +232,7 @@ export const useCharacterStore = create((set, get) => ({
     delete globalChar.isNew;
     
     // Save to Global database
-    const saveResult = await ipcRenderer.invoke("vault:save", {
-      category: "characters",
-      id: globalChar.id,
-      data: globalChar,
-    });
+    const saveResult = await saveItem("characters", globalChar.id, globalChar);
     if (!saveResult?.success) {
       console.error("Export to Global failed:", saveResult?.error);
       return null;
@@ -293,11 +265,7 @@ export const useCharacterStore = create((set, get) => ({
     };
     
     setCurrentDoc(updatedDoc);
-    await ipcRenderer.invoke("vault:save", {
-      category: "documents",
-      id: currentDoc.id,
-      data: updatedDoc,
-    });
+    await saveItem("documents", currentDoc.id, updatedDoc);
     
     return globalChar;
   },
@@ -319,16 +287,9 @@ export const useCharacterStore = create((set, get) => ({
         trashedAt: new Date().toISOString(),
       };
       
-      await ipcRenderer.invoke("vault:save", {
-        category: "characters",
-        id: charId,
-        data: trashedChar,
-      });
+      await saveItem("characters", charId, trashedChar);
 
-      const refreshed = await ipcRenderer.invoke("vault:list", {
-        category: "characters",
-        force: true,
-      });
+      const refreshed = await listItems("characters", { force: true });
       set({ dbCharacters: refreshed || [] });
     } catch (err) {
       console.error("Failed to trash character:", err);

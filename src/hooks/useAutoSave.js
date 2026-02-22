@@ -8,6 +8,7 @@
 import { useEffect, useRef, useCallback } from "react";
 import { useDocumentStore } from "../stores";
 import { debugLog } from "../utils/debug";
+import { saveItem } from "../utils/storageAdapter";
 
 export const useAutoSave = ({
   content,
@@ -57,11 +58,7 @@ export const useAutoSave = ({
             updatedAt: new Date().toISOString(),
           };
 
-          await ipcRenderer.invoke("vault:save", {
-            category: "documents",
-            id: currentDoc.id,
-            data: updatedDoc,
-          });
+          await saveItem("documents", currentDoc.id, updatedDoc);
 
           const now = Date.now();
           if (now - lastSnapshotTimeRef.current > snapshotIntervalMs) {
@@ -128,11 +125,7 @@ export const useAutoSave = ({
           updatedAt: new Date().toISOString(),
         };
 
-        await ipcRenderer.invoke("vault:save", {
-          category: "documents",
-          id: currentDoc.id,
-          data: updatedDoc,
-        });
+        await saveItem("documents", currentDoc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
       } else {
         const updatedDoc = {
@@ -141,11 +134,7 @@ export const useAutoSave = ({
           updatedAt: new Date().toISOString(),
         };
 
-        await ipcRenderer.invoke("vault:save", {
-          category: "documents",
-          id: currentDoc.id,
-          data: updatedDoc,
-        });
+        await saveItem("documents", currentDoc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
       }
 

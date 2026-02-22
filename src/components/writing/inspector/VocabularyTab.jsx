@@ -1,6 +1,7 @@
-import React from "react";
-import { Flame, Maximize2 } from "lucide-react";
-import { CATEGORY_DEFINITIONS, VOCABULARY_DATABASE } from "../../../data/vocabularyData";
+import React, { useEffect, useState } from "react";
+import { BookOpenText, ChevronDown, Flame } from "lucide-react";
+import { CATEGORY_DEFINITIONS } from "../../../data/vocabularyDefinitions";
+import { loadVocabularyCategory } from "../../../data/vocabularyLoader";
 
 const VocabularyTab = ({
   isRawMode,
@@ -10,21 +11,49 @@ const VocabularyTab = ({
   insertText,
   setVocabManagerOpen,
 }) => {
+  const [categoryData, setCategoryData] = useState({});
+  const [isCategoryLoading, setIsCategoryLoading] = useState(false);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadCategory = async () => {
+      setIsCategoryLoading(true);
+      try {
+        const data = await loadVocabularyCategory(wordCat);
+        if (!isCancelled) {
+          setCategoryData(data || {});
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsCategoryLoading(false);
+        }
+      }
+    };
+
+    loadCategory();
+    return () => {
+      isCancelled = true;
+    };
+  }, [wordCat]);
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between mb-3">
-        <h4 className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Vocabulary</h4>
-        <div className="flex items-center gap-2">
+      <div className="mb-3 space-y-2 px-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="pl-0.5 text-[9px] font-black text-indigo-500 uppercase tracking-widest">Vocabulary</h4>
           <button
             onClick={() => setVocabManagerOpen(true)}
             className="p-1 hover:bg-white/10 rounded transition-colors"
-            title="Open Vocabulary Manager"
+            title="Open Dictionary"
           >
-            <Maximize2 size={12} className="text-gray-500 hover:text-indigo-400" />
+            <BookOpenText size={12} className="text-gray-500 hover:text-indigo-400" />
           </button>
+        </div>
+        <div className="flex items-center justify-between gap-2">
           <div
             onClick={toggleRawMode}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded-full cursor-pointer border text-[7px] font-black tracking-widest transition-all ${
+            className={`flex h-6 items-center gap-1 px-2 rounded-full cursor-pointer border text-[7px] font-black tracking-widest transition-all ${
               isRawMode
                 ? "bg-red-950/30 border-red-600 text-red-500"
                 : "bg-purple-950/30 border-purple-600 text-purple-400"
@@ -32,24 +61,36 @@ const VocabularyTab = ({
           >
             <Flame size={8} /> {isRawMode ? "IRON" : "GOLD"}
           </div>
-          <select
-            value={wordCat}
-            onChange={(e) => setWordCat(e.target.value)}
-            className="bg-[#111] text-xs font-bold text-gray-400 border border-white/10 rounded-md px-2 py-1 outline-none hover:border-indigo-500/50 transition-colors cursor-pointer"
-          >
-            {Object.entries(CATEGORY_DEFINITIONS).map(([key, cat]) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.icon} {cat.label.toUpperCase()}
-              </option>
-            ))}
-          </select>
+          <div className="relative w-[8.5rem] shrink-0">
+            <select
+              value={wordCat}
+              onChange={(e) => setWordCat(e.target.value)}
+              className="h-6 w-full appearance-none bg-[#111] text-[10px] font-bold text-gray-300 border border-white/10 rounded-md pl-2 pr-6 outline-none hover:border-indigo-500/50 transition-colors cursor-pointer truncate"
+            >
+              {Object.entries(CATEGORY_DEFINITIONS).map(([, cat]) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.icon} {cat.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={11}
+              className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500"
+            />
+          </div>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
         {(() => {
-          const catData = VOCABULARY_DATABASE[wordCat];
-          if (!catData) return <span className="text-[8px] text-gray-600">No data for this category</span>;
+          if (isCategoryLoading) {
+            return <span className="text-[8px] text-gray-600">Loading vocabulary...</span>;
+          }
+
+          const catData = categoryData;
+          if (!catData || Object.keys(catData).length === 0) {
+            return <span className="text-[8px] text-gray-600">No data for this category</span>;
+          }
 
           const toneKey = isRawMode ? "iron" : "gold";
           let allWords = [];

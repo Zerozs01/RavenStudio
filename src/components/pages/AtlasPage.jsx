@@ -5,14 +5,49 @@
  */
 
 import React from 'react';
-import { Plus, Edit3 } from 'lucide-react';
+import { Plus, Edit3, Trash2 } from 'lucide-react';
+import { requireIpcRenderer } from '../../utils/electronBridge';
+
+const ipcRenderer = requireIpcRenderer();
 
 const AtlasPage = ({
   dbAtlas,
   setModals,
-  insertText
+  insertText,
+  deleteVaultItem,
+  loadVault,
 }) => {
-  const categoryKeys = Object.keys(dbAtlas);
+  const categoryEntries = Object.entries(dbAtlas || {})
+    .filter(([, poses]) => Array.isArray(poses) && poses.length > 0);
+  const totalPoses = categoryEntries.reduce((sum, [, poses]) => sum + poses.length, 0);
+
+  const handleDeletePose = async (pose) => {
+    if (!pose?.id || typeof deleteVaultItem !== 'function') return;
+    const poseName = pose.name || 'this pose';
+
+    let confirmed = false;
+    try {
+      if (ipcRenderer) {
+        confirmed = await ipcRenderer.invoke('dialog:confirm', {
+          message: `Delete atlas pose "${poseName}"?`,
+        });
+      } else if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        confirmed = window.confirm(`Delete atlas pose "${poseName}"?`);
+      }
+    } catch (error) {
+      console.error('Failed to confirm atlas pose delete:', error);
+      confirmed = false;
+    }
+
+    if (!confirmed) return;
+
+    try {
+      await deleteVaultItem('atlas', pose.id);
+      if (typeof loadVault === 'function') await loadVault();
+    } catch (error) {
+      console.error('Failed to delete atlas pose:', error);
+    }
+  };
 
   return (
     <div className="max-w-5xl mx-auto space-y-16 pb-40 animate-in fade-in">
@@ -28,7 +63,7 @@ const AtlasPage = ({
       </div>
       
       {/* Empty State */}
-      {categoryKeys.length === 0 ? (
+      {totalPoses === 0 ? (
         <div className="text-center py-20 border-2 border-dashed border-[#1a1a1a] rounded-3xl">
           <div className="text-6xl mb-6">🧘</div>
           <p className="text-lg font-black text-gray-600 uppercase tracking-widest">ยังไม่มีท่าทาง</p>
@@ -36,7 +71,7 @@ const AtlasPage = ({
         </div>
       ) : (
         /* Categories */
-        categoryKeys.map(key => (
+        categoryEntries.map(([key, poses]) => (
           <div key={key} className="space-y-8">
             <div className="flex items-center justify-between border-b border-[#1a1a1a] pb-4">
               <h4 className="text-xs font-black text-gray-600 uppercase tracking-[0.4em]">
@@ -44,12 +79,13 @@ const AtlasPage = ({
               </h4>
             </div>
             <div className="grid grid-cols-3 gap-8">
-              {dbAtlas[key].map(pose => (
+              {poses.map(pose => (
                 <PoseCard 
                   key={pose.id || pose.name}
                   pose={pose}
                   onEdit={() => setModals({active: 'editPose', data: pose})}
                   onApply={() => insertText(`[ท่า ${pose.name}]`)}
+                  onDelete={() => handleDeletePose(pose)}
                 />
               ))}
             </div>
@@ -63,21 +99,40 @@ const AtlasPage = ({
 /**
  * Pose Card Component
  */
-const PoseCard = ({ pose, onEdit, onApply }) => {
+const PoseCard = ({ pose, onEdit, onApply, onDelete }) => {
   return (
     <div className="p-8 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[3.5rem] flex flex-col items-center text-center relative group overflow-hidden hover:border-indigo-500 transition-all shadow-2xl">
-      {/* Edit Button */}
-      <button 
-        onClick={onEdit} 
-        className="absolute top-8 right-8 p-2 rounded-full bg-[#111] text-gray-600 hover:text-white opacity-0 group-hover:opacity-100 transition-all shadow-xl"
-      >
-        <Edit3 size={14}/>
-      </button>
+      <div className="absolute top-8 right-8 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-all">
+        <button
+          onClick={onEdit}
+          className="p-2 rounded-full bg-[#111] text-gray-600 hover:text-white transition-all shadow-xl"
+          title="Edit pose"
+        >
+          <Edit3 size={14}/>
+        </button>
+        <button
+          onClick={onDelete}
+          className="p-2 rounded-full bg-[#111] text-red-500/70 hover:text-red-400 transition-all shadow-xl"
+          title="Delete pose"
+        >
+          <Trash2 size={14}/>
+        </button>
+      </div>
       
       {/* Icon */}
-      <span className="text-7xl mb-10 group-hover:scale-110 transition-transform duration-700">
-        {pose.icon}
-      </span>
+      <div className="w-full h-40 mb-8 rounded-[2rem] border border-white/10 bg-[#080808] overflow-hidden flex items-center justify-center">
+        {pose.thumbnail ? (
+          <img
+            src={pose.thumbnail}
+            alt={pose.name || "Pose thumbnail"}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <span className="text-7xl group-hover:scale-110 transition-transform duration-700">
+            {pose.icon}
+          </span>
+        )}
+      </div>
       
       {/* Name */}
       <span className="font-black text-2xl text-white mb-2 italic tracking-tighter uppercase">

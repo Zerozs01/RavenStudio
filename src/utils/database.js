@@ -5,7 +5,9 @@
  * Provides frontend API for database operations
  */
 
-const { ipcRenderer } = window.require("electron");
+import { requireIpcRenderer } from "./electronBridge";
+
+const ipcRenderer = requireIpcRenderer();
 
 /**
  * Initialize SQLite database
@@ -87,6 +89,36 @@ export const dbBackup = async () => {
 };
 
 /**
+ * Compare SQLite record coverage against JSON vault source of truth
+ * @param {{includeIdSamples?: boolean}} options
+ * @returns {Promise<{success: boolean, stats?: object, categories?: Array, mismatch?: Array, critical?: Array, error?: string}>}
+ */
+export const dbPreflight = async ({
+  includeIdSamples = false,
+  includeSoftDeleted = false,
+} = {}) => {
+  return await ipcRenderer.invoke("db:preflight", {
+    includeIdSamples,
+    includeSoftDeleted,
+  });
+};
+
+/**
+ * Purge soft-deleted JSON/SQLite entities (one-time maintenance)
+ * @param {{categories?: string[], dryRun?: boolean}} options
+ * @returns {Promise<{success: boolean, dryRun?: boolean, backupPath?: string, results?: object, error?: string}>}
+ */
+export const purgeSoftDeleted = async ({
+  categories = ["characters", "places"],
+  dryRun = false,
+} = {}) => {
+  return await ipcRenderer.invoke("maintenance:purgeSoftDeleted", {
+    categories,
+    dryRun,
+  });
+};
+
+/**
  * Migrate data from JSON files to SQLite
  * This is a one-time operation during upgrade
  * @returns {Promise<{success: boolean, results?: object, error?: string}>}
@@ -105,5 +137,7 @@ export default {
   search: dbSearch,
   stats: dbStats,
   backup: dbBackup,
+  preflight: dbPreflight,
+  purgeSoftDeleted,
   migrate: dbMigrate
 };

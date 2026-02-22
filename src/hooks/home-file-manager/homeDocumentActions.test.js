@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  DRAG_MULTI_DOC_MIME,
+  appendFolderToPath,
+  buildDragDocumentIds,
+  moveDocumentsToParent,
+  parseDraggedDocumentIds,
+  toggleSelectionById,
+} from "./homeDocumentActions";
+
+describe("homeDocumentActions", () => {
+  it("parses multi-document drag payload when available", () => {
+    const dataTransfer = {
+      getData: vi.fn((mime) =>
+        mime === DRAG_MULTI_DOC_MIME ? JSON.stringify(["doc-1", "doc-2"]) : ""
+      ),
+    };
+
+    expect(parseDraggedDocumentIds(dataTransfer)).toEqual(["doc-1", "doc-2"]);
+  });
+
+  it("falls back to single-document payload when multi payload is invalid", () => {
+    const dataTransfer = {
+      getData: vi.fn((mime) => {
+        if (mime === DRAG_MULTI_DOC_MIME) return "{not-json";
+        if (mime === "application/raven-doc") return "doc-single";
+        return "";
+      }),
+    };
+
+    expect(parseDraggedDocumentIds(dataTransfer)).toEqual(["doc-single"]);
+  });
+
+  it("builds unique drag document ids from current selection", () => {
+    expect(buildDragDocumentIds({ selection: ["a", "b", "a"], draggedId: "b" })).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(buildDragDocumentIds({ selection: ["a", "b"], draggedId: "c" })).toEqual(["c"]);
+  });
+
+  it("toggles doc id in selection", () => {
+    expect(toggleSelectionById(["a", "b"], "c")).toEqual(["a", "b", "c"]);
+    expect(toggleSelectionById(["a", "b"], "a")).toEqual(["b"]);
+  });
+
+  it("appends folder to current path", () => {
+    expect(
+      appendFolderToPath([{ id: "root", title: "Root" }], { id: "folder-1", title: "Chapter 1" })
+    ).toEqual([
+      { id: "root", title: "Root" },
+      { id: "folder-1", title: "Chapter 1" },
+    ]);
+  });
+
+  it("moves docs to target parent and skips unchanged or excluded ids", async () => {
+    const updateDocumentById = vi.fn().mockResolvedValue(undefined);
+    const dbDocuments = [
+      { id: "doc-1", parentId: "folder-a" },
+      { id: "doc-2", parentId: "folder-b" },
+      { id: "doc-3", parentId: null },
+    ];
+
+    const updatedCount = await moveDocumentsToParent({
+      draggedIds: ["doc-1", "doc-2", "doc-2", "missing"],
+      targetParentId: "folder-z",
+      excludeId: "doc-1",
+      dbDocuments,
+      updateDocumentById,
+      now: () => "2026-02-19T00:00:00.000Z",
+    });
+
+    expect(updatedCount).toBe(1);
+    expect(updateDocumentById).toHaveBeenCalledTimes(1);
+    expect(updateDocumentById).toHaveBeenCalledWith("doc-2", {
+      parentId: "folder-z",
+      updatedAt: "2026-02-19T00:00:00.000Z",
+    });
+  });
+});

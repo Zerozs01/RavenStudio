@@ -6,13 +6,131 @@ All notable changes to this project will be documented in this file.
 
 ---
 
-## [Unreleased] - 2026-02-14 (Refactor Stabilization)
+## [Unreleased] - 2026-02-21 (Phase A + B1 + C2 + D1: Refactoring Sprint)
 
 ### ✅ Fixed
+
+- **[Data Integrity]** `_buildSaveParams` in `database.cjs` now accepts both `createdAt` (camelCase) and `created_at` (snake_case) for **all categories** (characters, atlas, places, archive, ideas, canvases). Previously only snake_case was accepted, causing timestamp loss during JSON→SQLite migration.
+- **[Data Integrity]** `_parseJsonFields` now outputs `createdAt`/`updatedAt` camelCase aliases for **all categories** generically. Previously only documents and tags received these aliases.
+- Removed duplicate timestamp alias logic from documents-specific block (now handled generically).
+- **[Dead Code]** Removed duplicate `return` statement in `vault.cjs` `loadData()`.
+
+### 🏗️ Refactored (Phase B1: main.cjs Decomposition)
+
+- **`electron/main.cjs`** reduced from **1,168 → ~160 lines** (86% reduction).
+- Extracted 5 focused IPC handler modules:
+  - `electron/ipc/vaultHandlers.cjs` — vault CRUD, trash, versions, import, links (~200 lines)
+  - `electron/ipc/sqliteHandlers.cjs` — SQLite init/CRUD/search/preflight/migrate (~400 lines)
+  - `electron/ipc/dialogHandlers.cjs` — native dialog wrappers (~100 lines)
+  - `electron/ipc/exportHandlers.cjs` — file/folder export + tag embed + timestamps (~240 lines)
+  - `electron/ipc/systemHandlers.cjs` — content protection, window focus, flush (~100 lines)
+- `main.cjs` now purely orchestrates: protocol registration, window creation, module registration, app lifecycle.
+
+### 🏗️ Refactored (Phase C2: TimelineView Decomposition)
+
+- **`TimelineView.jsx`** reduced from **595 → ~260 lines** (56% reduction).
+- Extracted 4 sub-components to `writing/timeline/`:
+  - `timelineConstants.js`, `TimelineCard.jsx`, `LaneEditorModal.jsx`, `TimelineLane.jsx`
+
+### 🏗️ Refactored (Phase D1: SettingsPage Decomposition)
+
+- **`SettingsPage.jsx`** reduced from **754 → ~115 lines** (85% reduction).
+- Extracted 2 components to `pages/settings/`:
+  - `StorageEngineSection.jsx` — Full SQLite management UI (~380 lines)
+  - `SettingsToggle.jsx` — Reusable toggle switch component (~65 lines)
+
+### 🏗️ Refactored (Phase D5: TiptapEditor Decomposition)
+
+- **`TiptapEditor.jsx`** reduced from **539 → ~135 lines** (75% reduction).
+- Extracted 2 modules to `components/editor/`:
+  - `TiptapEditor.css` — ProseMirror styles (~280 lines, was inline `<style>`)
+  - `useTiptapConfig.js` — Extension config + slash command suggestion (~145 lines)
+
+### 🏗️ Refactored (Phase D4: ResearchBrowserModal Decomposition)
+
+- **`ResearchBrowserModal.jsx`** reduced from **410 → ~225 lines** (45% reduction).
+- Extracted 2 modules to `components/research-browser/`:
+  - `researchBrowserUtils.js` — file checks, navigation, search (~115 lines)
+  - `ResearchBrowserGrid.jsx` — folder/image/link grid (~150 lines)
+
+### 🏗️ Refactored (Phase D2+D3: Profile Modal Decomposition)
+
+- **`CharacterProfileModal.jsx`** reduced from **331 → ~215 lines** (35% reduction).
+- **`PlaceProfileModal.jsx`** reduced from **293 → ~215 lines** (27% reduction).
+- Created 3 shared components in `components/profile/`:
+  - `useImageUpload.js` — reusable upload hook with validation (~60 lines)
+  - `ImageUploadArea.jsx` — upload drop zone UI (~75 lines)
+  - `ProfileTabHeader.jsx` — data-driven tab header (~45 lines)
+
+### 🗑️ Refactored (Phase D6: Trash Page Decomposition)
+
+- **`TrashPage.jsx`** reduced from **447 → ~230 lines** (49% reduction).
+- Extracted to `components/pages/trash/`:
+  - `TrashItemSection.jsx` — reusable Ideas/Tags section (~70 lines).
+  - `restoreDocument.js` — complex document smart-restore logic (~120 lines).
+
+### 🏷️ Refactored (Phase D7: Tags Page Decomposition)
+
+- **`TagsPage.jsx`** reduced from **384 → ~220 lines** (43% reduction).
+- Extracted to `components/pages/tags/`:
+  - `TagCard.jsx` — handles DnD, Context Menu, and rendering single tag (~110 lines).
+
+### 🧹 Cleaned Up (Phase E: App.jsx Legacy Cleanup)
+
+- **`App.jsx`** reduced from **890 → 764 lines** (14% reduction, legacy free).
+- Extracted logic to hooks and utilities:
+  - `useDeleteHandler.js` — centralized trash & delete logic.
+  - `useCanvasNavigation.js` — canvas to document atomic navigation.
+  - `useEditorCommands.js` — TipTap text/image formatting.
+  - `useVaultBootstrap.js` — startup and database heuristic logic.
+  - `useMaintenance.js` — utility for orphan tag cleanup operations.
+
+### 🧪 Test Coverage (Phase F: Quality Gates)
+
+- **Unit Tests Added (F1):**
+  - **Vault Safety:** `useVaultDocumentOps.test.js` prevents wipe on missing full-doc load.
+  - **SQLite Preflight Edge-cases:** `preflightUtils.test.js` validates null and malformed missing count objects.
+  - **Tag Circularity Prevention:** `tagModalUtils.test.js` with `isDescendantTag` algorithm to ensure DnD trees.
+  - **Mixed Deletions:** `trashUtils.test.js` verifying ordering of multi-level cascade restorations.
+  - **Canvas Save Paths:** `useCanvasPersistence.test.js` handles explicit generic payloads.
+  - `useMaintenance.js` — utility for orphan tag cleanup operations.
+
+- **Integration Smoke Tests (F2 - Completed):**
+  - Settings page SQLite toggle flow (`StorageEngineSection.test.jsx`).
+  - Trash destructive delete end-to-end (`TrashPage.test.jsx`).
+  - Canvas create/edit/delete lifecycle (`CanvasLifecycle.test.jsx`).
+
+- **Observability & QA Tools (F3, F4 - Completed):**
+  - Created reusable release checklist (`document/QA_RELEASE_CHECKLIST.md`).
+  - Added `measureTime` and `logMetric` to `src/utils/debug.js` to log timings for SQLite calls (`saveItem`, `listItems`, `getItem`).
+
+### 🧪 Added Tests (Phase A)
+
+- `src/utils/storageAdapter.test.js` — 13 tests: category normalization, `canUseSQLite` gating, pipeline.
+- `src/utils/databaseParams.test.js` — 31 tests: `_buildSaveParams` createdAt alias for all 8 categories + timestamp output.
+- `src/stores/settingsRollback.test.js` — 8 tests: SQLite rollback safety cascades.
+- Total: **23 files / 130 tests** ✅ (up from 20/78)
+
+### 📋 Added
+
+- `document/REFACTOR_REMAINING_PHASES.md` — 7-phase refactor tracking with model delegation matrix.
+
+---
+
+## [Unreleased] - 2026-02-19 (Refactor Stabilization + Home UX Pass)
+
+### ✅ Fixed
+
+- Resolved React/Zustand modal update-loop risk in banner settings flow by using shallow-stable store selection in `DocumentModalGroup`.
 - Replaced renderer `alert()` usage with native Electron message dialogs (`dialog:alert`) to keep focus/UX consistent.
 - Reduced noisy runtime logs by moving debug-only logs behind `import.meta.env.DEV`.
 
 ### ✨ Added
+
+- Home banner cover settings controls:
+  - mask darkness tuning (`0-60%`, persisted)
+  - picture focal position (`x/y`) with drag-to-pan preview + slider controls (persisted)
+- Home banner cover-management modal now supports upload/default/history workflow with reusable history entries.
 - `src/utils/dialogs.js` for centralized info/warning/error dialogs in renderer code.
 - `src/utils/debug.js` as shared debug logger utility.
 - Baseline unit tests for vault trash restore logic:
@@ -20,6 +138,11 @@ All notable changes to this project will be documented in this file.
 - `npm run test` script (`vitest run`) in `package.json`.
 
 ### 🔧 Changed
+
+- Home banner surface is now image-first (removed title/subtitle overlay text) and uses `Cover Settings` action label.
+- Sidebar navigation visual states were tuned:
+  - hover intent = orange/yellow accents
+  - active route = purple highlight with yellow icon/text
 - `useExportDossier` now reports success/failure via native dialogs.
 - `App`, `TrashPage`, `TimelineView`, `CharacterProfileModal`, `PlaceProfileModal`, and `ImageNode` migrated away from direct `alert()` calls.
 - `VocabularyManager` custom-word save flow now persists to local storage (`raven:vocabulary:custom_words`).
@@ -31,10 +154,12 @@ All notable changes to this project will be documented in this file.
 ## [11.0.1] - 2026-02-04 (Auto-Save Responsiveness)
 
 ### ✅ Fixed
+
 - Save button now writes scene content back into `manuscript` when a scene is selected
 - Opening a document restores `content` for non-manuscript documents (no more blank editor on reopen)
 
 ### 🔧 Changed
+
 - Auto-save debounce reduced to 1 second
 - Force-save on writer exit, document switch, and scene/chapter switch to prevent loss before cooldown
 
@@ -43,16 +168,19 @@ All notable changes to this project will be documented in this file.
 ## [11.0.0] - 2026-02-04 (SQLite + Global Search Stabilization)
 
 ### ✅ Fixed
+
 - Global Search now returns **Characters** and **Places** via FTS5 (SQLite)
 - Schema upgrade path added for existing SQLite databases (v1.1.1)
 - Search result routing opens Character/Place edit modals correctly
 - Research files searchable via fallback scan when SQLite is enabled
 
 ### ✨ Added
+
 - FTS5 tables for `characters_fts` and `places_fts`
 - FTS rebuild/upgrade logic to support older DBs
 
 ### 🔧 Changed
+
 - Global Search category mapping preserves `_category`
 - Research search uses vault tree scan when SQLite is active
 
@@ -65,6 +193,7 @@ All notable changes to this project will be documented in this file.
 #### ✨ New Page Components
 
 **Extracted from App.jsx:**
+
 - **CharactersPage.jsx** (~160 lines) - Global character profiles management
   - Character grid with avatar, role, tags, sensory info
   - Integrated with delete confirmation modal
@@ -83,6 +212,7 @@ All notable changes to this project will be documented in this file.
 #### 🔧 New Reusable UI Components
 
 **DeleteConfirmModal.jsx** - Generic type-to-confirm delete modal
+
 - Supports character, place, document types
 - Configurable title, warning, placeholder
 - Reusable across all delete confirmations
@@ -147,22 +277,26 @@ Major restructuring to improve maintainability and prepare for component library
 #### ✨ Component Extraction (Phase 1)
 
 **Extracted Page Components from App.jsx**
+
 - **WriterPage.jsx** (~1,900 lines) - Main writing interface with Binder, Editor, Inspector
 - **HomePage.jsx** (~623 lines) - Document browser with grid/corkboard/list views
 - **TagsPage.jsx** (~232 lines) - Tag management interface
 - **TrashPage.jsx** (~422 lines) - Trash management with restore/delete functions
 
 **App.jsx Reduction**
+
 - Reduced from **7,219 lines → 4,632 lines** (36% reduction)
 - Improved code organization and separation of concerns
 
 #### 🎨 UI/UX Improvements
 
 **View Mode Tabs (Writer Page)**
+
 - Simplified to icon-only buttons (Document/Outline/Corkboard/Timeline)
 - Saves horizontal space, cleaner appearance
 
 **OutlineView Enhancements**
+
 - Added **Chapter column** showing folder name for each scene
 - Fixed **status color mapping** for all statuses:
   - `todo` → gray
@@ -173,11 +307,13 @@ Major restructuring to improve maintainability and prepare for component library
 - Table layout with columns: Title, Label, Status, Chapter, Target, Words, Progress
 
 **CorkboardView Improvements**
+
 - Grouped by chapter with collapsible sections
 - Scene cards show: label color bar, title, synopsis, progress, status
 - Corrected status badge colors to match OutlineView
 
 **HomePage Grid View Fixes**
+
 - Added **label color bar** at top of cards
 - Added **status badge** display
 - Added **margin-bottom** to tags section
@@ -187,21 +323,25 @@ Major restructuring to improve maintainability and prepare for component library
 #### 🔧 Technical Changes
 
 **Removed Duplicate UI Elements**
+
 - Removed duplicate View Mode Switcher from App.jsx header
 - Removed redundant Info button (WriterPage has PanelRight toggle)
 
 **New State Management**
+
 - `expandedOutlineChapters` state for OutlineView
 - `viewExpandedChapters` state for CorkboardView
 
 #### 📦 Development Tools
 
 **Storybook Integration**
+
 - Initialized Storybook 10.2.4 for React/Vite
 - Added story templates in `.storybook/` folder
 - Ready for component documentation and testing
 
 **Updated .gitignore**
+
 - Added `storybook-static/` build output
 - Added `*storybook.log` log files
 
@@ -363,7 +503,7 @@ Major overhaul of the Research Page's preview panel and data persistence logic t
 **Unified Preview Panel**
 
 - **New `FilePreviewPane` Component**: Standardized UI for both single-file view and comparison mode.
-- **Responsive Compare Mode**: 
+- **Responsive Compare Mode**:
   - **50:50 Split**: Equal size distribution for comparing two files.
   - **Auto-Expand**: Panel automatically expands (min 600px) when entering compare mode to ensure visibility.
   - **Independent Controls**: Separate Zoom, Pan, and reset controls for each pane.
@@ -871,4 +1011,4 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 
 ---
 
-*Last Updated: 2026-01-18*
+_Last Updated: 2026-01-18_
