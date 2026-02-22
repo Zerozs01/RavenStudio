@@ -260,10 +260,10 @@ src/utils/ (shared utilities)
   - [x] tag descendant cycle prevention
   - [x] mixed restore/delete ordering
 
-- [ ] **F2.** เพิ่ม integration smoke tests:
-  - Settings page SQLite toggle flow
-  - Trash destructive delete end-to-end
-  - Canvas create/edit/delete lifecycle
+- [x] **F2.** เพิ่ม integration smoke tests:
+  - [x] Settings page SQLite toggle flow
+  - [x] Trash destructive delete end-to-end
+  - [x] Canvas create/edit/delete lifecycle
 
 - [ ] **F3.** สร้าง release checklist ที่ใช้ซ้ำได้:
   - trash restore/delete all

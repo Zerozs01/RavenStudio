@@ -95,6 +95,11 @@ All notable changes to this project will be documented in this file.
   - **Canvas Save Paths:** `useCanvasPersistence.test.js` handles explicit generic payloads.
   - `useMaintenance.js` — utility for orphan tag cleanup operations.
 
+- **Integration Smoke Tests (F2 - Completed):**
+  - Settings page SQLite toggle flow (`StorageEngineSection.test.jsx`).
+  - Trash destructive delete end-to-end (`TrashPage.test.jsx`).
+  - Canvas create/edit/delete lifecycle (`CanvasLifecycle.test.jsx`).
+
 ### 🧪 Added Tests (Phase A)
 
 - `src/utils/storageAdapter.test.js` — 13 tests: category normalization, `canUseSQLite` gating, pipeline.
