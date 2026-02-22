@@ -15,6 +15,7 @@ import { useCanvasNavigation } from './hooks/useCanvasNavigation';
 import { useEditorCommands } from './hooks/useEditorCommands';
 import { useVaultBootstrap } from './hooks/useVaultBootstrap';
 import { useMaintenance } from './hooks/useMaintenance';
+import GlobalSearchModal from './components/ui/GlobalSearchModal';
 
 // === UTILS ===
 
@@ -605,6 +606,16 @@ const App = () => {
     @keyframes pulse-glow { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
   `;
 
+  // === GLOBAL KEYBOARD SHORTCUTS ===
+  useKeyboardShortcuts([
+    {
+      key: 'k',
+      ctrl: true, // handles both Ctrl and Cmd
+      handler: () => setIsSearchOpen(true),
+      preventDefault: true,
+    }
+  ]);
+
   return (
     <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`}>
       <AppMainLayout
@@ -754,6 +765,32 @@ const App = () => {
         setIsSearchOpen={setIsSearchOpen}
         setActiveTab={setActiveTab}
         ipcRenderer={ipcRenderer}
+      />
+
+      {/* GLOBAL SEARCH MODAL (Phase G2) */}
+      <GlobalSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectResult={(result) => {
+          // Determine how to open the result based on category
+          if (!result) return;
+
+          if (['documents', 'canvases', 'archive', 'ideas'].includes(result._category) ||
+              (result._category === 'research' && result.type === 'canvas')) {
+            openDocument(result.id);
+          } else if (result._category === 'characters') {
+            setActiveTab('characters');
+            setEditingProjectChar(result);
+          } else if (result._category === 'places') {
+            setActiveTab('places');
+            setQuickViewPlace(result);
+          } else if (result._category === 'research') {
+            navigateToResearchFile(result);
+          } else {
+            // Default fallback
+            openDocument(result.id);
+          }
+        }}
       />
     </div>
   );
