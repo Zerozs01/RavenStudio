@@ -213,7 +213,22 @@ class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_documents_pinned_updated ON documents(pinned DESC, updated_at DESC);
     `);
 
-    // === FULL-TEXT SEARCH (FTS5) ===
+    // === FULL-TEXT SEARCH (FTS5) TUNING ===
+    // We try to use 'trigram' which solves Thai/CJK substring searches without spaces.
+    let ftsTokenizer = "unicode61 remove_diacritics 2";
+    try {
+      this.db.exec(
+        "CREATE VIRTUAL TABLE _test_fts USING fts5(x, tokenize='trigram'); DROP TABLE _test_fts;",
+      );
+      ftsTokenizer = "trigram";
+      console.log(
+        "🇹🇭 SQLite: FTS5 Trigram tokenizer enabled for advanced segment searches",
+      );
+    } catch (e) {
+      console.log(
+        "⚠️ SQLite: FTS5 Trigram tokenizer not supported, using unicode61",
+      );
+    }
 
     this.db.exec(`
       -- Documents FTS
@@ -221,7 +236,8 @@ class DatabaseService {
         title, 
         content,
         content='documents',
-        content_rowid='rowid'
+        content_rowid='rowid',
+        tokenize='${ftsTokenizer}'
       );
 
       -- Characters FTS
@@ -231,7 +247,8 @@ class DatabaseService {
         role,
         relationship,
         content='characters',
-        content_rowid='rowid'
+        content_rowid='rowid',
+        tokenize='${ftsTokenizer}'
       );
 
       -- Places FTS
@@ -241,7 +258,8 @@ class DatabaseService {
         sensory,
         hidden_features,
         content='places',
-        content_rowid='rowid'
+        content_rowid='rowid',
+        tokenize='${ftsTokenizer}'
       );
 
       -- Triggers to keep Documents FTS in sync
@@ -302,7 +320,7 @@ class DatabaseService {
     // Set version
     this.db
       .prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)")
-      .run("schema_version", "1.2.0");
+      .run("schema_version", "1.3.0");
 
     console.log("✅ SQLite: Schema created with FTS5 support");
   }
@@ -318,7 +336,7 @@ class DatabaseService {
       .get();
 
     const currentVersion = versionRow?.value || "1.0.0";
-    const targetVersion = "1.2.0";
+    const targetVersion = "1.3.0";
 
     if (currentVersion !== targetVersion) {
       console.log(
@@ -448,6 +466,134 @@ class DatabaseService {
         this.db.exec(`
           INSERT INTO places_fts(rowid, name, type, sensory, hidden_features)
           SELECT rowid, name, type, sensory, hidden_features FROM places
+        `);
+      }
+
+      // Upgrade Phase 1.3.0: FTS5 Trigram Support
+      if (currentVersion < "1.3.0") {
+        console.log(
+          "🔨 Upgrading to 1.3.0: Rebuilding FTS tables with trigram tokenizer (if supported)...",
+        );
+        let ftsTokenizer = "unicode61 remove_diacritics 2";
+        try {
+          this.db.exec(
+            "CREATE VIRTUAL TABLE _test_fts USING fts5(x, tokenize='trigram'); DROP TABLE _test_fts;",
+          );
+          ftsTokenizer = "trigram";
+        } catch (e) {
+          // fallback
+        }
+
+        // 1. Documents FTS
+        this.db.exec(`
+          DROP TRIGGER IF EXISTS documents_ai;
+          DROP TRIGGER IF EXISTS documents_ad;
+          DROP TRIGGER IF EXISTS documents_au;
+          DROP TABLE IF EXISTS documents_fts;
+
+          CREATE VIRTUAL TABLE documents_fts USING fts5(
+            title, 
+            content,
+            content='documents',
+            content_rowid='rowid',
+            tokenize='${ftsTokenizer}'
+          );
+
+          CREATE TRIGGER documents_ai AFTER INSERT ON documents BEGIN
+            INSERT INTO documents_fts(rowid, title, content) 
+            VALUES (NEW.rowid, NEW.title, NEW.content);
+          END;
+
+          CREATE TRIGGER documents_ad AFTER DELETE ON documents BEGIN
+            INSERT INTO documents_fts(documents_fts, rowid, title, content) 
+            VALUES('delete', OLD.rowid, OLD.title, OLD.content);
+          END;
+
+          CREATE TRIGGER documents_au AFTER UPDATE ON documents BEGIN
+            INSERT INTO documents_fts(documents_fts, rowid, title, content) 
+            VALUES('delete', OLD.rowid, OLD.title, OLD.content);
+            INSERT INTO documents_fts(rowid, title, content) 
+            VALUES (NEW.rowid, NEW.title, NEW.content);
+          END;
+
+          INSERT INTO documents_fts(rowid, title, content)
+          SELECT rowid, title, content FROM documents;
+        `);
+
+        // 2. Characters FTS
+        this.db.exec(`
+          DROP TRIGGER IF EXISTS characters_ai;
+          DROP TRIGGER IF EXISTS characters_ad;
+          DROP TRIGGER IF EXISTS characters_au;
+          DROP TABLE IF EXISTS characters_fts;
+
+          CREATE VIRTUAL TABLE characters_fts USING fts5(
+            name,
+            desc,
+            role,
+            relationship,
+            content='characters',
+            content_rowid='rowid',
+            tokenize='${ftsTokenizer}'
+          );
+
+          CREATE TRIGGER characters_ai AFTER INSERT ON characters BEGIN
+            INSERT INTO characters_fts(rowid, name, desc, role, relationship) 
+            VALUES (NEW.rowid, NEW.name, NEW.desc, NEW.role, NEW.relationship);
+          END;
+
+          CREATE TRIGGER characters_ad AFTER DELETE ON characters BEGIN
+            INSERT INTO characters_fts(characters_fts, rowid, name, desc, role, relationship) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.desc, OLD.role, OLD.relationship);
+          END;
+
+          CREATE TRIGGER characters_au AFTER UPDATE ON characters BEGIN
+            INSERT INTO characters_fts(characters_fts, rowid, name, desc, role, relationship) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.desc, OLD.role, OLD.relationship);
+            INSERT INTO characters_fts(rowid, name, desc, role, relationship) 
+            VALUES (NEW.rowid, NEW.name, NEW.desc, NEW.role, NEW.relationship);
+          END;
+
+          INSERT INTO characters_fts(rowid, name, desc, role, relationship)
+          SELECT rowid, name, desc, role, relationship FROM characters;
+        `);
+
+        // 3. Places FTS
+        this.db.exec(`
+          DROP TRIGGER IF EXISTS places_ai;
+          DROP TRIGGER IF EXISTS places_ad;
+          DROP TRIGGER IF EXISTS places_au;
+          DROP TABLE IF EXISTS places_fts;
+
+          CREATE VIRTUAL TABLE places_fts USING fts5(
+            name,
+            type,
+            sensory,
+            hidden_features,
+            content='places',
+            content_rowid='rowid',
+            tokenize='${ftsTokenizer}'
+          );
+
+          CREATE TRIGGER places_ai AFTER INSERT ON places BEGIN
+            INSERT INTO places_fts(rowid, name, type, sensory, hidden_features) 
+            VALUES (NEW.rowid, NEW.name, NEW.type, NEW.sensory, NEW.hidden_features);
+          END;
+
+          CREATE TRIGGER places_ad AFTER DELETE ON places BEGIN
+            INSERT INTO places_fts(places_fts, rowid, name, type, sensory, hidden_features) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.type, OLD.sensory, OLD.hidden_features);
+          END;
+
+          CREATE TRIGGER places_au AFTER UPDATE ON places BEGIN
+            INSERT INTO places_fts(places_fts, rowid, name, type, sensory, hidden_features) 
+            VALUES('delete', OLD.rowid, OLD.name, OLD.type, OLD.sensory, OLD.hidden_features);
+            INSERT INTO places_fts(rowid, name, type, sensory, hidden_features) 
+            VALUES (NEW.rowid, NEW.name, NEW.type, NEW.sensory, NEW.hidden_features);
+          END;
+
+          INSERT INTO places_fts(rowid, name, type, sensory, hidden_features)
+          SELECT rowid, name, type, sensory, hidden_features FROM places;
         `);
       }
 
@@ -628,7 +774,7 @@ class DatabaseService {
 
     // === SEARCH ===
     this.statements.searchDocuments = this.db.prepare(`
-      SELECT d.* FROM documents d
+      SELECT d.*, f.rank as search_rank FROM documents d
       JOIN documents_fts f ON d.rowid = f.rowid
       WHERE documents_fts MATCH ?
       ORDER BY rank
@@ -636,7 +782,7 @@ class DatabaseService {
     `);
 
     this.statements.searchCharacters = this.db.prepare(`
-      SELECT c.* FROM characters c
+      SELECT c.*, f.rank as search_rank FROM characters c
       JOIN characters_fts f ON c.rowid = f.rowid
       WHERE characters_fts MATCH ?
       ORDER BY rank
@@ -644,7 +790,7 @@ class DatabaseService {
     `);
 
     this.statements.searchPlaces = this.db.prepare(`
-      SELECT p.* FROM places p
+      SELECT p.*, f.rank as search_rank FROM places p
       JOIN places_fts f ON p.rowid = f.rowid
       WHERE places_fts MATCH ?
       ORDER BY rank
@@ -793,7 +939,11 @@ class DatabaseService {
         const docs = this.statements.searchDocuments.all(ftsQuery);
         docs.forEach((row) => {
           const parsed = this._parseJsonFields("documents", row);
-          results.push({ ...parsed, _category: "documents" });
+          results.push({
+            ...parsed,
+            _category: "documents",
+            search_rank: row.search_rank,
+          });
         });
       } catch (e) {
         console.warn("FTS search documents failed:", e.message);
@@ -808,6 +958,7 @@ class DatabaseService {
             ...parsed,
             _category: "characters",
             title: parsed.name,
+            search_rank: row.search_rank,
           });
         });
       } catch (e) {
@@ -819,13 +970,21 @@ class DatabaseService {
         const places = this.statements.searchPlaces.all(ftsQuery);
         places.forEach((row) => {
           const parsed = this._parseJsonFields("places", row);
-          results.push({ ...parsed, _category: "places", title: parsed.name });
+          results.push({
+            ...parsed,
+            _category: "places",
+            title: parsed.name,
+            search_rank: row.search_rank,
+          });
         });
       } catch (e) {
         console.warn("FTS search places failed:", e.message);
       }
 
-      return results.slice(0, 50); // Limit total results
+      // Sort combined results by BM25 rank (lower is better in SQLite)
+      results.sort((a, b) => (a.search_rank || 0) - (b.search_rank || 0));
+
+      return results.slice(0, 50); // Limit total combined results
     } catch (error) {
       console.error("SQLite Search Error:", error);
       return [];

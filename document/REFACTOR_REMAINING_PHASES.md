@@ -289,10 +289,10 @@ src/utils/ (shared utilities)
   - preview/restore แบบปลอดภัย
   - (vault versioning backend มีอยู่แล้วใน vault.cjs)
 
-- [ ] **G2.** Search quality expansion:
+- [x] **G2.** Search quality expansion:
   - ปรับ ranking สำหรับ documents/characters/places/research
   - เพิ่ม filter UX ตาม category/status/tag
-  - FTS5 tuning สำหรับ Thai text
+  - FTS5 tuning สำหรับ Thai text (Trigram support)
 
 ---
 
