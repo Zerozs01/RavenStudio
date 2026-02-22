@@ -265,14 +265,14 @@ src/utils/ (shared utilities)
   - [x] Trash destructive delete end-to-end
   - [x] Canvas create/edit/delete lifecycle
 
-- [ ] **F3.** สร้าง release checklist ที่ใช้ซ้ำได้:
-  - trash restore/delete all
-  - migrate + search + fallback
-  - writer autosave + snapshot restore
+- [x] **F3.** สร้าง release checklist ที่ใช้ซ้ำได้:
+  - [x] trash restore/delete all
+  - [x] migrate + search + fallback
+  - [x] writer autosave + snapshot restore
 
-- [ ] **F4.** เพิ่ม performance observability:
-  - save/migrate timing logs
-  - cache hit/miss metrics ในจุดสำคัญ
+- [x] **F4.** เพิ่ม performance observability:
+  - [x] save/migrate timing logs
+  - [x] cache hit/miss metrics ในจุดสำคัญ
 
 ---
 

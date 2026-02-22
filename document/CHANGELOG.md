@@ -100,6 +100,10 @@ All notable changes to this project will be documented in this file.
   - Trash destructive delete end-to-end (`TrashPage.test.jsx`).
   - Canvas create/edit/delete lifecycle (`CanvasLifecycle.test.jsx`).
 
+- **Observability & QA Tools (F3, F4 - Completed):**
+  - Created reusable release checklist (`document/QA_RELEASE_CHECKLIST.md`).
+  - Added `measureTime` and `logMetric` to `src/utils/debug.js` to log timings for SQLite calls (`saveItem`, `listItems`, `getItem`).
+
 ### 🧪 Added Tests (Phase A)
 
 - `src/utils/storageAdapter.test.js` — 13 tests: category normalization, `canUseSQLite` gating, pipeline.
