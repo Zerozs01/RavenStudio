@@ -90,13 +90,13 @@
   content: attr(data-placeholder);
   color: #4a5568;
   pointer-events: none;
-  position: absolute; /* Keeps it overlapping the empty content area perfectly */
+  float: left;
   height: 0;
 }
 
 /* Dim arrow when empty */
 .ProseMirror .toggle-summary.is-empty .toggle-arrow,
-.ProseMirror .toggle-item:has(.toggle-summary-text.is-empty) .toggle-arrow {
+.ProseMirror .toggle-item:has(> .toggle-summary > .toggle-summary-text.is-empty) .toggle-arrow {
   color: #4a5568; /* Very dim gray when empty */
   opacity: 0.4;
 }

@@ -235,9 +235,18 @@ export const ToggleSummary = Node.create({
         editor.commands.toggleToggle();
       });
 
+      // Helper to get placeholder
+      const getPlaceholder = (level) => {
+        if (level === 1) return "Heading 1";
+        if (level === 2) return "Heading 2";
+        if (level === 3) return "Heading 3";
+        return "Toggle";
+      };
+
       // Initial empty state
       if (!node.textContent) {
         contentDOM.classList.add('is-empty');
+        contentDOM.setAttribute('data-placeholder', getPlaceholder(node.attrs.level));
       }
 
       return {
@@ -256,8 +265,10 @@ export const ToggleSummary = Node.create({
 
           if (!updatedNode.textContent) {
             contentDOM.classList.add('is-empty');
+            contentDOM.setAttribute('data-placeholder', getPlaceholder(updatedNode.attrs.level));
           } else {
             contentDOM.classList.remove('is-empty');
+            contentDOM.removeAttribute('data-placeholder');
           }
 
           return true;

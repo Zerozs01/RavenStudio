@@ -83,6 +83,7 @@ export const slashCommandItems = [
     title: "Heading 1",
     description: "หัวข้อใหญ่",
     icon: "H1",
+    isActive: (editor) => editor.isActive("heading", { level: 1 }),
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -96,6 +97,7 @@ export const slashCommandItems = [
     title: "Heading 2",
     description: "หัวข้อรอง",
     icon: "H2",
+    isActive: (editor) => editor.isActive("heading", { level: 2 }),
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -109,6 +111,7 @@ export const slashCommandItems = [
     title: "Heading 3",
     description: "หัวข้อย่อย",
     icon: "H3",
+    isActive: (editor) => editor.isActive("heading", { level: 3 }),
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -122,6 +125,7 @@ export const slashCommandItems = [
     title: "Bullet List",
     description: "รายการแบบจุด",
     icon: "•",
+    isActive: (editor) => editor.isActive("bulletList"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleBulletList().run();
     },
@@ -130,6 +134,7 @@ export const slashCommandItems = [
     title: "Numbered List",
     description: "รายการแบบตัวเลข",
     icon: "1.",
+    isActive: (editor) => editor.isActive("orderedList"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleOrderedList().run();
     },
@@ -138,6 +143,7 @@ export const slashCommandItems = [
     title: "Quote",
     description: "ข้อความอ้างอิง",
     icon: '"',
+    isActive: (editor) => editor.isActive("blockquote"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleBlockquote().run();
     },
@@ -146,6 +152,7 @@ export const slashCommandItems = [
     title: "Code Block",
     description: "บล็อกโค้ด",
     icon: "</>",
+    isActive: (editor) => editor.isActive("codeBlock"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleCodeBlock().run();
     },
@@ -260,6 +267,7 @@ export const slashCommandItems = [
     description: "รายการแบบพับได้",
     icon: "▶",
     aliases: ["toggle", "tog", "collapsible", "dropdown"],
+    isActive: (editor) => editor.isActive("toggleSummary") && !editor.getAttributes("toggleSummary").level,
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -290,6 +298,7 @@ export const slashCommandItems = [
     description: "หัวข้อใหญ่แบบพับได้",
     icon: "H1",
     aliases: ["toggle h1", "tog h1", "th1"],
+    isActive: (editor) => editor.isActive("toggleSummary") && editor.getAttributes("toggleSummary").level === 1,
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).insertContent({
         type: "toggleItem", attrs: { open: false },
@@ -305,6 +314,7 @@ export const slashCommandItems = [
     description: "หัวข้อรองแบบพับได้",
     icon: "H2",
     aliases: ["toggle h2", "tog h2", "th2"],
+    isActive: (editor) => editor.isActive("toggleSummary") && editor.getAttributes("toggleSummary").level === 2,
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).insertContent({
         type: "toggleItem", attrs: { open: false },
@@ -320,6 +330,7 @@ export const slashCommandItems = [
     description: "หัวข้อย่อยแบบพับได้",
     icon: "H3",
     aliases: ["toggle h3", "tog h3", "th3"],
+    isActive: (editor) => editor.isActive("toggleSummary") && editor.getAttributes("toggleSummary").level === 3,
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).insertContent({
         type: "toggleItem", attrs: { open: false },
@@ -352,6 +363,7 @@ export const slashCommandItems = [
     icon: "H1",
     aliases: ["turn heading 1", "turn h1", "h1"],
     category: "turn",
+    isActive: (editor) => editor.isActive("heading", { level: 1 }),
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -367,6 +379,7 @@ export const slashCommandItems = [
     icon: "H2",
     aliases: ["turn heading 2", "turn h2", "h2"],
     category: "turn",
+    isActive: (editor) => editor.isActive("heading", { level: 2 }),
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -382,6 +395,7 @@ export const slashCommandItems = [
     icon: "H3",
     aliases: ["turn heading 3", "turn h3", "h3"],
     category: "turn",
+    isActive: (editor) => editor.isActive("heading", { level: 3 }),
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -397,6 +411,7 @@ export const slashCommandItems = [
     icon: "¶",
     aliases: ["turn paragraph", "turn text", "turn p", "paragraph"],
     category: "turn",
+    isActive: (editor) => editor.isActive("paragraph") && !editor.isActive("toggleSummary"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).setParagraph().run();
     },
@@ -407,6 +422,7 @@ export const slashCommandItems = [
     icon: "•",
     aliases: ["turn bullet", "turn list", "bullet list"],
     category: "turn",
+    isActive: (editor) => editor.isActive("bulletList"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleBulletList().run();
     },
@@ -417,6 +433,7 @@ export const slashCommandItems = [
     icon: "1.",
     aliases: ["turn numbered", "turn number", "numbered list", "ordered list"],
     category: "turn",
+    isActive: (editor) => editor.isActive("orderedList"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleOrderedList().run();
     },
@@ -427,6 +444,7 @@ export const slashCommandItems = [
     icon: '"',
     aliases: ["turn quote", "turn blockquote", "quote"],
     category: "turn",
+    isActive: (editor) => editor.isActive("blockquote"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleBlockquote().run();
     },
@@ -437,6 +455,7 @@ export const slashCommandItems = [
     icon: "</>",
     aliases: ["turn code", "turn codeblock", "code block"],
     category: "turn",
+    isActive: (editor) => editor.isActive("codeBlock"),
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleCodeBlock().run();
     },
@@ -447,6 +466,7 @@ export const slashCommandItems = [
     icon: "▶",
     aliases: ["turn toggle", "turn tog", "turn collapsible"],
     category: "turn",
+    isActive: (editor) => editor.isActive("toggleSummary") && !editor.getAttributes("toggleSummary").level,
     command: ({ editor, range }) => {
       turnIntoToggle(editor, range, null);
     },
@@ -457,6 +477,7 @@ export const slashCommandItems = [
     icon: "H1",
     aliases: ["turn toggle h1", "turn tog h1", "turn th1"],
     category: "turn",
+    isActive: (editor) => editor.isActive("toggleSummary") && editor.getAttributes("toggleSummary").level === 1,
     command: ({ editor, range }) => {
       turnIntoToggle(editor, range, 1);
     },
@@ -467,6 +488,7 @@ export const slashCommandItems = [
     icon: "H2",
     aliases: ["turn toggle h2", "turn tog h2", "turn th2"],
     category: "turn",
+    isActive: (editor) => editor.isActive("toggleSummary") && editor.getAttributes("toggleSummary").level === 2,
     command: ({ editor, range }) => {
       turnIntoToggle(editor, range, 2);
     },
@@ -477,6 +499,7 @@ export const slashCommandItems = [
     icon: "H3",
     aliases: ["turn toggle h3", "turn tog h3", "turn th3"],
     category: "turn",
+    isActive: (editor) => editor.isActive("toggleSummary") && editor.getAttributes("toggleSummary").level === 3,
     command: ({ editor, range }) => {
       turnIntoToggle(editor, range, 3);
     },
