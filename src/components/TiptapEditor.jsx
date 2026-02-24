@@ -36,6 +36,201 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       attributes: {
         class: getEditorProseClass(isIncognito, isRawMode),
       },
+      // Handle pasted HTML from external apps like Notion
+      transformPastedHTML(html) {
+        if (!html) return html;
+
+        console.log("Raven Intercepted Paste HTML length:", html.length);
+
+        // 0. Pre-process literal '&lt;aside&gt;' text into true HTML tags before DOM is parsed
+        html = html.replace(/&lt;aside&gt;/gi, '<aside>').replace(/&lt;\/aside&gt;/gi, '</aside>');
+
+        try {
+          const parser = new DOMParser();
+          // Wrap in a body tag just to be safe
+          const doc = parser.parseFromString('<body>' + html + '</body>', 'text/html');
+
+          // Pre-process asides/callouts to see if they are actually Markdown Toggles from Notion
+          const allAsides = doc.querySelectorAll('aside, .notion-callout');
+          allAsides.forEach(aside => {
+             const textContent = aside.textContent.trim();
+             // Check if it's a markdown toggle export (Starts with #, ##, ###, or ▼, ►)
+             const isMarkdownToggle = /^(#{1,3}\s|[▼►]\s*)/.test(textContent);
+             
+             if (isMarkdownToggle || aside.classList.contains('notion-toggle')) {
+                 aside.setAttribute('data-is-toggle', 'true');
+                 
+                 // Set heading level explicitly for the converter
+                 let level = null;
+                 const match = textContent.match(/^(###|##|#)\s/);
+                 if (match) {
+                     if (match[1] === '###') level = '3';
+                     else if (match[1] === '##') level = '2';
+                     else if (match[1] === '#') level = '1';
+                 }
+                 if (level) aside.setAttribute('data-level', level);
+
+                 // Restructure aside to <summary> and content <div class="content">
+                 let htmlStr = aside.innerHTML.trim();
+                 // Strip the prefix (###, ##, #, ▼, ►) keeping any HTML wrappers safe
+                 htmlStr = htmlStr.replace(/^(\s*<[^>]+>)*\s*(#{1,3}\s+|[▼►]\s*)/i, '$1');
+
+                 // We need to split the summary (first line/block) from the content (subsequent lines/blocks)
+                 let summaryHtml = htmlStr;
+                 let contentHtml = '';
+                 
+                 // We will temporarily wrap htmlStr in a div to query it safely
+                 const tempDiv = document.createElement('div');
+                 tempDiv.innerHTML = htmlStr;
+
+                 // Basically the first child node that contains text is our summary.
+                 // If it's pure text with BRs:
+                 if (tempDiv.children.length === 0 || (tempDiv.children.length === 1 && tempDiv.firstChild.tagName === 'P')) {
+                     const parts = htmlStr.split(/<br\s*\/?>|\n/i);
+                     summaryHtml = parts[0];
+                     contentHtml = parts.slice(1).join('<br>');
+                 } else {
+                     // Get the first child that isn't empty, make it the summary
+                     const firstElem = tempDiv.firstElementChild;
+                     if (firstElem) {
+                         summaryHtml = firstElem.innerHTML || firstElem.textContent;
+                         firstElem.remove();
+                         contentHtml = tempDiv.innerHTML;
+                     }
+                 }
+
+                 aside.innerHTML = `<summary>${summaryHtml}</summary><div class="toggle-content">${contentHtml}</div>`;
+             } else {
+                 aside.setAttribute('data-is-callout', 'true');
+             }
+          });
+
+          // 1. Convert <details> or Notion toggles (or Asides shaped like toggles) to Raven Toggle
+          const toggles = doc.querySelectorAll('details, ul.toggle, .notion-toggle, [data-block-type="toggle"], aside[data-is-toggle="true"]');
+          toggles.forEach(toggle => {
+            const div = doc.createElement('div');
+            div.setAttribute('data-type', 'toggle-item');
+            div.setAttribute('data-open', toggle.hasAttribute('open') || toggle.getAttribute('data-block-type') === 'toggle' ? 'true' : 'false');
+            
+            const bgColor = toggle.style.backgroundColor || toggle.style.background;
+            if (bgColor) {
+              div.style.backgroundColor = bgColor;
+            }
+
+            const summaryDiv = doc.createElement('div');
+            summaryDiv.setAttribute('data-type', 'toggle-summary');
+
+            let summaryContent = null;
+            if (toggle.tagName === 'DETAILS' || toggle.getAttribute('data-is-toggle') === 'true') {
+              summaryContent = toggle.querySelector('summary');
+            } else {
+              summaryContent = toggle.firstElementChild; 
+            }
+            
+            if (summaryContent) {
+              // Extract heading level if any
+              let level = toggle.getAttribute('data-level'); // From our Markdown override
+              
+              const headingNode = summaryContent.querySelector('h1, h2, h3') || 
+                                 (['H1', 'H2', 'H3'].includes(summaryContent.tagName) ? summaryContent : null);
+              
+              if (headingNode) {
+                 level = headingNode.tagName.replace('H', '');
+              }
+              if (level) {
+                 div.setAttribute('data-level', level);
+              }
+
+              // Extract inline colors from summary if any
+              const summaryColor = summaryContent.style?.color || headingNode?.style?.color;
+              const innerHtmlToUse = headingNode ? headingNode.innerHTML : summaryContent.innerHTML;
+
+              if (summaryColor) {
+                 summaryDiv.innerHTML = `<span style="color: ${summaryColor}">${innerHtmlToUse}</span>`;
+              } else {
+                 summaryDiv.innerHTML = innerHtmlToUse;
+              }
+              summaryContent.remove(); 
+            } else {
+              summaryDiv.textContent = 'Toggle';
+            }
+            div.appendChild(summaryDiv);
+
+            const contentDiv = doc.createElement('div');
+            contentDiv.setAttribute('data-type', 'toggle-content');
+            // Move remaining children to contentDiv
+            while (toggle.firstChild) {
+              const child = toggle.firstChild;
+              if (child.nodeType === 3 && child.textContent.trim() !== '') {
+                const p = doc.createElement('p');
+                p.textContent = child.textContent;
+                contentDiv.appendChild(p);
+                child.remove();
+              } else {
+                contentDiv.appendChild(child);
+              }
+            }
+            if (contentDiv.childNodes.length === 0) {
+              contentDiv.innerHTML = '<p></p>';
+            }
+            div.appendChild(contentDiv);
+
+            toggle.parentNode.replaceChild(div, toggle);
+          });
+
+          // 2. Convert remaining asides OR .notion-callout to Raven Callout
+          const asides = doc.querySelectorAll('aside:not([data-is-toggle="true"]), .notion-callout:not([data-is-toggle="true"])');
+          asides.forEach(aside => {
+            const div = doc.createElement('div');
+            div.setAttribute('data-callout', '');
+            
+            // Extract colors from Notion styles
+            const bgColor = aside.style.backgroundColor || aside.style.background;
+            if (bgColor) {
+              div.style.backgroundColor = bgColor;
+            }
+            
+            // Tiptap Callout schema requires `block+`. 
+            // If aside contains only text, we must wrap it in a <p>
+            while (aside.firstChild) {
+              const child = aside.firstChild;
+              if (child.nodeType === 3 && child.textContent.trim() !== '') {
+                // Text node
+                const p = doc.createElement('p');
+                p.textContent = child.textContent;
+                div.appendChild(p);
+                child.remove();
+              } else if (child.nodeType === 1 && child.tagName === 'DIV' && child.childNodes.length === 1 && child.firstChild.nodeType === 3) {
+                 // Single div with text
+                 const p = doc.createElement('p');
+                 p.innerHTML = child.innerHTML;
+                 div.appendChild(p);
+                 child.remove();
+              } else {
+                div.appendChild(child);
+              }
+            }
+            if (div.childNodes.length === 0) {
+              div.innerHTML = '<p></p>';
+            }
+
+            aside.parentNode.replaceChild(div, aside);
+          });
+
+          // Convert inline Notion colors (<span class="notion-amber"> etc to inline colors)
+          // Just as a fallback
+          const coloredSpans = doc.querySelectorAll('span[style*="color"]');
+          coloredSpans.forEach(span => {
+            // Tiptap's TextStyle handles inline style colors, so this should just work
+            // But we can clean it up if needed
+          });
+
+          return doc.body.innerHTML;
+        } catch (err) {
+          console.error('Error transforming pasted HTML:', err);
+          return html;
+        }
+      },
       // Handle drop from Research Page
       handleDrop: (view, event, slice, moved) => {
         const imageUrl = event.dataTransfer?.getData('application/raven-image-url');

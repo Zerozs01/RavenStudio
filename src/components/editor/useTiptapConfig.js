@@ -139,9 +139,6 @@ export function buildEditorExtensions({ getSuggestionConfig }) {
       inline: false,
       allowBase64: false,
     }),
-    SlashCommands.configure({
-      suggestion: getSuggestionConfig(),
-    }),
     Dropcursor.configure({
       color: "#6366f1",
       width: 3,
@@ -151,11 +148,27 @@ export function buildEditorExtensions({ getSuggestionConfig }) {
       scrollTreshold: 100,
     }),
     Placeholder.configure({
-      placeholder: "พิมพ์ / เพื่อเรียกใช้คำสั่ง...",
+      placeholder: ({ node }) => {
+        if (node.type.name === 'toggleSummary') {
+          switch (node.attrs.level) {
+            case 1: return 'Heading 1';
+            case 2: return 'Heading 2';
+            case 3: return 'Heading 3';
+            default: return 'Toggle';
+          }
+        }
+        return 'พิมพ์ / เพื่อเรียกใช้คำสั่ง...';
+      },
+      includeChildren: true,
+      showOnlyWhenEditable: false,
+      showOnlyCurrent: false, // Prevents placeholder from hiding just because it lost focus
     }),
     ToggleItem,
     ToggleSummary,
     ToggleContent,
+    SlashCommands.configure({
+      suggestion: getSuggestionConfig(),
+    }),
   ];
 }
 

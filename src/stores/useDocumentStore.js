@@ -205,7 +205,10 @@ export const useDocumentStore = create((set, get) => ({
   renameChapter: async (chapterIdx, newTitle) => {
     const manuscript = [...get().getManuscript()];
     if (manuscript[chapterIdx]) {
-      manuscript[chapterIdx].title = newTitle;
+      manuscript[chapterIdx] = {
+        ...manuscript[chapterIdx],
+        title: newTitle
+      };
       await get().updateManuscript(manuscript);
     }
   },
@@ -213,7 +216,15 @@ export const useDocumentStore = create((set, get) => ({
   renameScene: async (chapterIdx, sceneIdx, newTitle) => {
     const manuscript = [...get().getManuscript()];
     if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      manuscript[chapterIdx].scenes[sceneIdx].title = newTitle;
+      const updatedScenes = [...manuscript[chapterIdx].scenes];
+      updatedScenes[sceneIdx] = {
+        ...updatedScenes[sceneIdx],
+        title: newTitle
+      };
+      manuscript[chapterIdx] = {
+        ...manuscript[chapterIdx],
+        scenes: updatedScenes
+      };
       await get().updateManuscript(manuscript);
     }
   },

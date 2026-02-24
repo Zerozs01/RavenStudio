@@ -36,6 +36,26 @@ const TEXT_COLORS = [
 const BlockContextMenu = ({ editor, position, onClose }) => {
   const [activeSubmenu, setActiveSubmenu] = useState(null);
   const menuRef = useRef(null);
+  const [adjustedPos, setAdjustedPos] = useState(position);
+
+  useEffect(() => {
+    if (menuRef.current) {
+      const rect = menuRef.current.getBoundingClientRect();
+      let newY = position.y;
+      let newX = position.x;
+
+      // Prevent going off bottom screen
+      if (rect.bottom > window.innerHeight) {
+        newY = window.innerHeight - rect.height - 10;
+      }
+      // Prevent going off right screen
+      if (rect.right > window.innerWidth) {
+        newX = window.innerWidth - rect.width - 10;
+      }
+
+      setAdjustedPos({ x: newX, y: newY });
+    }
+  }, [position]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -241,7 +261,7 @@ const BlockContextMenu = ({ editor, position, onClose }) => {
     <div
       ref={menuRef}
       className="fixed bg-[#1f1f1f] border border-white/10 rounded-xl shadow-2xl py-2 min-w-[200px] z-[999]"
-      style={{ top: position.y, left: position.x }}
+      style={{ top: adjustedPos.y, left: adjustedPos.x }}
     >
       {/* Turn Into */}
       <MenuItem icon={<Type size={14} />} label="Turn into" submenu="turnInto">

@@ -29,6 +29,54 @@ export const SlashCommands = Extension.create({
   },
 });
 
+// Helper for Turn Toggle commands
+const turnIntoToggle = (editor, range, level = null) => {
+  // If we are ALREADY inside a toggle summary, just update the level! 
+  // This prevents creating nested toggles that break the UI.
+  if (editor.isActive("toggleSummary")) {
+    editor
+      .chain()
+      .focus()
+      .deleteRange(range)
+      .updateAttributes("toggleSummary", { level })
+      .run();
+    return;
+  }
+
+  const { $from } = editor.state.selection;
+  const blockStart = $from.start();
+  const blockEnd = $from.end();
+  
+  // Extract text avoiding slash command text
+  const textBefore = editor.state.doc.textBetween(blockStart, range.from, " ");
+  const textAfter = editor.state.doc.textBetween(range.to, blockEnd, " ");
+  const title = (textBefore + textAfter).trim();
+
+  // Create empty content if no text, otherwise insert text node
+  const summaryContent = title ? [{ type: "text", text: title }] : [];
+
+  editor
+    .chain()
+    .focus()
+    .deleteRange({ from: blockStart - 1, to: blockEnd + 1 }) // Delete entire block
+    .insertContent({
+      type: "toggleItem",
+      attrs: { open: false },
+      content: [
+        {
+          type: "toggleSummary",
+          attrs: { level: level },
+          content: summaryContent,
+        },
+        {
+          type: "toggleContent",
+          content: [{ type: "paragraph" }],
+        },
+      ],
+    })
+    .run();
+};
+
 // Slash Command Items
 export const slashCommandItems = [
   {
@@ -211,7 +259,7 @@ export const slashCommandItems = [
     title: "Toggle",
     description: "รายการแบบพับได้",
     icon: "▶",
-    aliases: ["toggle", "collapsible", "dropdown"],
+    aliases: ["toggle", "tog", "collapsible", "dropdown"],
     command: ({ editor, range }) => {
       editor
         .chain()
@@ -219,24 +267,67 @@ export const slashCommandItems = [
         .deleteRange(range)
         .insertContent({
           type: "toggleItem",
-          attrs: { open: true },
+          attrs: { open: false },
           content: [
             {
               type: "toggleSummary",
-              content: [{ type: "text", text: "Click to toggle" }],
             },
             {
               type: "toggleContent",
               content: [
                 {
                   type: "paragraph",
-                  content: [{ type: "text", text: "Hidden content here..." }],
                 },
               ],
             },
           ],
         })
         .run();
+    },
+  },
+  {
+    title: "Toggle Heading 1",
+    description: "หัวข้อใหญ่แบบพับได้",
+    icon: "H1",
+    aliases: ["toggle h1", "tog h1", "th1"],
+    command: ({ editor, range }) => {
+      editor.chain().focus().deleteRange(range).insertContent({
+        type: "toggleItem", attrs: { open: false },
+        content: [
+          { type: "toggleSummary", attrs: { level: 1 } },
+          { type: "toggleContent", content: [{ type: "paragraph" }] }
+        ]
+      }).run();
+    },
+  },
+  {
+    title: "Toggle Heading 2",
+    description: "หัวข้อรองแบบพับได้",
+    icon: "H2",
+    aliases: ["toggle h2", "tog h2", "th2"],
+    command: ({ editor, range }) => {
+      editor.chain().focus().deleteRange(range).insertContent({
+        type: "toggleItem", attrs: { open: false },
+        content: [
+          { type: "toggleSummary", attrs: { level: 2 } },
+          { type: "toggleContent", content: [{ type: "paragraph" }] }
+        ]
+      }).run();
+    },
+  },
+  {
+    title: "Toggle Heading 3",
+    description: "หัวข้อย่อยแบบพับได้",
+    icon: "H3",
+    aliases: ["toggle h3", "tog h3", "th3"],
+    command: ({ editor, range }) => {
+      editor.chain().focus().deleteRange(range).insertContent({
+        type: "toggleItem", attrs: { open: false },
+        content: [
+          { type: "toggleSummary", attrs: { level: 3 } },
+          { type: "toggleContent", content: [{ type: "paragraph" }] }
+        ]
+      }).run();
     },
   },
   {
@@ -348,6 +439,46 @@ export const slashCommandItems = [
     category: "turn",
     command: ({ editor, range }) => {
       editor.chain().focus().deleteRange(range).toggleCodeBlock().run();
+    },
+  },
+  {
+    title: "turn toggle",
+    description: "เปลี่ยนเป็นรายการแบบพับได้",
+    icon: "▶",
+    aliases: ["turn toggle", "turn tog", "turn collapsible"],
+    category: "turn",
+    command: ({ editor, range }) => {
+      turnIntoToggle(editor, range, null);
+    },
+  },
+  {
+    title: "turn toggle h1",
+    description: "เปลี่ยนเป็นหัวข้อใหญ่พับได้",
+    icon: "H1",
+    aliases: ["turn toggle h1", "turn tog h1", "turn th1"],
+    category: "turn",
+    command: ({ editor, range }) => {
+      turnIntoToggle(editor, range, 1);
+    },
+  },
+  {
+    title: "turn toggle h2",
+    description: "เปลี่ยนเป็นหัวข้อรองพับได้",
+    icon: "H2",
+    aliases: ["turn toggle h2", "turn tog h2", "turn th2"],
+    category: "turn",
+    command: ({ editor, range }) => {
+      turnIntoToggle(editor, range, 2);
+    },
+  },
+  {
+    title: "turn toggle h3",
+    description: "เปลี่ยนเป็นหัวข้อย่อยพับได้",
+    icon: "H3",
+    aliases: ["turn toggle h3", "turn tog h3", "turn th3"],
+    category: "turn",
+    command: ({ editor, range }) => {
+      turnIntoToggle(editor, range, 3);
     },
   },
   // --- SCENARIO GACHA COMMANDS ---

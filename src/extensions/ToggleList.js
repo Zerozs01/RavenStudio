@@ -162,16 +162,36 @@ export const ToggleSummary = Node.create({
   defining: true,
   selectable: true,
 
+  addAttributes() {
+    return {
+      level: {
+        default: null,
+        parseHTML: (element) => {
+          const level = element.getAttribute("data-level");
+          return level ? parseInt(level, 10) : null;
+        },
+        renderHTML: (attributes) => {
+          if (!attributes.level) return {};
+          return { "data-level": attributes.level };
+        },
+      },
+    };
+  },
+
   parseHTML() {
     return [{ tag: 'div[data-type="toggle-summary"]' }];
   },
 
   renderHTML({ HTMLAttributes }) {
+    const classes = ["toggle-summary"];
+    if (HTMLAttributes["data-level"]) {
+      classes.push(`toggle-heading-${HTMLAttributes["data-level"]}`);
+    }
     return [
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-type": "toggle-summary",
-        class: "toggle-summary",
+        class: classes.join(" "),
       }),
       0,
     ];
@@ -191,6 +211,11 @@ export const ToggleSummary = Node.create({
 
       const contentDOM = document.createElement("span");
       contentDOM.classList.add("toggle-summary-text");
+      if (node.attrs.level) {
+        dom.classList.add(`toggle-heading-${node.attrs.level}`);
+        dom.setAttribute("data-level", node.attrs.level);
+        // Map level to native heading style elements visually via CSS
+      }
       dom.appendChild(contentDOM);
 
       // Handle click on summary to toggle
@@ -210,10 +235,113 @@ export const ToggleSummary = Node.create({
         editor.commands.toggleToggle();
       });
 
+      // Initial empty state
+      if (!node.textContent) {
+        contentDOM.classList.add('is-empty');
+      }
+
       return {
         dom,
         contentDOM,
+        update: (updatedNode) => {
+          if (updatedNode.type.name !== "toggleSummary") return false;
+          
+          if (updatedNode.attrs.level) {
+             dom.setAttribute("data-level", updatedNode.attrs.level);
+             dom.className = `toggle-summary toggle-heading-${updatedNode.attrs.level}`;
+          } else {
+             dom.removeAttribute("data-level");
+             dom.className = "toggle-summary";
+          }
+
+          if (!updatedNode.textContent) {
+            contentDOM.classList.add('is-empty');
+          } else {
+            contentDOM.classList.remove('is-empty');
+          }
+
+          return true;
+        }
       };
+    };
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: () => {
+        const { state } = this.editor;
+        const { selection } = state;
+        const { $from, empty } = selection;
+
+        if (!empty) return false;
+
+        // If backspacing at the very start of an empty toggle summary
+        if ($from.parent.type.name === "toggleSummary" && $from.parentOffset === 0) {
+           const toggleItemDepth = $from.depth - 1;
+           const toggleItem = $from.node(toggleItemDepth);
+           
+           if (toggleItem && toggleItem.type.name === "toggleItem") {
+              const pos = $from.before(toggleItemDepth);
+              const end = $from.after(toggleItemDepth);
+
+              // If the summary is empty
+              if ($from.parent.textContent === "") {
+                 // 1. Delete the entire empty toggle and insert a paragraph instead (Notion-like)
+                 this.editor.chain().deleteRange({ from: pos, to: end }).insertContent({ type: "paragraph" }).run();
+                 return true;
+              } else {
+                 // 2. Summary has text, but user hit backspace at the very beginning.
+                 // Convert the toggle into a normal text block (unwrap it).
+                 this.editor.chain()
+                   .deleteRange({ from: pos, to: end })
+                   .insertContent({ type: "paragraph", content: $from.parent.content.toJSON() })
+                   .run();
+                 return true;
+              }
+           }
+        }
+        return false;
+      },
+      Enter: () => {
+        const { state } = this.editor;
+        const { selection } = state;
+        const { $from, empty } = selection;
+
+        if (!empty) return false;
+
+        if ($from.parent.type.name === "toggleSummary") {
+          const toggleItemDepth = $from.depth - 1;
+          const pos = $from.before(toggleItemDepth);
+          const end = $from.after(toggleItemDepth);
+
+          // If summary is completely empty and user hits enter, convert it to a normal paragraph
+          if ($from.parent.textContent === "") {
+             this.editor.chain().deleteRange({ from: pos, to: end }).insertContent({ type: "paragraph" }).run();
+             return true;
+          }
+
+          // If user hits enter at the very end of the summary text, create a NEW toggle of the same level below
+          if ($from.parentOffset === $from.parent.content.size) {
+             const level = $from.parent.attrs.level;
+             this.editor.chain()
+               .insertContentAt(end, {
+                 type: "toggleItem",
+                 attrs: { open: false },
+                 content: [
+                   { type: "toggleSummary", attrs: { level } },
+                   { type: "toggleContent", content: [{ type: "paragraph" }] }
+                 ]
+               })
+               // Node size is predictable: `end` is just outside the current item, 
+               // +1 steps into the new toggleItem, +2 steps into its toggleSummary for the cursor.
+               .setTextSelection(end + 2)
+               .scrollIntoView()
+               .run();
+             return true;
+          }
+        }
+        return false;
+      },
     };
   },
 });

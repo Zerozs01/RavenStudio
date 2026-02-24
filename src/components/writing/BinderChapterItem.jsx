@@ -25,7 +25,7 @@ const BinderChapterItem = ({
   if (isRenamingBinder?.type === "chapter" && isRenamingBinder?.chapterIdx === chapterIdx) {
     return (
       <input
-        ref={(input) => input && input.focus()}
+        autoFocus
         onFocus={(e) => e.target.select()}
         value={renameValue}
         onChange={(e) => setRenameValue(e.target.value)}
