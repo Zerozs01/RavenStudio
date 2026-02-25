@@ -10,7 +10,7 @@
  * Phase 2: (Future) Connect directly to Zustand stores
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDocumentStore, useCharacterStore, usePlaceStore, useBinderStore, useUIStore } from '../../stores';
 import { useWriterPanelLayout, useWriterBinderActions } from '../../hooks';
 
@@ -162,6 +162,41 @@ const WriterPage = ({
   if (!currentDoc) {
     return <WriterEmptyState />;
   }
+
+  // Auto-collapse / auto-expand BinderSidebar on window resize
+  const prevWidthRef = React.useRef(window.innerWidth);
+  const isInitialMount = React.useRef(true);
+
+  useEffect(() => {
+    // Initial mount check
+    if (isInitialMount.current) {
+      if (window.innerWidth < 900) {
+        setBinderOpen(false);
+      } else {
+        setBinderOpen(true);
+      }
+      isInitialMount.current = false;
+    }
+
+    const handleResize = () => {
+      const currentWidth = window.innerWidth;
+      const prevWidth = prevWidthRef.current;
+      
+      // If crossing from >= 900 to < 900, auto-collapse
+      if (prevWidth >= 900 && currentWidth < 900) {
+        setBinderOpen(false);
+      }
+      // If crossing from < 900 to >= 900, auto-expand
+      else if (prevWidth < 900 && currentWidth >= 900) {
+        setBinderOpen(true);
+      }
+      
+      prevWidthRef.current = currentWidth;
+    };
+    
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [setBinderOpen]);
 
   return (
     <div className="flex w-full h-full overflow-hidden">
