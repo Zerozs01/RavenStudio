@@ -233,6 +233,11 @@
   user-select: none;
   flex-shrink: 0;
   font-style: normal; /* Fix for distortion in blockquote */
+  cursor: grab; /* Notion allows dragging by grabbing the arrow */
+}
+
+.ProseMirror .toggle-arrow:active {
+  cursor: grabbing;
 }
 
 .ProseMirror .toggle-arrow:hover {

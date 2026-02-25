@@ -287,8 +287,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   // Handle right-click and left-click on drag handle
   useEffect(() => {
     const handleDragHandleContext = (e) => {
-      // The drag-handle check
-      if (e.target.classList.contains('drag-handle') && editor) {
+      // The drag-handle check OR right-click on toggle arrow
+      const isDragHandle = e.target.classList.contains('drag-handle') || e.target.closest('.drag-handle');
+      const isToggleArrowContextMenu = e.type === 'contextmenu' && e.target.closest('.toggle-arrow');
+      
+      if ((isDragHandle || isToggleArrowContextMenu) && editor) {
         e.preventDefault();
         
         const pos = editor.view.posAtCoords({ left: e.clientX + 30, top: e.clientY });

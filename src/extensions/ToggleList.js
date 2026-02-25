@@ -203,10 +203,12 @@ export const ToggleSummary = Node.create({
       dom.classList.add("toggle-summary");
       dom.setAttribute("data-type", "toggle-summary");
 
-      // Arrow indicator
+      // Arrow indicator (also acts as drag handle)
       const arrow = document.createElement("span");
       arrow.classList.add("toggle-arrow");
       arrow.textContent = "▶";
+      arrow.setAttribute("data-drag-handle", "true");
+      arrow.setAttribute("draggable", "true");
       dom.appendChild(arrow);
 
       const contentDOM = document.createElement("span");
@@ -245,6 +247,14 @@ export const ToggleSummary = Node.create({
 
       // Handle arrow click specifically
       arrow.addEventListener("click", handleToggle);
+
+      // Select the parent toggleItem on mousedown to enable dragging the whole block
+      arrow.addEventListener("mousedown", (e) => {
+        if (e.button === 0 && typeof getPos === "function") {
+          const itemPos = getPos() - 1;
+          editor.commands.setNodeSelection(itemPos);
+        }
+      });
 
       // Helper to get placeholder
       const getPlaceholder = (level) => {

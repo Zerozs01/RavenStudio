@@ -44,12 +44,12 @@ const turnIntoToggle = (editor, range, level = null) => {
   }
 
   const { $from } = editor.state.selection;
-  const blockStart = $from.start();
-  const blockEnd = $from.end();
+  const blockPos = $from.before($from.depth);
+  const blockEnd = $from.after($from.depth);
 
   // Extract text avoiding slash command text
-  const textBefore = editor.state.doc.textBetween(blockStart, range.from, " ");
-  const textAfter = editor.state.doc.textBetween(range.to, blockEnd, " ");
+  const textBefore = editor.state.doc.textBetween($from.start($from.depth), range.from, " ");
+  const textAfter = editor.state.doc.textBetween(range.to, $from.end($from.depth), " ");
   const title = (textBefore + textAfter).trim();
 
   // Create empty content if no text, otherwise insert text node
@@ -58,22 +58,24 @@ const turnIntoToggle = (editor, range, level = null) => {
   editor
     .chain()
     .focus()
-    .deleteRange({ from: blockStart - 1, to: blockEnd + 1 }) // Delete entire block
-    .insertContent({
-      type: "toggleItem",
-      attrs: { open: false },
-      content: [
-        {
-          type: "toggleSummary",
-          attrs: { level: level },
-          content: summaryContent,
-        },
-        {
-          type: "toggleContent",
-          content: [{ type: "paragraph" }],
-        },
-      ],
-    })
+    .insertContentAt(
+      { from: blockPos, to: blockEnd },
+      {
+        type: "toggleItem",
+        attrs: { open: false },
+        content: [
+          {
+            type: "toggleSummary",
+            attrs: { level: level },
+            content: summaryContent,
+          },
+          {
+            type: "toggleContent",
+            content: [{ type: "paragraph" }],
+          },
+        ],
+      }
+    )
     .run();
 };
 
