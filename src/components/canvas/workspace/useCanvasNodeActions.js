@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { createCanvasNodeId } from './canvasSerialization';
 
 const useCanvasNodeActions = ({
+  nodes,
   setNodes,
   setEdges,
   updateNodeData,
@@ -10,6 +11,7 @@ const useCanvasNodeActions = ({
   onNavigateToScene,
   setScenePicker,
   setShowResearchBrowser,
+  characters,
 }) => {
   const handleOpenScenePicker = useCallback(
     (nodeId, onSelectCallback) => {
@@ -106,8 +108,9 @@ const useCanvasNodeActions = ({
 
   const addCharacterNode = useCallback(
     (character) => {
+      const newNodeId = createCanvasNodeId();
       const newNode = {
-        id: createCanvasNodeId(),
+        id: newNodeId,
         type: 'characterNode',
         position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
         data: {
@@ -120,10 +123,53 @@ const useCanvasNodeActions = ({
           updateNodeData,
         },
       };
+
       setNodes((currentNodes) => [...currentNodes, newNode]);
+
+      let relsToImport = [];
+      if (typeof character.relationships === 'string' && character.relationships.trim().startsWith('[')) {
+        try {
+          relsToImport = JSON.parse(character.relationships);
+        } catch (e) {
+          console.warn("Failed to parse relationships for canvas import", e);
+        }
+      } else if (Array.isArray(character.relationships)) {
+        relsToImport = character.relationships;
+      }
+
+      if (relsToImport.length > 0) {
+        if (window.confirm(`นำเข้าข้อมูลสายสัมพันธ์ของ ${character.name} ลงใน Canvas ด้วยหรือไม่?\n(Import existing relationships?)`)) {
+          setEdges((currentEdges) => {
+            const newEdges = [];
+            for (const rel of relsToImport) {
+              const targetChar = characters?.find(c => c.name === rel.target || c.id === rel.target || c.aliases?.includes(rel.target));
+              if (!targetChar) continue;
+
+              const targetNode = nodes?.find(n => n.type === 'characterNode' && n.data?.refId === targetChar.id);
+              if (targetNode) {
+                const edgeId = `edge_${newNodeId}_${targetNode.id}_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+                newEdges.push({
+                  id: edgeId,
+                  source: newNodeId,
+                  target: targetNode.id,
+                  type: 'default',
+                  label: rel.type || '',
+                  data: {
+                    relationshipLabel: rel.type || '',
+                    relationshipStyle: 'gray',
+                    dashed: false,
+                  },
+                });
+              }
+            }
+            return [...currentEdges, ...newEdges];
+          });
+        }
+      }
+
       markAsChanged();
     },
-    [setNodes, onOpenProfile, updateNodeData, markAsChanged]
+    [setNodes, setEdges, nodes, characters, onOpenProfile, updateNodeData, markAsChanged]
   );
 
   const addPlaceNode = useCallback(

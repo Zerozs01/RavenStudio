@@ -31,6 +31,8 @@ const CanvasFlowSurface = ({
   onResetView,
   onToggleMiniMap,
   isMiniMapVisible,
+  hasRelationshipChanges,
+  onExportRelationships,
 }) => {
   const connectionLineStyle = useMemo(
     () => ({
@@ -68,6 +70,8 @@ const CanvasFlowSurface = ({
           hasUnsavedChanges={hasUnsavedChanges}
           onToggleMiniMap={onToggleMiniMap}
           isMiniMapVisible={isMiniMapVisible}
+          hasRelationshipChanges={hasRelationshipChanges}
+          onExportRelationships={onExportRelationships}
         />
       </Panel>
 

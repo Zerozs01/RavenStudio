@@ -24,6 +24,7 @@ const CanvasWorkspace = ({
   onCreatePlace,         // Callback to create new place
   onOpenProfile,         // Callback to open full profile modal (refId, type: 'character'|'place')
   onNavigateToScene,     // Callback to navigate to editor (docId, chapterIdx, sceneIdx)
+  onSaveCharacter,       // Callback to save character (required for relationship sync)
 }) => {
   const reactFlowWrapper = useRef(null);
   const {
@@ -49,6 +50,8 @@ const CanvasWorkspace = ({
     handleSave,
     handleSceneSelect,
     handleUndo,
+    hasRelationshipChanges,
+    handleExportRelationships,
     hasUnsavedChanges,
     isEdgeColorChartVisible,
     isMiniMapVisible,
@@ -83,6 +86,7 @@ const CanvasWorkspace = ({
     onSave,
     onOpenProfile,
     onNavigateToScene,
+    onSaveCharacter,
   });
 
   return (
@@ -139,6 +143,8 @@ const CanvasWorkspace = ({
           onResetView={handleResetView}
           onToggleMiniMap={toggleMiniMapVisible}
           isMiniMapVisible={isMiniMapVisible}
+          hasRelationshipChanges={hasRelationshipChanges}
+          onExportRelationships={handleExportRelationships}
         />
 
         <CanvasWorkspaceModals
