@@ -38,6 +38,7 @@ const CharacterProfileModal = ({ initialData, onClose, onSave }) => {
     aliases: initialData?.aliases || '',
     age: initialData?.age || '',
     gender: initialData?.gender || '',
+    folder: initialData?.folder || '',
     role: initialData?.role || '',
     desire: initialData?.desire || '',
     wound: initialData?.wound || '',
@@ -117,9 +118,15 @@ const CharacterProfileModal = ({ initialData, onClose, onSave }) => {
                       <input value={formData.aliases} onChange={(e) => handleChange('aliases', e.target.value)} className={`${INPUT_CLASS} text-gray-300`} placeholder='"เด็กดี", "ไอ้หนุ่ม", "เจ้าชู้"...' />
                    </div>
 
-                   <div>
-                      <label className={LABEL_CLASS}>บทบาท / Archetype</label>
-                      <input value={formData.role} onChange={(e) => handleChange('role', e.target.value)} className={`${INPUT_CLASS} text-indigo-300 font-bold`} placeholder="เช่น พระเอก, ตัวร้าย, คนรัก..." />
+                   <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className={LABEL_CLASS}>บทบาท / Archetype</label>
+                        <input value={formData.role} onChange={(e) => handleChange('role', e.target.value)} className={`${INPUT_CLASS} text-indigo-300 font-bold`} placeholder="เช่น พระเอก, ตัวร้าย..." />
+                      </div>
+                      <div>
+                        <label className={LABEL_CLASS}>โฟลเดอร์ / เรื่อง</label>
+                        <input value={formData.folder} onChange={(e) => handleChange('folder', e.target.value)} className={`${INPUT_CLASS} text-green-300 font-bold border-green-900/30 bg-green-900/10 focus:border-green-500`} placeholder="เช่น โปรเจกต์ลับ, จักรวาลหลัก..." />
+                      </div>
                    </div>
                 </div>
              </div>

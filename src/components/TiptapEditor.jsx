@@ -26,6 +26,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   const [fontSize, setFontSize] = useState(18);
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0 });
   
+  const isUpdatingRef = React.useRef(false);
+
   const getSuggestionConfig = useSlashCommandSuggestion();
 
   const editor = useEditor({
@@ -253,6 +255,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       },
     },
     onUpdate: ({ editor }) => {
+      isUpdatingRef.current = true;
       onChange(editor.getHTML());
     },
   });
@@ -267,8 +270,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   // Handle external content updates (e.g. loading from DB, switching scenes)
   useEffect(() => {
       if (editor && content !== editor.getHTML()) {
-           editor.commands.setContent(content || '');
+           if (!isUpdatingRef.current) {
+               editor.commands.setContent(content || '');
+           }
       }
+      isUpdatingRef.current = false;
   }, [content, editor]);
 
   // Update editor classes when modes change (Incognito / Raw Mode)

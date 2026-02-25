@@ -4,7 +4,7 @@
  * Extracted from App.jsx for better maintainability
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useCharacterStore } from '../../stores';
 import { Users, User, UserPlus, Edit3, Trash2 } from 'lucide-react';
 
@@ -17,8 +17,8 @@ const CharactersPage = ({ setModals }) => {
       {/* Header */}
       <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6">
         <div>
-          <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">ตัวละคร</h3>
-          <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Character Profiles / โปรไฟล์ตัวละคร</p>
+          <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Character</h3>
+          <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">โปรไฟล์ตัวละคร</p>
         </div>
         <button 
           onClick={() => setModals({active: 'addChar', data: null})} 
@@ -36,18 +36,92 @@ const CharactersPage = ({ setModals }) => {
           <p className="text-xs text-gray-700 mt-2">กดปุ่ม "เพิ่มตัวละคร" เพื่อสร้างตัวละครใหม่</p>
         </div>
       ) : (
-        /* Character Grid */
-        <div className="grid grid-cols-2 gap-8">
-          {activeCharacters.map(char => (
-            <CharacterCard 
-              key={char.id}
-              char={char}
-              onEdit={() => setModals({active: 'editChar', data: char})}
-              onDelete={() => setDeleteGlobalCharConfirm({ char, inputValue: '' })}
+        /* Character Folders */
+        <div className="space-y-12 animate-in slide-in-from-bottom-4 duration-500">
+          {Object.entries(
+            activeCharacters.reduce((acc, char) => {
+              const folder = char.folder?.trim() || 'ตัวละครทั่วไป';
+              if (!acc[folder]) acc[folder] = [];
+              acc[folder].push(char);
+              return acc;
+            }, {})
+          )
+          .sort(([a], [b]) => {
+            if (a === 'ตัวละครทั่วไป') return 1;
+            if (b === 'ตัวละครทั่วไป') return -1;
+            return a.localeCompare(b);
+          })
+          .map(([folder, chars]) => (
+            <FolderGroup 
+              key={folder}
+              folder={folder}
+              chars={chars}
+              onEditChar={(char) => setModals({active: 'editChar', data: char})}
+              onDeleteChar={(char) => setDeleteGlobalCharConfirm({ char, inputValue: '' })}
             />
           ))}
         </div>
       )}
+    </div>
+  );
+};
+
+/**
+ * Folder Group Component (Allows renaming folder)
+ */
+const FolderGroup = ({ folder, chars, onEditChar, onDeleteChar }) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState(folder);
+  const { renameGlobalCharacterFolder } = useCharacterStore();
+
+  const handleSave = () => {
+    if (editName.trim() && editName.trim() !== folder) {
+      renameGlobalCharacterFolder(folder, editName.trim());
+    }
+    setIsEditing(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 border-b border-indigo-900/30 pb-3 group">
+        <span className="text-xl">📁</span>
+        
+        {isEditing && folder !== 'ตัวละครทั่วไป' ? (
+          <input 
+            autoFocus
+            value={editName}
+            onChange={e => setEditName(e.target.value)}
+            onBlur={handleSave}
+            onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') setIsEditing(false); }}
+            className="text-2xl font-black italic text-white tracking-widest bg-transparent border-b border-indigo-500 outline-none w-auto py-1"
+          />
+        ) : (
+          <h4 className="text-2xl font-black italic text-white tracking-widest flex items-center gap-2">
+            {folder}
+            {folder !== 'ตัวละครทั่วไป' && (
+              <button 
+                onClick={() => { setIsEditing(true); setEditName(folder); }} 
+                className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-gray-500 hover:text-indigo-400 hover:bg-white/5 transition-all"
+                title="เปลี่ยนชื่อโฟลเดอร์"
+              >
+                <Edit3 size={18} />
+              </button>
+            )}
+          </h4>
+        )}
+        
+        <span className="text-[10px] font-bold bg-[#1a1a1a] px-2.5 py-1 rounded-lg text-gray-400 border border-white/5">{chars.length}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-8">
+        {chars.map(char => (
+          <CharacterCard 
+            key={char.id}
+            char={char}
+            onEdit={() => onEditChar(char)}
+            onDelete={() => onDeleteChar(char)}
+          />
+        ))}
+      </div>
     </div>
   );
 };
