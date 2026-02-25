@@ -74,15 +74,45 @@ const BlockContextMenu = ({ editor, position, onClose }) => {
     };
   }, [onClose]);
 
+  const handleTurnInto = (type, attrs = {}) => {
+    const blockInfo = findSpecialBlockPos();
+    if (blockInfo && blockInfo.node && blockInfo.node.type.name === 'toggleItem') {
+      let contentBlocks = [];
+      const summaryContent = blockInfo.node.childCount > 0 && blockInfo.node.child(0).type.name === "toggleSummary" 
+        ? blockInfo.node.child(0).content.toJSON() || [] : [];
+      if (blockInfo.node.childCount > 1 && blockInfo.node.child(1).type.name === "toggleContent") {
+        blockInfo.node.child(1).forEach((child) => {
+          contentBlocks.push(child.toJSON());
+        });
+      }
+      editor.chain()
+        .deleteRange({ from: blockInfo.pos, to: blockInfo.end })
+        .insertContentAt(blockInfo.pos, [{ type: "paragraph", content: summaryContent }, ...contentBlocks])
+        .setTextSelection(blockInfo.pos + 1)
+        .run();
+    }
+    
+    // Perform exact turn action
+    const chain = editor.chain().focus();
+    if (type === 'bulletList') chain.toggleBulletList().run();
+    else if (type === 'orderedList') chain.toggleOrderedList().run();
+    else if (type === 'blockquote') chain.toggleBlockquote().run();
+    else if (type === 'codeBlock') chain.toggleCodeBlock().run();
+    else if (type === 'paragraph') chain.setParagraph().run();
+    else chain.setNode(type, attrs).run();
+    
+    onClose();
+  };
+
   const turnIntoOptions = [
-    { name: 'Text', icon: <Type size={14} />, action: () => editor.chain().focus().setParagraph().run() },
-    { name: 'Heading 1', icon: <Heading1 size={14} />, action: () => editor.chain().focus().setNode('heading', { level: 1 }).run() },
-    { name: 'Heading 2', icon: <Heading2 size={14} />, action: () => editor.chain().focus().setNode('heading', { level: 2 }).run() },
-    { name: 'Heading 3', icon: <Heading3 size={14} />, action: () => editor.chain().focus().setNode('heading', { level: 3 }).run() },
-    { name: 'Bullet List', icon: <List size={14} />, action: () => editor.chain().focus().toggleBulletList().run() },
-    { name: 'Numbered List', icon: <ListOrdered size={14} />, action: () => editor.chain().focus().toggleOrderedList().run() },
-    { name: 'Quote', icon: <Quote size={14} />, action: () => editor.chain().focus().toggleBlockquote().run() },
-    { name: 'Code Block', icon: <Code size={14} />, action: () => editor.chain().focus().toggleCodeBlock().run() },
+    { name: 'Text', icon: <Type size={14} />, action: () => handleTurnInto('paragraph') },
+    { name: 'Heading 1', icon: <Heading1 size={14} />, action: () => handleTurnInto('heading', { level: 1 }) },
+    { name: 'Heading 2', icon: <Heading2 size={14} />, action: () => handleTurnInto('heading', { level: 2 }) },
+    { name: 'Heading 3', icon: <Heading3 size={14} />, action: () => handleTurnInto('heading', { level: 3 }) },
+    { name: 'Bullet List', icon: <List size={14} />, action: () => handleTurnInto('bulletList') },
+    { name: 'Numbered List', icon: <ListOrdered size={14} />, action: () => handleTurnInto('orderedList') },
+    { name: 'Quote', icon: <Quote size={14} />, action: () => handleTurnInto('blockquote') },
+    { name: 'Code Block', icon: <Code size={14} />, action: () => handleTurnInto('codeBlock') },
   ];
 
   // เปลี่ยนสี Block (Callout, Quote, Toggle)
@@ -251,11 +281,30 @@ const BlockContextMenu = ({ editor, position, onClose }) => {
     );
   };
 
-  const SubMenu = ({ children }) => (
-    <div className="absolute top-0 left-full ml-1 bg-[#1f1f1f] border border-white/10 rounded-xl shadow-2xl py-2 min-w-[180px] z-[1000]">
-      {children}
-    </div>
-  );
+  const SubMenu = ({ children }) => {
+    const submenuRef = useRef(null);
+    const [style, setStyle] = useState({ top: 0, bottom: 'auto' });
+
+    useEffect(() => {
+      if (submenuRef.current) {
+        const rect = submenuRef.current.getBoundingClientRect();
+        // If submenu overflows bottom, stick to bottom
+        if (rect.bottom > window.innerHeight) {
+          setStyle({ top: 'auto', bottom: 0 });
+        }
+      }
+    }, []);
+
+    return (
+      <div 
+        ref={submenuRef} 
+        className="absolute left-full ml-1 bg-[#1f1f1f] border border-white/10 rounded-xl shadow-2xl py-2 min-w-[180px] z-[1000] max-h-[300px] overflow-y-auto custom-scrollbar"
+        style={style}
+      >
+        {children}
+      </div>
+    );
+  };
 
   return (
     <div

@@ -146,18 +146,23 @@ export function buildEditorExtensions({ getSuggestionConfig }) {
     GlobalDragHandle.configure({
       dragHandleWidth: 20,
       scrollTreshold: 100,
+      customNodes: ["toggle-item", "info", "warning", "success", "error"],
     }),
     Placeholder.configure({
       placeholder: ({ node }) => {
-        if (node.type.name === 'toggleSummary') {
+        if (node.type.name === "toggleSummary") {
           switch (node.attrs.level) {
-            case 1: return 'Heading 1';
-            case 2: return 'Heading 2';
-            case 3: return 'Heading 3';
-            default: return 'Toggle';
+            case 1:
+              return "Heading 1";
+            case 2:
+              return "Heading 2";
+            case 3:
+              return "Heading 3";
+            default:
+              return "Toggle";
           }
         }
-        return 'พิมพ์ / เพื่อเรียกใช้คำสั่ง...';
+        return "พิมพ์ / เพื่อเรียกใช้คำสั่ง...";
       },
       includeChildren: true,
       showOnlyWhenEditable: false,

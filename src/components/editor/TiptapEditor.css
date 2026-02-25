@@ -42,28 +42,32 @@
 
 /* Callout Block - Notion Style */
 .ProseMirror .callout-block {
-  background: rgba(45, 45, 45, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0.75rem;
   padding: 1rem 1.25rem;
   margin: 1rem 0;
+}
+.ProseMirror .callout-block[data-type="warning"],
+.ProseMirror .callout-block[data-type="success"],
+.ProseMirror .callout-block[data-type="error"] {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
 }
-.ProseMirror .callout-block::before {
-  content: "💡";
+.ProseMirror .callout-block[data-type="warning"]::before {
+  content: "⚠️";
   font-size: 1.25rem;
   flex-shrink: 0;
 }
-.ProseMirror .callout-block[data-type="warning"]::before {
-  content: "⚠️";
-}
 .ProseMirror .callout-block[data-type="success"]::before {
   content: "✅";
+  font-size: 1.25rem;
+  flex-shrink: 0;
 }
 .ProseMirror .callout-block[data-type="error"]::before {
   content: "❌";
+  font-size: 1.25rem;
+  flex-shrink: 0;
 }
 
 /* Horizontal Rule */
@@ -109,12 +113,12 @@
     opacity 0.15s ease,
     transform 0.1s ease;
   border-radius: 0.2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%236b7280'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%23d1d5db'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
-  width: 0.85rem;
-  height: 1.1rem;
+  width: 0.75rem;
+  height: 1rem;
   z-index: 100;
   cursor: grab;
 }
@@ -228,6 +232,7 @@
   font-size: 12px !important; /* Force a consistent small size */
   user-select: none;
   flex-shrink: 0;
+  font-style: normal; /* Fix for distortion in blockquote */
 }
 
 .ProseMirror .toggle-arrow:hover {
@@ -273,7 +278,8 @@
 .ProseMirror .toggle-summary[data-level="3"] .toggle-arrow { margin-top: 1px; }
 .ProseMirror .toggle-summary:not([data-level]) .toggle-arrow { margin-top: -1px; }
 
-.ProseMirror .toggle-item.is-open .toggle-arrow {
+.ProseMirror .toggle-item.is-open > .toggle-item-content > .toggle-summary > .toggle-arrow,
+.ProseMirror .toggle-item.is-open > .toggle-summary > .toggle-arrow {
   transform: rotate(90deg);
 }
 

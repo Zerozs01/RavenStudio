@@ -284,9 +284,10 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
     });
   }, [editor, isIncognito, isRawMode]);
 
-  // Handle right-click on drag handle
+  // Handle right-click and left-click on drag handle
   useEffect(() => {
     const handleDragHandleContext = (e) => {
+      // The drag-handle check
       if (e.target.classList.contains('drag-handle') && editor) {
         e.preventDefault();
         
@@ -301,7 +302,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
       }
     };
     document.addEventListener('contextmenu', handleDragHandleContext);
-    return () => document.removeEventListener('contextmenu', handleDragHandleContext);
+    document.addEventListener('click', handleDragHandleContext);
+    return () => {
+      document.removeEventListener('contextmenu', handleDragHandleContext);
+      document.removeEventListener('click', handleDragHandleContext);
+    };
   }, [editor]);
 
   return (
