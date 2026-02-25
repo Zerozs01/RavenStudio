@@ -13,6 +13,20 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
 
   if (!editor) return null;
 
+  const currentInlineSize = editor.getAttributes('textStyle').fontSize;
+  const parsedSize = currentInlineSize ? parseInt(currentInlineSize, 10) : (fontSize || 18);
+  const displaySize = isNaN(parsedSize) ? (fontSize || 18) : parsedSize;
+
+  const handleDecreaseSize = () => {
+    const newSize = Math.max(8, displaySize - 2);
+    editor.chain().focus().setFontSize(`${newSize}px`).run();
+  };
+
+  const handleIncreaseSize = () => {
+    const newSize = Math.min(96, displaySize + 2);
+    editor.chain().focus().setFontSize(`${newSize}px`).run();
+  };
+
   const colors = [
     '#ffffff', '#9ca3af', '#ef4444', '#f97316', '#eab308', 
     '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'
@@ -114,17 +128,17 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
       {/* Font Size Controls */}
       <div className="flex items-center gap-1">
         <button
-          onClick={() => setFontSize && setFontSize(prev => Math.max(10, prev - 2))}
+          onClick={handleDecreaseSize}
           className="p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition-all"
           title="Decrease Font Size"
         >
           <Minus size={14} />
         </button>
-        <span className="text-xs text-gray-400 min-w-[28px] text-center font-mono">
-          {fontSize || 18}
+        <span className="text-xs text-gray-400 min-w-[28px] text-center font-mono" title="Current Font Size">
+          {displaySize}
         </span>
         <button
-          onClick={() => setFontSize && setFontSize(prev => Math.min(36, prev + 2))}
+          onClick={handleIncreaseSize}
           className="p-1 rounded text-gray-400 hover:bg-white/10 hover:text-white transition-all"
           title="Increase Font Size"
         >

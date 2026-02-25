@@ -56,6 +56,8 @@ const BinderPlacesSection = ({
               exportPlaceToGlobal={exportPlaceToGlobal}
               removePlaceFromProject={removePlaceFromProject}
               setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
+              setModals={setModals}
+              currentDoc={currentDoc}
             />
           ))
         )}
@@ -73,6 +75,8 @@ const PlaceItem = ({
   exportPlaceToGlobal,
   removePlaceFromProject,
   setDeleteProjectPlaceConfirm,
+  setModals,
+  currentDoc,
 }) => {
   const isSelected = quickViewPlace && (quickViewPlace.id === place.id || quickViewPlace.name === place.name);
 
@@ -84,7 +88,7 @@ const PlaceItem = ({
         }`}
         onClick={(e) => {
           e.stopPropagation();
-          setQuickViewPlace(isSelected ? null : { ...place });
+          setModals({ active: "editPlace", data: { ...place, projectId: currentDoc?.id } });
         }}
       >
         <span className="text-xs">📍</span>

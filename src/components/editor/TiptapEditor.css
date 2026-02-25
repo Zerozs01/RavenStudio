@@ -14,8 +14,7 @@
 }
 .ProseMirror p,
 .ProseMirror ul,
-.ProseMirror ol,
-.ProseMirror span {
+.ProseMirror ol {
   font-size: 1em !important;
 }
 .ProseMirror h1 {

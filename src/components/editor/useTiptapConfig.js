@@ -18,6 +18,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Dropcursor from "@tiptap/extension-dropcursor";
 import { ResizableImage } from "../../extensions/ResizableImage";
 import GlobalDragHandle from "tiptap-extension-global-drag-handle";
+import { FontSize } from "../../extensions/FontSize";
 import { Callout } from "../../extensions/Callout";
 import { CustomBlockquote } from "../../extensions/CustomBlockquote";
 import {
@@ -132,6 +133,7 @@ export function buildEditorExtensions({ getSuggestionConfig }) {
       types: ["heading", "paragraph"],
     }),
     TextStyle,
+    FontSize,
     Color,
     Highlight.configure({ multicolor: true }),
     Callout,
