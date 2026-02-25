@@ -39,6 +39,7 @@ const CanvasWorkspace = ({
     closeScenePicker,
     deleteEdge,
     edgeDashedInput,
+    edgeNoteInput,
     edgeLabelInput,
     edgeStyleInput,
     edges,
@@ -65,6 +66,7 @@ const CanvasWorkspace = ({
     scenePicker,
     selectedEdgeStyle,
     setEdgeDashedInput,
+    setEdgeNoteInput,
     setEdgeLabelInput,
     setEdgeStyleInput,
     setReactFlowInstance,
@@ -156,6 +158,8 @@ const CanvasWorkspace = ({
           setEdgeStyleInput={setEdgeStyleInput}
           edgeDashedInput={edgeDashedInput}
           setEdgeDashedInput={setEdgeDashedInput}
+          edgeNoteInput={edgeNoteInput}
+          setEdgeNoteInput={setEdgeNoteInput}
           onDeleteEdge={deleteEdge}
           onApplyEdge={updateEdge}
           edgeStyles={EDGE_STYLES}

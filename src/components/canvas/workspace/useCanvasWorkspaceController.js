@@ -46,6 +46,8 @@ export const useCanvasWorkspaceController = ({
     setEdgeStyleInput,
     edgeDashedInput,
     setEdgeDashedInput,
+    edgeNoteInput,
+    setEdgeNoteInput,
     scenePicker,
     setScenePicker,
     showResearchBrowser,
@@ -107,10 +109,12 @@ export const useCanvasWorkspaceController = ({
     edgeLabelInput,
     edgeStyleInput,
     edgeDashedInput,
+    edgeNoteInput,
     setEditingEdge,
     setEdgeLabelInput,
     setEdgeStyleInput,
     setEdgeDashedInput,
+    setEdgeNoteInput,
   });
 
   const {
@@ -180,6 +184,7 @@ export const useCanvasWorkspaceController = ({
     closeScenePicker,
     deleteEdge,
     edgeDashedInput,
+    edgeNoteInput,
     edgeLabelInput,
     edgeStyleInput,
     edges,
@@ -206,6 +211,7 @@ export const useCanvasWorkspaceController = ({
     scenePicker,
     selectedEdgeStyle,
     setEdgeDashedInput,
+    setEdgeNoteInput,
     setEdgeLabelInput,
     setEdgeStyleInput,
     setReactFlowInstance,

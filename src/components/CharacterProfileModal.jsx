@@ -214,7 +214,26 @@ const CharacterProfileModal = ({ initialData, onClose, onSave }) => {
           <div className="space-y-4 animate-in fade-in zoom-in duration-300">
              <div className="flex items-center justify-between mb-3">
                <h3 className="text-gray-400 text-[10px] font-black uppercase tracking-widest">แผนผังความสัมพันธ์</h3>
-               <button type="button" className="text-[9px] bg-[#1a1a1a] px-3 py-1.5 rounded-lg text-white hover:bg-indigo-600 transition-colors">+ เพิ่มสายสัมพันธ์</button>
+               <button 
+                 type="button" 
+                 onClick={() => {
+                   let currentRels = [];
+                   if (typeof formData.relationships === 'string') {
+                     try {
+                       currentRels = JSON.parse(formData.relationships) || [];
+                     } catch (e) {
+                       currentRels = [];
+                     }
+                   } else if (Array.isArray(formData.relationships)) {
+                     currentRels = [...formData.relationships];
+                   }
+                   currentRels.push({ target: "ชื่อตัวละครใหม่", type: "ความสัมพันธ์", note: "", color: "gray" });
+                   handleChange('relationships', JSON.stringify(currentRels, null, 2));
+                 }}
+                 className="text-[9px] bg-[#1a1a1a] px-3 py-1.5 rounded-lg text-white hover:bg-indigo-600 transition-colors"
+               >
+                 + เพิ่มสายสัมพันธ์
+               </button>
              </div>
              
              <div className="space-y-3">

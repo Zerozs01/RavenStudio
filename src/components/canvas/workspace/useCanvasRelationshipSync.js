@@ -41,7 +41,8 @@ export const useCanvasRelationshipSync = ({
             canvasRels.push({
                target: otherChar.name,
                type: relType,
-               note: ''
+               note: e.data?.relationshipNote || '',
+               color: e.data?.colorKey || 'gray'
             });
          }
       });
@@ -58,6 +59,8 @@ export const useCanvasRelationshipSync = ({
       const normalize = (rels) => rels.map(r => ({
         target: r.target || '',
         type: r.type || '',
+        note: r.note || '',
+        color: r.color || 'gray'
       })).sort((a,b) => a.target.localeCompare(b.target));
 
       const canvasNorm = JSON.stringify(normalize(canvasRels));

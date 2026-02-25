@@ -10,6 +10,7 @@ const useCanvasWorkspaceState = () => {
   const [edgeLabelInput, setEdgeLabelInput] = useState("");
   const [edgeStyleInput, setEdgeStyleInput] = useState("red");
   const [edgeDashedInput, setEdgeDashedInput] = useState(false);
+  const [edgeNoteInput, setEdgeNoteInput] = useState("");
 
   const [scenePicker, setScenePicker] = useState(null);
   const [showResearchBrowser, setShowResearchBrowser] = useState(false);
@@ -62,6 +63,8 @@ const useCanvasWorkspaceState = () => {
     setEdgeStyleInput,
     edgeDashedInput,
     setEdgeDashedInput,
+    edgeNoteInput,
+    setEdgeNoteInput,
     scenePicker,
     setScenePicker,
     showResearchBrowser,

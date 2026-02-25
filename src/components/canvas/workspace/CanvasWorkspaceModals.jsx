@@ -13,6 +13,8 @@ const CanvasWorkspaceModals = ({
   setEdgeStyleInput,
   edgeDashedInput,
   setEdgeDashedInput,
+  edgeNoteInput,
+  setEdgeNoteInput,
   onDeleteEdge,
   onApplyEdge,
   edgeStyles,
@@ -36,6 +38,8 @@ const CanvasWorkspaceModals = ({
         setEdgeStyleInput={setEdgeStyleInput}
         edgeDashedInput={edgeDashedInput}
         setEdgeDashedInput={setEdgeDashedInput}
+        edgeNoteInput={edgeNoteInput}
+        setEdgeNoteInput={setEdgeNoteInput}
         onDeleteEdge={onDeleteEdge}
         onApplyEdge={onApplyEdge}
         edgeStyles={edgeStyles}
