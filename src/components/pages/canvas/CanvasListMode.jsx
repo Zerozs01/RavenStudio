@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { Calendar, Gauge, Network, Plus, Search, Settings, Trash2 } from "lucide-react";
+import CanvasThumbnailPreview from "./CanvasThumbnailPreview";
 
 const CanvasListMode = ({
   isLoading,
@@ -117,7 +118,7 @@ const CanvasListMode = ({
             {filteredCanvases.map((canvas) => (
               <div
                 key={canvas.id}
-                className="group bg-[#0d0d0d] border border-white/10 rounded-2xl overflow-hidden hover:border-red-500/50 transition-all hover:shadow-xl hover:shadow-red-900/10 cursor-pointer"
+                className="group bg-[#0d0d0d] border border-white/10 rounded-2xl overflow-hidden hover:border-[#FF8705]/50 transition-all hover:shadow-xl hover:shadow-[#FF8705]/10 cursor-pointer"
                 onClick={() => onOpenCanvas(canvas)}
                 onContextMenu={(e) => onOpenContextMenu(e, canvas)}
               >
@@ -129,33 +130,7 @@ const CanvasListMode = ({
                       alt="Cover"
                     />
                   ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-red-950/20 to-black">
-                      <div className="absolute inset-0 opacity-30">
-                        <div className="absolute w-3 h-3 bg-indigo-500 rounded-full top-1/4 left-1/4" />
-                        <div className="absolute w-3 h-3 bg-emerald-500 rounded-full top-1/3 right-1/3" />
-                        <div className="absolute w-3 h-3 bg-pink-500 rounded-full bottom-1/4 left-1/2" />
-                        <svg className="absolute inset-0 w-full h-full">
-                          <line
-                            x1="25%"
-                            y1="25%"
-                            x2="67%"
-                            y2="33%"
-                            stroke="#ef4444"
-                            strokeWidth="2"
-                            opacity="0.5"
-                          />
-                          <line
-                            x1="67%"
-                            y1="33%"
-                            x2="50%"
-                            y2="75%"
-                            stroke="#ef4444"
-                            strokeWidth="2"
-                            opacity="0.5"
-                          />
-                        </svg>
-                      </div>
-                    </div>
+                    <CanvasThumbnailPreview nodes={canvas.nodes} edges={canvas.edges} />
                   )}
 
                   <div className="absolute top-3 left-3 flex gap-2 z-10">
@@ -180,7 +155,7 @@ const CanvasListMode = ({
                         e.stopPropagation();
                         onDeleteCanvas(canvas.id);
                       }}
-                      className="p-2 bg-black/60 hover:bg-red-600 rounded-lg text-white transition-colors backdrop-blur-sm"
+                      className="p-2 bg-black/60 hover:bg-red-500 rounded-lg text-white transition-colors backdrop-blur-sm"
                       title="Delete"
                     >
                       <Trash2 size={14} />
