@@ -158,7 +158,7 @@ const BinderResearchSection = ({
   return (
     <div className="px-2 mb-3">
       <div
-        className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-blue-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
+        className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#FFD166] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
         onClick={handleAddResearch}
       >
         <Image size={14} />
@@ -168,7 +168,7 @@ const BinderResearchSection = ({
             e.stopPropagation();
             handleAddResearch();
           }}
-          className="p-0.5 hover:bg-blue-600 rounded text-blue-400 hover:text-white transition-colors opacity-0 group-hover:opacity-100"
+          className="p-0.5 hover:bg-[#FFD166]/20 rounded text-[#FFD166] hover:brightness-125 transition-all opacity-0 group-hover:opacity-100"
           title="Add Research"
         >
           <Plus size={10} />

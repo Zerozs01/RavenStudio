@@ -15,14 +15,14 @@ const PlacesPage = ({ setModals }) => {
   return (
     <div className="max-w-6xl mx-auto space-y-12 animate-in fade-in pb-40">
       {/* Header */}
-      <div className="flex justify-between items-center border-l-4 border-emerald-600 pl-6">
+      <div className="flex justify-between items-center border-l-4 border-[#96E7F9] pl-6">
         <div>
           <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">World Setting</h3>
           <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Locations & Atmosphere</p>
         </div>
         <button 
           onClick={() => setModals({active: 'addPlace', data: null})} 
-          className="bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-[0_0_20px_rgba(5,150,105,0.3)]"
+          className="bg-[#96E7F9] hover:brightness-110 px-6 py-2.5 rounded-xl text-[#111] font-black text-[10px] shadow-[0_0_20px_rgba(150,231,249,0.3)]"
         >
           <Plus size={14} className="inline mr-2"/> NEW LOCATION
         </button>
@@ -59,7 +59,7 @@ const PlacesPage = ({ setModals }) => {
  */
 const PlaceCard = ({ place, onEdit, onDelete }) => {
   return (
-    <div className="group relative h-72 rounded-[2rem] overflow-hidden bg-[#0a0a0a] border border-[#1a1a1a] shadow-2xl">
+    <div className="group relative h-72 rounded-[2rem] overflow-hidden bg-[#0a0a0a] border border-[#1a1a1a] shadow-2xl hover:border-[#96E7F9]/50 transition-all hover:shadow-lg hover:shadow-[#96E7F9]/10 cursor-pointer">
       {/* Background Image */}
       <div 
         className="absolute inset-0 bg-cover bg-center opacity-50 group-hover:opacity-30 transition-all duration-700 group-hover:scale-110" 

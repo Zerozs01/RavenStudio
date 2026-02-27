@@ -15,14 +15,14 @@ const CharactersPage = ({ setModals }) => {
   return (
     <div className="max-w-5xl mx-auto space-y-12 animate-in fade-in pb-40">
       {/* Header */}
-      <div className="flex justify-between items-center border-l-4 border-indigo-600 pl-6">
+      <div className="flex justify-between items-center border-l-4 border-[#92AEFF] pl-6">
         <div>
           <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Character</h3>
           <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">โปรไฟล์ตัวละคร</p>
         </div>
         <button 
           onClick={() => setModals({active: 'addChar', data: null})} 
-          className="bg-indigo-600 px-6 py-2.5 rounded-xl text-white font-black text-[10px] shadow-lg shadow-indigo-900/40 flex items-center gap-2 hover:bg-indigo-500 transition-colors"
+          className="bg-[#92AEFF] px-6 py-2.5 rounded-xl text-[#111] font-black text-[10px] shadow-lg shadow-[#92AEFF]/40 flex items-center gap-2 hover:brightness-110 transition-colors"
         >
           <UserPlus size={14}/> เพิ่มตัวละคร
         </button>
@@ -131,7 +131,7 @@ const FolderGroup = ({ folder, chars, onEditChar, onDeleteChar }) => {
  */
 const CharacterCard = ({ char, onEdit, onDelete }) => {
   return (
-    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-indigo-500/50 transition-all overflow-hidden">
+    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl relative group shadow-2xl hover:border-[#92AEFF]/50 transition-all hover:shadow-lg hover:shadow-[#92AEFF]/10 overflow-hidden cursor-pointer">
       {/* Action Buttons */}
       <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all z-10">
         <button 

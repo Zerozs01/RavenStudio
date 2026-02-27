@@ -94,11 +94,11 @@ const LibraryPage = ({
   return (
     <div className="max-w-4xl mx-auto space-y-12 animate-in fade-in pb-40">
       {/* Header */}
-      <div className="flex justify-between items-center border-l-4 border-purple-600 pl-6">
+      <div className="flex justify-between items-center border-l-4 border-[#FFBFF8] pl-6">
         <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Knowledge Archive</h3>
         <button 
           onClick={() => setModals({active: 'addDoc', data: null})} 
-          className="bg-purple-600 px-5 py-2.5 rounded-xl text-white font-black text-[10px]"
+          className="bg-[#FFBFF8] text-[#111] hover:brightness-110 px-5 py-2.5 rounded-xl font-black text-[10px]"
         >
           <Plus size={16} className="inline mr-2"/> ADD DOC
         </button>
@@ -241,7 +241,7 @@ const LibraryPage = ({
 const LibraryCard = ({ lib, onView, onEdit, onDelete }) => {
   return (
     <div
-      className="p-10 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2.5rem] relative group shadow-2xl cursor-pointer"
+      className="p-10 bg-[#0d0d0d] border border-[#1a1a1a] rounded-[2.5rem] relative group shadow-2xl hover:border-[#FFBFF8]/50 transition-all hover:shadow-lg hover:shadow-[#FFBFF8]/10 cursor-pointer"
       onClick={onView}
     >
       <div className="absolute top-4 right-4 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-all">

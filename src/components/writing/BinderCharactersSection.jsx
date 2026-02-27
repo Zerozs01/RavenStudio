@@ -12,7 +12,7 @@ const BinderCharactersSection = ({
 }) => {
   return (
     <div className="px-2 mb-3">
-      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-purple-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
+      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#92AEFF] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
         <Users size={14} />
         <span className="flex-1">Character</span>
         <div className="hidden group-hover:flex items-center gap-1">
@@ -21,7 +21,7 @@ const BinderCharactersSection = ({
               e.stopPropagation();
               setEditingProjectChar({ isNew: true });
             }}
-            className="p-0.5 hover:bg-purple-600 rounded text-purple-400 hover:text-white transition-colors"
+            className="p-0.5 hover:bg-[#92AEFF]/20 rounded text-[#92AEFF] hover:brightness-125 transition-all"
             title="เพิ่มตัวละครใหม่"
           >
             <Plus size={10} />
@@ -31,7 +31,7 @@ const BinderCharactersSection = ({
               e.stopPropagation();
               setShowImportCharModal(true);
             }}
-            className="p-0.5 hover:bg-indigo-600 rounded text-indigo-400 hover:text-white transition-colors"
+            className="p-0.5 hover:bg-[#92AEFF]/20 rounded text-[#92AEFF] hover:brightness-125 transition-all"
             title="นำเข้าจาก Global"
           >
             <Download size={10} />

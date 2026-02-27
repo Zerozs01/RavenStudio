@@ -27,7 +27,7 @@ const BinderManuscriptSection = ({
   return (
     <div className="px-2 mb-3">
       <div
-        className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-amber-500 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
+        className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#FF8705] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
         onContextMenu={(e) => {
           e.preventDefault();
           showBinderContextMenu(e.clientX, e.clientY, "manuscript");
@@ -47,7 +47,7 @@ const BinderManuscriptSection = ({
             e.stopPropagation();
             addChapter();
           }}
-          className="p-0.5 text-amber-600 hover:text-amber-400 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="p-0.5 text-[#FF8705]/80 hover:text-[#FF8705] opacity-0 group-hover:opacity-100 transition-opacity"
           title="Add Chapter"
         >
           <Plus size={10} />

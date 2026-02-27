@@ -73,7 +73,7 @@ const ResearchListItem = ({
       className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-all ${
         itemIsSelected
           ? "bg-indigo-500/10 border-indigo-500 ring-1 ring-indigo-500/50"
-          : "bg-white/5 border-white/10 hover:border-indigo-500/50"
+          : "bg-white/5 border-white/10 hover:border-[#FFD166]/50"
       } ${
         isGhostTarget ? "border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10" : ""
       }`}

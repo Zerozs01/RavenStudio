@@ -36,9 +36,9 @@ const CanvasListMode = ({
     <div className="min-h-screen bg-[#080808] p-8 animate-in fade-in">
       <div className="max-w-6xl mx-auto mb-8">
         <div className="flex items-center justify-between">
-          <div className="border-l-4 border-red-600 pl-6">
+          <div className="border-l-4 border-[#FF8705] pl-6">
             <h1 className="text-4xl font-black text-white uppercase tracking-wider flex items-center gap-4">
-              <Network className="text-red-500" size={36} />
+              <Network className="text-[#FF8705]" size={36} />
               Plotting Canvas
             </h1>
             <p className="text-gray-600 text-sm mt-1 font-mono uppercase tracking-widest">
@@ -58,7 +58,7 @@ const CanvasListMode = ({
             )}
             <button
               onClick={onOpenNewCanvas}
-              className="flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl shadow-lg shadow-red-900/30 transition-all hover:scale-105"
+              className="flex items-center gap-2 px-6 py-3 bg-[#FF8705] hover:brightness-110 text-white font-black rounded-xl shadow-lg shadow-[#FF8705]/20 transition-all hover:scale-105"
             >
               <Plus size={18} /> New Canvas
             </button>
@@ -72,7 +72,7 @@ const CanvasListMode = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="ค้นหา Canvas..."
-            className="w-full bg-[#0d0d0d] border border-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder-gray-600 outline-none focus:border-red-600 transition-colors"
+            className="w-full bg-[#0d0d0d] border border-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder-gray-600 outline-none focus:border-[#FF8705] transition-colors"
           />
         </div>
       </div>
@@ -105,7 +105,7 @@ const CanvasListMode = ({
                 )}
                 <button
                   onClick={onOpenNewCanvas}
-                  className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-colors"
+                  className="px-6 py-3 bg-[#FF8705] hover:brightness-110 text-white font-bold rounded-xl transition-colors"
                 >
                   <Plus size={16} className="inline mr-2" /> สร้าง Canvas แรก
                 </button>
