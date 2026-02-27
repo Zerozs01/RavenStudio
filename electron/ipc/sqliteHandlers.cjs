@@ -331,6 +331,105 @@ function register(ipcMain) {
     },
   );
 
+  // === CHARACTER RELATIONSHIP TIMELINE ===
+
+  // List timeline entries for a character in a project
+  ipcMain.handle(
+    "db:relTimeline:list",
+    async (event, { characterId, projectId }) => {
+      try {
+        const db = getDatabase(vault.vaultPath);
+        const rows = db.statements.listRelTimeline.all(characterId, projectId);
+        return rows.map((row) => {
+          if (row.snapshot && typeof row.snapshot === "string") {
+            try {
+              row.snapshot = JSON.parse(row.snapshot);
+            } catch (e) {}
+          }
+          return row;
+        });
+      } catch (error) {
+        console.error("RelTimeline List Error:", error);
+        return [];
+      }
+    },
+  );
+
+  // List all timeline entries for a project (for export)
+  ipcMain.handle(
+    "db:relTimeline:listByProject",
+    async (event, { projectId }) => {
+      try {
+        const db = getDatabase(vault.vaultPath);
+        const rows = db.statements.listRelTimelineByProject.all(projectId);
+        return rows.map((row) => {
+          if (row.snapshot && typeof row.snapshot === "string") {
+            try {
+              row.snapshot = JSON.parse(row.snapshot);
+            } catch (e) {}
+          }
+          return row;
+        });
+      } catch (error) {
+        console.error("RelTimeline ListByProject Error:", error);
+        return [];
+      }
+    },
+  );
+
+  // Save a timeline snapshot
+  ipcMain.handle("db:relTimeline:save", async (event, { id, data }) => {
+    try {
+      const db = getDatabase(vault.vaultPath);
+      const snapshot =
+        data.snapshot && typeof data.snapshot === "object"
+          ? JSON.stringify(data.snapshot)
+          : data.snapshot || "[]";
+
+      db.statements.saveRelTimeline.run(
+        id,
+        data.characterId || data.character_id,
+        data.projectId || data.project_id,
+        data.chapterKey || data.chapter_key,
+        data.chapterTitle || data.chapter_title || null,
+        snapshot,
+        data.diffNote || data.diff_note || null,
+        data.createdAt || data.created_at || null,
+      );
+      return { success: true, id };
+    } catch (error) {
+      console.error("RelTimeline Save Error:", error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Delete a single timeline entry
+  ipcMain.handle("db:relTimeline:delete", async (event, { id }) => {
+    try {
+      const db = getDatabase(vault.vaultPath);
+      const result = db.statements.deleteRelTimeline.run(id);
+      return { success: result.changes > 0 };
+    } catch (error) {
+      console.error("RelTimeline Delete Error:", error);
+      return { success: false, error: error.message };
+    }
+  });
+
+  // Delete all timeline entries for a character (when character is deleted)
+  ipcMain.handle(
+    "db:relTimeline:deleteByChar",
+    async (event, { characterId }) => {
+      try {
+        const db = getDatabase(vault.vaultPath);
+        const result = db.statements.deleteRelTimelineByChar.run(characterId);
+        return { success: true, deletedCount: result.changes };
+      } catch (error) {
+        console.error("RelTimeline DeleteByChar Error:", error);
+        return { success: false, error: error.message };
+      }
+    },
+  );
+
   // Migrate JSON → SQLite
   ipcMain.handle("db:migrate", async () => {
     try {

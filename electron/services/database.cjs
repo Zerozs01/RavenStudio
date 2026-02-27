@@ -189,6 +189,18 @@ class DatabaseService {
         updated_at TEXT
       );
 
+      -- Character Relationship Timeline (per-chapter snapshots)
+      CREATE TABLE IF NOT EXISTS character_rel_timeline (
+        id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        chapter_key TEXT NOT NULL,
+        chapter_title TEXT,
+        snapshot TEXT,
+        diff_note TEXT,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+
       -- Version tracking
       CREATE TABLE IF NOT EXISTS _meta (
         key TEXT PRIMARY KEY,
@@ -207,6 +219,9 @@ class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_places_project ON places(project_id);
       CREATE INDEX IF NOT EXISTS idx_tags_name ON tags(name);
       CREATE INDEX IF NOT EXISTS idx_ideas_heat ON ideas(heat DESC);
+      CREATE INDEX IF NOT EXISTS idx_rel_timeline_char ON character_rel_timeline(character_id);
+      CREATE INDEX IF NOT EXISTS idx_rel_timeline_project ON character_rel_timeline(project_id);
+      CREATE INDEX IF NOT EXISTS idx_rel_timeline_chapter ON character_rel_timeline(character_id, project_id, chapter_key);
 
       -- Composite indexes for common queries
       CREATE INDEX IF NOT EXISTS idx_documents_type_updated ON documents(type, updated_at DESC);
@@ -320,7 +335,7 @@ class DatabaseService {
     // Set version
     this.db
       .prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)")
-      .run("schema_version", "1.3.0");
+      .run("schema_version", "1.4.0");
 
     console.log("✅ SQLite: Schema created with FTS5 support");
   }
@@ -336,7 +351,7 @@ class DatabaseService {
       .get();
 
     const currentVersion = versionRow?.value || "1.0.0";
-    const targetVersion = "1.3.0";
+    const targetVersion = "1.4.0";
 
     if (currentVersion !== targetVersion) {
       console.log(
@@ -467,6 +482,39 @@ class DatabaseService {
           INSERT INTO places_fts(rowid, name, type, sensory, hidden_features)
           SELECT rowid, name, type, sensory, hidden_features FROM places
         `);
+      }
+
+      // Upgrade Phase 1.4.0: Character Relationship Timeline table
+      if (currentVersion < "1.4.0") {
+        console.log(
+          "🔨 Upgrading to 1.4.0: Adding character_rel_timeline table...",
+        );
+
+        const relTimelineExists = this.db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='character_rel_timeline'",
+          )
+          .get();
+
+        if (!relTimelineExists) {
+          this.db.exec(`
+            CREATE TABLE IF NOT EXISTS character_rel_timeline (
+              id TEXT PRIMARY KEY,
+              character_id TEXT NOT NULL,
+              project_id TEXT NOT NULL,
+              chapter_key TEXT NOT NULL,
+              chapter_title TEXT,
+              snapshot TEXT,
+              diff_note TEXT,
+              created_at TEXT DEFAULT (datetime('now'))
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_rel_timeline_char ON character_rel_timeline(character_id);
+            CREATE INDEX IF NOT EXISTS idx_rel_timeline_project ON character_rel_timeline(project_id);
+            CREATE INDEX IF NOT EXISTS idx_rel_timeline_chapter ON character_rel_timeline(character_id, project_id, chapter_key);
+          `);
+          console.log("✅ SQLite: character_rel_timeline table created");
+        }
       }
 
       // Upgrade Phase 1.3.0: FTS5 Trigram Support
@@ -796,6 +844,37 @@ class DatabaseService {
       ORDER BY rank
       LIMIT 50
     `);
+
+    // === CHARACTER RELATIONSHIP TIMELINE ===
+    this.statements.listRelTimeline = this.db.prepare(`
+      SELECT * FROM character_rel_timeline
+      WHERE character_id = ? AND project_id = ?
+      ORDER BY created_at ASC
+    `);
+
+    this.statements.listRelTimelineByProject = this.db.prepare(`
+      SELECT * FROM character_rel_timeline
+      WHERE project_id = ?
+      ORDER BY chapter_key ASC, created_at ASC
+    `);
+
+    this.statements.getRelTimelineEntry = this.db.prepare(
+      "SELECT * FROM character_rel_timeline WHERE id = ?",
+    );
+
+    this.statements.saveRelTimeline = this.db.prepare(`
+      INSERT OR REPLACE INTO character_rel_timeline
+      (id, character_id, project_id, chapter_key, chapter_title, snapshot, diff_note, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
+    `);
+
+    this.statements.deleteRelTimeline = this.db.prepare(
+      "DELETE FROM character_rel_timeline WHERE id = ?",
+    );
+
+    this.statements.deleteRelTimelineByChar = this.db.prepare(
+      "DELETE FROM character_rel_timeline WHERE character_id = ?",
+    );
 
     console.log("📋 SQLite: Prepared statements ready");
   }

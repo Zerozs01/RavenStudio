@@ -153,6 +153,8 @@ export const listItems = async (category, { force = false } = {}) => {
   const normalizedCategory = normalizeCategory(category);
   const storage = await getStorageSettings();
 
+  let result;
+
   if (
     storage.sqliteEnabled &&
     canUseSQLite(normalizedCategory, {
@@ -170,7 +172,8 @@ export const listItems = async (category, { force = false } = {}) => {
         `SQLite list failed for "${normalizedCategory}", falling back to vault:`,
         error,
       );
-      return await readVaultList(normalizedCategory, force);
+      result = await readVaultList(normalizedCategory, force);
+      return sanitizeList(result);
     }
 
     if (normalizedCategory === "tags") {
@@ -184,35 +187,40 @@ export const listItems = async (category, { force = false } = {}) => {
         console.warn(
           `SQLite list returned empty for "tags", using vault fallback (${vaultTags.length} items).`,
         );
-        return vaultTags.map((tag) => ({
-          ...tag,
-          title: tag.title || tag.name || tag.id,
-          name: tag.name || tag.title || tag.id,
-          parentId: tag.parentId ?? null,
-        }));
+        return sanitizeList(
+          vaultTags.map((tag) => ({
+            ...tag,
+            title: tag.title || tag.name || tag.id,
+            name: tag.name || tag.title || tag.id,
+            parentId: tag.parentId ?? null,
+          })),
+        );
       }
 
       const vaultById = new Map((vaultTags || []).map((tag) => [tag.id, tag]));
 
-      return (rows || []).map((tag) => {
-        const fallback = vaultById.get(tag.id) || {};
-        const dbTitle = tag.title || tag.name || "";
-        const fallbackTitle = fallback.title || fallback.name || "";
-        const title =
-          (!dbTitle || isSyntheticTagName(dbTitle)) && fallbackTitle
-            ? fallbackTitle
-            : dbTitle || fallbackTitle || tag.id;
-        return {
-          ...tag,
-          ...fallback,
-          title,
-          name:
-            !tag.name || isSyntheticTagName(tag.name)
-              ? fallback.name || title
-              : tag.name,
-          parentId: tag.parentId ?? tag.parent_id ?? fallback.parentId ?? null,
-        };
-      });
+      return sanitizeList(
+        (rows || []).map((tag) => {
+          const fallback = vaultById.get(tag.id) || {};
+          const dbTitle = tag.title || tag.name || "";
+          const fallbackTitle = fallback.title || fallback.name || "";
+          const title =
+            (!dbTitle || isSyntheticTagName(dbTitle)) && fallbackTitle
+              ? fallbackTitle
+              : dbTitle || fallbackTitle || tag.id;
+          return {
+            ...tag,
+            ...fallback,
+            title,
+            name:
+              !tag.name || isSyntheticTagName(tag.name)
+                ? fallback.name || title
+                : tag.name,
+            parentId:
+              tag.parentId ?? tag.parent_id ?? fallback.parentId ?? null,
+          };
+        }),
+      );
     }
 
     const mergedRows = await mergeRowsWithVaultMirror(
@@ -227,14 +235,24 @@ export const listItems = async (category, { force = false } = {}) => {
         console.warn(
           `SQLite list returned empty for "${normalizedCategory}", using vault fallback (${fallbackRows.length} items).`,
         );
-        return fallbackRows;
+        return sanitizeList(fallbackRows);
       }
     }
 
-    return mergedRows;
+    return sanitizeList(mergedRows);
   }
 
-  return await readVaultList(normalizedCategory, force);
+  result = await readVaultList(normalizedCategory, force);
+  return sanitizeList(result);
+};
+
+/**
+ * Sanitize list results: filter out entries without a valid id.
+ * Prevents ghost/phantom rows from reaching the UI.
+ */
+const sanitizeList = (items) => {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item) => item && item.id != null);
 };
 
 /**

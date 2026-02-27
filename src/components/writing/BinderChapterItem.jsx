@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Pin } from "lucide-react";
 import BinderSceneItem from "./BinderSceneItem";
 
 const BinderChapterItem = ({
@@ -21,6 +21,7 @@ const BinderChapterItem = ({
   renameValue,
   setRenameValue,
   showBinderContextMenu,
+  onPinRelationships,
 }) => {
   if (isRenamingBinder?.type === "chapter" && isRenamingBinder?.chapterIdx === chapterIdx) {
     return (
@@ -136,6 +137,18 @@ const BinderChapterItem = ({
         </button>
         <span className="text-sm cursor-grab">📁</span>
         <span className="text-[11px] font-bold truncate flex-1">{chapter.title}</span>
+        {onPinRelationships && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onPinRelationships(chapterIdx, chapter.title);
+            }}
+            className="p-0.5 rounded transition-all opacity-0 group-hover/chapter:opacity-100 text-gray-600 hover:text-[#FF8705]"
+            title="📌 Pin สถานะความสัมพันธ์ ณ Chapter นี้"
+          >
+            <Pin size={10} />
+          </button>
+        )}
         <span className="text-[8px] text-gray-600">{(chapter.scenes || []).length}</span>
       </div>
 

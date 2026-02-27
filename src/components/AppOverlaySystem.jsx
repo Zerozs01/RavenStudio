@@ -149,6 +149,7 @@ const AppOverlaySystem = ({
         exportToGlobalCharacter={exportToGlobalCharacter}
         addProjectCharacter={addProjectCharacter}
         editProjectCharacter={editProjectCharacter}
+        projectId={currentDoc?.id}
       />
 
       <EntityManagementOverlays

@@ -21,6 +21,7 @@ const BinderManuscriptSection = ({
   renameValue,
   setRenameValue,
   showBinderContextMenu,
+  onPinRelationships,
 }) => {
   const manuscript = getManuscript();
 
@@ -78,6 +79,7 @@ const BinderManuscriptSection = ({
               renameValue={renameValue}
               setRenameValue={setRenameValue}
               showBinderContextMenu={showBinderContextMenu}
+              onPinRelationships={onPinRelationships}
             />
           );
         })}

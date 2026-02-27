@@ -13,25 +13,28 @@ import { useEditor, EditorContent } from '@tiptap/react';
 import EditorToolbar from './EditorToolbar';
 import BlockContextMenu from './BlockContextMenu';
 import FloatingMenu from './FloatingMenu';
+import EditorSearchWidget from './editor/EditorSearchWidget';
 import { debugLog } from '../utils/debug';
 import {
   useSlashCommandSuggestion,
+  useCharacterMentionSuggestion,
   buildEditorExtensions,
   getEditorProseClass,
 } from './editor/useTiptapConfig';
 import './editor/TiptapEditor.css';
 import 'tippy.js/dist/tippy.css';
 
-const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode }) => {
+const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode, characters }) => {
   const [fontSize, setFontSize] = useState(18);
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0 });
   
   const isUpdatingRef = React.useRef(false);
 
   const getSuggestionConfig = useSlashCommandSuggestion();
+  const getCharacterMentionConfig = useCharacterMentionSuggestion(characters);
 
   const editor = useEditor({
-    extensions: buildEditorExtensions({ getSuggestionConfig }),
+    extensions: buildEditorExtensions({ getSuggestionConfig, getCharacterMentionConfig }),
     content: content,
     autofocus: 'end',
     editorProps: {
@@ -319,7 +322,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode 
   }, [editor]);
 
   return (
-    <div className="tiptap-container h-full flex flex-col">
+    <div className="tiptap-container h-full flex flex-col relative">
+      <EditorSearchWidget editor={editor} />
       {/* Fixed Header Toolbar - Google Docs Style */}
       <EditorToolbar editor={editor} fontSize={fontSize} setFontSize={setFontSize} />
       

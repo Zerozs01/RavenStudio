@@ -389,7 +389,13 @@ const App = () => {
   // === DELETE ITEM HANDLER ===
   const handleConfirmDeleteGlobal = async () => {
     const target = modals.data;
-    if (!target) return;
+    if (!target || !target.id) {
+      console.error('[handleConfirmDeleteGlobal] target is invalid or has no id:', target);
+      setModals({ active: null, data: null });
+      setDeleteInputName('');
+      return;
+    }
+
     await deleteGlobalItemWithCleanup({
       target,
       documents: dbDocuments,
@@ -777,7 +783,7 @@ const App = () => {
 
           if (['documents', 'canvases', 'archive', 'ideas'].includes(result._category) ||
               (result._category === 'research' && result.type === 'canvas')) {
-            openDocument(result.id);
+            openDocument(result);
           } else if (result._category === 'characters') {
             setActiveTab('characters');
             setEditingProjectChar(result);
@@ -788,7 +794,7 @@ const App = () => {
             navigateToResearchFile(result);
           } else {
             // Default fallback
-            openDocument(result.id);
+            openDocument(result);
           }
         }}
       />

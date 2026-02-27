@@ -45,18 +45,27 @@ export const useVaultStore = create((set, get) => ({
     set({ isLoading: true });
 
     try {
-      const [chars, library, atlasItems, ideas, places, research, docs, canvases, tags] =
-        await Promise.all([
-          listItems("characters"),
-          listItems("archive"),
-          listItems("atlas"),
-          listItems("ideas"),
-          listItems("places"),
-          listItems("research"),
-          listItems("documents"),
-          listItems("canvases"),
-          listItems("tags"),
-        ]);
+      const [
+        chars,
+        library,
+        atlasItems,
+        ideas,
+        places,
+        research,
+        docs,
+        canvases,
+        tags,
+      ] = await Promise.all([
+        listItems("characters"),
+        listItems("archive"),
+        listItems("atlas"),
+        listItems("ideas"),
+        listItems("places"),
+        listItems("research"),
+        listItems("documents"),
+        listItems("canvases"),
+        listItems("tags"),
+      ]);
 
       set({
         dbCharacters: chars || [],
@@ -98,8 +107,7 @@ export const useVaultStore = create((set, get) => ({
     })),
   setDbLibrary: (value) =>
     set((state) => ({
-      dbLibrary:
-        typeof value === "function" ? value(state.dbLibrary) : value,
+      dbLibrary: typeof value === "function" ? value(state.dbLibrary) : value,
     })),
   setDbAtlas: (value) =>
     set((state) => ({
@@ -111,13 +119,11 @@ export const useVaultStore = create((set, get) => ({
     })),
   setDbResearch: (value) =>
     set((state) => ({
-      dbResearch:
-        typeof value === "function" ? value(state.dbResearch) : value,
+      dbResearch: typeof value === "function" ? value(state.dbResearch) : value,
     })),
   setDbCanvases: (value) =>
     set((state) => ({
-      dbCanvases:
-        typeof value === "function" ? value(state.dbCanvases) : value,
+      dbCanvases: typeof value === "function" ? value(state.dbCanvases) : value,
     })),
   setDbTags: (value) =>
     set((state) => ({
@@ -177,6 +183,7 @@ export const useVaultStore = create((set, get) => ({
       currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
 
     return dbDocuments.filter((d) => {
+      if (!d || !d.id) return false;
       if (d.isTrashed || d.isTrashed === "true") return false;
       return d.parentId === currentId || (!d.parentId && currentId === null);
     });

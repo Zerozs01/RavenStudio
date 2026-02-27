@@ -1,3 +1,5 @@
+/** @format */
+
 import { useCallback } from "react";
 import { listItems } from "../../utils/storageAdapter";
 
@@ -37,7 +39,9 @@ export const useVaultGlobalDeleteCleanup = ({
     const validTagIds = (tags || []).map((t) => t.id);
     for (const doc of docs || []) {
       if (doc.tags && doc.tags.length > 0) {
-        const filteredTags = doc.tags.filter((tagId) => validTagIds.includes(tagId));
+        const filteredTags = doc.tags.filter((tagId) =>
+          validTagIds.includes(tagId),
+        );
         if (filteredTags.length !== doc.tags.length) {
           const fullDoc = await getFullVaultItem("documents", doc.id);
           if (fullDoc) {
@@ -51,7 +55,9 @@ export const useVaultGlobalDeleteCleanup = ({
 
     for (const idea of ideas || []) {
       if (idea.tags && idea.tags.length > 0) {
-        const filteredTags = idea.tags.filter((tagId) => validTagIds.includes(tagId));
+        const filteredTags = idea.tags.filter((tagId) =>
+          validTagIds.includes(tagId),
+        );
         if (filteredTags.length !== idea.tags.length) {
           const fullIdea = await getFullVaultItem("ideas", idea.id);
           if (fullIdea) {
@@ -70,6 +76,13 @@ export const useVaultGlobalDeleteCleanup = ({
   const deleteGlobalItemWithCleanup = useCallback(
     async ({ target, documents = [], tags = [], notifyVaultChange } = {}) => {
       if (!target) return false;
+      if (!target.id) {
+        console.error(
+          "[deleteGlobalItemWithCleanup] target has no id, aborting:",
+          target,
+        );
+        return false;
+      }
 
       const now = new Date().toISOString();
       const isTag = target._type === "tag";
@@ -110,7 +123,9 @@ export const useVaultGlobalDeleteCleanup = ({
 
             const updatedDoc = {
               ...fullDoc,
-              tags: (fullDoc.tags || []).filter((tagId) => !tagsToDelete.has(tagId)),
+              tags: (fullDoc.tags || []).filter(
+                (tagId) => !tagsToDelete.has(tagId),
+              ),
               updatedAt: now,
             };
             await saveVaultItem("documents", docMeta.id, updatedDoc);
@@ -134,7 +149,9 @@ export const useVaultGlobalDeleteCleanup = ({
           };
           await saveVaultItem("places", target.id, trashedPlace);
           setDbPlaces((prev) =>
-            prev.map((place) => (place.id === target.id ? trashedPlace : place))
+            prev.map((place) =>
+              place.id === target.id ? trashedPlace : place,
+            ),
           );
         } else if (target._type === "character") {
           const trashedCharacter = {
@@ -145,12 +162,17 @@ export const useVaultGlobalDeleteCleanup = ({
           };
           await saveVaultItem("characters", target.id, trashedCharacter);
           setDbCharacters((prev) =>
-            prev.map((char) => (char.id === target.id ? trashedCharacter : char))
+            prev.map((char) =>
+              char.id === target.id ? trashedCharacter : char,
+            ),
           );
         } else {
           // Document soft-delete: load full doc first to avoid overwriting with metadata-only payload.
           const fullDoc = await getFullVaultItem("documents", target.id);
-          const sourceDoc = fullDoc || (documents || []).find((doc) => doc.id === target.id) || target;
+          const sourceDoc =
+            fullDoc ||
+            (documents || []).find((doc) => doc.id === target.id) ||
+            target;
           if (!sourceDoc?.id) return false;
 
           const trashedDoc = {
@@ -160,13 +182,15 @@ export const useVaultGlobalDeleteCleanup = ({
             originalParentId:
               sourceDoc.originalParentId !== undefined
                 ? sourceDoc.originalParentId
-                : sourceDoc.parentId ?? null,
+                : (sourceDoc.parentId ?? null),
             updatedAt: now,
           };
 
           await saveVaultItem("documents", sourceDoc.id, trashedDoc);
           setDbDocuments((prev) =>
-            prev.map((doc) => (doc.id === sourceDoc.id ? { ...doc, ...trashedDoc } : doc))
+            prev.map((doc) =>
+              doc.id === sourceDoc.id ? { ...doc, ...trashedDoc } : doc,
+            ),
           );
         }
 
@@ -189,7 +213,7 @@ export const useVaultGlobalDeleteCleanup = ({
       setDbDocuments,
       setDbPlaces,
       setDbTags,
-    ]
+    ],
   );
 
   return {

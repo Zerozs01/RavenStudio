@@ -54,7 +54,13 @@ export const useDocumentStore = create((set, get) => ({
 
   // Open document (async - loads from vault)
   openDocument: async (docMeta) => {
-    if (!docMeta) return;
+    if (!docMeta || !docMeta.id) {
+      console.warn(
+        "[openDocument] Skipped: docMeta missing or has no id",
+        docMeta,
+      );
+      return null;
+    }
 
     try {
       const fullDoc = await getItem("documents", docMeta.id);
@@ -101,7 +107,7 @@ export const useDocumentStore = create((set, get) => ({
   setContentSilent: (content) => set({ content }),
   setHasUnsavedChanges: (value) =>
     set((state) =>
-      state.hasUnsavedChanges === value ? state : { hasUnsavedChanges: value }
+      state.hasUnsavedChanges === value ? state : { hasUnsavedChanges: value },
     ),
   setDocNotes: (docNotes) => set({ docNotes }),
 
@@ -207,7 +213,7 @@ export const useDocumentStore = create((set, get) => ({
     if (manuscript[chapterIdx]) {
       manuscript[chapterIdx] = {
         ...manuscript[chapterIdx],
-        title: newTitle
+        title: newTitle,
       };
       await get().updateManuscript(manuscript);
     }
@@ -219,11 +225,11 @@ export const useDocumentStore = create((set, get) => ({
       const updatedScenes = [...manuscript[chapterIdx].scenes];
       updatedScenes[sceneIdx] = {
         ...updatedScenes[sceneIdx],
-        title: newTitle
+        title: newTitle,
       };
       manuscript[chapterIdx] = {
         ...manuscript[chapterIdx],
-        scenes: updatedScenes
+        scenes: updatedScenes,
       };
       await get().updateManuscript(manuscript);
     }
@@ -275,16 +281,14 @@ export const useDocumentStore = create((set, get) => ({
 
   setSelection: (value) =>
     set((state) => ({
-      selection:
-        typeof value === "function" ? value(state.selection) : value,
+      selection: typeof value === "function" ? value(state.selection) : value,
     })),
 
   clearSelection: () => set({ selection: [] }),
 
   setClipboard: (value) =>
     set((state) => ({
-      clipboard:
-        typeof value === "function" ? value(state.clipboard) : value,
+      clipboard: typeof value === "function" ? value(state.clipboard) : value,
     })),
 
   clearClipboard: () => set({ clipboard: { op: null, items: [] } }),

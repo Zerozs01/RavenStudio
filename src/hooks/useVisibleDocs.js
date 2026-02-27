@@ -1,7 +1,12 @@
+/** @format */
+
 import { useCallback } from "react";
 import { useDocumentStore, useVaultStore } from "../stores";
 
-export const useVisibleDocs = ({ dbDocuments: dbDocumentsOverride, currentPath: currentPathOverride } = {}) => {
+export const useVisibleDocs = ({
+  dbDocuments: dbDocumentsOverride,
+  currentPath: currentPathOverride,
+} = {}) => {
   const dbDocumentsFromStore = useVaultStore((state) => state.dbDocuments);
   const currentPathFromStore = useDocumentStore((state) => state.currentPath);
 
@@ -13,8 +18,11 @@ export const useVisibleDocs = ({ dbDocuments: dbDocumentsOverride, currentPath: 
       currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
 
     return dbDocuments.filter((doc) => {
+      if (!doc || !doc.id) return false; // Skip docs without valid id
       if (doc.isTrashed || doc.isTrashed === "true") return false;
-      return doc.parentId === currentId || (!doc.parentId && currentId === null);
+      return (
+        doc.parentId === currentId || (!doc.parentId && currentId === null)
+      );
     });
   }, [currentPath, dbDocuments]);
 };

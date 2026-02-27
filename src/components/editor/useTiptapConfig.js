@@ -31,6 +31,9 @@ import {
   slashCommandItems,
 } from "../../extensions/SlashCommands";
 import SlashCommandList from "../SlashCommandList";
+import CharacterMentionList from "./CharacterMentionList";
+import Mention from "@tiptap/extension-mention";
+import SearchAndReplace from "@sereneinserenade/tiptap-search-and-replace";
 import tippy from "tippy.js";
 
 /**
@@ -116,12 +119,83 @@ export function useSlashCommandSuggestion() {
 }
 
 /**
+ * Returns the character mention suggestion config object for Tiptap.
+ * @param {Array} characters - The characters available in the current document
+ */
+export function useCharacterMentionSuggestion(characters = []) {
+  return useCallback(
+    () => ({
+      char: "@",
+      items: ({ query }) => {
+        const q = query.toLowerCase().trim();
+        const activeChars = characters.filter((c) => !c.isTrashed);
+
+        if (!q) return activeChars.slice(0, 10);
+
+        return activeChars
+          .filter((item) => item.name.toLowerCase().includes(q))
+          .slice(0, 10);
+      },
+      render: () => {
+        let component;
+        let popup;
+
+        return {
+          onStart: (props) => {
+            component = new ReactRenderer(CharacterMentionList, {
+              props,
+              editor: props.editor,
+            });
+
+            if (!props.clientRect) return;
+
+            popup = tippy("body", {
+              getReferenceClientRect: props.clientRect,
+              appendTo: () => document.body,
+              content: component.element,
+              showOnCreate: true,
+              interactive: true,
+              trigger: "manual",
+              placement: "bottom-start",
+              theme: "dark",
+            });
+          },
+          onUpdate(props) {
+            component?.updateProps(props);
+            if (!props.clientRect) return;
+            popup?.[0]?.setProps({
+              getReferenceClientRect: props.clientRect,
+            });
+          },
+          onKeyDown(props) {
+            if (props.event.key === "Escape") {
+              popup?.[0]?.hide();
+              return true;
+            }
+            return component?.ref?.onKeyDown(props);
+          },
+          onExit() {
+            popup?.[0]?.destroy();
+            component?.destroy();
+          },
+        };
+      },
+    }),
+    [characters],
+  );
+}
+
+/**
  * Builds the Tiptap extensions array.
  * @param {object} options
  * @param {Function} options.getSuggestionConfig — from useSlashCommandSuggestion()
+ * @param {Function} options.getCharacterMentionConfig — from useCharacterMentionSuggestion()
  * @returns {import('@tiptap/core').Extension[]}
  */
-export function buildEditorExtensions({ getSuggestionConfig }) {
+export function buildEditorExtensions({
+  getSuggestionConfig,
+  getCharacterMentionConfig,
+}) {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
@@ -175,6 +249,20 @@ export function buildEditorExtensions({ getSuggestionConfig }) {
     ToggleContent,
     SlashCommands.configure({
       suggestion: getSuggestionConfig(),
+    }),
+    Mention.configure({
+      HTMLAttributes: {
+        class:
+          "mention-node px-1.5 py-0.5 rounded-md font-bold text-[#FF8705] bg-[#FF8705]/10 border border-[#FF8705]/30 shadow cursor-pointer",
+      },
+      suggestion: getCharacterMentionConfig
+        ? getCharacterMentionConfig()
+        : undefined,
+    }),
+    SearchAndReplace.configure({
+      searchResultClass: "bg-[#92AEFF]/40 text-[#111] rounded px-0.5",
+      caseSensitive: false,
+      disableRegex: false,
     }),
   ];
 }

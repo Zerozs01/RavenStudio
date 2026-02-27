@@ -208,6 +208,7 @@ export const useCharacterStore = create((set, get) => ({
 
     setCurrentDoc(updatedDoc);
     await saveItem("documents", currentDoc.id, updatedDoc);
+    return importedChar;
   },
 
   /**

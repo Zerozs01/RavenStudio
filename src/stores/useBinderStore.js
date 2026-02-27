@@ -431,6 +431,33 @@ export const useBinderStore = create((set, get) => ({
     await saveItem("documents", currentDoc.id, updatedDoc);
   },
 
+  // === ACTIONS: Chapter Metadata ===
+
+  /**
+   * Update chapter metadata (characters, relationship summary, etc.)
+   */
+  updateChapterMetadata: async (chapterIdx, updates) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
+    if (!currentDoc) return;
+
+    const manuscript = [...(currentDoc.manuscript || [])];
+    if (!manuscript[chapterIdx]) return;
+
+    manuscript[chapterIdx] = {
+      ...manuscript[chapterIdx],
+      ...updates,
+    };
+
+    const updatedDoc = {
+      ...currentDoc,
+      manuscript: manuscript,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setCurrentDoc(updatedDoc);
+    await saveItem("documents", currentDoc.id, updatedDoc);
+  },
+
   // === ACTIONS: Scene Metadata ===
 
   /**

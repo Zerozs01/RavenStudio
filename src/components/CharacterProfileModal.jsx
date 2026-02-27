@@ -18,6 +18,7 @@ import {
 import { useImageUpload } from './profile/useImageUpload';
 import ImageUploadArea from './profile/ImageUploadArea';
 import ProfileTabHeader from './profile/ProfileTabHeader';
+import RelationshipTimeline from './profile/RelationshipTimeline';
 
 const TABS = [
   { key: 'identity', label: 'ตัวตน', icon: <User size={12}/> },
@@ -29,7 +30,7 @@ const TABS = [
 const INPUT_CLASS = 'w-full bg-black border border-white/5 rounded-xl p-3 text-white outline-none focus:border-indigo-600 shadow-inner text-sm';
 const LABEL_CLASS = 'text-[10px] font-black text-gray-500 block mb-1.5 uppercase tracking-[0.15em]';
 
-const CharacterProfileModal = ({ initialData, onClose, onSave }) => {
+const CharacterProfileModal = ({ initialData, onClose, onSave, projectId }) => {
   const [activeTab, setActiveTab] = useState('identity');
   
   const [formData, setFormData] = useState({
@@ -257,7 +258,13 @@ const CharacterProfileModal = ({ initialData, onClose, onSave }) => {
                />
                <p className="text-[9px] text-gray-600 text-center">เคล็ดลับ: ใช้พื้นที่นี้ร่างความสัมพันธ์จนกว่า Graph View จะพร้อม</p>
              </div>
-          </div>
+
+              {/* Relationship Timeline per Chapter */}
+              <RelationshipTimeline 
+                characterId={formData.id} 
+                projectId={projectId}
+              />
+           </div>
         )}
 
       </div>

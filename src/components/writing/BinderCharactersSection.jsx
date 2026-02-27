@@ -9,6 +9,7 @@ const BinderCharactersSection = ({
   removeFromProject,
   setDeleteCharConfirm,
   ipcRenderer,
+  insertText,
 }) => {
   return (
     <div className="px-2 mb-3">
@@ -60,6 +61,7 @@ const BinderCharactersSection = ({
               removeFromProject={removeFromProject}
               setDeleteCharConfirm={setDeleteCharConfirm}
               ipcRenderer={ipcRenderer}
+              insertText={insertText}
             />
           ))
         )}
@@ -76,6 +78,7 @@ const CharacterItem = ({
   removeFromProject,
   setDeleteCharConfirm,
   ipcRenderer,
+  insertText,
 }) => {
   if (!char.id) {
     char.id = `legacy_char_${idx}_${Date.now()}`;
@@ -84,15 +87,19 @@ const CharacterItem = ({
 
   return (
     <div
-      onClick={() => setEditingProjectChar(normalizedChar)}
-      onContextMenu={async (e) => {
+      onClick={() => {
+        if (insertText) {
+          insertText(normalizedChar.name);
+        } else {
+          setEditingProjectChar(normalizedChar);
+        }
+      }}
+      onContextMenu={(e) => {
         e.preventDefault();
-        const action = await ipcRenderer.invoke("dialog:confirm", {
-          message: `${normalizedChar.name}\n\n[OK] = แก้ไข\n[Cancel] = ลบ/Export (ใช้ปุ่มใน Modal)`,
-        });
-        if (action) setEditingProjectChar(normalizedChar);
+        setEditingProjectChar(normalizedChar);
       }}
       className="flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer text-gray-500 hover:bg-white/5 hover:text-white group/char"
+      title="คลิกซ้าย: แทรกชื่อลงเนื้อเรื่อง, คลิกขวา: แก้ไขข้อมูล"
     >
       {normalizedChar.avatar ? (
         <img
