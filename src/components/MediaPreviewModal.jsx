@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ExternalLink, X, ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, FileText } from 'lucide-react';
+import { ExternalLink, X, ArrowLeftRight, ArrowUpDown, ZoomIn, ZoomOut, FileText, FolderOpen } from 'lucide-react';
 import { requireIpcRenderer } from '../utils/electronBridge';
 
 const ipcRenderer = requireIpcRenderer();
@@ -48,7 +48,7 @@ const isImageItem = (item) => {
   return isImageFileType || hasImageExt || isLinkWithImageUrl;
 };
 
-const MediaPreviewModal = ({ item, onClose }) => {
+const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
   if (!item) return null;
 
   const fileType = getFileType(item);
@@ -215,6 +215,17 @@ const MediaPreviewModal = ({ item, onClose }) => {
           )}
 
           <div className="h-6 w-px bg-white/10 mx-2" />
+
+          {onGoToSource && (
+            <button
+               onClick={onGoToSource}
+               className="p-1.5 hover:bg-white/10 rounded flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 transition-colors mr-1"
+               title="Locate in App"
+            >
+              <FolderOpen size={18} />
+              <span className="text-[10px] uppercase font-bold tracking-wider hidden sm:block">Locate</span>
+            </button>
+          )}
 
           <button
             onClick={handleOpenExternal}
