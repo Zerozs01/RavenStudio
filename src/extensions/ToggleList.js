@@ -1,14 +1,76 @@
 /** @format */
 
 import { Node, mergeAttributes } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Fragment } from "@tiptap/pm/model";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-// ToggleItem - Individual toggle with summary and content
+/**
+ * Unwrap toggle structures from a Fragment.
+ * When content is dragged from inside a toggle, the HTML serialization
+ * may include toggle wrappers (toggleItem, toggleContent, toggleSummary).
+ * This extracts the actual block content as plain paragraphs/blocks.
+ */
+function unwrapToggleContent(fragment, schema) {
+  const blocks = [];
+  fragment.forEach((node) => {
+    if (node.type.name === "toggleItem") {
+      // Extract summary text as a paragraph
+      const summary = node.child(0); // toggleSummary
+      if (summary.content.size > 0) {
+        const para = schema.nodes.paragraph.create(null, summary.content);
+        blocks.push(para);
+      }
+      // Extract content children as flat blocks
+      const content = node.child(1); // toggleContent
+      content.forEach((child) => {
+        // Recursively unwrap nested toggles
+        if (child.type.name === "toggleItem") {
+          const innerBlocks = unwrapToggleContent(Fragment.from(child), schema);
+          innerBlocks.forEach((b) => blocks.push(b));
+        } else {
+          blocks.push(child);
+        }
+      });
+    } else if (node.type.name === "toggleContent") {
+      // Unwrap toggleContent wrapper
+      node.forEach((child) => blocks.push(child));
+    } else if (node.type.name === "toggleSummary") {
+      // Convert summary to paragraph
+      if (node.content.size > 0) {
+        const para = schema.nodes.paragraph.create(null, node.content);
+        blocks.push(para);
+      }
+    } else {
+      blocks.push(node);
+    }
+  });
+  return blocks;
+}
+
+/**
+ * Check if a Fragment contains any toggle nodes that need unwrapping.
+ */
+function hasToggleNodes(fragment) {
+  let found = false;
+  fragment.forEach((node) => {
+    if (
+      node.type.name === "toggleItem" ||
+      node.type.name === "toggleContent" ||
+      node.type.name === "toggleSummary"
+    ) {
+      found = true;
+    }
+  });
+  return found;
+}
+
 export const ToggleItem = Node.create({
   name: "toggleItem",
   group: "block",
   content: "toggleSummary toggleContent",
-  defining: true,
-  draggable: true,
+  defining: false, // Ensure content can be dragged out without the wrapper
+  draggable: false, // Handled by arrow handle
 
   addAttributes() {
     return {
@@ -62,47 +124,7 @@ export const ToggleItem = Node.create({
     ];
   },
 
-  addNodeView() {
-    return ({ node, getPos, editor }) => {
-      const dom = document.createElement("div");
-      dom.classList.add(
-        "toggle-item",
-        node.attrs.open ? "is-open" : "is-closed",
-      );
-      dom.setAttribute("data-type", "toggle-item");
-      dom.setAttribute("data-open", node.attrs.open ? "true" : "false");
 
-      // Apply background color
-      if (node.attrs.backgroundColor) {
-        dom.style.backgroundColor = node.attrs.backgroundColor;
-      }
-      if (node.attrs.borderColor) {
-        dom.style.borderColor = node.attrs.borderColor;
-      }
-
-      const contentDOM = document.createElement("div");
-      contentDOM.classList.add("toggle-item-content");
-      dom.appendChild(contentDOM);
-
-      return {
-        dom,
-        contentDOM,
-        update: (updatedNode) => {
-          if (updatedNode.type.name !== "toggleItem") return false;
-          dom.classList.toggle("is-open", updatedNode.attrs.open);
-          dom.classList.toggle("is-closed", !updatedNode.attrs.open);
-          dom.setAttribute(
-            "data-open",
-            updatedNode.attrs.open ? "true" : "false",
-          );
-          // Update background
-          dom.style.backgroundColor = updatedNode.attrs.backgroundColor || "";
-          dom.style.borderColor = updatedNode.attrs.borderColor || "";
-          return true;
-        },
-      };
-    };
-  },
 
   addCommands() {
     return {
@@ -153,13 +175,259 @@ export const ToggleItem = Node.create({
         },
     };
   },
+
+  addProseMirrorPlugins() {
+    const dropHandlerKey = new PluginKey("toggleDropHandler");
+
+    return [
+      new Plugin({
+        key: dropHandlerKey,
+        state: {
+          init() {
+            return { targetPos: null };
+          },
+          apply(tr, value) {
+            const meta = tr.getMeta(dropHandlerKey);
+            if (meta) return meta;
+            if (value.targetPos !== null) {
+              return { targetPos: tr.mapping.map(value.targetPos) };
+            }
+            return value;
+          },
+        },
+        props: {
+          decorations(state) {
+            const pluginState = this.getState(state);
+            if (pluginState && pluginState.targetPos !== null) {
+              const node = state.doc.nodeAt(pluginState.targetPos);
+              if (node && node.type.name === "toggleItem") {
+                return DecorationSet.create(state.doc, [
+                  Decoration.node(pluginState.targetPos, pluginState.targetPos + node.nodeSize, {
+                    class: "toggle-drop-target",
+                  }),
+                ]);
+              }
+            }
+            return DecorationSet.empty;
+          },
+          handleDOMEvents: {
+            dragover: (view, event) => {
+              const coords = { left: event.clientX, top: event.clientY };
+              const posData = view.posAtCoords(coords);
+              if (!posData) return false;
+
+              const resolvedPos = view.state.doc.resolve(posData.pos);
+              let toggleItemPos = null;
+              let isClosed = false;
+
+              for (let d = resolvedPos.depth; d > 0; d--) {
+                const node = resolvedPos.node(d);
+                if (node.type.name === "toggleItem") {
+                  toggleItemPos = resolvedPos.before(d);
+                  isClosed = !node.attrs.open;
+                  break;
+                }
+              }
+
+              const pluginState = dropHandlerKey.getState(view.state);
+
+              if (toggleItemPos !== null) {
+                if (pluginState.targetPos !== toggleItemPos) {
+                  view.dispatch(view.state.tr.setMeta(dropHandlerKey, { targetPos: toggleItemPos }));
+
+                  if (view._toggleDragTimer) clearTimeout(view._toggleDragTimer);
+                  if (isClosed) {
+                    view._toggleDragTimer = setTimeout(() => {
+                      const node = view.state.doc.nodeAt(toggleItemPos);
+                      if (node && node.type.name === "toggleItem" && !node.attrs.open) {
+                        const tr = view.state.tr.setNodeMarkup(toggleItemPos, undefined, {
+                          ...node.attrs,
+                          open: true,
+                        });
+                        tr.setMeta(dropHandlerKey, { targetPos: toggleItemPos });
+                        view.dispatch(tr);
+                      }
+                    }, 400);
+                  }
+                }
+              } else if (pluginState.targetPos !== null) {
+                view.dispatch(view.state.tr.setMeta(dropHandlerKey, { targetPos: null }));
+                if (view._toggleDragTimer) clearTimeout(view._toggleDragTimer);
+              }
+
+              return false;
+            },
+            dragleave: (view, event) => {
+              const editorContainer = view.dom.parentNode;
+              if (!editorContainer || !editorContainer.contains(event.relatedTarget)) {
+                const pluginState = dropHandlerKey.getState(view.state);
+                if (pluginState.targetPos !== null) {
+                  view.dispatch(view.state.tr.setMeta(dropHandlerKey, { targetPos: null }));
+                }
+                if (view._toggleDragTimer) clearTimeout(view._toggleDragTimer);
+              }
+              return false;
+            },
+            drop: (view) => {
+              const pluginState = dropHandlerKey.getState(view.state);
+              if (pluginState && pluginState.targetPos !== null) {
+                view.dispatch(view.state.tr.setMeta(dropHandlerKey, { targetPos: null }));
+              }
+              if (view._toggleDragTimer) clearTimeout(view._toggleDragTimer);
+              return false;
+            },
+            dragend: (view) => {
+              const pluginState = dropHandlerKey.getState(view.state);
+              if (pluginState && pluginState.targetPos !== null) {
+                view.dispatch(view.state.tr.setMeta(dropHandlerKey, { targetPos: null }));
+              }
+              if (view._toggleDragTimer) clearTimeout(view._toggleDragTimer);
+              return false;
+            },
+          },
+          handleDrop(view, event, slice, moved) {
+            const coords = { left: event.clientX, top: event.clientY };
+            const posData = view.posAtCoords(coords);
+            if (!posData) return false;
+
+            const resolvedPos = view.state.doc.resolve(posData.pos);
+
+            // Find the nearest toggleItem ancestor at any depth
+            let toggleItemDepth = null;
+            for (let d = resolvedPos.depth; d > 0; d--) {
+              const node = resolvedPos.node(d);
+              if (node.type.name === "toggleItem") {
+                toggleItemDepth = d;
+                break;
+              }
+            }
+
+            // Bail out if not dropping over a toggle area at all
+            if (toggleItemDepth === null) return false;
+
+            const toggleItem = resolvedPos.node(toggleItemDepth);
+            if (!toggleItem || toggleItem.type.name !== "toggleItem") return false;
+
+            const { from, to } = view.state.selection;
+            const toggleItemPos = resolvedPos.before(toggleItemDepth);
+
+            // Prevent dropping an item into itself
+            if (moved && posData.pos >= from && posData.pos <= to) {
+              return false;
+            }
+
+            const parent = resolvedPos.parent;
+            const isDropOnSummary = parent.type.name === "toggleSummary";
+            const isClosed = !toggleItem.attrs.open;
+
+            // Find the toggleContent node and its position
+            const summarySize = toggleItem.child(0).nodeSize;
+            const toggleContentNode = toggleItem.child(1);
+            const toggleContentStart = toggleItemPos + 1 + summarySize;
+
+            // Check if the toggle content just has one empty paragraph placeholder
+            const isEmptyPara =
+              toggleContentNode &&
+              toggleContentNode.childCount === 1 &&
+              toggleContentNode.child(0).type.name === "paragraph" &&
+              toggleContentNode.child(0).content.size === 0;
+
+            // CASE 1: Drop on summary or on a closed toggle → insert at bottom
+            if (isDropOnSummary || isClosed) {
+              event.preventDefault();
+
+              const topInsertPos = toggleContentStart + 1;
+              const bottomInsertPos = toggleContentStart + toggleContentNode.nodeSize - 1;
+
+              let tr = view.state.tr;
+              if (moved) {
+                tr.deleteSelection();
+              }
+
+              // Unwrap any toggle structures from the slice
+              const contentToInsert = hasToggleNodes(slice.content)
+                ? Fragment.from(unwrapToggleContent(slice.content, view.state.schema))
+                : slice.content;
+
+              if (isEmptyPara) {
+                const mappedInsertPos = tr.mapping.map(topInsertPos);
+                tr.replaceWith(mappedInsertPos, mappedInsertPos + 2, contentToInsert);
+              } else {
+                const mappedBottomPos = tr.mapping.map(bottomInsertPos);
+                tr.insert(mappedBottomPos, contentToInsert);
+              }
+
+              const mappedToggleItemPos = tr.mapping.map(toggleItemPos);
+              tr.setNodeMarkup(mappedToggleItemPos, undefined, {
+                ...toggleItem.attrs,
+                open: true,
+              });
+
+              view.dispatch(tr);
+              return true;
+            }
+
+            // CASE 2: Drop inside the content area of an OPEN toggle
+            // We handle this ourselves because ProseMirror's default drop
+            // creates extra nesting inside custom node structures like toggleContent.
+            let isInsideToggleContent = false;
+            for (let d = resolvedPos.depth; d > 0; d--) {
+              if (resolvedPos.node(d).type.name === "toggleContent") {
+                isInsideToggleContent = true;
+                break;
+              }
+            }
+
+            if (isInsideToggleContent) {
+              event.preventDefault();
+
+              // Find the correct block boundary position inside toggleContent
+              // We want to insert BETWEEN block nodes, at the nearest boundary
+              let insertPos = posData.pos;
+
+              // Walk up to find the direct child block of toggleContent
+              for (let d = resolvedPos.depth; d > 0; d--) {
+                if (resolvedPos.node(d).type.name === "toggleContent") {
+                  if (d < resolvedPos.depth) {
+                    // Insert AFTER the block that contains drop point
+                    insertPos = resolvedPos.after(d + 1);
+                  } else {
+                    // We're directly inside toggleContent — use the position as-is
+                    // (between child blocks)
+                    insertPos = posData.pos;
+                  }
+                  break;
+                }
+              }
+
+              let tr = view.state.tr;
+              if (moved) {
+                tr.deleteSelection();
+              }
+
+              // Unwrap any toggle structures from the slice
+              const contentToInsert = hasToggleNodes(slice.content)
+                ? Fragment.from(unwrapToggleContent(slice.content, view.state.schema))
+                : slice.content;
+
+              const mappedInsertPos = tr.mapping.map(insertPos);
+              tr.insert(mappedInsertPos, contentToInsert);
+              view.dispatch(tr);
+              return true;
+            }
+
+            return false;
+          },
+        },
+      }),
+    ];
+  },
 });
 
-// ToggleSummary - The clickable header part
 export const ToggleSummary = Node.create({
   name: "toggleSummary",
   content: "inline*",
-  defining: true,
+  defining: false,
   selectable: true,
 
   addAttributes() {
@@ -403,8 +671,8 @@ export const ToggleSummary = Node.create({
 // ToggleContent - The collapsible content part
 export const ToggleContent = Node.create({
   name: "toggleContent",
-  content: "block+",
-  defining: true,
+  content: "block*",
+  defining: false,
 
   parseHTML() {
     return [{ tag: 'div[data-type="toggle-content"]' }];

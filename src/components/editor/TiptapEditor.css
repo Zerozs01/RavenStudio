@@ -210,6 +210,31 @@
 .ProseMirror .toggle-item {
   margin: 0.25rem 0;
   display: block;
+  pointer-events: none; /* Make container transparent to drag-handle detector */
+}
+
+.ProseMirror .toggle-summary,
+.ProseMirror .toggle-item .toggle-content > * {
+  pointer-events: auto; /* Re-enable pointer events for actual content and summary */
+}
+
+/* During drag: re-enable pointer-events on toggle-item so it can receive drop events */
+.ProseMirror.dragging .toggle-item,
+.ProseMirror.dragging .toggle-item .toggle-content {
+  pointer-events: auto;
+}
+
+.ProseMirror .toggle-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ProseMirror .toggle-item .toggle-content {
+  display: block;
+  padding-left: 1.7rem; /* Modern Notion-like indentation */
+  margin-top: 0.1rem;
+  pointer-events: none; /* Make content wrapper transparent as well */
 }
 
 .ProseMirror .toggle-summary {
@@ -314,6 +339,18 @@
 
 .ProseMirror .toggle-item-content {
   display: contents;
+}
+
+/* Drag & Drop into Toggle List Highlight */
+.ProseMirror .toggle-item.toggle-drop-target > .toggle-item-content > .toggle-summary,
+.ProseMirror .toggle-item.toggle-drop-target > .toggle-summary {
+  background: rgba(99, 102, 241, 0.15);
+  border-radius: 4px;
+}
+.ProseMirror .toggle-item.toggle-drop-target {
+  box-shadow: inset 2px 0 0 #6366f1;
+  border-radius: 2px;
+  transition: all 0.2s ease;
 }
 
 /* Code Block */

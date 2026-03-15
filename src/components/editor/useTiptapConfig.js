@@ -8,16 +8,17 @@
  */
 
 import { useCallback } from "react";
-import { ReactRenderer } from "@tiptap/react";
+import { ReactRenderer, mergeAttributes } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
+import Paragraph from "@tiptap/extension-paragraph";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
 import Highlight from "@tiptap/extension-highlight";
 import Placeholder from "@tiptap/extension-placeholder";
 import Dropcursor from "@tiptap/extension-dropcursor";
 import { ResizableImage } from "../../extensions/ResizableImage";
-import GlobalDragHandle from "tiptap-extension-global-drag-handle";
+import GlobalDragHandle from "../../extensions/GlobalDragHandle";
 import { FontSize } from "../../extensions/FontSize";
 import { Callout } from "../../extensions/Callout";
 import { CustomBlockquote } from "../../extensions/CustomBlockquote";
@@ -201,6 +202,12 @@ export function buildEditorExtensions({
       heading: { levels: [1, 2, 3] },
       blockquote: false,
       dropcursor: false,
+      paragraph: false, // Use our custom paragraph below
+    }),
+    Paragraph.extend({
+      renderHTML({ HTMLAttributes }) {
+        return ["p", mergeAttributes(HTMLAttributes, { "data-type": "paragraph" }), 0];
+      },
     }),
     CustomBlockquote,
     TextAlign.configure({
@@ -222,7 +229,8 @@ export function buildEditorExtensions({
     GlobalDragHandle.configure({
       dragHandleWidth: 20,
       scrollTreshold: 100,
-      customNodes: ["toggle-item", "info", "warning", "success", "error"],
+      nested: true, // Crucial for nested block dragging
+      customNodes: ["paragraph", "callout", "info", "warning", "success", "error"],
     }),
     Placeholder.configure({
       placeholder: ({ node }) => {
