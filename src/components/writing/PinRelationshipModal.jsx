@@ -10,8 +10,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Pin, Save, Users, ChevronDown, ChevronRight, Search, UserPlus, Check } from 'lucide-react';
 import { useBinderStore, useCharacterStore, useVaultStore } from '../../stores';
+import { requireIpcRenderer } from '../../utils/electronBridge';
 
-const ipc = window.ravenElectron?.ipcRenderer;
+const ipc = requireIpcRenderer();
 
 const PinRelationshipModal = ({ 
   isOpen, 
@@ -158,7 +159,7 @@ const PinRelationshipModal = ({
         // Skip saving empty snapshot if there's no relationships and no note
         if (currentRels.length === 0 && !note) continue;
 
-        const existing = await window.ravenElectron?.ipcRenderer.invoke('db:relTimeline:list', {
+        const existing = await ipc.invoke('db:relTimeline:list', {
           characterId: projCharId,
           projectId,
         });
@@ -166,7 +167,7 @@ const PinRelationshipModal = ({
         const existingForChapter = (existing || []).find(e => e.chapter_key === chapterKey);
         const entryId = existingForChapter?.id || `rel_${projCharId}_${chapterKey}_${Date.now()}`;
 
-        await window.ravenElectron?.ipcRenderer.invoke('db:relTimeline:save', {
+        await ipc.invoke('db:relTimeline:save', {
           id: entryId,
           data: {
             characterId: projCharId,

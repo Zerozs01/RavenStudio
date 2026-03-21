@@ -8,8 +8,9 @@
  */
 
 import { useCallback } from "react";
+import { requireIpcRenderer } from "../utils/electronBridge";
 
-const ipc = window.ravenElectron?.ipcRenderer;
+const ipc = requireIpcRenderer();
 
 /**
  * @param {Object} params

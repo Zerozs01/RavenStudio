@@ -15,23 +15,27 @@ function unwrapToggleContent(fragment, schema) {
   const blocks = [];
   fragment.forEach((node) => {
     if (node.type.name === "toggleItem") {
-      // Extract summary text as a paragraph
-      const summary = node.child(0); // toggleSummary
-      if (summary.content.size > 0) {
-        const para = schema.nodes.paragraph.create(null, summary.content);
-        blocks.push(para);
-      }
-      // Extract content children as flat blocks
-      const content = node.child(1); // toggleContent
-      content.forEach((child) => {
-        // Recursively unwrap nested toggles
-        if (child.type.name === "toggleItem") {
-          const innerBlocks = unwrapToggleContent(Fragment.from(child), schema);
-          innerBlocks.forEach((b) => blocks.push(b));
-        } else {
-          blocks.push(child);
+      // Extract summary text as a paragraph (child 0 = toggleSummary)
+      if (node.childCount >= 1) {
+        const summary = node.child(0); // toggleSummary
+        if (summary.content.size > 0) {
+          const para = schema.nodes.paragraph.create(null, summary.content);
+          blocks.push(para);
         }
-      });
+      }
+      // Extract content children as flat blocks (child 1 = toggleContent)
+      if (node.childCount >= 2) {
+        const content = node.child(1); // toggleContent
+        content.forEach((child) => {
+          // Recursively unwrap nested toggles
+          if (child.type.name === "toggleItem") {
+            const innerBlocks = unwrapToggleContent(Fragment.from(child), schema);
+            innerBlocks.forEach((b) => blocks.push(b));
+          } else {
+            blocks.push(child);
+          }
+        });
+      }
     } else if (node.type.name === "toggleContent") {
       // Unwrap toggleContent wrapper
       node.forEach((child) => blocks.push(child));
@@ -321,6 +325,7 @@ export const ToggleItem = Node.create({
             const isClosed = !toggleItem.attrs.open;
 
             // Find the toggleContent node and its position
+            if (toggleItem.childCount < 2) return false; // Guard: malformed toggle
             const summarySize = toggleItem.child(0).nodeSize;
             const toggleContentNode = toggleItem.child(1);
             const toggleContentStart = toggleItemPos + 1 + summarySize;

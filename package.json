@@ -10,7 +10,7 @@
     "build": "vite build",
     "test": "vitest run",
     "preview": "vite preview",
-    "electron:dev": "concurrently -k \"cross-env BROWSER=none npm run vite:dev\" \"wait-on tcp:5173 && electron .\"",
+    "electron:dev": "concurrently -k \"cross-env BROWSER=none npm run vite:dev\" \"wait-on tcp:5174 && electron .\"",
     "electron:build": "vite build && electron-builder",
     "build:win": "vite build && electron-builder --win",
     "build:mac": "vite build && electron-builder --mac",

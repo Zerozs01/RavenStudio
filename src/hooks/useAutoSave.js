@@ -99,8 +99,15 @@ export const useAutoSave = ({
     snapshotIntervalMs,
   ]);
 
+  // Stable ref for currentDoc to avoid flushPendingSave identity changing on every save
+  const currentDocRef = useRef(currentDoc);
+  useEffect(() => {
+    currentDocRef.current = currentDoc;
+  }, [currentDoc]);
+
   const flushPendingSave = useCallback(async () => {
-    if (!currentDoc) return;
+    const doc = currentDocRef.current;
+    if (!doc) return;
 
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
@@ -110,7 +117,7 @@ export const useAutoSave = ({
     try {
       const hasSelectedScene =
         selectedScene &&
-        currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[
+        doc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[
           selectedScene.sceneIdx
         ];
 
@@ -120,21 +127,21 @@ export const useAutoSave = ({
         manuscript[chapterIdx].scenes[sceneIdx].content = contentRef.current;
 
         const updatedDoc = {
-          ...currentDoc,
+          ...doc,
           manuscript,
           updatedAt: new Date().toISOString(),
         };
 
-        await saveItem("documents", currentDoc.id, updatedDoc);
+        await saveItem("documents", doc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
       } else {
         const updatedDoc = {
-          ...currentDoc,
+          ...doc,
           content: contentRef.current,
           updatedAt: new Date().toISOString(),
         };
 
-        await saveItem("documents", currentDoc.id, updatedDoc);
+        await saveItem("documents", doc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
       }
 
@@ -144,7 +151,6 @@ export const useAutoSave = ({
       console.error("Force save failed:", err);
     }
   }, [
-    currentDoc,
     selectedScene,
     getManuscript,
     ipcRenderer,

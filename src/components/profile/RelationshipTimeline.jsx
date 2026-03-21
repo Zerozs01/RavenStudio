@@ -7,8 +7,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Clock, ChevronDown, ChevronRight, Trash2, Pin } from 'lucide-react';
+import { requireIpcRenderer } from '../../utils/electronBridge';
 
-const ipc = window.ravenElectron?.ipcRenderer;
+const ipc = requireIpcRenderer();
 
 const RelationshipTimeline = ({ characterId, projectId }) => {
   const [entries, setEntries] = useState([]);

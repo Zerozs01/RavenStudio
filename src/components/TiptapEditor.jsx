@@ -40,6 +40,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     editorProps: {
       attributes: {
         class: getEditorProseClass(isIncognito, isRawMode),
+        spellcheck: 'false',
       },
       // Handle pasted HTML from external apps like Notion
       transformPastedHTML(html) {

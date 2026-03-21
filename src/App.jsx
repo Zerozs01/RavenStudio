@@ -601,31 +601,11 @@ const App = () => {
   // Editor Commands
   const { insertText, insertResearchImage, applyFormat } = useEditorCommands({ editorRef });
 
-  const css = `
-    .custom-scrollbar::-webkit-scrollbar { width: 3px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1a1a1a; border-radius: 10px; }
-    textarea { caret-color: ${isRawMode ? '#ef4444' : '#8b5cf6'}; line-height: 1.8; }
-    .alchemist-section { border-bottom: 1px solid rgba(255,255,255,0.03); padding-bottom: 1.25rem; }
-    .alchemist-label { font-size: 8px; font-weight: 900; letter-spacing: 0.15em; color: #444; text-transform: uppercase; margin-bottom: 0.75rem; display: block; }
-    .pulse-glow { animation: pulse-glow 2s infinite; }
-    @keyframes pulse-glow { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
-  `;
 
-  // === GLOBAL KEYBOARD SHORTCUTS ===
-  useKeyboardShortcuts([
-    {
-      key: 'k',
-      ctrl: true, // handles both Ctrl and Cmd
-      handler: () => setIsSearchOpen(true),
-      preventDefault: true,
-    }
-  ]);
 
   return (
-    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`}>
+    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`} data-raw-mode={isRawMode ? 'true' : undefined}>
       <AppMainLayout
-        css={css}
         isRawMode={isRawMode}
         isSidebarOpen={isSidebarOpen}
         setSidebarOpen={setSidebarOpen}
