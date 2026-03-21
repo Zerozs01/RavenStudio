@@ -15,7 +15,7 @@ const BinderPlacesSection = ({
 }) => {
   return (
     <div className="px-2 mb-3">
-      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-emerald-400 uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
+      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#96E7F9] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
         <MapPin size={14} />
         <span className="flex-1">Places</span>
         <div className="hidden group-hover:flex items-center gap-1">
@@ -24,7 +24,7 @@ const BinderPlacesSection = ({
               e.stopPropagation();
               setModals({ active: "addPlace", data: { projectId: currentDoc.id } });
             }}
-            className="p-0.5 hover:bg-emerald-600 rounded text-emerald-400 hover:text-white transition-colors"
+            className="p-0.5 hover:bg-[#96E7F9]/20 rounded text-[#96E7F9] hover:brightness-125 transition-all"
             title="เพิ่มสถานที่ใหม่"
           >
             <Plus size={10} />
@@ -34,7 +34,7 @@ const BinderPlacesSection = ({
               e.stopPropagation();
               setShowImportPlaceModal(true);
             }}
-            className="p-0.5 hover:bg-indigo-600 rounded text-indigo-400 hover:text-white transition-colors"
+            className="p-0.5 hover:bg-[#96E7F9]/20 rounded text-[#96E7F9] hover:brightness-125 transition-all"
             title="นำเข้าจาก Global"
           >
             <Download size={10} />
@@ -56,6 +56,8 @@ const BinderPlacesSection = ({
               exportPlaceToGlobal={exportPlaceToGlobal}
               removePlaceFromProject={removePlaceFromProject}
               setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
+              setModals={setModals}
+              currentDoc={currentDoc}
             />
           ))
         )}
@@ -73,6 +75,8 @@ const PlaceItem = ({
   exportPlaceToGlobal,
   removePlaceFromProject,
   setDeleteProjectPlaceConfirm,
+  setModals,
+  currentDoc,
 }) => {
   const isSelected = quickViewPlace && (quickViewPlace.id === place.id || quickViewPlace.name === place.name);
 
@@ -80,11 +84,11 @@ const PlaceItem = ({
     <div className="relative group/place">
       <div
         className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-colors ${
-          isSelected ? "bg-emerald-900/35 text-white" : "text-gray-500 hover:bg-white/5 hover:text-white"
+          isSelected ? "bg-[#96E7F9]/20 text-white" : "text-gray-500 hover:bg-white/5 hover:text-white"
         }`}
         onClick={(e) => {
           e.stopPropagation();
-          setQuickViewPlace(isSelected ? null : { ...place });
+          setModals({ active: "editPlace", data: { ...place, projectId: currentDoc?.id } });
         }}
       >
         <span className="text-xs">📍</span>

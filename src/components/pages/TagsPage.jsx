@@ -11,8 +11,16 @@ import React from 'react';
 import { Hash, ChevronRight, Plus, Network } from 'lucide-react';
 import { requireIpcRenderer } from '../../utils/electronBridge';
 import TagCard from './tags/TagCard';
+import MediaPreviewModal from '../MediaPreviewModal';
 
 const ipcRenderer = requireIpcRenderer();
+
+const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp', '.svg'];
+const isImageFile = (filename) => {
+    if (!filename) return false;
+    const lower = String(filename).toLowerCase();
+    return IMAGE_EXTENSIONS.some(ext => lower.endsWith(ext));
+};
 
 const flattenResearchItems = (items = [], parentPath = []) => {
     const flattened = [];
@@ -20,6 +28,7 @@ const flattenResearchItems = (items = [], parentPath = []) => {
         if (!item || !item.id) return;
         const tags = Array.isArray(item.tags) ? item.tags : [];
         flattened.push({
+            ...item,
             id: item.id,
             title: item.displayName || item.name || item.originalName || item.id,
             itemType: item.type === 'folder' ? 'research_folder' : 'research_file',
@@ -45,6 +54,7 @@ const TagsPage = ({
     openDocument, showContextMenu
 }) => {
     const [researchItems, setResearchItems] = React.useState([]);
+    const [previewItem, setPreviewItem] = React.useState(null);
     const activeTagId = tagPath[tagPath.length - 1]?.id;
 
     const loadResearchItems = React.useCallback(async () => {
@@ -94,6 +104,11 @@ const TagsPage = ({
             return;
         }
         if (item.itemType === 'research_file' || item.itemType === 'research_folder') {
+            const isImage = item.itemType === 'research_file' && isImageFile(item.payload.path || item.payload.url || item.payload.name || item.payload.originalName);
+            if (isImage) {
+                setPreviewItem(item.payload);
+                return;
+            }
             setActiveTab('research');
             localStorage.setItem('raven-research-navigate', JSON.stringify({ path: item.payload.parentPath || [], highlightId: item.sourceId, timestamp: Date.now() }));
         }
@@ -120,20 +135,30 @@ const TagsPage = ({
 
     return (
               <div className="max-w-6xl mx-auto animate-in fade-in duration-500 py-8 px-4">
+                {/* Header */}
+                <div className="flex justify-between items-center border-l-4 border-purple-500 pl-6 mb-8 mt-2">
+                  <div>
+                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Tags</h3>
+                    <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">ระบบป้ายกำกับข้อมูล</p>
+                  </div>
+                </div>
+
                 {/* Breadcrumbs */}
                 <div className="flex items-center gap-2 mb-6 text-sm">
-                  <div 
-                    onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('text-purple-400'); }}
-                    onDragLeave={(e) => { e.currentTarget.classList.remove('text-purple-400'); }}
-                    onDrop={(e) => handleBreadcrumbDrop(e, null)}
-                  >
-                    <button 
-                        onClick={() => setTagPath([])}
-                        className={`flex items-center gap-1 font-black uppercase tracking-wider transition-colors ${tagPath.length === 0 ? 'text-white' : 'text-gray-500 hover:text-white'}`}
+                  {tagPath.length > 0 && (
+                    <div 
+                      onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('text-purple-400'); }}
+                      onDragLeave={(e) => { e.currentTarget.classList.remove('text-purple-400'); }}
+                      onDrop={(e) => handleBreadcrumbDrop(e, null)}
                     >
-                        <Hash size={14}/> Tags
-                    </button>
-                  </div>
+                      <button 
+                          onClick={() => setTagPath([])}
+                          className="flex items-center gap-1 font-black uppercase tracking-wider transition-colors text-gray-500 hover:text-white"
+                      >
+                          <Hash size={14}/> Tags
+                      </button>
+                    </div>
+                  )}
                   {tagPath.map((tag, index) => (
                     <React.Fragment key={tag.id}>
                       <ChevronRight size={12} className="text-gray-700"/>
@@ -154,9 +179,11 @@ const TagsPage = ({
                 </div>
 
                 {/* Section Title */}
-                <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em] mb-6">
-                  Tags ({currentTags.length})
-                </h3>
+                {tagPath.length > 0 && (
+                  <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em] mb-6">
+                    Items inside {tagPath[tagPath.length - 1].title} ({currentTags.length})
+                  </h3>
+                )}
 
                 {/* Tags Grid */}
                 <div className="grid grid-cols-4 gap-4">
@@ -204,7 +231,16 @@ const TagsPage = ({
                                className="p-4 bg-[#0d0d0d] border border-white/5 rounded-2xl flex items-center gap-3 cursor-pointer hover:border-indigo-500/50 transition-all opacity-80 hover:opacity-100"
                                onClick={() => openTaggedItem(item)}
                            >
-                               <span className="text-xl">{item.icon}</span>
+                               {/* Thumbnail or Icon */}
+                               {item.itemType === 'research_file' && isImageFile(item.payload.path || item.payload.url || item.payload.name || item.payload.originalName) ? (
+                                   <div className="w-10 h-10 rounded overflow-hidden flex-shrink-0 bg-black/50 border border-white/10 flex items-center justify-center">
+                                     <img src={item.payload.path || item.payload.url} alt={item.title} className="w-full h-full object-cover" />
+                                   </div>
+                               ) : (
+                                   <span className="text-xl w-10 h-10 flex items-center justify-center flex-shrink-0">{item.icon}</span>
+                               )}
+                               
+                               {/* Text details */}
                                <div className="min-w-0">
                                    <h4 className="text-xs font-bold text-white truncate">{item.title}</h4>
                                    <p className="text-[9px] text-gray-600 uppercase font-mono flex items-center gap-1">
@@ -219,6 +255,19 @@ const TagsPage = ({
                         )}
                     </div>
                   </div>
+                )}
+
+                {/* Media Preview Overlay */}
+                {previewItem && (
+                    <MediaPreviewModal 
+                      item={previewItem} 
+                      onClose={() => setPreviewItem(null)} 
+                      onGoToSource={() => {
+                        setPreviewItem(null);
+                        setActiveTab('research');
+                        localStorage.setItem('raven-research-navigate', JSON.stringify({ path: previewItem.parentPath || [], highlightId: previewItem.sourceId || previewItem.id, timestamp: Date.now() }));
+                      }}
+                    />
                 )}
               </div>
     );

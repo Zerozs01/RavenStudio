@@ -65,7 +65,7 @@ const EntityManagementOverlays = ({
         fallbackIcon={<User size={20} className="text-red-400" />}
         inputValue={deleteCharConfirm?.inputValue || ""}
         onInputChange={(value) =>
-          setDeleteCharConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+          setDeleteCharConfirm({ ...deleteCharConfirm, inputValue: value })
         }
         promptLabel={`พิมพ์ "${deleteCharConfirm?.char?.name || ""}" เพื่อยืนยัน`}
         placeholder="พิมพ์ชื่อตัวละครที่นี่..."
@@ -88,7 +88,7 @@ const EntityManagementOverlays = ({
         fallbackIcon={<User size={20} className="text-red-400" />}
         inputValue={deleteGlobalCharConfirm?.inputValue || ""}
         onInputChange={(value) =>
-          setDeleteGlobalCharConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+          setDeleteGlobalCharConfirm({ ...deleteGlobalCharConfirm, inputValue: value })
         }
         promptLabel={`พิมพ์ "${deleteGlobalCharConfirm?.char?.name || ""}" เพื่อยืนยัน`}
         placeholder="พิมพ์ชื่อตัวละครที่นี่..."
@@ -111,7 +111,7 @@ const EntityManagementOverlays = ({
         fallbackIcon={<MapPin size={20} className="text-red-400" />}
         inputValue={deleteGlobalPlaceConfirm?.inputValue || ""}
         onInputChange={(value) =>
-          setDeleteGlobalPlaceConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+          setDeleteGlobalPlaceConfirm({ ...deleteGlobalPlaceConfirm, inputValue: value })
         }
         promptLabel="พิมพ์ชื่อสถานที่เพื่อยืนยัน:"
         onCancel={() => setDeleteGlobalPlaceConfirm(null)}
@@ -133,7 +133,7 @@ const EntityManagementOverlays = ({
         fallbackIcon={<MapPin size={20} className="text-red-400" />}
         inputValue={deleteProjectPlaceConfirm?.inputValue || ""}
         onInputChange={(value) =>
-          setDeleteProjectPlaceConfirm((prev) => ({ ...(prev || {}), inputValue: value }))
+          setDeleteProjectPlaceConfirm({ ...deleteProjectPlaceConfirm, inputValue: value })
         }
         promptLabel="พิมพ์ชื่อสถานที่เพื่อยืนยัน:"
         onCancel={() => setDeleteProjectPlaceConfirm(null)}

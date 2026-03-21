@@ -15,6 +15,7 @@ const EntityModalGroup = ({
       <CharacterProfileModal
         initialData={modals.data}
         onClose={closeModals}
+        projectId={currentDoc?.id}
         onSave={async (data) => {
           const saveData = {
             id: data.id || modals.data?.id,

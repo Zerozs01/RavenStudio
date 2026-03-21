@@ -38,7 +38,20 @@ export const useCanvasEntityActions = ({
     };
 
     try {
-      await saveItem("characters", charData.id, charData);
+      if (currentDoc && currentDoc.id) {
+        // Save to project only (Local)
+        const updatedCharacters = [...(currentDoc.characters || []), charData];
+        const updatedDoc = {
+          ...currentDoc,
+          characters: updatedCharacters,
+          updatedAt: new Date().toISOString(),
+        };
+        setCurrentDoc(updatedDoc);
+        await saveItem("documents", currentDoc.id, updatedDoc);
+      } else {
+        // Fallback to Global if no project is active
+        await saveItem("characters", charData.id, charData);
+      }
       if (loadVault) await loadVault();
       setNewCharName("");
       setNewCharRole("");
@@ -46,7 +59,7 @@ export const useCanvasEntityActions = ({
     } catch (err) {
       console.error("Failed to create character:", err);
     }
-  }, [loadVault, newCharName, newCharRole]);
+  }, [currentDoc, setCurrentDoc, loadVault, newCharName, newCharRole]);
 
   const handleCreatePlace = useCallback(async () => {
     if (!newPlaceName.trim()) return;
@@ -71,7 +84,20 @@ export const useCanvasEntityActions = ({
     };
 
     try {
-      await saveItem("places", placeData.id, placeData);
+      if (currentDoc && currentDoc.id) {
+        // Save to project only (Local)
+        const updatedPlaces = [...(currentDoc.places || []), placeData];
+        const updatedDoc = {
+          ...currentDoc,
+          places: updatedPlaces,
+          updatedAt: new Date().toISOString(),
+        };
+        setCurrentDoc(updatedDoc);
+        await saveItem("documents", currentDoc.id, updatedDoc);
+      } else {
+        // Fallback to Global if no project is active
+        await saveItem("places", placeData.id, placeData);
+      }
       if (loadVault) await loadVault();
       setNewPlaceName("");
       setNewPlaceType("Public");
@@ -79,7 +105,7 @@ export const useCanvasEntityActions = ({
     } catch (err) {
       console.error("Failed to create place:", err);
     }
-  }, [loadVault, newPlaceName, newPlaceType]);
+  }, [currentDoc, setCurrentDoc, loadVault, newPlaceName, newPlaceType]);
 
   const handleOpenProfile = useCallback(
     (refId, type) => {

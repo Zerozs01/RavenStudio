@@ -14,8 +14,7 @@
 }
 .ProseMirror p,
 .ProseMirror ul,
-.ProseMirror ol,
-.ProseMirror span {
+.ProseMirror ol {
   font-size: 1em !important;
 }
 .ProseMirror h1 {
@@ -42,28 +41,32 @@
 
 /* Callout Block - Notion Style */
 .ProseMirror .callout-block {
-  background: rgba(45, 45, 45, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0.75rem;
   padding: 1rem 1.25rem;
   margin: 1rem 0;
+}
+.ProseMirror .callout-block[data-type="warning"],
+.ProseMirror .callout-block[data-type="success"],
+.ProseMirror .callout-block[data-type="error"] {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
 }
-.ProseMirror .callout-block::before {
-  content: "💡";
+.ProseMirror .callout-block[data-type="warning"]::before {
+  content: "⚠️";
   font-size: 1.25rem;
   flex-shrink: 0;
 }
-.ProseMirror .callout-block[data-type="warning"]::before {
-  content: "⚠️";
-}
 .ProseMirror .callout-block[data-type="success"]::before {
   content: "✅";
+  font-size: 1.25rem;
+  flex-shrink: 0;
 }
 .ProseMirror .callout-block[data-type="error"]::before {
   content: "❌";
+  font-size: 1.25rem;
+  flex-shrink: 0;
 }
 
 /* Horizontal Rule */
@@ -82,6 +85,25 @@
   pointer-events: none;
 }
 
+/* Toggle text placeholder */
+.ProseMirror .toggle-summary {
+  position: relative;
+}
+.ProseMirror .toggle-summary-text.is-empty::before {
+  content: attr(data-placeholder);
+  color: #4a5568;
+  pointer-events: none;
+  float: left;
+  height: 0;
+}
+
+/* Dim arrow when empty */
+.ProseMirror .toggle-summary.is-empty .toggle-arrow,
+.ProseMirror .toggle-item:has(> .toggle-summary > .toggle-summary-text.is-empty) .toggle-arrow {
+  color: #4a5568; /* Very dim gray when empty */
+  opacity: 0.4;
+}
+
 /* Global Drag Handle - Notion-like styling */
 .drag-handle {
   position: fixed;
@@ -90,12 +112,12 @@
     opacity 0.15s ease,
     transform 0.1s ease;
   border-radius: 0.2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%236b7280'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='%23d1d5db'%3E%3Cpath d='M4 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM4 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 2a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM10 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'/%3E%3C/svg%3E");
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
-  width: 0.85rem;
-  height: 1.1rem;
+  width: 0.75rem;
+  height: 1rem;
   z-index: 100;
   cursor: grab;
 }
@@ -184,71 +206,126 @@
   font-weight: bold;
 }
 
-/* Custom Toggle List */
+/* Custom Toggle List - Minimal Notion Style */
 .ProseMirror .toggle-item {
-  background: rgba(99, 102, 241, 0.02);
-  border: 1px solid rgba(99, 102, 241, 0.12);
-  border-radius: 0.5rem;
-  margin: 0.5rem 0;
-  overflow: hidden;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+  margin: 0.25rem 0;
+  display: block;
+  pointer-events: none; /* Make container transparent to drag-handle detector */
 }
 
-.ProseMirror .toggle-item:hover {
-  border-color: rgba(99, 102, 241, 0.25);
+.ProseMirror .toggle-summary,
+.ProseMirror .toggle-item .toggle-content > * {
+  pointer-events: auto; /* Re-enable pointer events for actual content and summary */
+}
+
+/* During drag: re-enable pointer-events on toggle-item so it can receive drop events */
+.ProseMirror.dragging .toggle-item,
+.ProseMirror.dragging .toggle-item .toggle-content {
+  pointer-events: auto;
 }
 
 .ProseMirror .toggle-summary {
-  padding: 0.5rem 0.75rem;
-  cursor: pointer;
-  font-weight: 500;
-  color: #c7d2fe;
-  background: rgba(99, 102, 241, 0.06);
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  transition: background 0.15s ease;
+  gap: 0.25rem;
 }
 
-.ProseMirror .toggle-summary:hover {
-  background: rgba(99, 102, 241, 0.12);
+.ProseMirror .toggle-item .toggle-content {
+  display: block;
+  padding-left: 1.7rem; /* Modern Notion-like indentation */
+  margin-top: 0.1rem;
+  pointer-events: none; /* Make content wrapper transparent as well */
+}
+
+.ProseMirror .toggle-summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center; /* Ensures the arrow is always vertically centered against the text box */
+  gap: 0.25rem;
+  color: inherit; /* Use standard text color */
 }
 
 .ProseMirror .toggle-arrow {
-  font-size: 0.6em;
-  color: #818cf8;
+  color: #a1a1aa; /* Subdued icon color */
   transition: transform 0.2s ease;
-  display: inline-block;
-  cursor: pointer;
-  padding: 0.25rem;
-  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  font-size: 0.8em !important; /* Proportional icon size relative to current text block */
+  user-select: none;
+  flex-shrink: 0;
+  font-style: normal; /* Fix for distortion in blockquote */
+  cursor: grab; /* Notion allows dragging by grabbing the arrow */
+}
+
+.ProseMirror .toggle-arrow:active {
+  cursor: grabbing;
 }
 
 .ProseMirror .toggle-arrow:hover {
-  background: rgba(99, 102, 241, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 0.25rem;
 }
 
 .ProseMirror .toggle-summary-text {
   flex: 1;
+  min-height: 1.5em;
+  outline: none; /* Remove focus outline when editing */
+  line-height: 1.6; /* Explicit line-height for perfect math */
 }
 
-.ProseMirror .toggle-item.is-open .toggle-arrow {
+/* Base text size for normal toggles */
+.ProseMirror .toggle-summary:not([data-level]) {
+  font-size: 1em;
+  font-weight: normal;
+}
+
+/* Toggle Headings - Refined Notion sizes */
+.ProseMirror .toggle-summary[data-level="1"] {
+  font-size: 1.4em; 
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.3;
+}
+.ProseMirror .toggle-summary[data-level="2"] {
+  font-size: 1.25em; 
+  font-weight: 600;
+  color: #f1f5f9;
+  line-height: 1.4;
+}
+.ProseMirror .toggle-summary[data-level="3"] {
+  font-size: 1.1em;
+  font-weight: 500;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+/* 
+  Since .toggle-summary is now align-items: center, the toggle-arrow will natively center 
+  itself relative to the text line without needing explicit height math.
+*/
+.ProseMirror .toggle-summary[data-level="1"] .toggle-arrow { margin-top: 0; }
+.ProseMirror .toggle-summary[data-level="2"] .toggle-arrow { margin-top: 0; }
+.ProseMirror .toggle-summary[data-level="3"] .toggle-arrow { margin-top: 0; }
+.ProseMirror .toggle-summary:not([data-level]) .toggle-arrow { margin-top: 0; }
+
+.ProseMirror .toggle-item.is-open > .toggle-item-content > .toggle-summary > .toggle-arrow,
+.ProseMirror .toggle-item.is-open > .toggle-summary > .toggle-arrow {
   transform: rotate(90deg);
 }
 
 .ProseMirror .toggle-content {
-  padding: 0.75rem 1rem;
-  padding-left: 1.5rem;
-  border-top: 1px solid rgba(99, 102, 241, 0.08);
+  padding: 0.25rem 0.5rem;
+  padding-left: 1.7rem; /* Indent content neatly under the text */
   animation: toggleOpen 0.2s ease;
 }
 
 @keyframes toggleOpen {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-4px);
   }
   to {
     opacity: 1;
@@ -262,6 +339,18 @@
 
 .ProseMirror .toggle-item-content {
   display: contents;
+}
+
+/* Drag & Drop into Toggle List Highlight */
+.ProseMirror .toggle-item.toggle-drop-target > .toggle-item-content > .toggle-summary,
+.ProseMirror .toggle-item.toggle-drop-target > .toggle-summary {
+  background: rgba(99, 102, 241, 0.15);
+  border-radius: 4px;
+}
+.ProseMirror .toggle-item.toggle-drop-target {
+  box-shadow: inset 2px 0 0 #6366f1;
+  border-radius: 2px;
+  transition: all 0.2s ease;
 }
 
 /* Code Block */

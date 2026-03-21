@@ -61,11 +61,11 @@ const HomeDocumentViews = ({
           }
         }}
       >
-        {visibleDocs.map((doc) => {
+        {visibleDocs.map((doc, index) => {
           const isCut = clipboard.op === "cut" && clipboard.items.includes(doc.id);
           return (
             <div
-              key={doc.id}
+              key={doc.id || `doc-${index}`}
               draggable
               onDragStart={(e) => {
                 setDocumentDragPayload(e, doc.id);
@@ -215,12 +215,12 @@ const HomeDocumentViews = ({
   if (homeViewMode === "corkboard") {
     return (
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {visibleDocs.map((doc) => {
+        {visibleDocs.map((doc, index) => {
           const isCut = clipboard.op === "cut" && clipboard.items.includes(doc.id);
           const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
           return (
             <div
-              key={doc.id}
+              key={doc.id || `doc-cork-${index}`}
               draggable
               onDragStart={(e) => {
                 setDocumentDragPayload(e, doc.id);
@@ -322,7 +322,7 @@ const HomeDocumentViews = ({
       </div>
 
       <div className="divide-y divide-[#1a1a1a]">
-        {visibleDocs.map((doc) => {
+        {visibleDocs.map((doc, index) => {
           const isCut = clipboard.op === "cut" && clipboard.items.includes(doc.id);
           const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
           const targetWords = doc.targetWords || 1000;
@@ -330,7 +330,7 @@ const HomeDocumentViews = ({
 
           return (
             <div
-              key={doc.id}
+              key={doc.id || `doc-list-${index}`}
               draggable
               onDragStart={(e) => {
                 setDocumentDragPayload(e, doc.id);

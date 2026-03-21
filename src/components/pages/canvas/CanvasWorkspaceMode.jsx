@@ -55,6 +55,7 @@ const CanvasWorkspaceMode = ({
         onCreatePlace={onShowCreatePlace}
         onOpenProfile={onOpenProfile}
         onNavigateToScene={onNavigateToScene}
+        onSaveCharacter={onSaveCharacter}
       />
 
       {showCreateCharModal && (

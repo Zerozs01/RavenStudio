@@ -2,9 +2,9 @@ import React from "react";
 import AppPageContent from "./app-main-layout/AppPageContent";
 import AppSidebar from "./app-main-layout/AppSidebar";
 import WritingHeader from "./app-main-layout/WritingHeader";
+import "./AppMainLayout.css";
 
 const AppMainLayout = ({
-  css,
   isRawMode,
   isSidebarOpen,
   setSidebarOpen,
@@ -77,8 +77,6 @@ const AppMainLayout = ({
 }) => {
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: css }} />
-
       <AppSidebar
         isSidebarOpen={isSidebarOpen}
         setSidebarOpen={setSidebarOpen}

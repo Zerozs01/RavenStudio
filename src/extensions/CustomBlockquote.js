@@ -29,6 +29,14 @@ export const CustomBlockquote = Node.create({
           return { style: `border-left-color: ${attributes.borderColor}` };
         },
       },
+      textColor: {
+        default: null,
+        parseHTML: (element) => element.style.color || null,
+        renderHTML: (attributes) => {
+          if (!attributes.textColor) return {};
+          return { style: `color: ${attributes.textColor}` };
+        },
+      },
     };
   },
 
@@ -43,6 +51,9 @@ export const CustomBlockquote = Node.create({
     }
     if (node.attrs.borderColor) {
       styles.push(`border-left-color: ${node.attrs.borderColor}`);
+    }
+    if (node.attrs.textColor) {
+      styles.push(`color: ${node.attrs.textColor}`);
     }
 
     return [
@@ -73,7 +84,7 @@ export const CustomBlockquote = Node.create({
           return commands.lift(this.name);
         },
       setBlockquoteBackground:
-        (bgColor, borderColor) =>
+        (bgColor, borderColor, textColor) =>
         ({ tr, state, dispatch }) => {
           const { selection } = state;
           const { $from } = selection;
@@ -87,6 +98,7 @@ export const CustomBlockquote = Node.create({
                   ...node.attrs,
                   backgroundColor: bgColor,
                   borderColor: borderColor,
+                  textColor: textColor,
                 });
                 dispatch(tr);
               }

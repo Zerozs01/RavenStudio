@@ -33,9 +33,7 @@ const manualChunks = (id) => {
     return "icons-vendor";
   }
 
-  if (normalizedId.includes("/zustand/")) {
-    return "state-vendor";
-  }
+  // Removed "state-vendor" to avoid circular dependency errors with use-sync-external-store
 
   return "vendor";
 };
@@ -52,7 +50,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: 5174,
     strictPort: true,
   },
 });

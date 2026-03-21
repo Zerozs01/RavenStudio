@@ -65,6 +65,7 @@ const WriterCenterPane = ({
                 onChange={setContent}
                 setEditorRef={setEditorRef}
                 isIncognito={isIncognito}
+                characters={currentDoc?.characters || []}
               />
             </Suspense>
           </div>

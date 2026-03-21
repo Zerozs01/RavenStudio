@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { Calendar, Gauge, Network, Plus, Search, Settings, Trash2 } from "lucide-react";
+import CanvasThumbnailPreview from "./CanvasThumbnailPreview";
 
 const CanvasListMode = ({
   isLoading,
@@ -36,9 +37,9 @@ const CanvasListMode = ({
     <div className="min-h-screen bg-[#080808] p-8 animate-in fade-in">
       <div className="max-w-6xl mx-auto mb-8">
         <div className="flex items-center justify-between">
-          <div className="border-l-4 border-red-600 pl-6">
+          <div className="border-l-4 border-[#FF8705] pl-6">
             <h1 className="text-4xl font-black text-white uppercase tracking-wider flex items-center gap-4">
-              <Network className="text-red-500" size={36} />
+              <Network className="text-[#FF8705]" size={36} />
               Plotting Canvas
             </h1>
             <p className="text-gray-600 text-sm mt-1 font-mono uppercase tracking-widest">
@@ -58,7 +59,7 @@ const CanvasListMode = ({
             )}
             <button
               onClick={onOpenNewCanvas}
-              className="flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl shadow-lg shadow-red-900/30 transition-all hover:scale-105"
+              className="flex items-center gap-2 px-6 py-3 bg-[#FF8705] hover:brightness-110 text-white font-black rounded-xl shadow-lg shadow-[#FF8705]/20 transition-all hover:scale-105"
             >
               <Plus size={18} /> New Canvas
             </button>
@@ -72,7 +73,7 @@ const CanvasListMode = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="ค้นหา Canvas..."
-            className="w-full bg-[#0d0d0d] border border-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder-gray-600 outline-none focus:border-red-600 transition-colors"
+            className="w-full bg-[#0d0d0d] border border-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder-gray-600 outline-none focus:border-[#FF8705] transition-colors"
           />
         </div>
       </div>
@@ -105,7 +106,7 @@ const CanvasListMode = ({
                 )}
                 <button
                   onClick={onOpenNewCanvas}
-                  className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white font-bold rounded-xl transition-colors"
+                  className="px-6 py-3 bg-[#FF8705] hover:brightness-110 text-white font-bold rounded-xl transition-colors"
                 >
                   <Plus size={16} className="inline mr-2" /> สร้าง Canvas แรก
                 </button>
@@ -117,7 +118,7 @@ const CanvasListMode = ({
             {filteredCanvases.map((canvas) => (
               <div
                 key={canvas.id}
-                className="group bg-[#0d0d0d] border border-white/10 rounded-2xl overflow-hidden hover:border-red-500/50 transition-all hover:shadow-xl hover:shadow-red-900/10 cursor-pointer"
+                className="group bg-[#0d0d0d] border border-white/10 rounded-2xl overflow-hidden hover:border-[#FF8705]/50 transition-all hover:shadow-xl hover:shadow-[#FF8705]/10 cursor-pointer"
                 onClick={() => onOpenCanvas(canvas)}
                 onContextMenu={(e) => onOpenContextMenu(e, canvas)}
               >
@@ -129,33 +130,7 @@ const CanvasListMode = ({
                       alt="Cover"
                     />
                   ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-red-950/20 to-black">
-                      <div className="absolute inset-0 opacity-30">
-                        <div className="absolute w-3 h-3 bg-indigo-500 rounded-full top-1/4 left-1/4" />
-                        <div className="absolute w-3 h-3 bg-emerald-500 rounded-full top-1/3 right-1/3" />
-                        <div className="absolute w-3 h-3 bg-pink-500 rounded-full bottom-1/4 left-1/2" />
-                        <svg className="absolute inset-0 w-full h-full">
-                          <line
-                            x1="25%"
-                            y1="25%"
-                            x2="67%"
-                            y2="33%"
-                            stroke="#ef4444"
-                            strokeWidth="2"
-                            opacity="0.5"
-                          />
-                          <line
-                            x1="67%"
-                            y1="33%"
-                            x2="50%"
-                            y2="75%"
-                            stroke="#ef4444"
-                            strokeWidth="2"
-                            opacity="0.5"
-                          />
-                        </svg>
-                      </div>
-                    </div>
+                    <CanvasThumbnailPreview nodes={canvas.nodes} edges={canvas.edges} />
                   )}
 
                   <div className="absolute top-3 left-3 flex gap-2 z-10">
@@ -180,7 +155,7 @@ const CanvasListMode = ({
                         e.stopPropagation();
                         onDeleteCanvas(canvas.id);
                       }}
-                      className="p-2 bg-black/60 hover:bg-red-600 rounded-lg text-white transition-colors backdrop-blur-sm"
+                      className="p-2 bg-black/60 hover:bg-red-500 rounded-lg text-white transition-colors backdrop-blur-sm"
                       title="Delete"
                     >
                       <Trash2 size={14} />

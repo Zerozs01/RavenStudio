@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import BinderCharactersSection from "./BinderCharactersSection";
 import BinderManuscriptSection from "./BinderManuscriptSection";
 import BinderPlacesSection from "./BinderPlacesSection";
 import BinderResearchSection from "./BinderResearchSection";
 import BinderTrashSection from "./BinderTrashSection";
+import PinRelationshipModal from "./PinRelationshipModal";
 
 const BinderSidebar = ({
   currentDoc,
@@ -52,7 +53,15 @@ const BinderSidebar = ({
   ipcRenderer,
   handleAddResearch,
   onPreviewResearch,
+  insertText,
 }) => {
+  // Pin Relationship Modal state
+  const [pinModal, setPinModal] = useState({ isOpen: false, chapterIdx: null, chapterTitle: '' });
+
+  const handleOpenPinModal = (chapterIdx, chapterTitle) => {
+    setPinModal({ isOpen: true, chapterIdx, chapterTitle });
+  };
+
   return (
     <div className="w-56 bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col h-full flex-shrink-0 transition-all duration-300">
       <div className="h-9 flex items-center px-3 border-b border-[#1a1a1a] bg-[#080808]">
@@ -87,6 +96,7 @@ const BinderSidebar = ({
           renameValue={renameValue}
           setRenameValue={setRenameValue}
           showBinderContextMenu={showBinderContextMenu}
+          onPinRelationships={handleOpenPinModal}
         />
 
         <BinderCharactersSection
@@ -97,6 +107,7 @@ const BinderSidebar = ({
           removeFromProject={removeFromProject}
           setDeleteCharConfirm={setDeleteCharConfirm}
           ipcRenderer={ipcRenderer}
+          insertText={insertText}
         />
 
         <BinderPlacesSection
@@ -126,6 +137,16 @@ const BinderSidebar = ({
           deleteFromProjectTrash={deleteFromProjectTrash}
         />
       </div>
+
+      {/* Pin Relationship Modal */}
+      <PinRelationshipModal
+        isOpen={pinModal.isOpen}
+        onClose={() => setPinModal({ isOpen: false, chapterIdx: null, chapterTitle: '' })}
+        chapterIdx={pinModal.chapterIdx}
+        chapterTitle={pinModal.chapterTitle}
+        characters={currentDoc?.characters || []}
+        projectId={currentDoc?.id}
+      />
     </div>
   );
 };

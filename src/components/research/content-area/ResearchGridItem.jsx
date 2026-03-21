@@ -104,7 +104,7 @@ const ResearchGridItem = ({
       className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${
         itemIsSelected
           ? "border-indigo-500 ring-2 ring-indigo-500/70 bg-indigo-500/10"
-          : "border-white/10 hover:bg-white/10 hover:border-indigo-500/50 hover:-translate-y-1"
+          : "border-white/10 hover:bg-white/10 hover:border-[#FFD166]/50 hover:shadow-lg hover:shadow-[#FFD166]/10 hover:-translate-y-1"
       } ${isCut ? "opacity-40 grayscale" : ""} ${
         isGhostTarget ? "border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105" : ""
       }`}

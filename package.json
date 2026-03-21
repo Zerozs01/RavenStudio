@@ -10,7 +10,7 @@
     "build": "vite build",
     "test": "vitest run",
     "preview": "vite preview",
-    "electron:dev": "concurrently -k \"cross-env BROWSER=none npm run vite:dev\" \"wait-on tcp:5173 && electron .\"",
+    "electron:dev": "concurrently -k \"cross-env BROWSER=none npm run vite:dev\" \"wait-on tcp:5174 && electron .\"",
     "electron:build": "vite build && electron-builder",
     "build:win": "vite build && electron-builder --win",
     "build:mac": "vite build && electron-builder --mac",
@@ -19,11 +19,13 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "@sereneinserenade/tiptap-search-and-replace": "^0.1.1",
     "@tiptap/extension-bubble-menu": "^3.14.0",
     "@tiptap/extension-color": "^3.14.0",
     "@tiptap/extension-dropcursor": "^3.14.0",
     "@tiptap/extension-highlight": "^3.14.0",
     "@tiptap/extension-image": "^3.15.3",
+    "@tiptap/extension-mention": "^3.20.0",
     "@tiptap/extension-placeholder": "^3.14.0",
     "@tiptap/extension-text-align": "^3.14.0",
     "@tiptap/extension-text-style": "^3.14.0",

@@ -24,6 +24,7 @@ const CanvasWorkspace = ({
   onCreatePlace,         // Callback to create new place
   onOpenProfile,         // Callback to open full profile modal (refId, type: 'character'|'place')
   onNavigateToScene,     // Callback to navigate to editor (docId, chapterIdx, sceneIdx)
+  onSaveCharacter,       // Callback to save character (required for relationship sync)
 }) => {
   const reactFlowWrapper = useRef(null);
   const {
@@ -38,6 +39,7 @@ const CanvasWorkspace = ({
     closeScenePicker,
     deleteEdge,
     edgeDashedInput,
+    edgeNoteInput,
     edgeLabelInput,
     edgeStyleInput,
     edges,
@@ -49,6 +51,8 @@ const CanvasWorkspace = ({
     handleSave,
     handleSceneSelect,
     handleUndo,
+    hasRelationshipChanges,
+    handleExportRelationships,
     hasUnsavedChanges,
     isEdgeColorChartVisible,
     isMiniMapVisible,
@@ -62,6 +66,7 @@ const CanvasWorkspace = ({
     scenePicker,
     selectedEdgeStyle,
     setEdgeDashedInput,
+    setEdgeNoteInput,
     setEdgeLabelInput,
     setEdgeStyleInput,
     setReactFlowInstance,
@@ -83,6 +88,7 @@ const CanvasWorkspace = ({
     onSave,
     onOpenProfile,
     onNavigateToScene,
+    onSaveCharacter,
   });
 
   return (
@@ -139,6 +145,8 @@ const CanvasWorkspace = ({
           onResetView={handleResetView}
           onToggleMiniMap={toggleMiniMapVisible}
           isMiniMapVisible={isMiniMapVisible}
+          hasRelationshipChanges={hasRelationshipChanges}
+          onExportRelationships={handleExportRelationships}
         />
 
         <CanvasWorkspaceModals
@@ -150,6 +158,8 @@ const CanvasWorkspace = ({
           setEdgeStyleInput={setEdgeStyleInput}
           edgeDashedInput={edgeDashedInput}
           setEdgeDashedInput={setEdgeDashedInput}
+          edgeNoteInput={edgeNoteInput}
+          setEdgeNoteInput={setEdgeNoteInput}
           onDeleteEdge={deleteEdge}
           onApplyEdge={updateEdge}
           edgeStyles={EDGE_STYLES}

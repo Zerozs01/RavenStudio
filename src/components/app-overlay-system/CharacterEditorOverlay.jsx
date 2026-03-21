@@ -9,6 +9,7 @@ const CharacterEditorOverlay = ({
   exportToGlobalCharacter,
   addProjectCharacter,
   editProjectCharacter,
+  projectId
 }) => {
   if (!editingProjectChar) return null;
 
@@ -58,6 +59,7 @@ const CharacterEditorOverlay = ({
         <div className="flex-1 overflow-y-auto">
           <CharacterProfileModal
             initialData={editingProjectChar.isNew ? {} : editingProjectChar}
+            projectId={projectId}
             onClose={() => {
               setEditingProjectChar(null);
               setTimeout(() => window.focus(), 100);

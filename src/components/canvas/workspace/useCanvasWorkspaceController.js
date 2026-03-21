@@ -10,6 +10,7 @@ import useCanvasKeyboardShortcuts from "./useCanvasKeyboardShortcuts";
 import useCanvasWorkspaceState from "./useCanvasWorkspaceState";
 import useCanvasChangeTracking from "./useCanvasChangeTracking";
 import useCanvasModalHandlers from "./useCanvasModalHandlers";
+import useCanvasRelationshipSync from "./useCanvasRelationshipSync";
 
 export const useCanvasWorkspaceController = ({
   canvasId,
@@ -23,6 +24,7 @@ export const useCanvasWorkspaceController = ({
   onSave,
   onOpenProfile,
   onNavigateToScene,
+  onSaveCharacter,
 }) => {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -44,6 +46,8 @@ export const useCanvasWorkspaceController = ({
     setEdgeStyleInput,
     edgeDashedInput,
     setEdgeDashedInput,
+    edgeNoteInput,
+    setEdgeNoteInput,
     scenePicker,
     setScenePicker,
     showResearchBrowser,
@@ -105,10 +109,12 @@ export const useCanvasWorkspaceController = ({
     edgeLabelInput,
     edgeStyleInput,
     edgeDashedInput,
+    edgeNoteInput,
     setEditingEdge,
     setEdgeLabelInput,
     setEdgeStyleInput,
     setEdgeDashedInput,
+    setEdgeNoteInput,
   });
 
   const {
@@ -120,6 +126,7 @@ export const useCanvasWorkspaceController = ({
     addPlaceNode,
     deleteSelectedNodes,
   } = useCanvasNodeActions({
+    nodes,
     setNodes,
     setEdges,
     updateNodeData,
@@ -128,6 +135,7 @@ export const useCanvasWorkspaceController = ({
     onNavigateToScene,
     setScenePicker,
     setShowResearchBrowser,
+    characters,
   });
 
   const { handleSave } = useCanvasPersistence({
@@ -143,6 +151,16 @@ export const useCanvasWorkspaceController = ({
     saveStatus,
     setSaveStatus,
     isInitialLoadRef,
+  });
+
+  const {
+    hasRelationshipChanges,
+    handleExportRelationships
+  } = useCanvasRelationshipSync({
+    nodes,
+    edges,
+    characters,
+    onSaveCharacter,
   });
 
   useCanvasKeyboardShortcuts({
@@ -166,6 +184,7 @@ export const useCanvasWorkspaceController = ({
     closeScenePicker,
     deleteEdge,
     edgeDashedInput,
+    edgeNoteInput,
     edgeLabelInput,
     edgeStyleInput,
     edges,
@@ -177,6 +196,8 @@ export const useCanvasWorkspaceController = ({
     handleSave,
     handleSceneSelect,
     handleUndo,
+    hasRelationshipChanges,
+    handleExportRelationships,
     hasUnsavedChanges,
     isEdgeColorChartVisible,
     isMiniMapVisible,
@@ -190,6 +211,7 @@ export const useCanvasWorkspaceController = ({
     scenePicker,
     selectedEdgeStyle,
     setEdgeDashedInput,
+    setEdgeNoteInput,
     setEdgeLabelInput,
     setEdgeStyleInput,
     setReactFlowInstance,

@@ -1,0 +1,462 @@
+/**
+ * GlobalDragHandle — Local fork of tiptap-extension-global-drag-handle
+ * 
+ * Forked to fix calcNodePos behavior inside toggleContent nodes.
+ * Original: https://github.com/NiclasDev63/tiptap-extension-global-drag-handle
+ * 
+ * Changes from original:
+ * - calcNodePos: Stops resolving at block nodes inside toggleContent/toggleItem
+ *   instead of always going to the topmost parent, so individual paragraphs
+ *   can be dragged out of toggle lists independently.
+ *
+ * @format
+ */
+
+import { Extension } from "@tiptap/core";
+import { Plugin, PluginKey, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { Slice, Fragment } from "@tiptap/pm/model";
+import * as pmView from "@tiptap/pm/view";
+
+function getPmView() {
+  try {
+    return pmView;
+  } catch (error) {
+    return null;
+  }
+}
+
+function serializeForClipboard(view, slice) {
+  if (view && typeof view.serializeForClipboard === "function") {
+    return view.serializeForClipboard(slice);
+  }
+  const proseMirrorView = getPmView();
+  if (proseMirrorView && typeof proseMirrorView?.__serializeForClipboard === "function") {
+    return proseMirrorView.__serializeForClipboard(view, slice);
+  }
+  throw new Error("No supported clipboard serialization method found.");
+}
+
+function absoluteRect(node) {
+  const data = node.getBoundingClientRect();
+  const modal = node.closest('[role="dialog"]');
+  if (modal && window.getComputedStyle(modal).transform !== "none") {
+    const modalRect = modal.getBoundingClientRect();
+    return {
+      top: data.top - modalRect.top,
+      left: data.left - modalRect.left,
+      width: data.width,
+    };
+  }
+  return {
+    top: data.top,
+    left: data.left,
+    width: data.width,
+  };
+}
+
+function nodeDOMAtCoords(coords, options) {
+  const selectors = [
+    "li",
+    'p:not(:first-child)',
+    "pre",
+    "blockquote",
+    "h1", "h2", "h3", "h4", "h5", "h6",
+    ...options.customNodes.map((node) => `[data-type=${node}]`),
+  ].join(", ");
+
+  return document
+    .elementsFromPoint(coords.x, coords.y)
+    .find(
+      (elem) =>
+        elem.parentElement?.matches?.(".ProseMirror") || elem.matches(selectors)
+    );
+}
+
+/**
+ * PATCHED: nodePosAtDOM — Use view.posAtDOM for direct DOM-to-position mapping.
+ *
+ * Original used posAtCoords().inside which can resolve to the wrong depth
+ * inside nested structures with pointer-events:none (like toggleContent).
+ * posAtDOM gives us the exact ProseMirror position for a known DOM node.
+ */
+function nodePosAtDOM(node, view, options) {
+  // Try direct DOM-to-doc position mapping first (more reliable inside toggles)
+  try {
+    const pos = view.posAtDOM(node, 0);
+    if (pos != null && pos >= 0) {
+      return pos;
+    }
+  } catch {
+    // Fallback below
+  }
+  // Fallback: coordinate-based lookup
+  const boundingRect = node.getBoundingClientRect();
+  return view.posAtCoords({
+    left: boundingRect.left + 50 + options.dragHandleWidth,
+    top: boundingRect.top + 1,
+  })?.inside;
+}
+
+/**
+ * PATCHED: calcNodePos — Resolve position to the correct block level.
+ *
+ * When inside a toggleContent node, returns the position of the direct child
+ * block (e.g. paragraph) instead of climbing up to toggleItem.
+ * Uses $pos.before() to get the node-start position suitable for NodeSelection.
+ */
+function calcNodePos(pos, view) {
+  const $pos = view.state.doc.resolve(pos);
+
+  if ($pos.depth > 1) {
+    for (let d = $pos.depth; d > 0; d--) {
+      const node = $pos.node(d);
+      if (node.type.name === "toggleContent") {
+        if ($pos.depth > d) {
+          // We're deeper than toggleContent — return position before the
+          // direct child block that contains our cursor
+          return $pos.before(d + 1);
+        }
+        // We're exactly at toggleContent depth — find the child node at cursor
+        // $pos.pos is inside toggleContent, nodeAfter is the next child block
+        if ($pos.nodeAfter) {
+          return $pos.pos;
+        }
+        // Edge case: at the end of toggleContent, use start of first child
+        return $pos.start(d);
+      }
+    }
+    // Default behavior for non-toggle nodes
+    return $pos.before($pos.depth);
+  }
+  return pos;
+}
+
+function DragHandlePlugin(options) {
+  let listType = "";
+
+  function handleDragStart(event, view) {
+    view.focus();
+    if (!event.dataTransfer) return;
+
+    const node = nodeDOMAtCoords(
+      {
+        x: event.clientX + 50 + options.dragHandleWidth,
+        y: event.clientY,
+      },
+      options
+    );
+    if (!(node instanceof Element)) return;
+
+    let draggedNodePos = nodePosAtDOM(node, view, options);
+    if (draggedNodePos == null || draggedNodePos < 0) return;
+    draggedNodePos = calcNodePos(draggedNodePos, view);
+
+    // Verify the position points to a valid node for NodeSelection
+    const resolvedDragPos = view.state.doc.resolve(draggedNodePos);
+    const draggedNode = view.state.doc.nodeAt(draggedNodePos);
+    
+    // If nodeAt returns null, we're between nodes — adjust to point at a real node
+    if (!draggedNode) {
+      // Try resolving: if we're inside a block, go to block start
+      if (resolvedDragPos.depth > 0) {
+        draggedNodePos = resolvedDragPos.before(resolvedDragPos.depth);
+      } else {
+        return; // Can't determine valid position
+      }
+    }
+
+    const { from, to } = view.state.selection;
+    const diff = from - to;
+    const fromSelectionPos = calcNodePos(from, view);
+    let differentNodeSelected = false;
+
+    const nodePos = view.state.doc.resolve(fromSelectionPos);
+    if (nodePos.node().type.name === "doc") {
+      differentNodeSelected = true;
+    } else {
+      try {
+        const nodeSelection = NodeSelection.create(
+          view.state.doc,
+          nodePos.before()
+        );
+        differentNodeSelected = !(
+          draggedNodePos + 1 >= nodeSelection.$from.pos &&
+          draggedNodePos <= nodeSelection.$to.pos
+        );
+      } catch {
+        differentNodeSelected = true;
+      }
+    }
+
+    let selection = view.state.selection;
+    if (
+      !differentNodeSelected &&
+      diff !== 0 &&
+      !(view.state.selection instanceof NodeSelection)
+    ) {
+      const endSelection = NodeSelection.create(view.state.doc, to - 1);
+      selection = TextSelection.create(
+        view.state.doc,
+        draggedNodePos,
+        endSelection.$to.pos
+      );
+    } else {
+      try {
+        selection = NodeSelection.create(view.state.doc, draggedNodePos);
+        if (
+          selection.node.type.isInline ||
+          selection.node.type.name === "tableRow"
+        ) {
+          let $pos = view.state.doc.resolve(selection.from);
+          selection = NodeSelection.create(view.state.doc, $pos.before());
+        }
+      } catch {
+        // If NodeSelection fails, try selecting at parent level
+        if (resolvedDragPos.depth > 0) {
+          try {
+            selection = NodeSelection.create(
+              view.state.doc,
+              resolvedDragPos.before(resolvedDragPos.depth)
+            );
+          } catch {
+            return;
+          }
+        } else {
+          return;
+        }
+      }
+    }
+
+    view.dispatch(view.state.tr.setSelection(selection));
+
+    if (
+      view.state.selection instanceof NodeSelection &&
+      view.state.selection.node.type.name === "listItem"
+    ) {
+      listType = node.parentElement.tagName;
+    }
+
+    // Get the content slice from the selection
+    let slice = view.state.selection.content();
+
+    // Note: Content inside toggleContent is already normal paragraphs,
+    // so no normalization is needed. The Slice from selection.content()
+    // has the correct openStart/openEnd for ProseMirror's drop handler.
+
+    const { dom, text } = serializeForClipboard(view, slice);
+    event.dataTransfer.clearData();
+    event.dataTransfer.setData("text/html", dom.innerHTML);
+    event.dataTransfer.setData("text/plain", text);
+    event.dataTransfer.effectAllowed = "copyMove";
+    event.dataTransfer.setDragImage(node, 0, 0);
+    view.dragging = { slice, move: event.ctrlKey };
+  }
+
+  let dragHandleElement = null;
+
+  function hideDragHandle() {
+    if (dragHandleElement) {
+      dragHandleElement.classList.add("hide");
+    }
+  }
+  function showDragHandle() {
+    if (dragHandleElement) {
+      dragHandleElement.classList.remove("hide");
+    }
+  }
+  function hideHandleOnEditorOut(event) {
+    if (event.target instanceof Element) {
+      const relatedTarget = event.relatedTarget;
+      const isInsideEditor =
+        relatedTarget?.classList.contains("tiptap") ||
+        relatedTarget?.classList.contains("drag-handle");
+      if (isInsideEditor) return;
+    }
+    hideDragHandle();
+  }
+
+  return new Plugin({
+    key: new PluginKey(options.pluginKey),
+    view: (view) => {
+      const handleBySelector = options.dragHandleSelector
+        ? document.querySelector(options.dragHandleSelector)
+        : null;
+      dragHandleElement = handleBySelector ?? document.createElement("div");
+      dragHandleElement.draggable = true;
+      dragHandleElement.dataset.dragHandle = "";
+      dragHandleElement.classList.add("drag-handle");
+
+      function onDragHandleDragStart(e) {
+        handleDragStart(e, view);
+      }
+      dragHandleElement.addEventListener("dragstart", onDragHandleDragStart);
+
+      function onDragHandleDrag(e) {
+        hideDragHandle();
+        let scrollY = window.scrollY;
+        if (e.clientY < options.scrollTreshold) {
+          window.scrollTo({ top: scrollY - 30, behavior: "smooth" });
+        } else if (window.innerHeight - e.clientY < options.scrollTreshold) {
+          window.scrollTo({ top: scrollY + 30, behavior: "smooth" });
+        }
+      }
+      dragHandleElement.addEventListener("drag", onDragHandleDrag);
+      hideDragHandle();
+
+      if (!handleBySelector) {
+        view?.dom?.parentElement?.appendChild(dragHandleElement);
+      }
+      view?.dom?.parentElement?.addEventListener(
+        "mouseout",
+        hideHandleOnEditorOut
+      );
+
+      return {
+        destroy: () => {
+          if (!handleBySelector) {
+            dragHandleElement?.remove?.();
+          }
+          dragHandleElement?.removeEventListener("drag", onDragHandleDrag);
+          dragHandleElement?.removeEventListener(
+            "dragstart",
+            onDragHandleDragStart
+          );
+          dragHandleElement = null;
+          view?.dom?.parentElement?.removeEventListener(
+            "mouseout",
+            hideHandleOnEditorOut
+          );
+        },
+      };
+    },
+    props: {
+      handleDOMEvents: {
+        mousemove: (view, event) => {
+          if (!view.editable) {
+            return;
+          }
+          const node = nodeDOMAtCoords(
+            {
+              x: event.clientX + 50 + options.dragHandleWidth,
+              y: event.clientY,
+            },
+            options
+          );
+          const notDragging = node?.closest(".not-draggable");
+          const excludedTagList = options.excludedTags
+            .concat(["ol", "ul"])
+            .join(", ");
+
+          if (
+            !(node instanceof Element) ||
+            node.matches(excludedTagList) ||
+            notDragging
+          ) {
+            hideDragHandle();
+            return;
+          }
+
+          const compStyle = window.getComputedStyle(node);
+          const parsedLineHeight = parseInt(compStyle.lineHeight, 10);
+          const lineHeight = isNaN(parsedLineHeight)
+            ? parseInt(compStyle.fontSize) * 1.2
+            : parsedLineHeight;
+          const paddingTop = parseInt(compStyle.paddingTop, 10);
+          const rect = absoluteRect(node);
+          rect.top += (lineHeight - 24) / 2;
+          rect.top += paddingTop;
+
+          if (node.matches("ul:not([data-type=taskList]) li, ol li")) {
+            rect.left -= options.dragHandleWidth;
+          }
+          rect.width = options.dragHandleWidth;
+
+          if (!dragHandleElement) return;
+          dragHandleElement.style.left = `${rect.left - rect.width}px`;
+          dragHandleElement.style.top = `${rect.top}px`;
+          showDragHandle();
+        },
+        keydown: () => {
+          hideDragHandle();
+        },
+        mousewheel: () => {
+          hideDragHandle();
+        },
+        dragstart: (view) => {
+          view.dom.classList.add("dragging");
+        },
+        drop: (view, event) => {
+          // IMPORTANT: Do NOT remove "dragging" class synchronously here.
+          // ProseMirror's built-in drop handler runs AFTER handleDOMEvents,
+          // and it needs pointer-events:auto (from .dragging class) to correctly
+          // resolve drop positions inside toggleContent.
+          // Defer removal so ProseMirror processes the drop first.
+          setTimeout(() => {
+            view.dom.classList.remove("dragging");
+          }, 0);
+          hideDragHandle();
+          let droppedNode = null;
+          const dropPos = view.posAtCoords({
+            left: event.clientX,
+            top: event.clientY,
+          });
+          if (!dropPos) return;
+
+          if (view.state.selection instanceof NodeSelection) {
+            droppedNode = view.state.selection.node;
+          }
+          if (!droppedNode) return;
+
+          const resolvedPos = view.state.doc.resolve(dropPos.pos);
+          const isDroppedInsideList =
+            resolvedPos.parent.type.name === "listItem";
+
+          if (
+            view.state.selection instanceof NodeSelection &&
+            view.state.selection.node.type.name === "listItem" &&
+            !isDroppedInsideList &&
+            listType == "OL"
+          ) {
+            const newList =
+              view.state.schema.nodes.orderedList?.createAndFill(
+                null,
+                droppedNode
+              );
+            const slice = new Slice(Fragment.from(newList), 0, 0);
+            view.dragging = { slice, move: event.ctrlKey };
+          }
+        },
+        dragend: (view) => {
+          view.dom.classList.remove("dragging");
+        },
+      },
+    },
+  });
+}
+
+const GlobalDragHandle = Extension.create({
+  name: "globalDragHandle",
+  addOptions() {
+    return {
+      dragHandleWidth: 20,
+      scrollTreshold: 100,
+      excludedTags: [],
+      customNodes: [],
+    };
+  },
+  addProseMirrorPlugins() {
+    return [
+      DragHandlePlugin({
+        pluginKey: "globalDragHandle",
+        dragHandleWidth: this.options.dragHandleWidth,
+        scrollTreshold: this.options.scrollTreshold,
+        dragHandleSelector: this.options.dragHandleSelector,
+        excludedTags: this.options.excludedTags,
+        customNodes: this.options.customNodes,
+      }),
+    ];
+  },
+});
+
+export { DragHandlePlugin };
+export default GlobalDragHandle;

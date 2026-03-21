@@ -15,6 +15,7 @@ import { useCanvasNavigation } from './hooks/useCanvasNavigation';
 import { useEditorCommands } from './hooks/useEditorCommands';
 import { useVaultBootstrap } from './hooks/useVaultBootstrap';
 import { useMaintenance } from './hooks/useMaintenance';
+import GlobalSearchModal from './components/ui/GlobalSearchModal';
 
 // === UTILS ===
 
@@ -388,7 +389,13 @@ const App = () => {
   // === DELETE ITEM HANDLER ===
   const handleConfirmDeleteGlobal = async () => {
     const target = modals.data;
-    if (!target) return;
+    if (!target || !target.id) {
+      console.error('[handleConfirmDeleteGlobal] target is invalid or has no id:', target);
+      setModals({ active: null, data: null });
+      setDeleteInputName('');
+      return;
+    }
+
     await deleteGlobalItemWithCleanup({
       target,
       documents: dbDocuments,
@@ -594,21 +601,11 @@ const App = () => {
   // Editor Commands
   const { insertText, insertResearchImage, applyFormat } = useEditorCommands({ editorRef });
 
-  const css = `
-    .custom-scrollbar::-webkit-scrollbar { width: 3px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1a1a1a; border-radius: 10px; }
-    textarea { caret-color: ${isRawMode ? '#ef4444' : '#8b5cf6'}; line-height: 1.8; }
-    .alchemist-section { border-bottom: 1px solid rgba(255,255,255,0.03); padding-bottom: 1.25rem; }
-    .alchemist-label { font-size: 8px; font-weight: 900; letter-spacing: 0.15em; color: #444; text-transform: uppercase; margin-bottom: 0.75rem; display: block; }
-    .pulse-glow { animation: pulse-glow 2s infinite; }
-    @keyframes pulse-glow { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
-  `;
+
 
   return (
-    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`}>
+    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`} data-raw-mode={isRawMode ? 'true' : undefined}>
       <AppMainLayout
-        css={css}
         isRawMode={isRawMode}
         isSidebarOpen={isSidebarOpen}
         setSidebarOpen={setSidebarOpen}
@@ -754,6 +751,32 @@ const App = () => {
         setIsSearchOpen={setIsSearchOpen}
         setActiveTab={setActiveTab}
         ipcRenderer={ipcRenderer}
+      />
+
+      {/* GLOBAL SEARCH MODAL (Phase G2) */}
+      <GlobalSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectResult={(result) => {
+          // Determine how to open the result based on category
+          if (!result) return;
+
+          if (['documents', 'canvases', 'archive', 'ideas'].includes(result._category) ||
+              (result._category === 'research' && result.type === 'canvas')) {
+            openDocument(result);
+          } else if (result._category === 'characters') {
+            setActiveTab('characters');
+            setEditingProjectChar(result);
+          } else if (result._category === 'places') {
+            setActiveTab('places');
+            setQuickViewPlace(result);
+          } else if (result._category === 'research') {
+            navigateToResearchFile(result);
+          } else {
+            // Default fallback
+            openDocument(result);
+          }
+        }}
       />
     </div>
   );

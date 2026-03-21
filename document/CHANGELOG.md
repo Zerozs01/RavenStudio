@@ -131,6 +131,10 @@ All notable changes to this project will be documented in this file.
   - mask darkness tuning (`0-60%`, persisted)
   - picture focal position (`x/y`) with drag-to-pan preview + slider controls (persisted)
 - Home banner cover-management modal now supports upload/default/history workflow with reusable history entries.
+- **Global Search Expansion (G2):**
+  - Unified search result ranking across all categories using SQLite FTS5 BM25 `rank`.
+  - Upgraded SQLite database schema (`1.3.0`) to dynamically utilize `trigram` tokenizer for FTS5, drastically improving Thai and CJK symbol substring searches.
+  - Added tag filtering dropdown UI in the Global Search modal.
 - `src/utils/dialogs.js` for centralized info/warning/error dialogs in renderer code.
 - `src/utils/debug.js` as shared debug logger utility.
 - Baseline unit tests for vault trash restore logic:

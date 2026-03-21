@@ -10,10 +10,12 @@ const useCanvasEdgeActions = ({
   edgeLabelInput,
   edgeStyleInput,
   edgeDashedInput,
+  edgeNoteInput,
   setEditingEdge,
   setEdgeLabelInput,
   setEdgeStyleInput,
   setEdgeDashedInput,
+  setEdgeNoteInput,
 }) => {
   const onConnect = useCallback(
     (params) => {
@@ -36,7 +38,7 @@ const useCanvasEdgeActions = ({
         labelBgStyle: { fill: '#1a1a1a', fillOpacity: 0.9 },
         labelBgPadding: [4, 4],
         labelBgBorderRadius: 4,
-        data: { colorKey: selectedEdgeStyle, dashed: false },
+        data: { colorKey: selectedEdgeStyle, dashed: false, relationshipNote: '' },
       };
       setEdges((currentEdges) => addEdge(newEdge, currentEdges));
       markAsChanged();
@@ -52,8 +54,9 @@ const useCanvasEdgeActions = ({
       setEdgeLabelInput(edge.label || '');
       setEdgeStyleInput(colorKey);
       setEdgeDashedInput(edge.data?.dashed || false);
+      setEdgeNoteInput(edge.data?.relationshipNote || '');
     },
-    [setEditingEdge, setEdgeLabelInput, setEdgeStyleInput, setEdgeDashedInput]
+    [setEditingEdge, setEdgeLabelInput, setEdgeStyleInput, setEdgeDashedInput, setEdgeNoteInput]
   );
 
   const updateEdge = useCallback(() => {
@@ -80,7 +83,7 @@ const useCanvasEdgeActions = ({
             type: MarkerType.ArrowClosed,
             color: style.stroke,
           },
-          data: { colorKey: edgeStyleInput, dashed: edgeDashedInput },
+          data: { colorKey: edgeStyleInput, dashed: edgeDashedInput, relationshipNote: edgeNoteInput },
         };
       })
     );
@@ -92,6 +95,7 @@ const useCanvasEdgeActions = ({
     edgeLabelInput,
     edgeStyleInput,
     edgeDashedInput,
+    edgeNoteInput,
     edgeStyles,
     setEdges,
     setEditingEdge,

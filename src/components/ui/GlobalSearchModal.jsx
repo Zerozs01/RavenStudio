@@ -1,8 +1,9 @@
 /** @format */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Search, X, FileText, User, MapPin, Folder, FlaskConical, Loader2, Database, Command } from 'lucide-react';
+import { Search, X, FileText, User, MapPin, FlaskConical, Loader2, Database, Command, Tag } from 'lucide-react';
 import { searchItems } from '../../utils/storageAdapter';
+import { useVaultStore } from '../../stores';
 
 /**
  * GlobalSearchModal - Full-text search across all vault items
@@ -20,8 +21,11 @@ const GlobalSearchModal = ({ isOpen, onClose, onSelectResult }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [category, setCategory] = useState('all');
+  const [selectedTag, setSelectedTag] = useState('all');
   const inputRef = useRef(null);
   const searchTimerRef = useRef(null);
+  
+  const dbTags = useVaultStore(state => state.dbTags || []);
 
   // Focus input on open
   useEffect(() => {
@@ -46,12 +50,26 @@ const GlobalSearchModal = ({ isOpen, onClose, onSelectResult }) => {
       const searchResults = await searchItems(searchQuery, category === 'all' ? null : category);
       
       // Group and limit results
-      const grouped = searchResults.slice(0, 50).map(item => ({
+      let grouped = searchResults.map(item => ({
         ...item,
         _category: item._category || item._source || item.type || 'documents'
       }));
       
-      setResults(grouped);
+      // Secondary filter: Tags (Client-side)
+      if (selectedTag !== 'all') {
+        grouped = grouped.filter(item => {
+          if (!item.tags) return false;
+          // tags could be a string or array depending on SQLite parsing or JSON
+          const tagsArray = Array.isArray(item.tags) 
+            ? item.tags 
+            : typeof item.tags === 'string' 
+              ? item.tags.split(',').map(t => t.trim()) 
+              : [];
+          return tagsArray.includes(selectedTag);
+        });
+      }
+      
+      setResults(grouped.slice(0, 50));
       setSelectedIndex(0);
     } catch (error) {
       console.error('Search error:', error);
@@ -59,7 +77,14 @@ const GlobalSearchModal = ({ isOpen, onClose, onSelectResult }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [category]);
+  }, [category, selectedTag]);
+
+  // Re-run search if selectedTag changes
+  useEffect(() => {
+    if (isOpen && query) {
+      performSearch(query);
+    }
+  }, [selectedTag]);
 
   // Handle input change with debounce
   const handleInputChange = (e) => {
@@ -190,6 +215,23 @@ const GlobalSearchModal = ({ isOpen, onClose, onSelectResult }) => {
               {cat.label}
             </button>
           ))}
+
+          {/* Tag Filter Dropdown */}
+          <div className="ml-auto flex items-center gap-2">
+            <Tag className="w-3.5 h-3.5 text-zinc-500" />
+            <select
+              value={selectedTag}
+              onChange={(e) => setSelectedTag(e.target.value)}
+              className="bg-zinc-800 text-xs text-zinc-300 border border-zinc-700/50 rounded px-2 py-1 outline-none focus:border-amber-500/50"
+            >
+              <option value="all">Any Tag</option>
+              {dbTags.map(tag => (
+                <option key={tag.id} value={tag.id}>
+                  {tag.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Results List */}

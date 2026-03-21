@@ -33,7 +33,12 @@ export const useBinderStore = create((set, get) => ({
   deleteConfirm: { show: false, type: null, chapterIdx: null, sceneIdx: null },
 
   // === SCENE ALCHEMY MODAL ===
-  alchemyModal: { visible: false, scene: null, chapterIdx: null, sceneIdx: null },
+  alchemyModal: {
+    visible: false,
+    scene: null,
+    chapterIdx: null,
+    sceneIdx: null,
+  },
 
   // === ACTIONS: Selection ===
 
@@ -159,7 +164,11 @@ export const useBinderStore = create((set, get) => ({
     const manuscript = [...(currentDoc.manuscript || [])];
     if (!manuscript[chapterIdx]) return;
 
-    manuscript[chapterIdx].title = newTitle;
+    // Fix state mutation bug by creating a new object reference
+    manuscript[chapterIdx] = {
+      ...manuscript[chapterIdx],
+      title: newTitle,
+    };
 
     const updatedDoc = {
       ...currentDoc,
@@ -183,7 +192,17 @@ export const useBinderStore = create((set, get) => ({
     const manuscript = [...(currentDoc.manuscript || [])];
     if (!manuscript[chapterIdx]?.scenes?.[sceneIdx]) return;
 
-    manuscript[chapterIdx].scenes[sceneIdx].title = newTitle;
+    // Fix state mutation bug by creating new object references
+    const updatedScenes = [...manuscript[chapterIdx].scenes];
+    updatedScenes[sceneIdx] = {
+      ...updatedScenes[sceneIdx],
+      title: newTitle,
+    };
+
+    manuscript[chapterIdx] = {
+      ...manuscript[chapterIdx],
+      scenes: updatedScenes,
+    };
 
     const updatedDoc = {
       ...currentDoc,
@@ -211,12 +230,17 @@ export const useBinderStore = create((set, get) => ({
     const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
 
     // Deselect if deleting selected item
-    if (type === "scene" && selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx) {
+    if (
+      type === "scene" &&
+      selectedScene?.chapterIdx === chapterIdx &&
+      selectedScene?.sceneIdx === sceneIdx
+    ) {
       set({ selectedScene: null });
     }
     if (type === "chapter") {
       if (selectedChapter === chapterIdx) set({ selectedChapter: null });
-      if (selectedScene?.chapterIdx === chapterIdx) set({ selectedScene: null });
+      if (selectedScene?.chapterIdx === chapterIdx)
+        set({ selectedScene: null });
     }
 
     if (type === "chapter" && manuscript[chapterIdx]) {
@@ -273,13 +297,14 @@ export const useBinderStore = create((set, get) => ({
 
     if (trashItem.type === "chapter") {
       const insertIdx =
-        trashItem.originalIndex !== undefined && trashItem.originalIndex <= manuscript.length
+        trashItem.originalIndex !== undefined &&
+        trashItem.originalIndex <= manuscript.length
           ? trashItem.originalIndex
           : manuscript.length;
       manuscript.splice(insertIdx, 0, trashItem.data);
     } else if (trashItem.type === "scene") {
       let chapterIdx = manuscript.findIndex(
-        (c) => c.title === trashItem.originalChapterTitle
+        (c) => c.title === trashItem.originalChapterTitle,
       );
       if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
 
@@ -367,25 +392,61 @@ export const useBinderStore = create((set, get) => ({
     const targetChapter = manuscript[toChapterIdx];
     if (!sourceChapter || !targetChapter) return;
 
-    sourceChapter.scenes = Array.isArray(sourceChapter.scenes) ? sourceChapter.scenes : [];
-    targetChapter.scenes = Array.isArray(targetChapter.scenes) ? targetChapter.scenes : [];
+    sourceChapter.scenes = Array.isArray(sourceChapter.scenes)
+      ? sourceChapter.scenes
+      : [];
+    targetChapter.scenes = Array.isArray(targetChapter.scenes)
+      ? targetChapter.scenes
+      : [];
     if (!sourceChapter.scenes[fromSceneIdx]) return;
 
     const [movedScene] = sourceChapter.scenes.splice(fromSceneIdx, 1);
 
     // toSceneIdx is interpreted as insertion index in the original list.
     // When moving downward in the same chapter, compensate for the removed source item.
-    let insertIdx = Number.isInteger(toSceneIdx) ? toSceneIdx : targetChapter.scenes.length;
+    let insertIdx = Number.isInteger(toSceneIdx)
+      ? toSceneIdx
+      : targetChapter.scenes.length;
     if (fromChapterIdx === toChapterIdx && fromSceneIdx < insertIdx) {
       insertIdx -= 1;
     }
 
-    const boundedInsertIdx = Math.max(0, Math.min(insertIdx, targetChapter.scenes.length));
+    const boundedInsertIdx = Math.max(
+      0,
+      Math.min(insertIdx, targetChapter.scenes.length),
+    );
     if (fromChapterIdx === toChapterIdx && fromSceneIdx === boundedInsertIdx) {
       return;
     }
 
     targetChapter.scenes.splice(boundedInsertIdx, 0, movedScene);
+
+    const updatedDoc = {
+      ...currentDoc,
+      manuscript: manuscript,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setCurrentDoc(updatedDoc);
+    await saveItem("documents", currentDoc.id, updatedDoc);
+  },
+
+  // === ACTIONS: Chapter Metadata ===
+
+  /**
+   * Update chapter metadata (characters, relationship summary, etc.)
+   */
+  updateChapterMetadata: async (chapterIdx, updates) => {
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
+    if (!currentDoc) return;
+
+    const manuscript = [...(currentDoc.manuscript || [])];
+    if (!manuscript[chapterIdx]) return;
+
+    manuscript[chapterIdx] = {
+      ...manuscript[chapterIdx],
+      ...updates,
+    };
 
     const updatedDoc = {
       ...currentDoc,
@@ -409,9 +470,15 @@ export const useBinderStore = create((set, get) => ({
     const manuscript = [...(currentDoc.manuscript || [])];
     if (!manuscript[chapterIdx]?.scenes?.[sceneIdx]) return;
 
-    manuscript[chapterIdx].scenes[sceneIdx] = {
-      ...manuscript[chapterIdx].scenes[sceneIdx],
+    const updatedScenes = [...manuscript[chapterIdx].scenes];
+    updatedScenes[sceneIdx] = {
+      ...updatedScenes[sceneIdx],
       ...updates,
+    };
+
+    manuscript[chapterIdx] = {
+      ...manuscript[chapterIdx],
+      scenes: updatedScenes,
     };
 
     const updatedDoc = {
@@ -460,7 +527,14 @@ export const useBinderStore = create((set, get) => ({
 
   setAlchemyModal: (data) => set({ alchemyModal: data }),
   closeAlchemyModal: () =>
-    set({ alchemyModal: { visible: false, scene: null, chapterIdx: null, sceneIdx: null } }),
+    set({
+      alchemyModal: {
+        visible: false,
+        scene: null,
+        chapterIdx: null,
+        sceneIdx: null,
+      },
+    }),
 
   // === HELPERS ===
 
@@ -490,7 +564,10 @@ export const useBinderStore = create((set, get) => ({
     if (!selectedScene || !currentDoc) return null;
 
     const manuscript = currentDoc.manuscript || [];
-    return manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx] || null;
+    return (
+      manuscript[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx] ||
+      null
+    );
   },
 
   /**

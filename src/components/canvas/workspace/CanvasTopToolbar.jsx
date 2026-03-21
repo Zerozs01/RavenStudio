@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Save, Check, Loader2, LayoutGrid } from 'lucide-react';
+import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network } from 'lucide-react';
 
 const CanvasTopToolbar = ({
   onUndo,
@@ -10,6 +10,8 @@ const CanvasTopToolbar = ({
   hasUnsavedChanges,
   onToggleMiniMap,
   isMiniMapVisible,
+  hasRelationshipChanges,
+  onExportRelationships,
 }) => {
   return (
     <div className="flex gap-2">
@@ -70,6 +72,22 @@ const CanvasTopToolbar = ({
         >
           <LayoutGrid size={14} />
           MiniMap
+        </button>
+      )}
+
+      {onExportRelationships && (
+        <button
+          onClick={onExportRelationships}
+          disabled={!hasRelationshipChanges}
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${
+            hasRelationshipChanges
+              ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/50'
+              : 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/10 opacity-50'
+          }`}
+          title="Export Canvas Relationships to Character Profiles"
+        >
+          <Network size={14} />
+          Export Relations
         </button>
       )}
 
