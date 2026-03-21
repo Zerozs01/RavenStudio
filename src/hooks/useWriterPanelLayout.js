@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useResizablePanel } from "./useResizablePanel";
 
+const NOTES_HEIGHT_STORAGE_KEY = "raven-notes-panel-height";
+const NOTES_HEIGHT_LAYOUT_V2_KEY = "raven-notes-panel-height-layout-v2";
+
 export const useWriterPanelLayout = () => {
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
     try {
@@ -13,10 +16,15 @@ export const useWriterPanelLayout = () => {
 
   const [notesPanelHeight, setNotesPanelHeight] = useState(() => {
     try {
-      const saved = localStorage.getItem("raven-notes-panel-height");
-      return saved ? parseInt(saved, 10) : 150;
+      const saved = localStorage.getItem(NOTES_HEIGHT_STORAGE_KEY);
+      const parsed = saved ? parseInt(saved, 10) : 150;
+      const hasMigrated = localStorage.getItem(NOTES_HEIGHT_LAYOUT_V2_KEY) === "true";
+
+      if (hasMigrated) return parsed;
+
+      return Math.round(parsed * 1.05);
     } catch {
-      return 150;
+      return 158;
     }
   });
 
@@ -25,7 +33,8 @@ export const useWriterPanelLayout = () => {
   }, [rightSidebarWidth]);
 
   useEffect(() => {
-    localStorage.setItem("raven-notes-panel-height", String(notesPanelHeight));
+    localStorage.setItem(NOTES_HEIGHT_STORAGE_KEY, String(notesPanelHeight));
+    localStorage.setItem(NOTES_HEIGHT_LAYOUT_V2_KEY, "true");
   }, [notesPanelHeight]);
 
   const rightSidebarResize = useResizablePanel({

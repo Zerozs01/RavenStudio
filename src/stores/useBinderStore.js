@@ -14,6 +14,11 @@
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
 import { persistCurrentDocMutation } from "../utils/currentDocMutations";
+import {
+  createDefaultSceneMetadata,
+  mergeSceneMetadata,
+} from "../utils/sceneMetadata";
+import { moveSceneInManuscript } from "../utils/binderManuscript";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
@@ -110,7 +115,14 @@ export const useBinderStore = create((set, get) => ({
       const newChapter = {
         id: "chapter_" + Date.now(),
         title: "New Chapter",
-        scenes: [{ id: "scene_" + Date.now(), title: "Untitled", content: "" }],
+        scenes: [
+          {
+            id: "scene_" + Date.now(),
+            title: "Untitled",
+            content: "",
+            ...createDefaultSceneMetadata(),
+          },
+        ],
       };
 
       return {
@@ -134,6 +146,7 @@ export const useBinderStore = create((set, get) => ({
         id: "scene_" + Date.now(),
         title: "Untitled",
         content: "",
+        ...createDefaultSceneMetadata(),
       };
 
       manuscript[chapterIdx].scenes = [
@@ -387,40 +400,13 @@ export const useBinderStore = create((set, get) => ({
    */
   moveScene: async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) => {
     await persistBinderDocMutation((doc) => {
-      const manuscript = [...(doc.manuscript || [])];
-      const sourceChapter = manuscript[fromChapterIdx];
-      const targetChapter = manuscript[toChapterIdx];
-      if (!sourceChapter || !targetChapter) return { changed: false };
-
-      sourceChapter.scenes = Array.isArray(sourceChapter.scenes)
-        ? sourceChapter.scenes
-        : [];
-      targetChapter.scenes = Array.isArray(targetChapter.scenes)
-        ? targetChapter.scenes
-        : [];
-      if (!sourceChapter.scenes[fromSceneIdx]) return { changed: false };
-
-      const [movedScene] = sourceChapter.scenes.splice(fromSceneIdx, 1);
-
-      let insertIdx = Number.isInteger(toSceneIdx)
-        ? toSceneIdx
-        : targetChapter.scenes.length;
-      if (fromChapterIdx === toChapterIdx && fromSceneIdx < insertIdx) {
-        insertIdx -= 1;
-      }
-
-      const boundedInsertIdx = Math.max(
-        0,
-        Math.min(insertIdx, targetChapter.scenes.length),
-      );
-      if (
-        fromChapterIdx === toChapterIdx &&
-        fromSceneIdx === boundedInsertIdx
-      ) {
-        return { changed: false };
-      }
-
-      targetChapter.scenes.splice(boundedInsertIdx, 0, movedScene);
+      const { manuscript, changed } = moveSceneInManuscript(doc.manuscript, {
+        fromChapterIdx,
+        fromSceneIdx,
+        toChapterIdx,
+        toSceneIdx,
+      });
+      if (!changed) return { changed: false };
 
       return {
         updatedDoc: {
@@ -468,10 +454,10 @@ export const useBinderStore = create((set, get) => ({
       }
 
       const updatedScenes = [...manuscript[chapterIdx].scenes];
-      updatedScenes[sceneIdx] = {
-        ...updatedScenes[sceneIdx],
-        ...updates,
-      };
+      updatedScenes[sceneIdx] = mergeSceneMetadata(
+        updatedScenes[sceneIdx],
+        updates,
+      );
 
       manuscript[chapterIdx] = {
         ...manuscript[chapterIdx],
@@ -545,7 +531,14 @@ export const useBinderStore = create((set, get) => ({
         {
           id: "chapter_1",
           title: "Chapter 1",
-          scenes: [{ id: "scene_1", title: "Untitled", content: "" }],
+          scenes: [
+            {
+              id: "scene_1",
+              title: "Untitled",
+              content: "",
+              ...createDefaultSceneMetadata(),
+            },
+          ],
         },
       ]
     );

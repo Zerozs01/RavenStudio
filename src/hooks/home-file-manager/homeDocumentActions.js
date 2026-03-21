@@ -33,6 +33,21 @@ export const appendFolderToPath = (currentPath = [], doc) => {
   return [...currentPath, { id: doc.id, title: doc.title }];
 };
 
+const createsDocumentCycle = ({
+  draggedId,
+  targetParentId,
+  documentIndex,
+}) => {
+  let currentParentId = targetParentId ?? null;
+
+  while (currentParentId) {
+    if (currentParentId === draggedId) return true;
+    currentParentId = documentIndex.get(currentParentId)?.parentId ?? null;
+  }
+
+  return false;
+};
+
 export const moveDocumentsToParent = async ({
   draggedIds = [],
   targetParentId = null,
@@ -44,6 +59,11 @@ export const moveDocumentsToParent = async ({
   if (typeof updateDocumentById !== "function") return 0;
 
   const normalizedTargetParentId = targetParentId ?? null;
+  const documentIndex = new Map(
+    (dbDocuments || [])
+      .filter((doc) => doc?.id)
+      .map((doc) => [doc.id, doc]),
+  );
   const uniqueIds = [...new Set((draggedIds || []).filter(Boolean))].filter(
     (id) => id !== excludeId
   );
@@ -51,11 +71,21 @@ export const moveDocumentsToParent = async ({
   let updatedCount = 0;
 
   for (const draggedId of uniqueIds) {
-    const draggedDoc = dbDocuments.find((doc) => doc.id === draggedId);
+    const draggedDoc = documentIndex.get(draggedId);
     if (!draggedDoc) continue;
 
     const fromParentId = draggedDoc.parentId ?? null;
     if (fromParentId === normalizedTargetParentId) continue;
+    if (draggedId === normalizedTargetParentId) continue;
+    if (
+      createsDocumentCycle({
+        draggedId,
+        targetParentId: normalizedTargetParentId,
+        documentIndex,
+      })
+    ) {
+      continue;
+    }
 
     await updateDocumentById(draggedId, {
       parentId: normalizedTargetParentId,

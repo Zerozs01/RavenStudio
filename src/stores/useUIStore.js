@@ -108,7 +108,7 @@ export const useUIStore = create((set, get) => ({
     }),
 
   // === TOOLKIT ===
-  toolkitTab: "scene", // 'scene' | 'vocab' | 'pose' | 'aftermath'
+  toolkitTab: "scene", // 'scene' | 'metrics' | 'vocab' | 'body'
   wordCat: "anatomy",
   atlasCat: "standing",
 

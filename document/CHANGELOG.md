@@ -18,6 +18,13 @@ All notable changes to this project will be documented in this file.
 
 - Added `src/utils/projectEntityCleanup.js` as a shared cleanup path for project/global entity deletion flows.
 - Extended `src/hooks/vault-io/useVaultGlobalDeleteCleanup.js` to apply the same imported-entity cleanup logic as the store-level delete flows.
+- Added `src/utils/currentDocMutations.js` to consolidate `currentDoc` patch/save flows across Binder, document, character, place, and canvas-side entity mutations.
+- Added `src/utils/sceneMetadata.js` so scene metrics and symbol fields are normalized from one place before feature work lands.
+
+### ✨ Added
+
+- Writer Inspector now stores additive scene metrics (`tension`, `infoPressure`, `timePressure`, `physicalPressure`, `emotionBeat`) plus lightweight `symbols` tracking per scene.
+- Character profiles now include `need`, `coreLie`, and `coreTruth`, and those fields are included in dossier exports.
 
 ### 🧹 Docs
 

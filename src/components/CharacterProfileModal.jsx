@@ -42,7 +42,10 @@ const CharacterProfileModal = ({ initialData, onClose, onSave, projectId }) => {
     folder: initialData?.folder || '',
     role: initialData?.role || '',
     desire: initialData?.desire || '',
+    need: initialData?.need || '',
     wound: initialData?.wound || '',
+    coreLie: initialData?.coreLie || '',
+    coreTruth: initialData?.coreTruth || '',
     avatar: initialData?.avatar || '',
     appearance: initialData?.appearance || '',
     marks: initialData?.marks || '',
@@ -140,6 +143,21 @@ const CharacterProfileModal = ({ initialData, onClose, onSave, projectId }) => {
                 <div>
                    <label className={`${LABEL_CLASS} flex items-center gap-2`}><AlertTriangle size={10}/> ปมในอดีต (Wound)</label>
                    <textarea value={formData.wound} onChange={(e) => handleChange('wound', e.target.value)} className={`${INPUT_CLASS} h-20 resize-none`} placeholder="บาดแผลทางใจ, จุดอ่อน..." />
+                </div>
+             </div>
+
+             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                   <label className={`${LABEL_CLASS} flex items-center gap-2`}><Shield size={10}/> สิ่งที่ต้องเรียนรู้ (Need)</label>
+                   <textarea value={formData.need} onChange={(e) => handleChange('need', e.target.value)} className={`${INPUT_CLASS} h-24 resize-none`} placeholder="สิ่งที่ตัวละครต้องการจริง แม้ยังไม่ยอมรับ..." />
+                </div>
+                <div>
+                   <label className={`${LABEL_CLASS} flex items-center gap-2`}><Flame size={10}/> คำโกหกที่ยึดถือ (Core Lie)</label>
+                   <textarea value={formData.coreLie} onChange={(e) => handleChange('coreLie', e.target.value)} className={`${INPUT_CLASS} h-24 resize-none`} placeholder="ความเชื่อผิดที่คุมการตัดสินใจ..." />
+                </div>
+                <div>
+                   <label className={`${LABEL_CLASS} flex items-center gap-2`}><Sparkles size={10}/> ความจริงที่ต้องเผชิญ (Core Truth)</label>
+                   <textarea value={formData.coreTruth} onChange={(e) => handleChange('coreTruth', e.target.value)} className={`${INPUT_CLASS} h-24 resize-none`} placeholder="ความจริงที่เรื่องนี้จะบังคับให้เขาเจอ..." />
                 </div>
              </div>
           </div>

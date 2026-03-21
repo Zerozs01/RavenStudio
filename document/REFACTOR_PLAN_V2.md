@@ -80,7 +80,7 @@ The code no longer needs broad decomposition first. What still matters is target
 
 ### Phase 1: Data Integrity Hardening
 
-Status: in progress, priority highest
+Status: completed, priority highest
 
 Goals:
 
@@ -104,7 +104,7 @@ Exit criteria:
 
 ### Phase 2: Consolidate Document Mutation Helpers
 
-Status: in progress
+Status: completed
 
 Goals:
 
@@ -129,7 +129,7 @@ Primary targets:
 
 ### Phase 3: Writer Schema Preparation
 
-Status: next after Phase 2
+Status: completed
 
 Goals:
 
@@ -152,6 +152,14 @@ Primary targets:
 - `src/components/writing/RightInspector.jsx`
 - `src/components/CharacterProfileModal.jsx`
 - `src/stores/useBinderStore.js`
+
+Completed in this pass:
+
+- added `src/utils/sceneMetadata.js` to centralize scene metrics/symbol normalization
+- initialized new scene defaults with `metrics` and `symbols` in binder/document scene creation paths
+- expanded `SceneInfoTab` with additive metrics controls and symbol tracking
+- added `character.need`, `character.coreLie`, and `character.coreTruth` to `CharacterProfileModal`
+- extended `generateCharacterDossier()` so export bundles include the new character schema fields
 
 ### Phase 4: Canvas and Autosave Follow-up
 

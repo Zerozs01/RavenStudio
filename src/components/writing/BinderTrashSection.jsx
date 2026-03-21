@@ -4,13 +4,13 @@ import { FileText, FolderOpen, RotateCcw, Trash, Trash2 } from "lucide-react";
 const BinderTrashSection = ({ trashItems, restoreFromProjectTrash, deleteFromProjectTrash }) => {
   return (
     <div className="px-2 mb-3">
-      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#FFBFF8] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
+      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-fuchsia-300 uppercase tracking-wider cursor-pointer hover:bg-fuchsia-700/10 rounded group transition-colors">
         <Trash size={14} />
         <span className="flex-1">Trash ({(trashItems || []).length})</span>
       </div>
       <div className="ml-4 border-l border-[#1a1a1a]/50">
         {(trashItems || []).length === 0 ? (
-          <div className="text-[9px] text-gray-700 px-2 py-1 italic">Trash is empty</div>
+          <div className="text-[9px] text-fuchsia-100/35 px-2 py-1 italic">Trash is empty</div>
         ) : (
           (trashItems || []).map((item, idx) => (
             <div
@@ -34,7 +34,7 @@ const BinderTrashSection = ({ trashItems, restoreFromProjectTrash, deleteFromPro
                     e.stopPropagation();
                     if (deleteFromProjectTrash) deleteFromProjectTrash(item);
                   }}
-                  className="p-0.5 text-gray-700 hover:text-[#FFBFF8] opacity-0 group-hover/trash:opacity-100"
+                  className="p-0.5 text-gray-700 hover:text-fuchsia-300 opacity-0 group-hover/trash:opacity-100"
                   title="Delete permanently"
                 >
                 <Trash2 size={10} />

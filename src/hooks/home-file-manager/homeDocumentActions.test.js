@@ -77,4 +77,43 @@ describe("homeDocumentActions", () => {
       updatedAt: "2026-02-19T00:00:00.000Z",
     });
   });
+
+  it("skips self-drops and descendant drops that would create hidden cycles", async () => {
+    const updateDocumentById = vi.fn().mockResolvedValue(undefined);
+    const dbDocuments = [
+      { id: "folder-a", type: "folder", parentId: null },
+      { id: "folder-b", type: "folder", parentId: "folder-a" },
+      { id: "folder-c", type: "folder", parentId: "folder-b" },
+      { id: "doc-1", type: "document", parentId: "folder-a" },
+    ];
+
+    const updatedCount = await moveDocumentsToParent({
+      draggedIds: ["folder-a", "doc-1"],
+      targetParentId: "folder-c",
+      dbDocuments,
+      updateDocumentById,
+      now: () => "2026-03-22T00:00:00.000Z",
+    });
+
+    expect(updatedCount).toBe(1);
+    expect(updateDocumentById).toHaveBeenCalledTimes(1);
+    expect(updateDocumentById).toHaveBeenCalledWith("doc-1", {
+      parentId: "folder-c",
+      updatedAt: "2026-03-22T00:00:00.000Z",
+    });
+  });
+
+  it("treats dropping into the same parent as a no-op", async () => {
+    const updateDocumentById = vi.fn().mockResolvedValue(undefined);
+
+    const updatedCount = await moveDocumentsToParent({
+      draggedIds: ["doc-1"],
+      targetParentId: "folder-a",
+      dbDocuments: [{ id: "doc-1", parentId: "folder-a" }],
+      updateDocumentById,
+    });
+
+    expect(updatedCount).toBe(0);
+    expect(updateDocumentById).not.toHaveBeenCalled();
+  });
 });

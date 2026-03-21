@@ -1,9 +1,16 @@
 import React from 'react';
 import { Layers, Book as BookIcon, Wind, Activity, StickyNote } from 'lucide-react';
 import SceneInfoTab from './inspector/SceneInfoTab';
+import SceneMetricsTab from './inspector/SceneMetricsTab';
 import VocabularyTab from './inspector/VocabularyTab';
-import PosesTab from './inspector/PosesTab';
-import AftermathTab from './inspector/AftermathTab';
+import SceneSupportTab from './inspector/SceneSupportTab';
+
+const TOOLKIT_TABS = [
+  { key: 'scene', title: 'Scene Info', icon: Layers },
+  { key: 'metrics', title: 'Scene Metrics', icon: Activity },
+  { key: 'vocab', title: 'Vocabulary', icon: BookIcon },
+  { key: 'body', title: 'Poses + Aftermath', icon: Wind },
+];
 
 
 const RightInspector = ({
@@ -39,6 +46,12 @@ const RightInspector = ({
   docNotes,
   setDocNotes,
 }) => {
+  const normalizedToolkitTab =
+    toolkitTab === 'pose' || toolkitTab === 'aftermath' ? 'body' : toolkitTab;
+  const activeToolkitTab = TOOLKIT_TABS.some((tab) => tab.key === normalizedToolkitTab)
+    ? normalizedToolkitTab
+    : 'scene';
+
   return (
     <div 
       className="bg-[#0a0a0a] border-l border-[#1a1a1a] flex flex-col h-full animate-in slide-in-from-right duration-300 relative"
@@ -54,40 +67,29 @@ const RightInspector = ({
       
       {/* Tab Icons Row */}
       <div className="h-9 flex items-center justify-center gap-1 px-2 border-b border-[#1a1a1a] bg-[#080808]">
-        <button 
-          onClick={() => setToolkitTab('scene')}
-          className={`p-1.5 rounded transition-all ${toolkitTab === 'scene' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-          title="Scene Info"
-        >
-          <Layers size={14}/>
-        </button>
-        <button 
-          onClick={() => setToolkitTab('vocab')}
-          className={`p-1.5 rounded transition-all ${toolkitTab === 'vocab' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-          title="Vocabulary"
-        >
-          <BookIcon size={14}/>
-        </button>
-        <button 
-          onClick={() => setToolkitTab('pose')}
-          className={`p-1.5 rounded transition-all ${toolkitTab === 'pose' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-          title="Poses"
-        >
-          <Wind size={14}/>
-        </button>
-        <button 
-          onClick={() => setToolkitTab('aftermath')}
-          className={`p-1.5 rounded transition-all ${toolkitTab === 'aftermath' ? 'bg-[#1a1a1a] text-white' : 'text-gray-600 hover:text-white'}`}
-          title="Aftermath"
-        >
-          <Activity size={14}/>
-        </button>
+        {TOOLKIT_TABS.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setToolkitTab(tab.key)}
+              className={`p-1.5 rounded transition-all ${
+                activeToolkitTab === tab.key
+                  ? 'bg-[#1a1a1a] text-white'
+                  : 'text-gray-600 hover:text-white'
+              }`}
+              title={tab.title}
+            >
+              <Icon size={14} />
+            </button>
+          );
+        })}
       </div>
       
       {/* Upper Section: Tools Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
         {/* Scene Tab */}
-        {toolkitTab === 'scene' && (
+        {activeToolkitTab === 'scene' && (
           <SceneInfoTab
             selectedScene={selectedScene}
             getSelectedSceneObj={getSelectedSceneObj}
@@ -96,9 +98,19 @@ const RightInspector = ({
             content={content}
           />
         )}
+
+        {/* Scene Metrics Tab */}
+        {activeToolkitTab === 'metrics' && (
+          <SceneMetricsTab
+            selectedScene={selectedScene}
+            getSelectedSceneObj={getSelectedSceneObj}
+            getManuscript={getManuscript}
+            updateSceneMetadata={updateSceneMetadata}
+          />
+        )}
         
         {/* Vocabulary Tab */}
-        {toolkitTab === 'vocab' && (
+        {activeToolkitTab === 'vocab' && (
           <VocabularyTab
             isRawMode={isRawMode}
             toggleRawMode={toggleRawMode}
@@ -109,19 +121,12 @@ const RightInspector = ({
           />
         )}
         
-        {/* Poses Tab */}
-        {toolkitTab === 'pose' && (
-          <PosesTab
+        {/* Support Tab */}
+        {activeToolkitTab === 'body' && (
+          <SceneSupportTab
             atlasCat={atlasCat}
             setAtlasCat={setAtlasCat}
             dbAtlas={dbAtlas}
-            insertText={insertText}
-          />
-        )}
-        
-        {/* Aftermath Tab */}
-        {toolkitTab === 'aftermath' && (
-          <AftermathTab
             insertText={insertText}
             selectedAftermath={selectedAftermath}
             setSelectedAftermath={setSelectedAftermath}
