@@ -307,5 +307,4 @@ For the detailed refactor queue and latest measurements, see:
 
 - Changelog: `document/CHANGELOG.md`
 - Refactor plan: `document/REFACTOR_PLAN_V2.md`
-- Refactor report: `document/REFACTOR_REPORT_v1.md`
-- Roadmap: `document/ROADMAP_V10.md`
+- Historical archive: `document/archive/`

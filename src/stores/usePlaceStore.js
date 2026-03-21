@@ -13,7 +13,15 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-import { listItems, saveItem } from "../utils/storageAdapter";
+import { getItem, listItems, saveItem } from "../utils/storageAdapter";
+import {
+  persistCurrentDocMutation,
+  persistCurrentDocPatch,
+} from "../utils/currentDocMutations";
+import {
+  removeImportedPlaceFromProjectDoc,
+  removePlaceFromProjectDoc,
+} from "../utils/projectEntityCleanup";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
@@ -87,14 +95,15 @@ export const usePlaceStore = create((set, get) => ({
       importedAt: new Date().toISOString(),
     };
 
-    const updatedDoc = {
-      ...currentDoc,
-      places: [...(currentDoc.places || []), importedPlace],
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc,
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        places: [...(doc.places || []), importedPlace],
+      }),
+    });
   },
 
   /**
@@ -102,16 +111,11 @@ export const usePlaceStore = create((set, get) => ({
    */
   removePlaceFromProject: async (placeId) => {
     const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
-
-    const updatedDoc = {
-      ...currentDoc,
-      places: (currentDoc.places || []).filter((p) => p.id !== placeId),
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await persistCurrentDocMutation({
+      currentDoc,
+      setCurrentDoc,
+      mutateDoc: (doc) => removePlaceFromProjectDoc(doc, placeId),
+    });
   },
 
   /**
@@ -161,14 +165,15 @@ export const usePlaceStore = create((set, get) => ({
       return p;
     });
 
-    const updatedDoc = {
-      ...currentDoc,
-      places: updatedPlaces,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc,
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        places: updatedPlaces,
+      }),
+    });
 
     return globalPlace;
   },
@@ -184,13 +189,37 @@ export const usePlaceStore = create((set, get) => ({
     if (!place) return;
 
     try {
+      const { currentDoc, setCurrentDoc } = getDocumentBindings();
       const trashedPlace = {
         ...place,
         isTrashed: true,
         trashedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
 
       await saveItem("places", placeId, trashedPlace);
+
+      const docs = await listItems("documents", { force: true });
+
+      for (const docMeta of docs || []) {
+        const fullDoc = await getItem("documents", docMeta.id);
+        if (!fullDoc?.id) continue;
+
+        const cleanupResult = removeImportedPlaceFromProjectDoc(fullDoc, placeId);
+        if (!cleanupResult.changed) continue;
+
+        const updatedDoc = {
+          ...cleanupResult.updatedDoc,
+          updatedAt: new Date().toISOString(),
+        };
+
+        await saveItem("documents", fullDoc.id, updatedDoc);
+
+        if (currentDoc?.id === fullDoc.id) {
+          setCurrentDoc(updatedDoc);
+        }
+      }
+
       const refreshed = await listItems("places", { force: true });
       set({ dbPlaces: refreshed || [] });
     } catch (err) {

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { saveItem } from "../../utils/storageAdapter";
+import { persistCurrentDocPatch } from "../../utils/currentDocMutations";
 import { isEntityActive, makeEntityId } from "./shared";
 import { useDocumentStore } from "../../stores/useDocumentStore";
 
@@ -21,6 +22,20 @@ export const useCanvasEntityActions = ({
   const [editCharacterModal, setEditCharacterModal] = useState(null);
   const [editPlaceModal, setEditPlaceModal] = useState(null);
 
+  const persistProjectDoc = useCallback(
+    async (patchOrUpdater) => {
+      if (!currentDoc?.id) return null;
+
+      return persistCurrentDocPatch({
+        currentDoc,
+        setCurrentDoc,
+        saveDocument: saveItem,
+        patchOrUpdater,
+      });
+    },
+    [currentDoc, setCurrentDoc]
+  );
+
   const handleCreateCharacter = useCallback(async () => {
     if (!newCharName.trim()) return;
 
@@ -39,15 +54,10 @@ export const useCanvasEntityActions = ({
 
     try {
       if (currentDoc && currentDoc.id) {
-        // Save to project only (Local)
-        const updatedCharacters = [...(currentDoc.characters || []), charData];
-        const updatedDoc = {
-          ...currentDoc,
-          characters: updatedCharacters,
-          updatedAt: new Date().toISOString(),
-        };
-        setCurrentDoc(updatedDoc);
-        await saveItem("documents", currentDoc.id, updatedDoc);
+        await persistProjectDoc((doc) => ({
+          ...doc,
+          characters: [...(doc.characters || []), charData],
+        }));
       } else {
         // Fallback to Global if no project is active
         await saveItem("characters", charData.id, charData);
@@ -59,7 +69,7 @@ export const useCanvasEntityActions = ({
     } catch (err) {
       console.error("Failed to create character:", err);
     }
-  }, [currentDoc, setCurrentDoc, loadVault, newCharName, newCharRole]);
+  }, [currentDoc, persistProjectDoc, loadVault, newCharName, newCharRole]);
 
   const handleCreatePlace = useCallback(async () => {
     if (!newPlaceName.trim()) return;
@@ -85,15 +95,10 @@ export const useCanvasEntityActions = ({
 
     try {
       if (currentDoc && currentDoc.id) {
-        // Save to project only (Local)
-        const updatedPlaces = [...(currentDoc.places || []), placeData];
-        const updatedDoc = {
-          ...currentDoc,
-          places: updatedPlaces,
-          updatedAt: new Date().toISOString(),
-        };
-        setCurrentDoc(updatedDoc);
-        await saveItem("documents", currentDoc.id, updatedDoc);
+        await persistProjectDoc((doc) => ({
+          ...doc,
+          places: [...(doc.places || []), placeData],
+        }));
       } else {
         // Fallback to Global if no project is active
         await saveItem("places", placeData.id, placeData);
@@ -105,7 +110,7 @@ export const useCanvasEntityActions = ({
     } catch (err) {
       console.error("Failed to create place:", err);
     }
-  }, [currentDoc, setCurrentDoc, loadVault, newPlaceName, newPlaceType]);
+  }, [currentDoc, persistProjectDoc, loadVault, newPlaceName, newPlaceType]);
 
   const handleOpenProfile = useCallback(
     (refId, type) => {
@@ -142,15 +147,12 @@ export const useCanvasEntityActions = ({
           : false;
 
         if (isProjectCharacter && currentDoc?.id) {
-          const updatedDoc = {
-            ...currentDoc,
-            characters: (currentDoc.characters || []).map((item) =>
+          await persistProjectDoc((doc) => ({
+            ...doc,
+            characters: (doc.characters || []).map((item) =>
               item.id === charData.id ? { ...item, ...charData, updatedAt: now } : item
             ),
-            updatedAt: now,
-          };
-          setCurrentDoc(updatedDoc);
-          await saveItem("documents", currentDoc.id, updatedDoc);
+          }));
         } else {
           await saveItem("characters", charData.id, { ...charData, updatedAt: now });
         }
@@ -160,7 +162,7 @@ export const useCanvasEntityActions = ({
         console.error("Failed to save character:", err);
       }
     },
-    [currentDoc, loadVault, setCurrentDoc]
+    [currentDoc, loadVault, persistProjectDoc]
   );
 
   const handleSavePlace = useCallback(
@@ -172,15 +174,12 @@ export const useCanvasEntityActions = ({
           : false;
 
         if (isProjectPlace && currentDoc?.id) {
-          const updatedDoc = {
-            ...currentDoc,
-            places: (currentDoc.places || []).map((item) =>
+          await persistProjectDoc((doc) => ({
+            ...doc,
+            places: (doc.places || []).map((item) =>
               item.id === placeData.id ? { ...item, ...placeData, updatedAt: now } : item
             ),
-            updatedAt: now,
-          };
-          setCurrentDoc(updatedDoc);
-          await saveItem("documents", currentDoc.id, updatedDoc);
+          }));
         } else {
           await saveItem("places", placeData.id, { ...placeData, updatedAt: now });
         }
@@ -190,7 +189,7 @@ export const useCanvasEntityActions = ({
         console.error("Failed to save place:", err);
       }
     },
-    [currentDoc, loadVault, setCurrentDoc]
+    [currentDoc, loadVault, persistProjectDoc]
   );
 
   const handleNavigateToScene = useCallback(

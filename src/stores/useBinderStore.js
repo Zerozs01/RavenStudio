@@ -13,11 +13,20 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-import { saveItem } from "../utils/storageAdapter";
+import { persistCurrentDocMutation } from "../utils/currentDocMutations";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
   return { currentDoc, setCurrentDoc };
+};
+
+const persistBinderDocMutation = async (mutateDoc) => {
+  const { currentDoc, setCurrentDoc } = getDocumentBindings();
+  return persistCurrentDocMutation({
+    currentDoc,
+    setCurrentDoc,
+    mutateDoc,
+  });
 };
 
 export const useBinderStore = create((set, get) => ({
@@ -96,61 +105,60 @@ export const useBinderStore = create((set, get) => ({
    * Add new chapter to manuscript
    */
   addChapter: async () => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const manuscript = doc.manuscript || [];
+      const newChapter = {
+        id: "chapter_" + Date.now(),
+        title: "New Chapter",
+        scenes: [{ id: "scene_" + Date.now(), title: "Untitled", content: "" }],
+      };
 
-    const manuscript = currentDoc.manuscript || [];
-    const newChapter = {
-      id: "chapter_" + Date.now(),
-      title: "New Chapter",
-      scenes: [{ id: "scene_" + Date.now(), title: "Untitled", content: "" }],
-    };
-
-    const updatedManuscript = [...manuscript, newChapter];
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: updatedManuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript: [...manuscript, newChapter],
+        },
+      };
+    });
   },
 
   /**
    * Add new scene to chapter
    */
   addScene: async (chapterIdx) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    const result = await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      if (!manuscript[chapterIdx]) return { changed: false };
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    if (!manuscript[chapterIdx]) return;
+      const newScene = {
+        id: "scene_" + Date.now(),
+        title: "Untitled",
+        content: "",
+      };
 
-    const newScene = {
-      id: "scene_" + Date.now(),
-      title: "Untitled",
-      content: "",
-    };
+      manuscript[chapterIdx].scenes = [
+        ...(manuscript[chapterIdx].scenes || []),
+        newScene,
+      ];
 
-    manuscript[chapterIdx].scenes = [
-      ...(manuscript[chapterIdx].scenes || []),
-      newScene,
-    ];
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+        },
+        meta: {
+          newScene,
+          sceneIdx: (manuscript[chapterIdx].scenes || []).length - 1,
+        },
+      };
+    });
 
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    if (!result.changed) return;
 
     return {
       chapterIdx,
-      sceneIdx: (manuscript[chapterIdx].scenes || []).length - 1,
-      scene: newScene,
+      sceneIdx: result.meta?.sceneIdx,
+      scene: result.meta?.newScene,
     };
   },
 
@@ -158,26 +166,22 @@ export const useBinderStore = create((set, get) => ({
    * Rename chapter
    */
   renameChapter: async (chapterIdx, newTitle) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      if (!manuscript[chapterIdx]) return { changed: false };
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    if (!manuscript[chapterIdx]) return;
+      manuscript[chapterIdx] = {
+        ...manuscript[chapterIdx],
+        title: newTitle,
+      };
 
-    // Fix state mutation bug by creating a new object reference
-    manuscript[chapterIdx] = {
-      ...manuscript[chapterIdx],
-      title: newTitle,
-    };
-
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+        },
+      };
+    });
 
     set({ isRenamingBinder: null, renameValue: "" });
   },
@@ -186,32 +190,30 @@ export const useBinderStore = create((set, get) => ({
    * Rename scene
    */
   renameScene: async (chapterIdx, sceneIdx, newTitle) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      if (!manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+        return { changed: false };
+      }
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    if (!manuscript[chapterIdx]?.scenes?.[sceneIdx]) return;
+      const updatedScenes = [...manuscript[chapterIdx].scenes];
+      updatedScenes[sceneIdx] = {
+        ...updatedScenes[sceneIdx],
+        title: newTitle,
+      };
 
-    // Fix state mutation bug by creating new object references
-    const updatedScenes = [...manuscript[chapterIdx].scenes];
-    updatedScenes[sceneIdx] = {
-      ...updatedScenes[sceneIdx],
-      title: newTitle,
-    };
+      manuscript[chapterIdx] = {
+        ...manuscript[chapterIdx],
+        scenes: updatedScenes,
+      };
 
-    manuscript[chapterIdx] = {
-      ...manuscript[chapterIdx],
-      scenes: updatedScenes,
-    };
-
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+        },
+      };
+    });
 
     set({ isRenamingBinder: null, renameValue: "" });
   },
@@ -222,12 +224,7 @@ export const useBinderStore = create((set, get) => ({
    * Request delete - moves to project trash
    */
   requestDelete: async (type, chapterIdx, sceneIdx = null) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
-
     const { selectedScene, selectedChapter } = get();
-    const manuscript = [...(currentDoc.manuscript || [])];
-    const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
 
     // Deselect if deleting selected item
     if (
@@ -243,39 +240,47 @@ export const useBinderStore = create((set, get) => ({
         set({ selectedScene: null });
     }
 
-    if (type === "chapter" && manuscript[chapterIdx]) {
-      const trashedItem = {
-        id: crypto.randomUUID(),
-        type: "chapter",
-        data: manuscript[chapterIdx],
-        trashedAt: new Date().toISOString(),
-        originalIndex: chapterIdx,
-      };
-      projectTrash.unshift(trashedItem);
-      manuscript.splice(chapterIdx, 1);
-    } else if (type === "scene" && manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-      const scene = manuscript[chapterIdx].scenes[sceneIdx];
-      const trashedItem = {
-        id: crypto.randomUUID(),
-        type: "scene",
-        data: scene,
-        trashedAt: new Date().toISOString(),
-        originalChapterIdx: chapterIdx,
-        originalChapterTitle: manuscript[chapterIdx].title,
-      };
-      projectTrash.unshift(trashedItem);
-      manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
-    }
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      const projectTrash = doc.trash ? [...doc.trash] : [];
 
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      trash: projectTrash,
-      updatedAt: new Date().toISOString(),
-    };
+      if (type === "chapter" && manuscript[chapterIdx]) {
+        const trashedItem = {
+          id: crypto.randomUUID(),
+          type: "chapter",
+          data: manuscript[chapterIdx],
+          trashedAt: new Date().toISOString(),
+          originalIndex: chapterIdx,
+        };
+        projectTrash.unshift(trashedItem);
+        manuscript.splice(chapterIdx, 1);
+      } else if (
+        type === "scene" &&
+        manuscript[chapterIdx]?.scenes?.[sceneIdx]
+      ) {
+        const scene = manuscript[chapterIdx].scenes[sceneIdx];
+        const trashedItem = {
+          id: crypto.randomUUID(),
+          type: "scene",
+          data: scene,
+          trashedAt: new Date().toISOString(),
+          originalChapterIdx: chapterIdx,
+          originalChapterTitle: manuscript[chapterIdx].title,
+        };
+        projectTrash.unshift(trashedItem);
+        manuscript[chapterIdx].scenes.splice(sceneIdx, 1);
+      } else {
+        return { changed: false };
+      }
 
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+          trash: projectTrash,
+        },
+      };
+    });
 
     setTimeout(() => window.focus(), 100);
   },
@@ -286,75 +291,72 @@ export const useBinderStore = create((set, get) => ({
    * Restore item from project trash
    */
   restoreFromProjectTrash: async (trashItem) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      const projectTrash = doc.trash ? [...doc.trash] : [];
+      const trashIdx = projectTrash.findIndex((t) => t.id === trashItem.id);
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
-    const trashIdx = projectTrash.findIndex((t) => t.id === trashItem.id);
+      if (trashIdx === -1) return { changed: false };
 
-    if (trashIdx === -1) return;
+      if (trashItem.type === "chapter") {
+        const insertIdx =
+          trashItem.originalIndex !== undefined &&
+          trashItem.originalIndex <= manuscript.length
+            ? trashItem.originalIndex
+            : manuscript.length;
+        manuscript.splice(insertIdx, 0, trashItem.data);
+      } else if (trashItem.type === "scene") {
+        let targetChapterIdx = manuscript.findIndex(
+          (c) => c.title === trashItem.originalChapterTitle,
+        );
+        if (targetChapterIdx === -1 && manuscript.length > 0) {
+          targetChapterIdx = 0;
+        }
 
-    if (trashItem.type === "chapter") {
-      const insertIdx =
-        trashItem.originalIndex !== undefined &&
-        trashItem.originalIndex <= manuscript.length
-          ? trashItem.originalIndex
-          : manuscript.length;
-      manuscript.splice(insertIdx, 0, trashItem.data);
-    } else if (trashItem.type === "scene") {
-      let chapterIdx = manuscript.findIndex(
-        (c) => c.title === trashItem.originalChapterTitle,
-      );
-      if (chapterIdx === -1 && manuscript.length > 0) chapterIdx = 0;
-
-      if (chapterIdx !== -1) {
-        if (!manuscript[chapterIdx].scenes) manuscript[chapterIdx].scenes = [];
-        manuscript[chapterIdx].scenes.push(trashItem.data);
-      } else {
-        manuscript.push({
-          id: crypto.randomUUID(),
-          title: "Restored Items",
-          scenes: [trashItem.data],
-        });
+        if (targetChapterIdx !== -1) {
+          if (!manuscript[targetChapterIdx].scenes) {
+            manuscript[targetChapterIdx].scenes = [];
+          }
+          manuscript[targetChapterIdx].scenes.push(trashItem.data);
+        } else {
+          manuscript.push({
+            id: crypto.randomUUID(),
+            title: "Restored Items",
+            scenes: [trashItem.data],
+          });
+        }
       }
-    }
 
-    projectTrash.splice(trashIdx, 1);
+      projectTrash.splice(trashIdx, 1);
 
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      trash: projectTrash,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+          trash: projectTrash,
+        },
+      };
+    });
   },
 
   /**
    * Permanently delete from project trash
    */
   deleteFromProjectTrash: async (trashItem) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const projectTrash = doc.trash ? [...doc.trash] : [];
+      const trashIdx = projectTrash.findIndex((t) => t.id === trashItem.id);
+      if (trashIdx === -1) return { changed: false };
 
-    const projectTrash = currentDoc.trash ? [...currentDoc.trash] : [];
-    const trashIdx = projectTrash.findIndex((t) => t.id === trashItem.id);
+      projectTrash.splice(trashIdx, 1);
 
-    if (trashIdx === -1) return;
-
-    projectTrash.splice(trashIdx, 1);
-
-    const updatedDoc = {
-      ...currentDoc,
-      trash: projectTrash,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          trash: projectTrash,
+        },
+      };
+    });
   },
 
   // === ACTIONS: Drag & Drop ===
@@ -363,72 +365,70 @@ export const useBinderStore = create((set, get) => ({
    * Move chapter to new position
    */
   moveChapter: async (fromIdx, toIdx) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (fromIdx === toIdx || !currentDoc) return;
+    if (fromIdx === toIdx) return;
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    const [moved] = manuscript.splice(fromIdx, 1);
-    manuscript.splice(toIdx, 0, moved);
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      const [moved] = manuscript.splice(fromIdx, 1);
+      if (!moved) return { changed: false };
+      manuscript.splice(toIdx, 0, moved);
 
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+        },
+      };
+    });
   },
 
   /**
    * Move scene to new position
    */
   moveScene: async (fromChapterIdx, fromSceneIdx, toChapterIdx, toSceneIdx) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      const sourceChapter = manuscript[fromChapterIdx];
+      const targetChapter = manuscript[toChapterIdx];
+      if (!sourceChapter || !targetChapter) return { changed: false };
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    const sourceChapter = manuscript[fromChapterIdx];
-    const targetChapter = manuscript[toChapterIdx];
-    if (!sourceChapter || !targetChapter) return;
+      sourceChapter.scenes = Array.isArray(sourceChapter.scenes)
+        ? sourceChapter.scenes
+        : [];
+      targetChapter.scenes = Array.isArray(targetChapter.scenes)
+        ? targetChapter.scenes
+        : [];
+      if (!sourceChapter.scenes[fromSceneIdx]) return { changed: false };
 
-    sourceChapter.scenes = Array.isArray(sourceChapter.scenes)
-      ? sourceChapter.scenes
-      : [];
-    targetChapter.scenes = Array.isArray(targetChapter.scenes)
-      ? targetChapter.scenes
-      : [];
-    if (!sourceChapter.scenes[fromSceneIdx]) return;
+      const [movedScene] = sourceChapter.scenes.splice(fromSceneIdx, 1);
 
-    const [movedScene] = sourceChapter.scenes.splice(fromSceneIdx, 1);
+      let insertIdx = Number.isInteger(toSceneIdx)
+        ? toSceneIdx
+        : targetChapter.scenes.length;
+      if (fromChapterIdx === toChapterIdx && fromSceneIdx < insertIdx) {
+        insertIdx -= 1;
+      }
 
-    // toSceneIdx is interpreted as insertion index in the original list.
-    // When moving downward in the same chapter, compensate for the removed source item.
-    let insertIdx = Number.isInteger(toSceneIdx)
-      ? toSceneIdx
-      : targetChapter.scenes.length;
-    if (fromChapterIdx === toChapterIdx && fromSceneIdx < insertIdx) {
-      insertIdx -= 1;
-    }
+      const boundedInsertIdx = Math.max(
+        0,
+        Math.min(insertIdx, targetChapter.scenes.length),
+      );
+      if (
+        fromChapterIdx === toChapterIdx &&
+        fromSceneIdx === boundedInsertIdx
+      ) {
+        return { changed: false };
+      }
 
-    const boundedInsertIdx = Math.max(
-      0,
-      Math.min(insertIdx, targetChapter.scenes.length),
-    );
-    if (fromChapterIdx === toChapterIdx && fromSceneIdx === boundedInsertIdx) {
-      return;
-    }
+      targetChapter.scenes.splice(boundedInsertIdx, 0, movedScene);
 
-    targetChapter.scenes.splice(boundedInsertIdx, 0, movedScene);
-
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+        },
+      };
+    });
   },
 
   // === ACTIONS: Chapter Metadata ===
@@ -437,25 +437,22 @@ export const useBinderStore = create((set, get) => ({
    * Update chapter metadata (characters, relationship summary, etc.)
    */
   updateChapterMetadata: async (chapterIdx, updates) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      if (!manuscript[chapterIdx]) return { changed: false };
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    if (!manuscript[chapterIdx]) return;
+      manuscript[chapterIdx] = {
+        ...manuscript[chapterIdx],
+        ...updates,
+      };
 
-    manuscript[chapterIdx] = {
-      ...manuscript[chapterIdx],
-      ...updates,
-    };
-
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+        },
+      };
+    });
   },
 
   // === ACTIONS: Scene Metadata ===
@@ -464,31 +461,30 @@ export const useBinderStore = create((set, get) => ({
    * Update scene metadata (label, status, synopsis, etc.)
    */
   updateSceneMetadata: async (chapterIdx, sceneIdx, updates) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    await persistBinderDocMutation((doc) => {
+      const manuscript = [...(doc.manuscript || [])];
+      if (!manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
+        return { changed: false };
+      }
 
-    const manuscript = [...(currentDoc.manuscript || [])];
-    if (!manuscript[chapterIdx]?.scenes?.[sceneIdx]) return;
+      const updatedScenes = [...manuscript[chapterIdx].scenes];
+      updatedScenes[sceneIdx] = {
+        ...updatedScenes[sceneIdx],
+        ...updates,
+      };
 
-    const updatedScenes = [...manuscript[chapterIdx].scenes];
-    updatedScenes[sceneIdx] = {
-      ...updatedScenes[sceneIdx],
-      ...updates,
-    };
+      manuscript[chapterIdx] = {
+        ...manuscript[chapterIdx],
+        scenes: updatedScenes,
+      };
 
-    manuscript[chapterIdx] = {
-      ...manuscript[chapterIdx],
-      scenes: updatedScenes,
-    };
-
-    const updatedDoc = {
-      ...currentDoc,
-      manuscript: manuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+      return {
+        updatedDoc: {
+          ...doc,
+          manuscript,
+        },
+      };
+    });
   },
 
   // === ACTIONS: UI State ===

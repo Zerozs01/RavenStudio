@@ -13,6 +13,7 @@
 
 import { create } from "zustand";
 import { getItem, saveItem } from "../utils/storageAdapter";
+import { persistCurrentDocPatch } from "../utils/currentDocMutations";
 
 export const useDocumentStore = create((set, get) => ({
   // === CURRENT DOCUMENT ===
@@ -138,15 +139,15 @@ export const useDocumentStore = create((set, get) => ({
   updateManuscript: async (newManuscript) => {
     const { currentDoc } = get();
     if (!currentDoc) return;
-
-    const updated = {
-      ...currentDoc,
-      manuscript: newManuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    set({ currentDoc: updated });
-    await saveItem("documents", currentDoc.id, updated);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc: (updatedDoc) => set({ currentDoc: updatedDoc }),
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        manuscript: newManuscript,
+      }),
+    });
   },
 
   // === SELECTION ===

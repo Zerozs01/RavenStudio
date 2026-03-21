@@ -31,6 +31,7 @@ describe("useVaultGlobalDeleteCleanup", () => {
   let setDbPlaces;
   let setDbCharacters;
   let setDbDocuments;
+  let deleteCharacterTimelineEntries;
 
   beforeEach(() => {
     listItemsMock.mockReset();
@@ -42,6 +43,7 @@ describe("useVaultGlobalDeleteCleanup", () => {
     setDbPlaces = vi.fn();
     setDbCharacters = vi.fn();
     setDbDocuments = vi.fn();
+    deleteCharacterTimelineEntries = vi.fn().mockResolvedValue(undefined);
   });
 
   it("removes orphan tags and cleans doc/idea tag references", async () => {
@@ -76,6 +78,7 @@ describe("useVaultGlobalDeleteCleanup", () => {
       setDbPlaces,
       setDbCharacters,
       setDbDocuments,
+      deleteCharacterTimelineEntries,
     });
 
     const cleanedCount = await hook.runOrphanTagCleanup();
@@ -121,6 +124,7 @@ describe("useVaultGlobalDeleteCleanup", () => {
       setDbPlaces,
       setDbCharacters,
       setDbDocuments,
+      deleteCharacterTimelineEntries,
     });
 
     const ok = await hook.deleteGlobalItemWithCleanup({
@@ -166,6 +170,7 @@ describe("useVaultGlobalDeleteCleanup", () => {
       setDbPlaces,
       setDbCharacters,
       setDbDocuments,
+      deleteCharacterTimelineEntries,
     });
 
     const ok = await hook.deleteGlobalItemWithCleanup({
@@ -203,6 +208,7 @@ describe("useVaultGlobalDeleteCleanup", () => {
       setDbPlaces,
       setDbCharacters,
       setDbDocuments,
+      deleteCharacterTimelineEntries,
     });
 
     const ok = await hook.deleteGlobalItemWithCleanup({
@@ -234,5 +240,123 @@ describe("useVaultGlobalDeleteCleanup", () => {
         originalParentId: "folder-1",
       })
     );
+  });
+
+  it("soft deletes global characters and removes imported project copies", async () => {
+    const documents = [{ id: "doc-1" }, { id: "doc-2" }];
+    getFullVaultItem.mockImplementation(async (category, id) => {
+      if (category !== "documents") return null;
+      if (id === "doc-1") {
+        return {
+          id: "doc-1",
+          characters: [
+            { id: "proj-char-1", sourceGlobalId: "global-char-1", name: "Crow" },
+            { id: "proj-char-2", exportedGlobalId: "global-char-1", name: "Fox" },
+          ],
+          manuscript: [{ id: "ch-1", characters: ["proj-char-1", "proj-char-2"] }],
+        };
+      }
+      if (id === "doc-2") {
+        return {
+          id: "doc-2",
+          characters: [{ id: "proj-char-3", sourceGlobalId: "other-char", name: "Owl" }],
+          manuscript: [{ id: "ch-2", characters: ["proj-char-3"] }],
+        };
+      }
+      return null;
+    });
+
+    const hook = mountHook({
+      loadVault,
+      deleteVaultItem,
+      getFullVaultItem,
+      saveVaultItem,
+      setDbTags,
+      setDbPlaces,
+      setDbCharacters,
+      setDbDocuments,
+      deleteCharacterTimelineEntries,
+    });
+
+    const ok = await hook.deleteGlobalItemWithCleanup({
+      target: { id: "global-char-1", _type: "character", name: "Crow" },
+      documents,
+      tags: [],
+    });
+
+    expect(ok).toBe(true);
+    expect(saveVaultItem).toHaveBeenCalledWith(
+      "characters",
+      "global-char-1",
+      expect.objectContaining({
+        id: "global-char-1",
+        isTrashed: true,
+      })
+    );
+    expect(saveVaultItem).toHaveBeenCalledWith(
+      "documents",
+      "doc-1",
+      expect.objectContaining({
+        characters: [{ id: "proj-char-2", exportedGlobalId: "global-char-1", name: "Fox" }],
+        manuscript: [{ id: "ch-1", characters: ["proj-char-2"] }],
+      })
+    );
+    expect(deleteCharacterTimelineEntries).toHaveBeenCalledWith(["proj-char-1"]);
+    expect(setDbCharacters).toHaveBeenCalledTimes(1);
+    expect(saveVaultItem).not.toHaveBeenCalledWith(
+      "documents",
+      "doc-2",
+      expect.anything()
+    );
+  });
+
+  it("soft deletes global places and removes imported project copies", async () => {
+    const documents = [{ id: "doc-1" }];
+    getFullVaultItem.mockImplementation(async (category, id) => {
+      if (category !== "documents" || id !== "doc-1") return null;
+      return {
+        id: "doc-1",
+        places: [
+          { id: "proj-place-1", sourceGlobalId: "global-place-1", name: "Tower" },
+          { id: "proj-place-2", exportedGlobalId: "global-place-1", name: "Gate" },
+        ],
+      };
+    });
+
+    const hook = mountHook({
+      loadVault,
+      deleteVaultItem,
+      getFullVaultItem,
+      saveVaultItem,
+      setDbTags,
+      setDbPlaces,
+      setDbCharacters,
+      setDbDocuments,
+      deleteCharacterTimelineEntries,
+    });
+
+    const ok = await hook.deleteGlobalItemWithCleanup({
+      target: { id: "global-place-1", _type: "place", name: "Tower" },
+      documents,
+      tags: [],
+    });
+
+    expect(ok).toBe(true);
+    expect(saveVaultItem).toHaveBeenCalledWith(
+      "places",
+      "global-place-1",
+      expect.objectContaining({
+        id: "global-place-1",
+        isTrashed: true,
+      })
+    );
+    expect(saveVaultItem).toHaveBeenCalledWith(
+      "documents",
+      "doc-1",
+      expect.objectContaining({
+        places: [{ id: "proj-place-2", exportedGlobalId: "global-place-1", name: "Gate" }],
+      })
+    );
+    expect(setDbPlaces).toHaveBeenCalledTimes(1);
   });
 });

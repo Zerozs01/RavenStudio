@@ -21,6 +21,7 @@ Core goals:
 - Refactor baseline is stabilized.
 - App shell and overlay systems are split into modular orchestrators.
 - Vault I/O logic is separated into focused hooks (`loaders`, `document ops`, `trash ops`, `global cleanup`).
+- Global entity delete flows now clean imported project copies and chapter-level character refs before the next feature batch.
 - Lazy loading is active for major pages and editor-heavy modules.
 - Home UI now includes configurable banner controls (cover history, darkness mask, focal-position pan) with persisted user preferences.
 - Sidebar navigation states are standardized for dark-theme clarity (hover accent vs active-route highlight).
@@ -103,7 +104,8 @@ RavenStudio/
 │   ├── Readme.md
 │   ├── FEATURES.md
 │   ├── CHANGELOG.md
-│   └── REFACTOR_PLAN_V2.md
+│   ├── REFACTOR_PLAN_V2.md
+│   └── archive/
 └── package.json
 ```
 
@@ -115,7 +117,7 @@ RavenStudio/
 - Feature catalog: `document/FEATURES.md`
 - Release history: `document/CHANGELOG.md`
 - Refactor status: `document/REFACTOR_PLAN_V2.md`
-- Roadmap: `document/ROADMAP_V10.md`
+- Historical docs archive: `document/archive/`
 
 ---
 

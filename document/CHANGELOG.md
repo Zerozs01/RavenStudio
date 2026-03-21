@@ -6,6 +6,26 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2026-03-21] - Pre-Feature Hardening
+
+### ✅ Fixed
+
+- Global character delete now also cleans imported project copies instead of only soft-deleting the global record.
+- Global place delete now also cleans imported project copies instead of leaving stale project-local references behind.
+- Project character delete now clears matching `chapter.characters` ids and removes orphaned relationship timeline entries.
+
+### 🏗️ Refactored
+
+- Added `src/utils/projectEntityCleanup.js` as a shared cleanup path for project/global entity deletion flows.
+- Extended `src/hooks/vault-io/useVaultGlobalDeleteCleanup.js` to apply the same imported-entity cleanup logic as the store-level delete flows.
+
+### 🧹 Docs
+
+- Refreshed `document/REFACTOR_PLAN_V2.md` to reflect the actual pre-feature priorities from the current codebase.
+- Moved historical refactor/roadmap/prototype files into `document/archive/` to keep `document/` focused on active docs.
+
+---
+
 ## [Unreleased] - 2026-02-21 (Phase A + B1 + C2 + D1: Refactoring Sprint)
 
 ### ✅ Fixed

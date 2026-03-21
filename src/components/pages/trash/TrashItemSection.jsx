@@ -46,8 +46,11 @@ const TrashItemSection = ({
         </span>
       </div>
       <div className="divide-y divide-[#1a1a1a]">
-        {trashedItems.map(item => (
-          <div key={item.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+        {trashedItems.map((item, itemIdx) => (
+          <div
+            key={item.id || `${category}-${item.title || item.name || "item"}-${itemIdx}`}
+            className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors"
+          >
             <div className="flex items-center gap-3">
               {renderItemInfo(item)}
             </div>

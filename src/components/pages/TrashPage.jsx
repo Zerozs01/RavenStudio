@@ -83,8 +83,8 @@ const TrashPage = ({
                         </span>
                       </div>
                       
-                      {projectTrash.map(project => (
-                        <div key={project.projectId} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                      {projectTrash.map((project, projectIdx) => (
+                        <div key={project.projectId || `project-trash-${projectIdx}`} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
                           <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3 bg-[#0a0a0a]">
                             <span className="text-lg">{project.projectIcon}</span>
                             <div className="flex-1">
@@ -115,8 +115,14 @@ const TrashPage = ({
                             </div>
                           </div>
                           <div className="divide-y divide-[#1a1a1a]">
-                            {project.trashItems.map(item => (
-                              <div key={item.id} className="px-6 py-3 flex items-center justify-between hover:bg-white/5 transition-colors group">
+                            {project.trashItems.map((item, itemIdx) => (
+                              <div
+                                key={
+                                  item.id ||
+                                  `${project.projectId || projectIdx}-${item.type || "item"}-${itemIdx}`
+                                }
+                                className="px-6 py-3 flex items-center justify-between hover:bg-white/5 transition-colors group"
+                              >
                                 <div className="flex items-center gap-3">
                                   <span className="text-sm opacity-60">{item.type === 'chapter' ? '📁' : '📄'}</span>
                                   <div>
@@ -160,8 +166,11 @@ const TrashPage = ({
                         <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Documents ({trashedDocs.length})</span>
                       </div>
                       <div className="divide-y divide-[#1a1a1a]">
-                        {trashedDocs.map(doc => (
-                          <div key={doc.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+                        {trashedDocs.map((doc, docIdx) => (
+                          <div
+                            key={doc.id || `trashed-doc-${doc.title || docIdx}`}
+                            className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors"
+                          >
                             <div className="flex items-center gap-3">
                               <FileText size={16} className="text-gray-600"/>
                               <div>

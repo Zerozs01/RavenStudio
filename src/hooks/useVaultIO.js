@@ -86,6 +86,16 @@ export const useVaultIO = ({
     []
   );
 
+  const deleteCharacterTimelineEntries = useCallback(
+    async (characterIds = []) => {
+      const ids = [...new Set((characterIds || []).filter(Boolean))];
+      for (const characterId of ids) {
+        await ipcRenderer.invoke("db:relTimeline:deleteByChar", { characterId });
+      }
+    },
+    [ipcRenderer]
+  );
+
   const getFullVaultItem = useCallback(
     async (category, id) => {
       const backend = await getStorageBackend();
@@ -145,6 +155,7 @@ export const useVaultIO = ({
       setDbPlaces,
       setDbCharacters,
       setDbDocuments,
+      deleteCharacterTimelineEntries,
     });
 
   return {
