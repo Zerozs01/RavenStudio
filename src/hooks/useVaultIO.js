@@ -109,7 +109,7 @@ export const useVaultIO = ({
 
   const exportVaultData = useCallback(
     async (filename, content) => {
-      await ipcRenderer.invoke("vault:export", { filename, content });
+      return await ipcRenderer.invoke("vault:export", { filename, content });
     },
     [ipcRenderer]
   );

@@ -566,6 +566,7 @@ const App = () => {
     content,
     getManuscript,
     dbCanvases,
+    dbLibrary,
     exportVaultData,
     closeModals,
     setModals,
@@ -623,6 +624,7 @@ const App = () => {
         selectedScene={selectedScene}
         setAlchemyModal={setAlchemyModal}
         setModals={setModals}
+        executeExport={executeExport}
         saveCurrentDoc={saveCurrentDoc}
         saveStatus={saveStatus}
         dbTags={dbTags}
@@ -698,20 +700,25 @@ const App = () => {
         dbTags={dbTags}
         currentDoc={currentDoc}
         updateDocumentById={updateDocumentById}
+        dbLibrary={dbLibrary}
+        dbAtlas={dbAtlas}
+        loadVault={loadVault}
+        deleteVaultItem={deleteVaultItem}
+        saveVaultItem={saveVaultItem}
         setQuickViewPlace={setQuickViewPlace}
         openDocument={openDocument}
         currentPath={currentPath}
         applyFormat={applyFormat}
         handleExport={handleExport}
         executeExport={executeExport}
+        setModals={setModals}
+        insertText={insertText}
         contextMenu={contextMenu}
         hideContextMenu={hideContextMenu}
-        setModals={setModals}
         updateContextMenuTarget={updateContextMenuTarget}
         setCurrentPath={setCurrentPath}
         vocabManagerOpen={vocabManagerOpen}
         setVocabManagerOpen={setVocabManagerOpen}
-        insertText={insertText}
         isRawMode={isRawMode}
         editingProjectChar={editingProjectChar}
         setEditingProjectChar={setEditingProjectChar}

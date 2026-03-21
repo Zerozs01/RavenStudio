@@ -1,12 +1,23 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   Download,
   EyeOff,
+  ExternalLink,
+  FileText,
   FlaskConical,
+  FolderOpen,
   RefreshCw,
+  X,
 } from "lucide-react";
+import { requireIpcRenderer } from "../../utils/electronBridge";
+
+const ipcRenderer = requireIpcRenderer();
+
+const getExportFolderPath = (filePath = "") => filePath.replace(/[\\/][^\\/]+$/, "");
 
 const WritingHeader = ({
   hasUnsavedChanges,
@@ -21,134 +32,485 @@ const WritingHeader = ({
   selectedScene,
   setAlchemyModal,
   setModals,
+  executeExport,
+  dbLibrary,
   saveCurrentDoc,
   saveStatus,
 }) => {
-  return (
-    <header className="h-10 border-b border-[#1a1a1a] bg-[#0d0d0d] flex items-center justify-between px-4 z-20">
-      <div className="flex items-center gap-3">
-        <div
-          className={`w-2 h-2 rounded-full transition-all ${
-            hasUnsavedChanges
-              ? "bg-yellow-500 shadow-[0_0_8px_#eab308]"
-              : "bg-green-500 shadow-[0_0_8px_#22c55e]"
-          }`}
-          title={hasUnsavedChanges ? "Unsaved changes" : "All changes saved"}
-        ></div>
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState([]);
+  const [exportScope, setExportScope] = useState("project");
+  const [exportFormat, setExportFormat] = useState("md");
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportResult, setExportResult] = useState(null);
 
-        {isEditingTitle ? (
-          <input
-            type="text"
-            value={editingTitleValue}
-            onChange={(e) => setEditingTitleValue(e.target.value)}
-            onBlur={async () => {
+  const safeLibrary = useMemo(
+    () => (Array.isArray(dbLibrary) ? dbLibrary : []),
+    [dbLibrary]
+  );
+  const exportCardBaseClass =
+    "rounded-[1.4rem] border px-4 py-3.5 text-left transition-all duration-200";
+
+  useEffect(() => {
+    if (!isExportOpen) return;
+    setExportScope(selectedScene ? "scene" : "project");
+    setExportFormat("md");
+    setSelectedKnowledgeIds(safeLibrary.map((entry) => entry.id).filter(Boolean));
+    setExportResult(null);
+  }, [isExportOpen, safeLibrary, selectedScene]);
+
+  const canExportScene = Boolean(selectedScene);
+  const exportLabel =
+    exportScope === "scene" ? "Export Current Scene (.md)" : "Export Full Manuscript (.md)";
+
+  const handleExportRun = async () => {
+    if (exportFormat !== "md") return;
+    if (exportScope === "scene" && !canExportScene) return;
+
+    setIsExporting(true);
+    const result = await executeExport?.({
+      mode: exportScope,
+      archiveIds: selectedKnowledgeIds,
+      notify: false,
+    });
+    setIsExporting(false);
+    setExportResult(result || { success: false, error: "Unknown export error" });
+  };
+
+  const handleOpenExportTarget = async (targetPath) => {
+    if (!targetPath) return;
+    try {
+      await ipcRenderer.invoke("shell:open", targetPath);
+    } catch (error) {
+      console.error("Failed to open export target:", error);
+    }
+  };
+
+  const exportOverlay =
+    isExportOpen && typeof document !== "undefined"
+      ? createPortal(
+          <div className="fixed inset-0 z-[240]">
+            <button
+              type="button"
+              aria-label="Close export overlay"
+              className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+              onClick={() => setIsExportOpen(false)}
+            />
+
+            <div className="absolute right-4 top-14 w-[35rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[2rem] border border-white/10 bg-[#090909]/96 shadow-[0_28px_80px_rgba(0,0,0,0.58)] backdrop-blur-xl">
+              <div className="border-b border-white/8 px-5 py-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.24em] text-violet-300">
+                      Export Dossier
+                    </p>
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      เลือกขอบเขต export, format และ knowledge ที่จะพ่วงไปกับไฟล์ครั้งนี้
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsExportOpen(false)}
+                    className="rounded-full border border-white/10 bg-black/30 p-2 text-gray-500 hover:text-white transition-colors"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-5 px-5 py-5">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">
+                      Scope
+                    </span>
+                    {!canExportScene && (
+                      <span className="text-[10px] text-amber-300">Select a scene to enable single scene export</span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setExportScope("scene")}
+                      disabled={!canExportScene}
+                      className={`${exportCardBaseClass} ${
+                        exportScope === "scene"
+                          ? "border-amber-400/60 bg-gradient-to-br from-amber-500/30 via-orange-500/18 to-[#1a1208] text-white shadow-[0_14px_40px_rgba(245,158,11,0.16)]"
+                          : "border-white/8 bg-black/40 hover:border-white/15 hover:bg-white/5"
+                      } ${!canExportScene ? "cursor-not-allowed opacity-45" : ""}`}
+                    >
+                      <p className={`text-[11px] font-black uppercase tracking-[0.16em] ${
+                        exportScope === "scene" ? "text-amber-50" : "text-white"
+                      }`}>
+                        Current Scene
+                      </p>
+                      <p className={`mt-1 text-[10px] ${
+                        exportScope === "scene" ? "text-amber-100/75" : "text-gray-500"
+                      }`}>
+                        ส่งออกเฉพาะ scene ที่กำลังเปิดอยู่
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExportScope("project")}
+                      className={`${exportCardBaseClass} ${
+                        exportScope === "project"
+                          ? "border-violet-400/60 bg-gradient-to-br from-violet-500/28 via-fuchsia-500/16 to-[#140d1b] text-white shadow-[0_14px_40px_rgba(139,92,246,0.16)]"
+                          : "border-white/8 bg-black/40 hover:border-white/15 hover:bg-white/5"
+                      }`}
+                    >
+                      <p className={`text-[11px] font-black uppercase tracking-[0.16em] ${
+                        exportScope === "project" ? "text-violet-50" : "text-white"
+                      }`}>
+                        Full Manuscript
+                      </p>
+                      <p className={`mt-1 text-[10px] ${
+                        exportScope === "project" ? "text-violet-100/75" : "text-gray-500"
+                      }`}>
+                        รวมทุก chapter และทุก scene ในโปรเจกต์
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">
+                    Format
+                  </span>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setExportFormat("md")}
+                      className={`${exportCardBaseClass} ${
+                        exportFormat === "md"
+                          ? "border-violet-400/60 bg-gradient-to-br from-violet-500/28 via-fuchsia-500/18 to-[#140d1b] shadow-[0_14px_40px_rgba(139,92,246,0.14)]"
+                          : "border-white/8 bg-black/40 hover:border-white/15 hover:bg-white/5"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <FileText
+                          size={14}
+                          className={exportFormat === "md" ? "text-violet-200" : "text-violet-300"}
+                        />
+                        <p className={`text-[11px] font-black uppercase tracking-[0.16em] ${
+                          exportFormat === "md" ? "text-violet-50" : "text-white"
+                        }`}>
+                          Markdown (.md)
+                        </p>
+                      </div>
+                      <p className={`mt-1 text-[10px] ${
+                        exportFormat === "md" ? "text-violet-100/75" : "text-gray-500"
+                      }`}>
+                        ใช้งานต่อกับ AI, note app หรือ editor ได้ตรงที่สุด
+                      </p>
+                    </button>
+                    <div className={`${exportCardBaseClass} border-white/8 bg-black/30 opacity-55`}>
+                      <div className="flex items-center gap-2">
+                        <FileText size={14} className="text-gray-500" />
+                        <p className="text-[11px] font-black uppercase tracking-[0.16em] text-white">
+                          PDF
+                        </p>
+                        <span className="rounded-full border border-white/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-gray-500">
+                          Soon
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[10px] text-gray-600">
+                        ตอนนี้ระบบ export พร้อมสำหรับ markdown ก่อน
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">
+                      Knowledge Archive
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedKnowledgeIds(
+                            safeLibrary.map((entry) => entry.id).filter(Boolean)
+                          )
+                        }
+                        className="rounded px-2 py-1 text-[9px] font-black uppercase tracking-[0.12em] text-violet-200 hover:bg-violet-500/12"
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedKnowledgeIds([])}
+                        className="rounded px-2 py-1 text-[9px] font-black uppercase tracking-[0.12em] text-gray-400 hover:bg-white/5"
+                      >
+                        None
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-48 space-y-2 overflow-y-auto custom-scrollbar pr-1">
+                    {safeLibrary.length === 0 && (
+                      <div className="rounded-[1.4rem] border border-dashed border-white/10 px-4 py-6 text-center">
+                        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-gray-500">
+                          No knowledge entries
+                        </p>
+                      </div>
+                    )}
+
+                    {safeLibrary.map((entry) => {
+                      const checked = selectedKnowledgeIds.includes(entry.id);
+                      return (
+                        <label
+                          key={entry.id}
+                          className={`flex cursor-pointer items-start gap-3 rounded-[1.4rem] border px-4 py-3 transition-colors ${
+                            checked
+                              ? "border-fuchsia-500/30 bg-fuchsia-500/10"
+                              : "border-white/8 bg-black/30 hover:bg-white/5"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(event) => {
+                              setSelectedKnowledgeIds((prev) =>
+                                event.target.checked
+                                  ? [...new Set([...prev, entry.id])]
+                                  : prev.filter((id) => id !== entry.id)
+                              );
+                            }}
+                            className="mt-0.5 accent-fuchsia-500"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-black text-white">
+                              {entry.title || "Untitled"}
+                            </p>
+                            <p className="mt-1 line-clamp-2 text-[10px] text-gray-500">
+                              {entry.desc || "No abstract"}
+                            </p>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="rounded-[1.6rem] bg-gradient-to-r from-violet-500/18 via-fuchsia-500/8 to-amber-500/18 p-[1px] shadow-[0_16px_45px_rgba(12,8,20,0.45)]">
+                  <div className="flex items-center justify-between gap-4 rounded-[calc(1.6rem-1px)] bg-[linear-gradient(135deg,rgba(17,11,24,0.98),rgba(10,10,12,0.98))] px-4 py-4">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-violet-200/90">
+                        Export Action
+                      </p>
+                      <p className="mt-1 text-[10px] text-gray-400">
+                        บันทึกไฟล์ลง `exports` ใน Raven Vault พร้อม knowledge ที่เลือกไว้
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleExportRun}
+                      disabled={isExporting || exportFormat !== "md" || (exportScope === "scene" && !canExportScene)}
+                      className={`inline-flex items-center gap-2 rounded-[1rem] px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] transition-all ${
+                        exportScope === "scene"
+                          ? "border border-amber-400/35 bg-gradient-to-r from-amber-500/80 to-orange-500/80 text-[#1f1403] shadow-[0_10px_28px_rgba(245,158,11,0.28)] hover:brightness-110"
+                          : "border border-violet-400/35 bg-gradient-to-r from-violet-500/80 to-fuchsia-600/80 text-white shadow-[0_10px_28px_rgba(139,92,246,0.24)] hover:brightness-110"
+                      } ${
+                        isExporting || (exportScope === "scene" && !canExportScene)
+                          ? "cursor-not-allowed opacity-50"
+                          : ""
+                      }`}
+                    >
+                      {isExporting && <RefreshCw size={12} className="animate-spin" />}
+                      {!isExporting && <Download size={12} />}
+                      {isExporting ? "Exporting..." : exportLabel}
+                    </button>
+                  </div>
+                </div>
+
+                {exportResult?.success && (
+                  <div className="rounded-[1.4rem] border border-emerald-500/20 bg-emerald-500/8 px-4 py-3">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-300">
+                      Export Ready
+                    </p>
+                    <p className="mt-1 text-[11px] font-bold text-white">{exportResult.filename}</p>
+                    <p className="mt-1 break-all text-[10px] text-emerald-100/70">
+                      {exportResult.path}
+                    </p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenExportTarget(exportResult.path)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/12 px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-emerald-100 hover:bg-emerald-500/22 transition-colors"
+                      >
+                        <ExternalLink size={12} />
+                        Open File
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenExportTarget(getExportFolderPath(exportResult.path))}
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-gray-200 hover:bg-white/10 transition-colors"
+                      >
+                        <FolderOpen size={12} />
+                        Open Folder
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {exportResult?.success === false && (
+                  <div className="rounded-[1.4rem] border border-rose-500/20 bg-rose-500/8 px-4 py-3">
+                    <p className="text-[10px] font-black uppercase tracking-[0.18em] text-rose-300">
+                      Export Failed
+                    </p>
+                    <p className="mt-1 text-[11px] text-rose-100/80">
+                      {exportResult.error || "Unknown export error"}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
+
+  return (
+    <>
+      <header className="relative z-40 h-10 border-b border-[#1a1a1a] bg-[#0d0d0d] flex items-center justify-between px-4">
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-2 h-2 rounded-full transition-all ${
+              hasUnsavedChanges
+                ? "bg-yellow-500 shadow-[0_0_8px_#eab308]"
+                : "bg-green-500 shadow-[0_0_8px_#22c55e]"
+            }`}
+            title={hasUnsavedChanges ? "Unsaved changes" : "All changes saved"}
+          ></div>
+
+          {isEditingTitle ? (
+            <input
+              type="text"
+              value={editingTitleValue}
+              onChange={(e) => setEditingTitleValue(e.target.value)}
+              onBlur={async () => {
+                if (
+                  editingTitleValue.trim() &&
+                  currentDoc &&
+                  editingTitleValue !== currentDoc.title
+                ) {
+                  await updateDocumentById(currentDoc.id, {
+                    title: editingTitleValue.trim(),
+                    updatedAt: new Date().toISOString(),
+                  });
+                }
+                setEditingTitle(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.target.blur();
+                if (e.key === "Escape") {
+                  setEditingTitle(false, currentDoc?.title || "");
+                }
+              }}
+              autoFocus
+              className="bg-transparent text-[10px] font-black text-white uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px]"
+            />
+          ) : (
+            <span
+              className="text-[10px] font-black text-white/80 uppercase tracking-wider truncate max-w-[180px] cursor-pointer hover:text-white transition-colors"
+              onDoubleClick={() => {
+                if (currentDoc) {
+                  setEditingTitle(true, currentDoc.title);
+                }
+              }}
+              title="Double-click to rename"
+            >
+              {currentDoc?.title || "RAVENVAULT V9.0"}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => toggleIncognito()}
+            className={`p-1.5 rounded transition-all ${
+              isIncognito
+                ? "bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]"
+                : "text-gray-600 hover:text-white"
+            }`}
+            title="Incognito Mode"
+          >
+            <EyeOff size={14} />
+          </button>
+          <button
+            onClick={() => {
               if (
-                editingTitleValue.trim() &&
-                currentDoc &&
-                editingTitleValue !== currentDoc.title
+                selectedScene &&
+                currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]
               ) {
-                await updateDocumentById(currentDoc.id, {
-                  title: editingTitleValue.trim(),
-                  updatedAt: new Date().toISOString(),
+                const scene =
+                  currentDoc.manuscript[selectedScene.chapterIdx].scenes[selectedScene.sceneIdx];
+                setAlchemyModal({
+                  visible: true,
+                  scene,
+                  chapterIdx: selectedScene.chapterIdx,
+                  sceneIdx: selectedScene.sceneIdx,
                 });
               }
-              setEditingTitle(false);
             }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.target.blur();
-              if (e.key === "Escape") {
-                setEditingTitle(false, currentDoc?.title || "");
-              }
-            }}
-            autoFocus
-            className="bg-transparent text-[10px] font-black text-white uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px]"
-          />
-        ) : (
-          <span
-            className="text-[10px] font-black text-white/80 uppercase tracking-wider truncate max-w-[180px] cursor-pointer hover:text-white transition-colors"
-            onDoubleClick={() => {
-              if (currentDoc) {
-                setEditingTitle(true, currentDoc.title);
-              }
-            }}
-            title="Double-click to rename"
+            disabled={!selectedScene}
+            className={`p-1.5 rounded transition-all ${
+              selectedScene
+                ? "text-indigo-400 hover:text-indigo-300 hover:bg-indigo-900/30"
+                : "text-gray-700 cursor-not-allowed"
+            }`}
+            title={selectedScene ? "Scene Alchemy Settings" : "Select a scene first"}
           >
-            {currentDoc?.title || "RAVENVAULT V9.0"}
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <button
-          onClick={() => toggleIncognito()}
-          className={`p-1.5 rounded transition-all ${
-            isIncognito
-              ? "bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]"
-              : "text-gray-600 hover:text-white"
-          }`}
-          title="Incognito Mode"
-        >
-          <EyeOff size={14} />
-        </button>
-        <button
-          onClick={() => {
-            if (
-              selectedScene &&
-              currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]
-            ) {
-              const scene =
-                currentDoc.manuscript[selectedScene.chapterIdx].scenes[selectedScene.sceneIdx];
-              setAlchemyModal({
-                visible: true,
-                scene,
-                chapterIdx: selectedScene.chapterIdx,
-                sceneIdx: selectedScene.sceneIdx,
-              });
-            }
-          }}
-          disabled={!selectedScene}
-          className={`p-1.5 rounded transition-all ${
-            selectedScene
-              ? "text-indigo-400 hover:text-indigo-300 hover:bg-indigo-900/30"
-              : "text-gray-700 cursor-not-allowed"
-          }`}
-          title={selectedScene ? "Scene Alchemy Settings" : "Select a scene first"}
-        >
-          <FlaskConical size={14} />
-        </button>
-        <button
-          onClick={() => setModals({ active: "export", data: null })}
-          className="p-1.5 text-gray-600 hover:text-white transition-all"
-          title="Export"
-        >
-          <Download size={14} />
-        </button>
-        <button
-          onClick={saveCurrentDoc}
-          disabled={saveStatus === "saving"}
-          className={`px-4 py-1 rounded-lg text-[9px] font-black transition-all flex items-center gap-1.5 ${
-            saveStatus === "saving"
-              ? "bg-gray-600 text-white cursor-wait"
+            <FlaskConical size={14} />
+          </button>
+          <button
+            onClick={() => setModals({ active: "knowledgeArchive", data: null })}
+            className="p-1.5 rounded text-fuchsia-300 hover:text-fuchsia-200 hover:bg-fuchsia-950/30 transition-all"
+            title="Knowledge Archive"
+          >
+            <BookOpen size={14} />
+          </button>
+          <button
+            onClick={() => setIsExportOpen(true)}
+            className={`p-1.5 rounded transition-all ${
+              isExportOpen
+                ? "bg-violet-950/40 text-violet-200"
+                : "text-gray-600 hover:text-white"
+            }`}
+            title="Export"
+          >
+            <Download size={14} />
+          </button>
+          <button
+            onClick={saveCurrentDoc}
+            disabled={saveStatus === "saving"}
+            className={`px-4 py-1 rounded-lg text-[9px] font-black transition-all flex items-center gap-1.5 ${
+              saveStatus === "saving"
+                ? "bg-gray-600 text-white cursor-wait"
+                : saveStatus === "success"
+                  ? "bg-green-600 text-white"
+                  : saveStatus === "error"
+                    ? "bg-red-600 text-white"
+                    : "bg-white text-black hover:bg-gray-200"
+            }`}
+          >
+            {saveStatus === "saving" && <RefreshCw size={10} className="animate-spin" />}
+            {saveStatus === "success" && <CheckCircle2 size={10} />}
+            {saveStatus === "error" && <AlertCircle size={10} />}
+            {saveStatus === "saving"
+              ? "SAVING"
               : saveStatus === "success"
-                ? "bg-green-600 text-white"
+                ? "SAVED"
                 : saveStatus === "error"
-                  ? "bg-red-600 text-white"
-                  : "bg-white text-black hover:bg-gray-200"
-          }`}
-        >
-          {saveStatus === "saving" && <RefreshCw size={10} className="animate-spin" />}
-          {saveStatus === "success" && <CheckCircle2 size={10} />}
-          {saveStatus === "error" && <AlertCircle size={10} />}
-          {saveStatus === "saving"
-            ? "SAVING"
-            : saveStatus === "success"
-              ? "SAVED"
-              : saveStatus === "error"
-                ? "ERROR"
-                : "SAVE"}
-        </button>
-      </div>
-    </header>
+                  ? "ERROR"
+                  : "SAVE"}
+          </button>
+        </div>
+      </header>
+      {exportOverlay}
+    </>
   );
 };
 

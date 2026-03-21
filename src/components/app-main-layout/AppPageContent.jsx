@@ -9,8 +9,6 @@ const SettingsPage = React.lazy(() => import("../pages/SettingsPage"));
 const CanvasPage = React.lazy(() => import("../pages/CanvasPage"));
 const CharactersPage = React.lazy(() => import("../pages/CharactersPage"));
 const PlacesPage = React.lazy(() => import("../pages/PlacesPage"));
-const AtlasPage = React.lazy(() => import("../pages/AtlasPage"));
-const LibraryPage = React.lazy(() => import("../pages/LibraryPage"));
 const ResearchPage = React.lazy(() => import("../pages/ResearchPage"));
 
 const loadingFallback = (
@@ -167,26 +165,6 @@ const AppPageContent = ({
               ipcRenderer={ipcRenderer}
               isIncognito={isIncognito}
               setResearchBrowserModal={setResearchBrowserModal}
-            />
-          )}
-
-          {activeTab === "library" && (
-            <LibraryPage
-              dbLibrary={dbLibrary}
-              setModals={setModals}
-              deleteVaultItem={deleteVaultItem}
-              saveVaultItem={saveVaultItem}
-              loadVault={loadVault}
-            />
-          )}
-
-          {activeTab === "atlas_page" && (
-            <AtlasPage
-              dbAtlas={dbAtlas}
-              setModals={setModals}
-              insertText={insertText}
-              deleteVaultItem={deleteVaultItem}
-              loadVault={loadVault}
             />
           )}
 

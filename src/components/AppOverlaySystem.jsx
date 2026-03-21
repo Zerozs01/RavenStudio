@@ -29,6 +29,11 @@ const AppOverlaySystem = ({
   dbTags,
   currentDoc,
   updateDocumentById,
+  dbLibrary,
+  dbAtlas,
+  loadVault,
+  deleteVaultItem,
+  saveVaultItem,
   setQuickViewPlace,
   openDocument,
   currentPath,
@@ -38,11 +43,11 @@ const AppOverlaySystem = ({
   contextMenu,
   hideContextMenu,
   setModals,
+  insertText,
   updateContextMenuTarget,
   setCurrentPath,
   vocabManagerOpen,
   setVocabManagerOpen,
-  insertText,
   isRawMode,
   editingProjectChar,
   setEditingProjectChar,
@@ -113,12 +118,19 @@ const AppOverlaySystem = ({
         dbTags={dbTags}
         currentDoc={currentDoc}
         updateDocumentById={updateDocumentById}
+        dbLibrary={dbLibrary}
+        dbAtlas={dbAtlas}
+        loadVault={loadVault}
+        deleteVaultItem={deleteVaultItem}
+        saveVaultItem={saveVaultItem}
         setQuickViewPlace={setQuickViewPlace}
         openDocument={openDocument}
         currentPath={currentPath}
         applyFormat={applyFormat}
         handleExport={handleExport}
         executeExport={executeExport}
+        setModals={setModals}
+        insertText={insertText}
       />
 
       <AppContextMenu

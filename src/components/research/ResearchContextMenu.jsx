@@ -28,7 +28,7 @@ const ResearchContextMenu = ({
       {contextMenu.targetType === 'file' && (
         <>
           <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-            <Hash size={14} className="text-indigo-400" /> Manage Tags
+            <Hash size={14} className="text-violet-300" /> Manage Tags
           </button>
           <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
             <span className="text-gray-400">✏️</span> Rename
@@ -55,7 +55,7 @@ const ResearchContextMenu = ({
             <ExternalLink size={14} /> Open in Browser
           </button>
           <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-            <Hash size={14} className="text-indigo-400" /> Manage Tags
+            <Hash size={14} className="text-violet-300" /> Manage Tags
           </button>
           <button onClick={openFileRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
             <span className="text-gray-400">✏️</span> Rename
@@ -70,7 +70,7 @@ const ResearchContextMenu = ({
       {contextMenu.targetType === 'folder' && (
         <>
           <button onClick={openTagEditor} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
-            <Hash size={14} className="text-indigo-400" /> Manage Tags
+            <Hash size={14} className="text-violet-300" /> Manage Tags
           </button>
           <button onClick={openRenameModal} className="w-full px-4 py-2 text-left text-sm hover:bg-white/10 flex items-center gap-3">
             <span className="text-gray-400">✏️</span> Rename

@@ -22,6 +22,7 @@ const AppMainLayout = ({
   selectedScene,
   setAlchemyModal,
   setModals,
+  executeExport,
   saveCurrentDoc,
   saveStatus,
   dbTags,
@@ -31,7 +32,6 @@ const AppMainLayout = ({
   setTagPath,
   settings,
   saveToVault,
-  loadVault,
   setActiveTab,
   setCurrentPath,
   openDocument,
@@ -72,6 +72,7 @@ const AppMainLayout = ({
   ipcRenderer,
   setResearchBrowserModal,
   dbLibrary,
+  loadVault,
   navigateToSceneFromCanvas,
   notifyVaultChange,
 }) => {
@@ -100,6 +101,8 @@ const AppMainLayout = ({
             selectedScene={selectedScene}
             setAlchemyModal={setAlchemyModal}
             setModals={setModals}
+            executeExport={executeExport}
+            dbLibrary={dbLibrary}
             saveCurrentDoc={saveCurrentDoc}
             saveStatus={saveStatus}
           />

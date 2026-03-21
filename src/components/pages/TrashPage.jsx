@@ -48,7 +48,7 @@ const TrashPage = ({
     return (
                <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in pb-40 p-12">
                   {/* Header */}
-                  <div className="flex justify-between items-center border-l-4 border-red-600 pl-6">
+                  <div className="flex justify-between items-center border-l-4 border-indigo-500 pl-6">
                     <div>
                        <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Trash</h3>
                        <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">Deleted Items • Shift+Del to Permanently Delete</p>
@@ -77,14 +77,14 @@ const TrashPage = ({
                   {projectTrash.length > 0 && (
                     <div className="space-y-4">
                       <div className="flex items-center gap-3 px-2">
-                        <Book size={16} className="text-amber-500"/>
-                        <span className="text-xs font-black text-amber-400 uppercase tracking-widest">
+                        <Book size={16} className="text-indigo-300"/>
+                        <span className="text-xs font-black text-indigo-200 uppercase tracking-widest">
                           Project Trash ({projectTrash.reduce((acc, p) => acc + p.trashItems.length, 0)} items)
                         </span>
                       </div>
                       
                       {projectTrash.map((project, projectIdx) => (
-                        <div key={project.projectId || `project-trash-${projectIdx}`} className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                        <div key={project.projectId || `project-trash-${projectIdx}`} className="bg-[#0d0d0d] border border-indigo-500/10 rounded-2xl overflow-hidden">
                           <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3 bg-[#0a0a0a]">
                             <span className="text-lg">{project.projectIcon}</span>
                             <div className="flex-1">
@@ -94,7 +94,7 @@ const TrashPage = ({
                             <div className="flex items-center gap-2">
                               <button 
                                 onClick={async () => { await restoreAllFromProject(project.projectId); }}
-                                className="px-2 py-1 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[8px] font-bold rounded border border-green-800/30 transition-all flex items-center gap-1"
+                                className="px-2 py-1 bg-indigo-950/30 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[8px] font-bold rounded border border-indigo-800/30 transition-all flex items-center gap-1"
                                 title="Restore All"
                               >
                                 <RefreshCw size={10}/> Restore All
@@ -121,7 +121,7 @@ const TrashPage = ({
                                   item.id ||
                                   `${project.projectId || projectIdx}-${item.type || "item"}-${itemIdx}`
                                 }
-                                className="px-6 py-3 flex items-center justify-between hover:bg-white/5 transition-colors group"
+                                className="px-6 py-3 flex items-center justify-between hover:bg-indigo-500/5 transition-colors group"
                               >
                                 <div className="flex items-center gap-3">
                                   <span className="text-sm opacity-60">{item.type === 'chapter' ? '📁' : '📄'}</span>
@@ -137,7 +137,7 @@ const TrashPage = ({
                                   </div>
                                 </div>
                                 <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <button onClick={() => restoreFromMainTrash(project.projectId, item.id)} className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all">Restore</button>
+                                  <button onClick={() => restoreFromMainTrash(project.projectId, item.id)} className="px-3 py-1.5 bg-indigo-950/30 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[9px] font-bold rounded-lg border border-indigo-800/30 transition-all">Restore</button>
                                   <button 
                                     onClick={async () => {
                                       await confirmTrashAction({
@@ -160,16 +160,16 @@ const TrashPage = ({
 
                   {/* === TRASHED DOCUMENTS === */}
                   {trashedDocs.length > 0 && (
-                    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+                    <div className="bg-[#0d0d0d] border border-indigo-500/10 rounded-2xl overflow-hidden">
                       <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
-                        <FileText size={16} className="text-gray-500"/>
-                        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Documents ({trashedDocs.length})</span>
+                        <FileText size={16} className="text-indigo-300"/>
+                        <span className="text-xs font-black text-indigo-200 uppercase tracking-widest">Documents ({trashedDocs.length})</span>
                       </div>
                       <div className="divide-y divide-[#1a1a1a]">
                         {trashedDocs.map((doc, docIdx) => (
                           <div
                             key={doc.id || `trashed-doc-${doc.title || docIdx}`}
-                            className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors"
+                            className="px-6 py-4 flex items-center justify-between hover:bg-indigo-500/5 transition-colors"
                           >
                             <div className="flex items-center gap-3">
                               <FileText size={16} className="text-gray-600"/>
@@ -181,7 +181,7 @@ const TrashPage = ({
                             <div className="flex gap-2">
                               <button 
                                 onClick={() => restoreDocument({ doc, dbDocuments, currentDoc, setCurrentDoc, saveVaultItem, deleteVaultItem, loadVault })}
-                                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
+                                className="px-3 py-1.5 bg-indigo-950/30 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[9px] font-bold rounded-lg border border-indigo-800/30 transition-all"
                               >Restore</button>
                               <button 
                                 onClick={async () => {
@@ -203,7 +203,7 @@ const TrashPage = ({
 
                   {/* === TRASHED IDEAS === */}
                   <TrashItemSection
-                    icon={<Lightbulb size={16} className="text-yellow-500"/>}
+                    icon={<Lightbulb size={16} className="text-indigo-300"/>}
                     label="Ideas"
                     items={dbIdeas}
                     category="ideas"
@@ -223,7 +223,7 @@ const TrashPage = ({
 
                   {/* === TRASHED TAGS === */}
                   <TrashItemSection
-                    icon={<Hash size={16} className="text-purple-500"/>}
+                    icon={<Hash size={16} className="text-indigo-300"/>}
                     label="Tags"
                     items={dbTags}
                     category="tags"

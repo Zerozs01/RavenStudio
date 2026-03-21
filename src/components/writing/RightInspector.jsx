@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Book as BookIcon, Wind, Activity, StickyNote } from 'lucide-react';
+import { Layers, Book as BookIcon, Wind, Activity, StickyNote, Settings } from 'lucide-react';
 import SceneInfoTab from './inspector/SceneInfoTab';
 import SceneMetricsTab from './inspector/SceneMetricsTab';
 import VocabularyTab from './inspector/VocabularyTab';
@@ -45,6 +45,7 @@ const RightInspector = ({
   isResizingNotes,
   docNotes,
   setDocNotes,
+  setModals,
 }) => {
   const normalizedToolkitTab =
     toolkitTab === 'pose' || toolkitTab === 'aftermath' ? 'body' : toolkitTab;
@@ -84,6 +85,15 @@ const RightInspector = ({
             </button>
           );
         })}
+        {activeToolkitTab === 'body' && (
+          <button
+            onClick={() => setModals?.({ active: 'atlasManager', data: null })}
+            className="ml-2 p-1.5 rounded text-violet-300 hover:text-violet-100 hover:bg-violet-950/30 transition-all"
+            title="Pose + Aftermath Settings"
+          >
+            <Settings size={14} />
+          </button>
+        )}
       </div>
       
       {/* Upper Section: Tools Content */}

@@ -71,7 +71,7 @@ const FilePreviewPane = ({
         <div className="flex items-center gap-1 shrink-0">
           <button 
             onClick={() => isPinned ? onUnpin(item) : onPin(item)} 
-            className={`p-1.5 rounded transition-colors ${isPinned ? 'bg-indigo-600 text-white' : 'hover:bg-white/10 text-gray-500 hover:text-white'}`}
+            className={`p-1.5 rounded transition-colors ${isPinned ? 'bg-violet-600 text-white' : 'hover:bg-white/10 text-gray-500 hover:text-violet-200'}`}
             title={isPinned ? "Unpin" : "Pin"}
           >
              <Pin size={12} fill={isPinned ? "currentColor" : "none"} />
@@ -101,10 +101,10 @@ const FilePreviewPane = ({
       >
         {/* Float Controls */}
         <div className="absolute top-2 right-2 z-20 bg-black/60 backdrop-blur rounded flex items-center gap-1 px-1.5 py-1 text-[10px] text-white border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
-           <button onClick={() => setZoom(z => Math.max(0.1, z - 0.1))} className="hover:text-indigo-400 p-0.5"><ZoomOut size={10} /></button>
+           <button onClick={() => setZoom(z => Math.max(0.1, z - 0.1))} className="hover:text-violet-300 p-0.5"><ZoomOut size={10} /></button>
            <span className="min-w-[24px] text-center">{Math.round(zoom * 100)}%</span>
-           <button onClick={() => setZoom(z => Math.min(5, z + 0.1))} className="hover:text-indigo-400 p-0.5"><ZoomIn size={10} /></button>
-           <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-indigo-400 ml-1 uppercase">R</button>
+           <button onClick={() => setZoom(z => Math.min(5, z + 0.1))} className="hover:text-violet-300 p-0.5"><ZoomIn size={10} /></button>
+           <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-violet-300 ml-1 uppercase">R</button>
         </div>
 
         {/* Image Preview - supports both local files and remote image URLs (links) */}
@@ -200,7 +200,7 @@ const FilePreviewPane = ({
          </div>
          <button 
             onClick={() => onOpenTags(item)}
-            className="p-1 rounded hover:bg-white/10 text-gray-500 hover:text-indigo-400 transition-colors"
+            className="p-1 rounded hover:bg-white/10 text-gray-500 hover:text-violet-300 transition-colors"
             title="Edit Tags"
          >
            <Hash size={12} />

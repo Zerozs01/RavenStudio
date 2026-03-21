@@ -103,8 +103,8 @@ const ResearchGridItem = ({
       }}
       className={`group relative aspect-[3/4] bg-white/5 border rounded-xl overflow-hidden cursor-pointer transition-all ${
         itemIsSelected
-          ? "border-indigo-500 ring-2 ring-indigo-500/70 bg-indigo-500/10"
-          : "border-white/10 hover:bg-white/10 hover:border-[#FFD166]/50 hover:shadow-lg hover:shadow-[#FFD166]/10 hover:-translate-y-1"
+          ? "border-violet-500 ring-2 ring-violet-500/70 bg-violet-500/10"
+          : "border-white/10 hover:bg-white/10 hover:border-violet-500/40 hover:shadow-lg hover:shadow-violet-500/10 hover:-translate-y-1"
       } ${isCut ? "opacity-40 grayscale" : ""} ${
         isGhostTarget ? "border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10 scale-105" : ""
       }`}
@@ -197,7 +197,7 @@ const ResearchGridItem = ({
       <div className="h-1/3 p-3 flex flex-col justify-start bg-gradient-to-t from-black/80 to-transparent">
         <p
           className={`text-xs font-medium truncate w-full transition-colors ${
-            itemIsSelected ? "text-indigo-300" : "group-hover:text-indigo-300"
+            itemIsSelected ? "text-violet-200" : "group-hover:text-violet-200"
           }`}
           title={isLink ? item.title || item.url : item.name}
         >

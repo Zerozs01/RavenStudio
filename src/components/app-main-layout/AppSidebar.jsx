@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Book,
   ChevronLeft,
   ChevronRight,
   FileSearch,
@@ -13,7 +12,6 @@ import {
   ShieldCheck,
   Trash2,
   Users,
-  Wind,
 } from "lucide-react";
 import { NavItem } from "../ui";
 
@@ -61,6 +59,7 @@ const AppSidebar = ({
             active={activeTab === "home"}
             onClick={() => handleTabSwitch("home")}
             isOpen={isSidebarOpen}
+            colorVariant="amber"
           />
           <NavItem
             icon={<Network size={18} />}
@@ -68,6 +67,7 @@ const AppSidebar = ({
             active={activeTab === "canvas"}
             onClick={() => handleTabSwitch("canvas")}
             isOpen={isSidebarOpen}
+            colorVariant="orange"
           />
           <NavItem
             icon={<FileSearch size={18} />}
@@ -75,6 +75,7 @@ const AppSidebar = ({
             active={activeTab === "research"}
             onClick={() => handleTabSwitch("research")}
             isOpen={isSidebarOpen}
+            colorVariant="violet"
           />
           <NavItem
             icon={<Hash size={18} />}
@@ -82,6 +83,7 @@ const AppSidebar = ({
             active={activeTab === "tags"}
             onClick={() => handleTabSwitch("tags")}
             isOpen={isSidebarOpen}
+            colorVariant="fuchsia"
           />
           {currentDoc && (
             <NavItem
@@ -90,6 +92,7 @@ const AppSidebar = ({
               active={activeTab === "writing"}
               onClick={() => handleTabSwitch("writing")}
               isOpen={isSidebarOpen}
+              colorVariant="violet"
             />
           )}
           <NavItem
@@ -98,6 +101,7 @@ const AppSidebar = ({
             active={activeTab === "places"}
             onClick={() => handleTabSwitch("places")}
             isOpen={isSidebarOpen}
+            colorVariant="cyan"
           />
           <NavItem
             icon={<Users size={18} />}
@@ -105,20 +109,7 @@ const AppSidebar = ({
             active={activeTab === "characters"}
             onClick={() => handleTabSwitch("characters")}
             isOpen={isSidebarOpen}
-          />
-          <NavItem
-            icon={<Book size={18} />}
-            label="Archive"
-            active={activeTab === "library"}
-            onClick={() => handleTabSwitch("library")}
-            isOpen={isSidebarOpen}
-          />
-          <NavItem
-            icon={<Wind size={18} />}
-            label="Atlas"
-            active={activeTab === "atlas_page"}
-            onClick={() => handleTabSwitch("atlas_page")}
-            isOpen={isSidebarOpen}
+            colorVariant="blue"
           />
           <div className="mt-4 border-t border-[#1a1a1a] pt-4">
             <NavItem
@@ -127,6 +118,7 @@ const AppSidebar = ({
               active={activeTab === "trash"}
               onClick={() => handleTabSwitch("trash")}
               isOpen={isSidebarOpen}
+              colorVariant="indigo"
             />
           </div>
         </div>
@@ -146,16 +138,16 @@ const AppSidebar = ({
             size={16}
             className={`transition-all ${
               activeTab === "settings"
-                ? "text-[#ffd24a] drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
-                : "text-slate-500 group-hover:text-amber-300 group-hover:drop-shadow-[0_0_12px_rgba(249,115,22,0.35)]"
+                ? "text-violet-300 drop-shadow-[0_0_14px_rgba(139,92,246,0.45)]"
+                : "text-slate-500 group-hover:text-violet-300 group-hover:drop-shadow-[0_0_12px_rgba(139,92,246,0.35)]"
             }`}
           />
           {isSidebarOpen && (
             <span
               className={`text-[12px] font-black uppercase tracking-[0.18em] transition-all ${
                 activeTab === "settings"
-                  ? "text-[#ffd24a]"
-                  : "text-slate-500 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-300 group-hover:to-yellow-400"
+                  ? "text-violet-200"
+                  : "text-slate-500 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-fuchsia-300 group-hover:to-violet-400"
               }`}
             >
               Settings

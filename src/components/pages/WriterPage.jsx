@@ -308,6 +308,7 @@ const WriterPage = ({
           isResizingNotes={notesResize.isResizing}
           docNotes={docNotes}
           setDocNotes={setDocNotes}
+          setModals={setModals}
         />
       )}
 

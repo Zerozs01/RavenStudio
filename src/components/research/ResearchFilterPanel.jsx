@@ -27,7 +27,7 @@ const ResearchFilterPanel = ({
       <div className="fixed right-6 top-20 z-[200] w-80 bg-[#0d0d0d] border border-white/10 rounded-2xl shadow-2xl shadow-black/80 animate-in slide-in-from-right-5 duration-200">
         <div className="p-4 border-b border-white/10 flex items-center justify-between">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <SlidersHorizontal size={16} className="text-indigo-400" /> Filters
+            <SlidersHorizontal size={16} className="text-violet-300" /> Filters
           </h3>
           <button
             onClick={() => setCurrentFilters(DEFAULT_FILTERS)}
@@ -52,7 +52,7 @@ const ResearchFilterPanel = ({
                   onClick={() => setCurrentFilters((f) => ({ ...f, sortBy: s.id }))}
                   className={`px-2 py-1.5 text-[10px] font-bold rounded-lg border transition-all ${
                     currentFilters.sortBy === s.id
-                      ? "bg-indigo-600 border-indigo-500 text-white"
+                      ? "bg-violet-600 border-violet-500 text-white"
                       : "bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10"
                   }`}
                 >
@@ -70,7 +70,7 @@ const ResearchFilterPanel = ({
                   onClick={() => setCurrentFilters((f) => ({ ...f, sortBy: s.id }))}
                   className={`px-2 py-1.5 text-[10px] font-bold rounded-lg border transition-all ${
                     currentFilters.sortBy === s.id
-                      ? "bg-indigo-600 border-indigo-500 text-white"
+                      ? "bg-violet-600 border-violet-500 text-white"
                       : "bg-white/5 border-white/10 text-gray-400 hover:text-white hover:bg-white/10"
                   }`}
                 >

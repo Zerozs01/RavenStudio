@@ -18,10 +18,10 @@ const ResearchBreadcrumbBar = ({
         onDrop={(e) => handleDropBreadcrumbFinal(e, -1)}
         className={`flex items-center gap-1 transition-all duration-200 px-2 py-1 rounded ${
           dragOverTarget === 'root'
-            ? 'bg-indigo-500/20 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.3)] font-bold scale-105'
+            ? 'bg-violet-500/20 text-violet-200 shadow-[0_0_15px_rgba(139,92,246,0.3)] font-bold scale-105'
             : currentPath.length === 0
               ? 'text-white font-bold'
-              : 'hover:text-white'
+              : 'hover:text-violet-100'
         }`}
       >
         <Folder size={14} /> Root
@@ -37,10 +37,10 @@ const ResearchBreadcrumbBar = ({
             onDrop={(e) => handleDropBreadcrumbFinal(e, idx)}
             className={`whitespace-nowrap transition-all duration-200 px-2 py-1 rounded ${
               dragOverTarget === idx
-                ? 'bg-indigo-500/20 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.3)] font-bold scale-105'
+                ? 'bg-violet-500/20 text-violet-200 shadow-[0_0_15px_rgba(139,92,246,0.3)] font-bold scale-105'
                 : idx === currentPath.length - 1
                   ? 'text-white font-bold'
-                  : 'hover:text-white'
+                  : 'hover:text-violet-100'
             }`}
           >
             {folder.name}
