@@ -8,12 +8,15 @@
 import { useEffect, useRef, useCallback } from "react";
 import { useDocumentStore } from "../stores";
 import { debugLog } from "../utils/debug";
+import {
+  buildDocumentContentAutosaveDoc,
+  buildSceneContentAutosaveDoc,
+} from "../utils/autoSaveDoc";
 import { saveItem } from "../utils/storageAdapter";
 
 export const useAutoSave = ({
   content,
   selectedScene,
-  getManuscript,
   setHasUnsavedChanges,
   hasUnsavedChanges,
   ipcRenderer,
@@ -46,18 +49,15 @@ export const useAutoSave = ({
 
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
-        const manuscript = [...getManuscript()];
         const { chapterIdx, sceneIdx } = selectedScene;
+        const updatedDoc = buildSceneContentAutosaveDoc({
+          currentDoc,
+          chapterIdx,
+          sceneIdx,
+          content,
+        });
 
-        if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-          manuscript[chapterIdx].scenes[sceneIdx].content = content;
-
-          const updatedDoc = {
-            ...currentDoc,
-            manuscript,
-            updatedAt: new Date().toISOString(),
-          };
-
+        if (updatedDoc) {
           await saveItem("documents", currentDoc.id, updatedDoc);
 
           const now = Date.now();
@@ -90,7 +90,6 @@ export const useAutoSave = ({
     content,
     currentDoc,
     selectedScene,
-    getManuscript,
     setCurrentDoc,
     setHasUnsavedChanges,
     hasUnsavedChanges,
@@ -122,24 +121,29 @@ export const useAutoSave = ({
         ];
 
       if (hasSelectedScene) {
-        const manuscript = [...getManuscript()];
         const { chapterIdx, sceneIdx } = selectedScene;
-        manuscript[chapterIdx].scenes[sceneIdx].content = contentRef.current;
+        const updatedDoc = buildSceneContentAutosaveDoc({
+          currentDoc: doc,
+          chapterIdx,
+          sceneIdx,
+          content: contentRef.current,
+        });
 
-        const updatedDoc = {
-          ...doc,
-          manuscript,
-          updatedAt: new Date().toISOString(),
-        };
+        if (!updatedDoc) {
+          return;
+        }
 
         await saveItem("documents", doc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
       } else {
-        const updatedDoc = {
-          ...doc,
+        const updatedDoc = buildDocumentContentAutosaveDoc({
+          currentDoc: doc,
           content: contentRef.current,
-          updatedAt: new Date().toISOString(),
-        };
+        });
+
+        if (!updatedDoc) {
+          return;
+        }
 
         await saveItem("documents", doc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
@@ -152,7 +156,6 @@ export const useAutoSave = ({
     }
   }, [
     selectedScene,
-    getManuscript,
     ipcRenderer,
     setCurrentDoc,
     setHasUnsavedChanges,

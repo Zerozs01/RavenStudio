@@ -502,6 +502,7 @@ const App = () => {
   const {
     selectChapter,
     selectScene,
+    inspectScene,
     saveSceneContent,
   } = useWriterSelection({
     selectedScene,
@@ -649,6 +650,7 @@ const App = () => {
         restoreAllFromProject={restoreAllFromProject}
         deleteFromMainTrash={deleteFromMainTrash}
         deleteAllFromProject={deleteAllFromProject}
+        inspectScene={inspectScene}
         selectScene={selectScene}
         selectChapter={selectChapter}
         isRightSidebarOpen={isRightSidebarOpen}

@@ -4,6 +4,8 @@
  * Timeline shared constants — lane colors, scene label colors, dimensions
  */
 
+import { SCENE_LABEL_COLOR_MAP } from "../../../utils/sceneLabelPalette";
+
 // Default color palette for lanes
 export const LANE_COLORS = [
   { id: "orange", color: "#f97316", name: "Orange" },
@@ -17,16 +19,7 @@ export const LANE_COLORS = [
 ];
 
 // Scene label color mapping
-export const SCENE_LABEL_COLORS = {
-  red: "#ef4444",
-  yellow: "#eab308",
-  green: "#22c55e",
-  blue: "#3b82f6",
-  purple: "#a855f7",
-  orange: "#f97316",
-  pink: "#ec4899",
-  cyan: "#06b6d4",
-};
+export const SCENE_LABEL_COLORS = SCENE_LABEL_COLOR_MAP;
 
 // Default lane height
 export const LANE_HEIGHT = 120;

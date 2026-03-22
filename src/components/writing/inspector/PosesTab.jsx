@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from "react";
+import { Settings } from "lucide-react";
 
 const PRIORITY_CATEGORIES = ["standing", "sitting", "laying_down"];
 
@@ -22,7 +23,7 @@ const buildCategoryOptions = (atlasMap = {}) => {
   }));
 };
 
-const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText }) => {
+const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => {
   const categoryOptions = useMemo(() => buildCategoryOptions(dbAtlas), [dbAtlas]);
   const fallbackCategory = categoryOptions.find((item) => item.count > 0)?.key || categoryOptions[0]?.key || "";
   const selectedCategory = categoryOptions.some((item) => item.key === atlasCat)
@@ -39,18 +40,28 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText }) => {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2 pr-1">
         <h4 className="text-[9px] font-black text-purple-500 uppercase tracking-widest">Poses</h4>
-        <select
-          value={selectedCategory}
-          onChange={(e) => setAtlasCat(e.target.value)}
-          className="bg-[#111] text-[8px] text-gray-400 border border-white/10 rounded px-1 py-0.5 outline-none max-w-[9.5rem]"
-        >
-          {categoryOptions.map((category) => (
-            <option key={category.key} value={category.key}>
-              {category.label}
-              {` (${category.count})`}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-1.5">
+          <select
+            value={selectedCategory}
+            onChange={(e) => setAtlasCat(e.target.value)}
+            className="rounded-md border border-violet-500/12 bg-[linear-gradient(180deg,rgba(20,20,26,0.96),rgba(11,11,14,0.98))] px-2 py-1 text-[8px] font-bold text-violet-100/90 outline-none transition-colors hover:border-violet-400/20 focus:border-violet-400/28 max-w-[9.5rem]"
+          >
+            {categoryOptions.map((category) => (
+              <option key={category.key} value={category.key}>
+                {category.label}
+                {` (${category.count})`}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setModals?.({ active: "atlasManager", data: null })}
+            className="rounded-md border border-violet-500/12 bg-[linear-gradient(180deg,rgba(20,20,26,0.96),rgba(11,11,14,0.98))] p-1.5 text-violet-200/80 transition-all hover:border-violet-400/22 hover:text-violet-100 hover:bg-violet-500/10"
+            title="Pose + Aftermath Settings"
+          >
+            <Settings size={12} />
+          </button>
+        </div>
       </div>
       <div className="grid grid-cols-4 gap-1.5">
         {poses.map((pose) => (

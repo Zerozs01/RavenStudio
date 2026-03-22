@@ -7,6 +7,7 @@
 import React, { useRef } from 'react';
 import { Move } from 'lucide-react';
 import { SCENE_LABEL_COLORS } from './timelineConstants';
+import { getSceneMetricEntries } from '../../../utils/sceneMetadata';
 
 const TimelineCard = ({ 
   scene, 
@@ -49,6 +50,7 @@ const TimelineCard = ({
   const cardBorderColor = scene.label 
     ? SCENE_LABEL_COLORS[scene.label] || '#666'
     : '#888';
+  const sceneMetricEntries = getSceneMetricEntries(scene?.metrics);
 
   return (
     <div
@@ -88,6 +90,29 @@ const TimelineCard = ({
         <p className="text-[10px] text-gray-600 line-clamp-3">
           {scene.synopsis || scene.summary || 'ไม่มีสรุป...'}
         </p>
+        {isSelected && (
+          <div className="mt-2 grid grid-cols-5 gap-1">
+            {sceneMetricEntries.map((entry) => (
+              <div
+                key={entry.key}
+                className="rounded-md border px-1 py-1 text-center"
+                style={{
+                  borderColor: `${entry.color}55`,
+                  backgroundColor: `${entry.color}18`,
+                  color: entry.color,
+                }}
+                title={`${entry.label}: ${entry.value}/5`}
+              >
+                <div className="text-[7px] font-black uppercase tracking-wide">
+                  {entry.badge}
+                </div>
+                <div className="text-[9px] font-black">
+                  {entry.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

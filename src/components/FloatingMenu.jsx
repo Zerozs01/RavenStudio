@@ -11,25 +11,25 @@ const FloatingMenu = ({ editor }) => {
   const menuRef = useRef(null);
 
   const textColors = [
-    { name: 'Default', color: '#ffffff' },
-    { name: 'Gray', color: '#9ca3af' },
-    { name: 'Red', color: '#ef4444' },
-    { name: 'Orange', color: '#f97316' },
-    { name: 'Yellow', color: '#eab308' },
-    { name: 'Green', color: '#22c55e' },
+    { name: 'Default', color: '#f8fafc' },
+    { name: 'Slate', color: '#94a3b8' },
+    { name: 'Amber', color: '#fbbf24' },
+    { name: 'Orange', color: '#fb923c' },
+    { name: 'Cyan', color: '#22d3ee' },
     { name: 'Blue', color: '#3b82f6' },
-    { name: 'Purple', color: '#8b5cf6' },
-    { name: 'Pink', color: '#ec4899' },
+    { name: 'Violet', color: '#8b5cf6' },
+    { name: 'Magenta', color: '#d946ef' },
   ];
 
   const bgColors = [
     { name: 'None', color: 'transparent' },
-    { name: 'Gray', color: 'rgba(156, 163, 175, 0.3)' },
-    { name: 'Red', color: 'rgba(239, 68, 68, 0.3)' },
-    { name: 'Yellow', color: 'rgba(234, 179, 8, 0.3)' },
-    { name: 'Green', color: 'rgba(34, 197, 94, 0.3)' },
-    { name: 'Blue', color: 'rgba(59, 130, 246, 0.3)' },
-    { name: 'Purple', color: 'rgba(139, 92, 246, 0.3)' },
+    { name: 'Slate', color: 'rgba(148, 163, 184, 0.28)' },
+    { name: 'Amber', color: 'rgba(251, 191, 36, 0.28)' },
+    { name: 'Orange', color: 'rgba(251, 146, 60, 0.28)' },
+    { name: 'Cyan', color: 'rgba(34, 211, 238, 0.24)' },
+    { name: 'Blue', color: 'rgba(59, 130, 246, 0.24)' },
+    { name: 'Violet', color: 'rgba(139, 92, 246, 0.24)' },
+    { name: 'Magenta', color: 'rgba(217, 70, 239, 0.22)' },
   ];
 
   useEffect(() => {

@@ -46,6 +46,7 @@ const AppPageContent = ({
   restoreAllFromProject,
   deleteFromMainTrash,
   deleteAllFromProject,
+  inspectScene,
   selectScene,
   selectChapter,
   isRightSidebarOpen,
@@ -136,6 +137,7 @@ const AppPageContent = ({
 
           {activeTab === "writing" && (
             <WriterPage
+              inspectScene={inspectScene}
               selectScene={selectScene}
               selectChapter={selectChapter}
               isRightSidebarOpen={isRightSidebarOpen}

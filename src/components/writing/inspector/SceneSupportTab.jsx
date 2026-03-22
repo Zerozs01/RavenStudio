@@ -9,6 +9,7 @@ const SceneSupportTab = ({
   insertText,
   selectedAftermath,
   setSelectedAftermath,
+  setModals,
 }) => {
   return (
     <div className="space-y-5">
@@ -17,6 +18,7 @@ const SceneSupportTab = ({
         setAtlasCat={setAtlasCat}
         dbAtlas={dbAtlas}
         insertText={insertText}
+        setModals={setModals}
       />
 
       <div className="border-t border-white/5 pt-4">

@@ -6,6 +6,27 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2026-03-22] - Phase 4 Rescope Kickoff
+
+### ✨ Added
+
+- Timeline single-click now inspects a scene in place while keeping timeline view open, and double-click remains the explicit open-in-editor action.
+- Timeline cards now show a compact scene-metrics snapshot when selected.
+- Dossier export now includes inline scene metrics and symbols for both single-scene and full-manuscript markdown output.
+- Timeline view now has a collapsible metrics ribbon that plots scene-metric flow by manuscript order and lets you inspect scenes directly from the chart.
+- Outliner rows now show compact scene-metrics scans so scene pulse can be reviewed without leaving outline mode.
+- Corkboard chapters now render a chapter-local metrics pulse ribbon plus compact card-level scene metrics, giving chapter review a different role from the global timeline graph.
+- Outliner scene rows were simplified again so metrics stay chapter-level only there, while corkboard metrics were redesigned into progress rails and one-line histogram ribbons to reduce visual noise.
+- Outliner and corkboard metrics UI were re-polished again to restore clearer information hierarchy: outliner now keeps pulse only in a dedicated chapter column, while corkboard folds chapter pulse into the chapter header and keeps scene cards on a simpler rail-based layout.
+
+### 🏗️ Refactored
+
+- `Phase 4` in `REFACTOR_PLAN_V2.md` was rescoped around scene-metrics activation first, then canvas/autosave follow-up.
+- Added shared metric presentation helpers in `src/utils/sceneMetadata.js` so export and timeline surfaces read the same scene-metrics source of truth.
+- Scene selection no longer forces `document` view automatically; view changes now happen only from explicit open-in-editor actions.
+- Writer autosave scene-content document assembly now uses immutable helper paths instead of mutating nested manuscript references during save.
+- Canvas persistence now builds save payloads through shared helpers and deduplicates overlapping manual/autosave/flush saves to reduce redundant write pressure.
+
 ## [2026-03-21] - Pre-Feature Hardening
 
 ### ✅ Fixed

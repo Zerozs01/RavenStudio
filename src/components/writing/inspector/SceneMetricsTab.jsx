@@ -1,53 +1,49 @@
 import React, { useEffect, useState } from "react";
 import { Activity, Layers, Tag } from "lucide-react";
 import {
+  SCENE_METRIC_DEFINITIONS,
   normalizeSceneMetrics,
   normalizeSceneSymbols,
 } from "../../../utils/sceneMetadata";
 import SceneInspectorHeader from "./SceneInspectorHeader";
 
-const METRIC_FIELDS = [
-  {
-    key: "tension",
-    label: "Tension",
+const METRIC_FIELD_STYLES = {
+  tension: {
     help: "แรงกดรวมของฉากนี้",
     valueClass: "text-amber-300",
     activeClass: "bg-amber-500 text-black shadow-[0_0_18px_rgba(245,158,11,0.22)]",
     idleClass: "text-amber-100/85 hover:bg-amber-500/10 hover:text-amber-200",
   },
-  {
-    key: "infoPressure",
-    label: "Info Pressure",
+  infoPressure: {
     help: "ข้อมูลสำคัญถูกกดหรือเปิดเผยแค่ไหน",
     valueClass: "text-cyan-300",
     activeClass: "bg-cyan-400 text-[#032531] shadow-[0_0_18px_rgba(34,211,238,0.22)]",
     idleClass: "text-cyan-100/85 hover:bg-cyan-500/10 hover:text-cyan-200",
   },
-  {
-    key: "timePressure",
-    label: "Time Pressure",
+  timePressure: {
     help: "เวลาบีบฉากนี้มากแค่ไหน",
     valueClass: "text-blue-300",
     activeClass: "bg-blue-500 text-white shadow-[0_0_18px_rgba(59,130,246,0.22)]",
     idleClass: "text-blue-100/85 hover:bg-blue-500/10 hover:text-blue-200",
   },
-  {
-    key: "physicalPressure",
-    label: "Physical Pressure",
+  physicalPressure: {
     help: "ความเสี่ยงทางกายภาพหรือการเคลื่อนไหว",
     valueClass: "text-violet-300",
     activeClass: "bg-violet-500 text-white shadow-[0_0_18px_rgba(139,92,246,0.22)]",
     idleClass: "text-violet-100/85 hover:bg-violet-500/10 hover:text-violet-200",
   },
-  {
-    key: "emotionBeat",
-    label: "Emotion Beat",
+  emotionBeat: {
     help: "แรงกระแทกทางอารมณ์ของฉาก",
     valueClass: "text-fuchsia-300",
     activeClass: "bg-fuchsia-700 text-white shadow-[0_0_18px_rgba(162,28,175,0.26)]",
     idleClass: "text-fuchsia-100/85 hover:bg-fuchsia-700/15 hover:text-fuchsia-200",
   },
-];
+};
+
+const METRIC_FIELDS = SCENE_METRIC_DEFINITIONS.map((definition) => ({
+  ...definition,
+  ...METRIC_FIELD_STYLES[definition.key],
+}));
 
 const SceneMetricsTab = ({
   selectedScene,

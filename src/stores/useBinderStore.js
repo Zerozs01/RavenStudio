@@ -18,6 +18,10 @@ import {
   createDefaultSceneMetadata,
   mergeSceneMetadata,
 } from "../utils/sceneMetadata";
+import {
+  createDefaultChapterMetadata,
+  mergeChapterMetadata,
+} from "../utils/chapterMetadata";
 import { moveSceneInManuscript } from "../utils/binderManuscript";
 
 const getDocumentBindings = () => {
@@ -115,6 +119,7 @@ export const useBinderStore = create((set, get) => ({
       const newChapter = {
         id: "chapter_" + Date.now(),
         title: "New Chapter",
+        ...createDefaultChapterMetadata(),
         scenes: [
           {
             id: "scene_" + Date.now(),
@@ -428,8 +433,7 @@ export const useBinderStore = create((set, get) => ({
       if (!manuscript[chapterIdx]) return { changed: false };
 
       manuscript[chapterIdx] = {
-        ...manuscript[chapterIdx],
-        ...updates,
+        ...mergeChapterMetadata(manuscript[chapterIdx], updates),
       };
 
       return {
@@ -531,6 +535,7 @@ export const useBinderStore = create((set, get) => ({
         {
           id: "chapter_1",
           title: "Chapter 1",
+          ...createDefaultChapterMetadata(),
           scenes: [
             {
               id: "scene_1",

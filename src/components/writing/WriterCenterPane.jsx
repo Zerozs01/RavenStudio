@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useWriterTimelineLayout } from "../../hooks";
 import EditorToolbar from "../EditorToolbar";
 import TimelineView from "./TimelineView";
@@ -8,6 +8,13 @@ import WriterViewToolbar from "./WriterViewToolbar";
 import WriterEditorLoadingFallback from "./WriterEditorLoadingFallback";
 
 const TiptapEditor = React.lazy(() => import("../TiptapEditor"));
+
+const buildFocusedExpandedChapters = (manuscript, activeChapterIdx) =>
+  manuscript.reduce((expanded, _chapter, chapterIdx) => {
+    expanded[chapterIdx] =
+      activeChapterIdx !== null && activeChapterIdx === chapterIdx;
+    return expanded;
+  }, {});
 
 const WriterCenterPane = ({
   isBinderOpen,
@@ -19,6 +26,7 @@ const WriterCenterPane = ({
   currentDoc,
   viewMode,
   setViewMode,
+  setToolkitTab,
   isRightSidebarOpen,
   setRightSidebarOpen,
   editorRef,
@@ -26,17 +34,62 @@ const WriterCenterPane = ({
   content,
   setContent,
   isIncognito,
+  inspectScene,
   selectScene,
   selectChapter,
   updateDocumentById,
 }) => {
+  const manuscript = getManuscript();
   const [viewExpandedChapters, setViewExpandedChapters] = useState({});
   const [expandedOutlineChapters, setExpandedOutlineChapters] = useState({});
+  const initializedViewModesRef = useRef({
+    outline: false,
+    corkboard: false,
+    docId: null,
+  });
 
   const { handleTimelineLayoutChange } = useWriterTimelineLayout({
     currentDoc,
     updateDocumentById,
   });
+
+  useEffect(() => {
+    if (initializedViewModesRef.current.docId === currentDoc?.id) return;
+
+    initializedViewModesRef.current = {
+      outline: false,
+      corkboard: false,
+      docId: currentDoc?.id || null,
+    };
+    setViewExpandedChapters({});
+    setExpandedOutlineChapters({});
+  }, [currentDoc?.id]);
+
+  useEffect(() => {
+    if (viewMode !== "outline" && viewMode !== "corkboard") return;
+
+    const activeChapterIdx =
+      selectedScene?.chapterIdx ??
+      selectedChapter ??
+      (manuscript.length > 0 ? 0 : null);
+    const nextExpanded = buildFocusedExpandedChapters(
+      manuscript,
+      activeChapterIdx,
+    );
+
+    if (viewMode === "outline" && !initializedViewModesRef.current.outline) {
+      setExpandedOutlineChapters(nextExpanded);
+      initializedViewModesRef.current.outline = true;
+    }
+
+    if (
+      viewMode === "corkboard" &&
+      !initializedViewModesRef.current.corkboard
+    ) {
+      setViewExpandedChapters(nextExpanded);
+      initializedViewModesRef.current.corkboard = true;
+    }
+  }, [manuscript, selectedChapter, selectedScene?.chapterIdx, viewMode]);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-[#111]">
@@ -45,7 +98,7 @@ const WriterCenterPane = ({
         setBinderOpen={setBinderOpen}
         selectedScene={selectedScene}
         selectedChapter={selectedChapter}
-        getManuscript={getManuscript}
+        getManuscript={() => manuscript}
         getSelectedSceneObj={getSelectedSceneObj}
         currentDocTitle={currentDoc.title}
         viewMode={viewMode}
@@ -75,7 +128,7 @@ const WriterCenterPane = ({
 
       {viewMode === "outline" && (
         <OutlinerView
-          manuscript={getManuscript()}
+          manuscript={manuscript}
           selectedScene={selectedScene}
           selectedChapter={selectedChapter}
           selectScene={selectScene}
@@ -87,7 +140,7 @@ const WriterCenterPane = ({
 
       {viewMode === "corkboard" && (
         <CorkboardView
-          manuscript={getManuscript()}
+          manuscript={manuscript}
           viewExpandedChapters={viewExpandedChapters}
           setViewExpandedChapters={setViewExpandedChapters}
           selectedScene={selectedScene}
@@ -99,13 +152,21 @@ const WriterCenterPane = ({
 
       {viewMode === "timeline" && (
         <TimelineView
-          manuscript={getManuscript()}
+          manuscript={manuscript}
           timelineLayout={currentDoc?.timelineLayout}
           onLayoutChange={handleTimelineLayoutChange}
-          onSceneClick={(chapterIdx, sceneIdx) => selectScene(chapterIdx, sceneIdx)}
+          onSceneClick={(chapterIdx, sceneIdx) => {
+            inspectScene(chapterIdx, sceneIdx);
+            setRightSidebarOpen(true);
+          }}
           onSceneDoubleClick={(chapterIdx, sceneIdx) => {
             selectScene(chapterIdx, sceneIdx);
             setViewMode("document");
+          }}
+          onMetricPointClick={(chapterIdx, sceneIdx) => {
+            inspectScene(chapterIdx, sceneIdx);
+            setToolkitTab("metrics");
+            setRightSidebarOpen(true);
           }}
           selectedScene={selectedScene}
         />

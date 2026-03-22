@@ -107,10 +107,10 @@ const WriterKnowledgeArchivePanel = ({
 
   return (
     <div className="grid grid-cols-[18rem_1fr] gap-6">
-      <div className="rounded-[1.8rem] border border-violet-500/10 bg-[#0b0b10] p-4 space-y-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
+      <div className="rounded-[1.8rem] border border-[#2a2e39] bg-[linear-gradient(180deg,rgba(16,14,25,0.96),rgba(9,10,15,0.98))] p-4 space-y-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-fuchsia-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-fuchsia-200/95">
               Knowledge Base
             </p>
             <p className="text-[10px] text-gray-500">{entries.length} entries</p>
@@ -118,7 +118,7 @@ const WriterKnowledgeArchivePanel = ({
           <button
             type="button"
             onClick={handleCreateNew}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-fuchsia-200 hover:bg-fuchsia-500/20 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#473451] bg-[linear-gradient(180deg,rgba(69,24,88,0.92),rgba(34,14,44,0.96))] px-3 py-2 text-[10px] font-black uppercase tracking-[0.18em] text-fuchsia-50 hover:border-[#5a4268] hover:brightness-110 transition-all"
           >
             <Plus size={12} />
             New
@@ -127,7 +127,7 @@ const WriterKnowledgeArchivePanel = ({
 
         <div className="space-y-2 max-h-[52vh] overflow-y-auto custom-scrollbar pr-1">
           {entries.length === 0 && (
-            <div className="rounded-[1.4rem] border border-dashed border-white/10 px-4 py-6 text-center">
+            <div className="rounded-[1.4rem] border border-dashed border-[#343948] bg-black/20 px-4 py-6 text-center">
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">
                 No knowledge yet
               </p>
@@ -143,8 +143,8 @@ const WriterKnowledgeArchivePanel = ({
                 onClick={() => selectEntry(entry)}
                 className={`w-full rounded-[1.4rem] border px-3 py-3 text-left transition-all ${
                   isActive
-                    ? "border-fuchsia-500/45 bg-fuchsia-500/10 ring-1 ring-fuchsia-500/20 shadow-[0_10px_30px_rgba(162,28,175,0.08)]"
-                    : "border-white/5 bg-black/40 hover:border-white/10 hover:bg-white/5"
+                    ? "border-[#5a4268] bg-[linear-gradient(180deg,rgba(73,24,82,0.35),rgba(20,12,28,0.92))] shadow-[0_12px_28px_rgba(83,28,120,0.18)]"
+                    : "border-[#2d313b] bg-[linear-gradient(180deg,rgba(11,11,16,0.92),rgba(8,9,13,0.96))] hover:border-[#3d4353] hover:bg-violet-500/[0.04]"
                 }`}
               >
                 <p className={`text-[11px] font-black ${isActive ? "text-white" : "text-gray-200"}`}>
@@ -159,10 +159,10 @@ const WriterKnowledgeArchivePanel = ({
         </div>
       </div>
 
-      <div className="rounded-[1.8rem] border border-violet-500/10 bg-[#0b0b10] p-5 space-y-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
+      <div className="rounded-[1.8rem] border border-[#2a2e39] bg-[linear-gradient(180deg,rgba(14,14,22,0.96),rgba(8,9,13,0.98))] p-5 space-y-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-violet-300">
+            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-violet-200/90">
               Archive Detail
             </p>
             <p className="text-[11px] text-gray-500">
@@ -181,7 +181,7 @@ const WriterKnowledgeArchivePanel = ({
               value={draft.title}
               onChange={(event) => setDraft((prev) => ({ ...prev, title: event.target.value }))}
               placeholder="Knowledge title"
-              className="w-full rounded-2xl border border-white/8 bg-black px-4 py-3 text-sm text-white outline-none transition-colors focus:border-fuchsia-500/50"
+              className="w-full rounded-2xl border border-[#2d313a] bg-[#07080c] px-4 py-3 text-sm text-white outline-none transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.015)] focus:border-[#5a4268]"
             />
           </div>
 
@@ -193,7 +193,7 @@ const WriterKnowledgeArchivePanel = ({
               value={draft.tags}
               onChange={(event) => setDraft((prev) => ({ ...prev, tags: event.target.value }))}
               placeholder="comma, separated, tags"
-              className="w-full rounded-2xl border border-white/8 bg-black px-4 py-3 text-sm text-white outline-none transition-colors focus:border-violet-500/50"
+              className="w-full rounded-2xl border border-[#2d313a] bg-[#07080c] px-4 py-3 text-sm text-white outline-none transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.015)] focus:border-[#4a5060]"
             />
           </div>
 
@@ -205,12 +205,12 @@ const WriterKnowledgeArchivePanel = ({
               value={draft.desc}
               onChange={(event) => setDraft((prev) => ({ ...prev, desc: event.target.value }))}
               placeholder="Knowledge summary for export..."
-              className="min-h-[16rem] w-full rounded-[1.5rem] border border-white/8 bg-black px-4 py-4 text-sm text-white outline-none transition-colors resize-none focus:border-violet-500/50"
+              className="min-h-[16rem] w-full rounded-[1.5rem] border border-[#2d313a] bg-[#07080c] px-4 py-4 text-sm text-white outline-none transition-colors resize-none shadow-[inset_0_1px_0_rgba(255,255,255,0.015)] focus:border-[#4a5060]"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-4">
+        <div className="flex items-center justify-between gap-3 border-t border-[#232733] pt-4">
           <div className="text-[10px] text-gray-600">
             {draft.id ? `ID: ${draft.id}` : "New entry"}
           </div>
@@ -219,7 +219,7 @@ const WriterKnowledgeArchivePanel = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-700/30 bg-fuchsia-950/30 px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-fuchsia-200 hover:bg-fuchsia-900/40 transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#4d2b35] bg-[linear-gradient(180deg,rgba(64,19,34,0.9),rgba(28,11,17,0.96))] px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-rose-100 hover:border-[#623743] hover:brightness-110 transition-all"
               >
                 <Trash2 size={12} />
                 Delete
@@ -228,7 +228,7 @@ const WriterKnowledgeArchivePanel = ({
             <button
               type="button"
               onClick={handleSave}
-              className="inline-flex items-center gap-2 rounded-xl border border-violet-500/30 bg-violet-500/15 px-4 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-violet-100 hover:bg-violet-500/25 transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl border border-[#454c5a] bg-[linear-gradient(135deg,rgba(70,51,180,0.92),rgba(120,52,171,0.92))] px-4 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-white hover:border-[#596174] hover:brightness-110 transition-all"
             >
               <Save size={12} />
               Save Knowledge

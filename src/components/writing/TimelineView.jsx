@@ -23,6 +23,7 @@ import { LANE_COLORS, LANE_HEIGHT } from './timeline/timelineConstants';
 import TimelineCard from './timeline/TimelineCard';
 import LaneEditorModal from './timeline/LaneEditorModal';
 import TimelineLane from './timeline/TimelineLane';
+import TimelineMetricsRibbon from './timeline/TimelineMetricsRibbon';
 
 /**
  * Main TimelineView Component (Orchestrator)
@@ -33,10 +34,12 @@ const TimelineView = ({
   onLayoutChange,
   onSceneClick,
   onSceneDoubleClick,
+  onMetricPointClick,
   selectedScene
 }) => {
   const containerRef = useRef(null);
-  const [viewOffset, setViewOffset] = useState({ x: 0, y: 0 });
+  const dragStartPointerRef = useRef(null);
+  const didDragSceneRef = useRef(false);
   const [zoom, setZoom] = useState(1);
   const [draggingScene, setDraggingScene] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -74,6 +77,8 @@ const TimelineView = ({
   const handleDragStart = useCallback((chapterIdx, sceneIdx, e) => {
     const rect = containerRef.current?.getBoundingClientRect();
     const pos = getScenePosition(chapterIdx, sceneIdx);
+    dragStartPointerRef.current = { x: e.clientX, y: e.clientY };
+    didDragSceneRef.current = false;
     setDraggingScene({ chapterIdx, sceneIdx });
     setDragOffset({
       x: e.clientX - rect.left - pos.x,
@@ -84,6 +89,20 @@ const TimelineView = ({
   // Handle mouse move for dragging
   const handleMouseMove = useCallback((e) => {
     if (!draggingScene || !containerRef.current) return;
+
+    const dragStartPointer = dragStartPointerRef.current;
+    if (dragStartPointer) {
+      const dragDistance = Math.hypot(
+        e.clientX - dragStartPointer.x,
+        e.clientY - dragStartPointer.y
+      );
+
+      if (!didDragSceneRef.current && dragDistance < 4) {
+        return;
+      }
+
+      didDragSceneRef.current = true;
+    }
 
     const rect = containerRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left - dragOffset.x;
@@ -109,8 +128,12 @@ const TimelineView = ({
   const handleDragEnd = useCallback(() => {
     if (draggingScene) {
       setDraggingScene(null);
-      setHasDragged(true);
-      setTimeout(() => setHasDragged(false), 100);
+      dragStartPointerRef.current = null;
+      if (didDragSceneRef.current) {
+        setHasDragged(true);
+        setTimeout(() => setHasDragged(false), 100);
+      }
+      didDragSceneRef.current = false;
     }
   }, [draggingScene]);
 
@@ -216,6 +239,12 @@ const TimelineView = ({
         </div>
       </div>
 
+      <TimelineMetricsRibbon
+        manuscript={manuscript}
+        selectedScene={selectedScene}
+        onInspectMetricScene={onMetricPointClick}
+      />
+
       {/* Timeline Canvas */}
       <div 
         ref={containerRef}
@@ -277,7 +306,7 @@ const TimelineView = ({
       {/* Instructions */}
       <div className="px-4 py-2 bg-[#111] border-t border-[#222] text-center">
         <span className="text-[9px] text-gray-600">
-          💡 Scroll wheel to pan left/right • Drag cards to move • Double-click to open scene • Click lane name to edit
+          💡 Scroll wheel to pan left/right • Single-click to inspect • Double-click to open scene • Drag cards to move • Click lane name to edit
         </span>
       </div>
 

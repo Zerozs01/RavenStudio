@@ -15,6 +15,7 @@ import { create } from "zustand";
 import { getItem, saveItem } from "../utils/storageAdapter";
 import { persistCurrentDocPatch } from "../utils/currentDocMutations";
 import { createDefaultSceneMetadata } from "../utils/sceneMetadata";
+import { createDefaultChapterMetadata } from "../utils/chapterMetadata";
 
 export const useDocumentStore = create((set, get) => ({
   // === CURRENT DOCUMENT ===
@@ -130,6 +131,7 @@ export const useDocumentStore = create((set, get) => ({
         {
           id: "chapter_1",
           title: "Chapter 1",
+          ...createDefaultChapterMetadata(),
           scenes: [
             {
               id: "scene_1",
@@ -195,6 +197,7 @@ export const useDocumentStore = create((set, get) => ({
     const newChapter = {
       id: "chapter_" + Date.now(),
       title: "New Chapter",
+      ...createDefaultChapterMetadata(),
       scenes: [
         {
           id: "scene_" + Date.now(),

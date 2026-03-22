@@ -12,7 +12,6 @@ export const useWriterSelection = ({
   setSelectedScene,
   setContentSilent,
   setHasUnsavedChanges,
-  setViewMode,
   updateSceneMetadata,
 }) => {
   const currentDoc = useDocumentStore((state) => state.currentDoc);
@@ -32,9 +31,8 @@ export const useWriterSelection = ({
       await flushBeforeSelectionChange();
       setSelectedChapter(chapterIdx);
       setSelectedScene(null);
-      setViewMode("document");
     },
-    [flushBeforeSelectionChange, setSelectedChapter, setSelectedScene, setViewMode]
+    [flushBeforeSelectionChange, setSelectedChapter, setSelectedScene]
   );
 
   const selectScene = useCallback(
@@ -48,7 +46,6 @@ export const useWriterSelection = ({
       setSelectedScene({ chapterIdx, sceneIdx });
       setContentSilent(scene.content || "");
       setHasUnsavedChanges(false);
-      setViewMode("document");
     },
     [
       flushBeforeSelectionChange,
@@ -57,7 +54,28 @@ export const useWriterSelection = ({
       setSelectedScene,
       setContentSilent,
       setHasUnsavedChanges,
-      setViewMode,
+    ]
+  );
+
+  const inspectScene = useCallback(
+    async (chapterIdx, sceneIdx) => {
+      await flushBeforeSelectionChange();
+      const manuscript = getManuscript();
+      const scene = manuscript[chapterIdx]?.scenes?.[sceneIdx];
+      if (!scene) return;
+
+      setSelectedChapter(null);
+      setSelectedScene({ chapterIdx, sceneIdx });
+      setContentSilent(scene.content || "");
+      setHasUnsavedChanges(false);
+    },
+    [
+      flushBeforeSelectionChange,
+      getManuscript,
+      setSelectedChapter,
+      setSelectedScene,
+      setContentSilent,
+      setHasUnsavedChanges,
     ]
   );
 
@@ -71,6 +89,7 @@ export const useWriterSelection = ({
   return {
     selectChapter,
     selectScene,
+    inspectScene,
     saveSceneContent,
   };
 };

@@ -1,6 +1,6 @@
 # Raven Studio - Refactor Plan V2
 
-> Updated: 2026-03-21  
+> Updated: 2026-03-22  
 > Scope: pre-feature hardening based on the current codebase, before starting the GemCodePartner feature batch
 
 ---
@@ -161,14 +161,93 @@ Completed in this pass:
 - added `character.need`, `character.coreLie`, and `character.coreTruth` to `CharacterProfileModal`
 - extended `generateCharacterDossier()` so export bundles include the new character schema fields
 
-### Phase 4: Canvas and Autosave Follow-up
+### Phase 4: Scene Metrics Activation + Save Follow-up
 
-Status: after schema prep
+Status: completed
+
+Reason for rescope:
+
+- scene metrics now exist in schema, but were still mostly passive data
+- timeline click behavior still forced document view, which blocked an inspect-first workflow
+- export output still ignored the new scene metrics payload
+
+#### Phase 4A: Metrics Interaction Foundation
+
+Status: completed
+
+Goals:
+
+- separate "inspect scene" from "open scene in editor"
+- let timeline single-click sync the selected scene into the right inspector without leaving timeline view
+- keep double-click as the explicit transition into document editing
+
+Completed in this pass:
+
+- added an `inspectScene()` path in `useWriterSelection`
+- wired timeline single-click to inspect + keep timeline open
+- kept timeline double-click as open-in-editor
+- added shared metric presentation helpers for downstream timeline/export reuse
+
+Primary targets:
+
+- `src/hooks/useWriterSelection.js`
+- `src/components/writing/WriterCenterPane.jsx`
+- `src/components/writing/TimelineView.jsx`
+- `src/components/writing/timeline/TimelineCard.jsx`
+
+#### Phase 4B: Timeline Metrics Ribbon
+
+Status: completed
+
+Goals:
+
+- add a collapsible metrics ribbon above timeline view
+- chart scene-metric movement by manuscript order, not by freeform card position
+- allow scene selection from metric points without forcing document mode
+
+Primary targets:
+
+- `src/components/writing/TimelineView.jsx`
+- `src/components/writing/timeline/*`
+- `src/utils/sceneMetadata.js`
+
+Completed in this pass:
+
+- added a collapsible timeline metrics ribbon above timeline view
+- plotted metric movement by manuscript order instead of freeform card coordinates
+- made ribbon scene points inspect the scene while keeping timeline open
+- routed ribbon-driven inspect actions to the metrics inspector tab automatically
+
+#### Phase 4C: Export Metrics Sync
+
+Status: completed
+
+Goals:
+
+- include scene metrics inline for single-scene export
+- include scene metrics inline for every scene in full-manuscript export
+- keep symbols export adjacent to metrics so setup/payoff context travels with the scene
+
+Completed in this pass:
+
+- added inline metrics + symbols export formatting
+- wired scene metrics into single-scene export output
+- wired scene metrics into every scene block of full-manuscript export
+
+Primary targets:
+
+- `src/hooks/useExportDossier.js`
+- `src/utils/exportDossier.js`
+- `src/utils/sceneMetadata.js`
+
+#### Phase 4D: Canvas and Autosave Follow-up
+
+Status: completed
 
 Goals:
 
 - confirm canvas update pressure stays reasonable with larger projects
-- keep writer/canvas save behavior predictable as metadata grows
+- keep writer/canvas save behavior predictable as metadata usage grows
 
 Primary targets:
 
@@ -176,7 +255,27 @@ Primary targets:
 - `src/components/canvas/workspace/useCanvasPersistence.js`
 - `src/hooks/useAutoSave.js`
 
+Completed in this pass:
+
+- selection changes no longer force document view unless the caller explicitly requests it
+- timeline scene cards now honor click-to-inspect separately from drag-to-move
+- writer autosave scene-content document building was moved onto immutable helper paths to avoid nested manuscript mutation during save
+- canvas save payload/fingerprint logic was centralized for more predictable persistence behavior
+- canvas persistence now deduplicates overlapping saves and keeps cleanup saves scoped to real unmount/flush paths instead of rerender churn
+
 ### Phase 5: Gem Feature Batch
+
+Status: in progress
+
+Current slice:
+
+- scene tension tracker surfaces are now expanding beyond the inspector so each writer view can carry a distinct metrics role without duplicating timeline
+
+Completed in this pass:
+
+- added compact scene-metrics scan rows to `Outliner` for fast scene-by-scene review
+- added chapter-level `Corkboard` pulse ribbons so each expanded chapter has its own local metrics read
+- kept `Timeline` as the full-project metrics overview surface instead of repeating that same job in every writer mode
 
 Recommended implementation order:
 

@@ -46,6 +46,7 @@ const AppMainLayout = ({
   restoreAllFromProject,
   deleteFromMainTrash,
   deleteAllFromProject,
+  inspectScene,
   selectScene,
   selectChapter,
   isRightSidebarOpen,
@@ -135,6 +136,7 @@ const AppMainLayout = ({
             restoreAllFromProject={restoreAllFromProject}
             deleteFromMainTrash={deleteFromMainTrash}
             deleteAllFromProject={deleteAllFromProject}
+            inspectScene={inspectScene}
             selectScene={selectScene}
             selectChapter={selectChapter}
             isRightSidebarOpen={isRightSidebarOpen}

@@ -21,6 +21,7 @@ import WriterCenterPane from '../writing/WriterCenterPane';
 import WriterEmptyState from '../writing/WriterEmptyState';
 
 const WriterPage = ({
+  inspectScene,
   selectScene,
   selectChapter,
   
@@ -262,6 +263,7 @@ const WriterPage = ({
         currentDoc={currentDoc}
         viewMode={viewMode}
         setViewMode={setViewMode}
+        setToolkitTab={setToolkitTab}
         isRightSidebarOpen={isRightSidebarOpen}
         setRightSidebarOpen={setRightSidebarOpen}
         editorRef={editorRef}
@@ -269,6 +271,7 @@ const WriterPage = ({
         content={content}
         setContent={setContent}
         isIncognito={isIncognito}
+        inspectScene={inspectScene}
         selectScene={selectScene}
         selectChapter={selectChapter}
         updateDocumentById={updateDocumentById}

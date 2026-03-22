@@ -28,13 +28,13 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   };
 
   const colors = [
-    '#ffffff', '#9ca3af', '#ef4444', '#f97316', '#eab308', 
-    '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'
+    '#f8fafc', '#94a3b8', '#fbbf24', '#fb923c', '#22d3ee',
+    '#3b82f6', '#8b5cf6', '#d946ef'
   ];
 
   const highlightColors = [
-    '#fef08a', '#bbf7d0', '#bfdbfe', '#ddd6fe', '#fbcfe8',
-    '#fecaca', '#fed7aa', '#d1fae5', '#cffafe', '#e0e7ff'
+    '#e2e8f0', '#fde68a', '#fdba74', '#a5f3fc', '#bfdbfe',
+    '#ddd6fe', '#f5d0fe', '#fed7aa', '#cffafe', '#c7d2fe'
   ];
 
   const ToolButton = ({ onClick, isActive, children, title, disabled }) => (

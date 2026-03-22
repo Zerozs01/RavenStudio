@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   createDefaultSceneMetadata,
+  formatSceneMetricsInline,
+  formatSceneSymbolsInline,
+  getSceneMetricEntries,
   mergeSceneMetadata,
   normalizeSceneMetrics,
   normalizeSceneSymbols,
@@ -71,5 +74,30 @@ describe("sceneMetadata", () => {
       },
       symbols: ["Door", "Bell"],
     });
+  });
+
+  it("exposes ordered metric entries and inline summaries from one shared source", () => {
+    const entries = getSceneMetricEntries({
+      tension: 3,
+      infoPressure: 1,
+      timePressure: 2,
+      physicalPressure: 4,
+      emotionBeat: 5,
+    });
+
+    expect(entries.map((entry) => entry.label)).toEqual([
+      "Tension",
+      "Info Pressure",
+      "Time Pressure",
+      "Physical Pressure",
+      "Emotion Beat",
+    ]);
+    expect(entries.map((entry) => entry.value)).toEqual([3, 1, 2, 4, 5]);
+    expect(formatSceneMetricsInline({ tension: 3, emotionBeat: 5 })).toBe(
+      "Tension 3/5 | Info Pressure 0/5 | Time Pressure 0/5 | Physical Pressure 0/5 | Emotion Beat 5/5",
+    );
+    expect(formatSceneSymbolsInline("Scarf, Mirror\nKey")).toBe(
+      "Scarf, Mirror, Key",
+    );
   });
 });

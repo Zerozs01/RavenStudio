@@ -7,6 +7,7 @@ import {
   generateAtmosphereDossier,
   generateCanvasGraphContext,
   generateCharacterDossier,
+  generateSceneMetricsDossier,
 } from "../utils/exportDossier";
 import { showAlert } from "../utils/dialogs";
 
@@ -86,6 +87,7 @@ export const useExportDossier = ({
 
         bundle += `---\n\n`;
         bundle += `# 📄 SCENE CONTENT\n\n`;
+        bundle += generateSceneMetricsDossier(currentSceneData);
 
         const mdContent = convertHtmlToMarkdown(content);
         bundle += extractMetadata(mdContent);
@@ -118,6 +120,7 @@ export const useExportDossier = ({
               const meta = extractMetadata(sceneMd);
               if (meta) bundle += meta;
               else if (scene.synopsis) bundle += `> **Synopsis:** ${scene.synopsis}\n\n`;
+              bundle += generateSceneMetricsDossier(scene);
 
               bundle += `\n${sceneMd || "(No Content)"}\n\n`;
               bundle += `---\n\n`;

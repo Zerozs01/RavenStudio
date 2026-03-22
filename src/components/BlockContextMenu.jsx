@@ -9,28 +9,24 @@ import {
 // สีสำหรับ Block Background (Notion-style)
 const BLOCK_BG_COLORS = [
   { name: 'Default', bg: 'transparent', border: 'rgba(99, 102, 241, 0.2)', text: '#a5b4fc' },
-  { name: 'Gray', bg: 'rgba(55, 55, 55, 0.8)', border: 'rgba(100, 100, 100, 0.3)', text: '#d1d5db' },
-  { name: 'Brown', bg: 'rgba(68, 42, 30, 0.8)', border: 'rgba(120, 80, 50, 0.4)', text: '#fcd34d' },
-  { name: 'Orange', bg: 'rgba(89, 54, 25, 0.8)', border: 'rgba(180, 100, 40, 0.4)', text: '#fdba74' },
-  { name: 'Yellow', bg: 'rgba(80, 68, 22, 0.8)', border: 'rgba(200, 170, 50, 0.4)', text: '#fef08a' },
-  { name: 'Green', bg: 'rgba(28, 56, 41, 0.8)', border: 'rgba(50, 150, 80, 0.4)', text: '#86efac' },
-  { name: 'Blue', bg: 'rgba(24, 49, 73, 0.8)', border: 'rgba(50, 120, 180, 0.4)', text: '#93c5fd' },
-  { name: 'Purple', bg: 'rgba(50, 35, 64, 0.8)', border: 'rgba(130, 80, 180, 0.4)', text: '#d8b4fe' },
-  { name: 'Pink', bg: 'rgba(66, 32, 47, 0.8)', border: 'rgba(180, 80, 120, 0.4)', text: '#f9a8d4' },
-  { name: 'Red', bg: 'rgba(66, 28, 29, 0.8)', border: 'rgba(180, 60, 60, 0.4)', text: '#fca5a5' },
+  { name: 'Slate', bg: 'rgba(49, 58, 72, 0.82)', border: 'rgba(120, 138, 164, 0.28)', text: '#cbd5e1' },
+  { name: 'Amber', bg: 'rgba(88, 58, 16, 0.82)', border: 'rgba(214, 158, 46, 0.34)', text: '#fde68a' },
+  { name: 'Orange', bg: 'rgba(94, 50, 18, 0.82)', border: 'rgba(215, 118, 52, 0.34)', text: '#fdba74' },
+  { name: 'Cyan', bg: 'rgba(18, 59, 70, 0.82)', border: 'rgba(53, 179, 201, 0.34)', text: '#a5f3fc' },
+  { name: 'Blue', bg: 'rgba(23, 42, 76, 0.82)', border: 'rgba(72, 123, 214, 0.34)', text: '#bfdbfe' },
+  { name: 'Violet', bg: 'rgba(47, 34, 73, 0.82)', border: 'rgba(130, 92, 219, 0.34)', text: '#ddd6fe' },
+  { name: 'Magenta', bg: 'rgba(73, 28, 67, 0.82)', border: 'rgba(190, 76, 201, 0.34)', text: '#f5d0fe' },
 ];
 
 const TEXT_COLORS = [
-  { name: 'Default', color: '#ffffff' },
-  { name: 'Gray', color: '#9ca3af' },
-  { name: 'Brown', color: '#92674a' },
-  { name: 'Orange', color: '#f97316' },
-  { name: 'Yellow', color: '#eab308' },
-  { name: 'Green', color: '#22c55e' },
+  { name: 'Default', color: '#f8fafc' },
+  { name: 'Slate', color: '#94a3b8' },
+  { name: 'Amber', color: '#fbbf24' },
+  { name: 'Orange', color: '#fb923c' },
+  { name: 'Cyan', color: '#22d3ee' },
   { name: 'Blue', color: '#3b82f6' },
-  { name: 'Purple', color: '#8b5cf6' },
-  { name: 'Pink', color: '#ec4899' },
-  { name: 'Red', color: '#ef4444' },
+  { name: 'Violet', color: '#8b5cf6' },
+  { name: 'Magenta', color: '#d946ef' },
 ];
 
 const BlockContextMenu = ({ editor, position, onClose }) => {

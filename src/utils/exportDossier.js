@@ -1,3 +1,8 @@
+import {
+  formatSceneMetricsInline,
+  formatSceneSymbolsInline,
+} from "./sceneMetadata";
+
 export const generateAtmosphereDossier = (projectDoc) => {
   if (!projectDoc?.places || projectDoc.places.length === 0) return "";
 
@@ -157,6 +162,21 @@ export const generateCharacterDossier = (projectDoc) => {
     dossier += "\n";
   });
 
+  return dossier;
+};
+
+export const generateSceneMetricsDossier = (sceneData) => {
+  if (!sceneData) return "";
+
+  const metricsLine = formatSceneMetricsInline(sceneData.metrics);
+  const symbolsLine = formatSceneSymbolsInline(sceneData.symbols);
+  let dossier = `> **Scene Metrics:** ${metricsLine}\n`;
+
+  if (symbolsLine) {
+    dossier += `> **Symbols:** ${symbolsLine}\n`;
+  }
+
+  dossier += "\n";
   return dossier;
 };
 

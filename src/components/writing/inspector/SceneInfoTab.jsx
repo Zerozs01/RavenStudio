@@ -1,6 +1,7 @@
 import React from "react";
 import { Layers } from "lucide-react";
 import SceneInspectorHeader from "./SceneInspectorHeader";
+import { SCENE_LABEL_OPTIONS, getSceneLabelStyle } from "../../../utils/sceneLabelPalette";
 
 const SceneInfoTab = ({
   selectedScene,
@@ -72,26 +73,17 @@ const SceneInfoTab = ({
           <div className="flex justify-between">
             <span className="text-gray-600">Label</span>
             <div className="flex gap-1">
-              {[null, "red", "yellow", "green", "blue", "purple"].map((color) => (
+              {SCENE_LABEL_OPTIONS.map((option) => (
                 <button
                   type="button"
-                  key={color || "none"}
+                  key={option.key}
                   onClick={() => {
-                    patchScene({ label: color });
+                    patchScene({ label: option.value });
                   }}
                   className={`w-4 h-4 rounded-full transition-all ${
-                    color === null
-                      ? "bg-gray-600"
-                      : color === "red"
-                        ? "bg-red-500"
-                        : color === "yellow"
-                          ? "bg-yellow-500"
-                          : color === "green"
-                            ? "bg-green-500"
-                            : color === "blue"
-                              ? "bg-blue-500"
-                              : "bg-purple-500"
-                  } ${scene?.label === color ? "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]" : "hover:scale-110"}`}
+                    scene?.label === option.value ? "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]" : "hover:scale-110"
+                  }`}
+                  style={{ backgroundColor: getSceneLabelStyle(option.value).fill }}
                 />
               ))}
             </div>
