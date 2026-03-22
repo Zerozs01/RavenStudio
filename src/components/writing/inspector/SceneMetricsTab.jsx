@@ -1,11 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { Activity, Layers, Tag } from "lucide-react";
+import React from "react";
+import { Activity, Layers } from "lucide-react";
 import {
   SCENE_METRIC_DEFINITIONS,
   normalizeSceneMetrics,
-  normalizeSceneSymbols,
 } from "../../../utils/sceneMetadata";
-import SceneInspectorHeader from "./SceneInspectorHeader";
 
 const METRIC_FIELD_STYLES = {
   tension: {
@@ -61,15 +59,7 @@ const SceneMetricsTab = ({
   }
 
   const scene = getSelectedSceneObj();
-  const chapter = getManuscript()[selectedScene.chapterIdx];
   const sceneMetrics = normalizeSceneMetrics(scene?.metrics);
-  const sceneSymbols = normalizeSceneSymbols(scene?.symbols);
-  const sceneSymbolText = sceneSymbols.join("\n");
-  const [symbolDraft, setSymbolDraft] = useState("");
-
-  useEffect(() => {
-    setSymbolDraft(sceneSymbolText);
-  }, [scene?.id, sceneSymbolText]);
 
   const patchScene = (patch) => {
     updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, patch);
@@ -86,11 +76,6 @@ const SceneMetricsTab = ({
 
   return (
     <div className="space-y-4">
-      <SceneInspectorHeader
-        chapterTitle={chapter?.title}
-        sceneTitle={scene?.title}
-      />
-
       <div>
         <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 flex items-center gap-2">
           <Activity size={10} />
@@ -129,32 +114,6 @@ const SceneMetricsTab = ({
               </div>
             </div>
           ))}
-        </div>
-      </div>
-
-      <div>
-        <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-          <Tag size={10} />
-          Symbols
-        </h4>
-        <textarea
-          value={symbolDraft}
-          onChange={(e) => {
-            setSymbolDraft(e.target.value);
-          }}
-          onBlur={() => {
-            patchScene({ symbols: symbolDraft });
-          }}
-          placeholder="One symbol per line, or separate with commas"
-          className="w-full h-24 bg-[#111] border border-white/5 rounded-lg p-2 text-[11px] text-gray-300 outline-none resize-none placeholder:text-gray-700 focus:border-amber-500/50 transition-colors"
-        />
-        <div className="flex items-center justify-between mt-2">
-          <p className="text-[9px] text-gray-600">
-            ใช้เก็บ setup/payoff หรือ motif ของฉากแบบเบาๆ ก่อน
-          </p>
-          <span className="text-[9px] font-mono text-gray-500">
-            {sceneSymbols.length} tracked
-          </span>
         </div>
       </div>
     </div>

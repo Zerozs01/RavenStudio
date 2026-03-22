@@ -1,13 +1,17 @@
 import React from 'react';
-import { Layers, Book as BookIcon, Wind, Activity, StickyNote } from 'lucide-react';
+import { Layers, Book as BookIcon, Wind, Activity, Tag, Users } from 'lucide-react';
 import SceneInfoTab from './inspector/SceneInfoTab';
 import SceneMetricsTab from './inspector/SceneMetricsTab';
+import SceneSymbolicBombsTab from './inspector/SceneSymbolicBombsTab';
+import SceneCharacterArcSection from './inspector/SceneCharacterArcSection';
 import VocabularyTab from './inspector/VocabularyTab';
 import SceneSupportTab from './inspector/SceneSupportTab';
 
 const TOOLKIT_TABS = [
   { key: 'scene', title: 'Scene Info', icon: Layers },
   { key: 'metrics', title: 'Scene Metrics', icon: Activity },
+  { key: 'symbols', title: 'Symbolic Bombs', icon: Tag },
+  { key: 'arc', title: 'Character Arc', icon: Users },
   { key: 'vocab', title: 'Vocabulary', icon: BookIcon },
   { key: 'body', title: 'Poses + Aftermath', icon: Wind },
 ];
@@ -97,6 +101,8 @@ const RightInspector = ({
             getManuscript={getManuscript}
             updateSceneMetadata={updateSceneMetadata}
             content={content}
+            docNotes={docNotes}
+            setDocNotes={setDocNotes}
           />
         )}
 
@@ -106,6 +112,23 @@ const RightInspector = ({
             selectedScene={selectedScene}
             getSelectedSceneObj={getSelectedSceneObj}
             getManuscript={getManuscript}
+            updateSceneMetadata={updateSceneMetadata}
+          />
+        )}
+
+        {activeToolkitTab === 'symbols' && (
+          <SceneSymbolicBombsTab
+            selectedScene={selectedScene}
+            getSelectedSceneObj={getSelectedSceneObj}
+            updateSceneMetadata={updateSceneMetadata}
+          />
+        )}
+
+        {activeToolkitTab === 'arc' && (
+          <SceneCharacterArcSection
+            selectedScene={selectedScene}
+            scene={getSelectedSceneObj?.()}
+            chapter={selectedScene ? getManuscript()?.[selectedScene.chapterIdx] : null}
             updateSceneMetadata={updateSceneMetadata}
           />
         )}
@@ -134,34 +157,6 @@ const RightInspector = ({
             setModals={setModals}
           />
         )}
-      </div>
-      
-      {/* Lower Section: Notes Panel */}
-      <div className="border-t border-[#1a1a1a] flex flex-col" style={{ flexShrink: 0 }}>
-        {/* Resize Handle / Header */}
-        <div 
-          className={`px-3 py-2 flex items-center justify-between bg-[#080808] cursor-ns-resize select-none transition-colors ${
-            isResizingNotes ? 'bg-indigo-950/30' : 'hover:bg-[#0c0c0c]'
-          }`}
-          onMouseDown={onNotesResizeStart}
-        >
-          <div className="flex items-center gap-2">
-            <div className="flex flex-col gap-0.5 opacity-40">
-              <div className="w-4 h-0.5 bg-gray-500 rounded-full"></div>
-              <div className="w-4 h-0.5 bg-gray-500 rounded-full"></div>
-            </div>
-            <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest">Notes</span>
-          </div>
-          <StickyNote size={12} className="text-gray-600"/>
-        </div>
-        <div className="bg-amber-950/10 overflow-hidden" style={{ height: notesPanelHeight }}>
-          <textarea
-            value={docNotes}
-            onChange={(e) => setDocNotes(e.target.value)}
-            placeholder="Add notes for this document..."
-            className="w-full h-full bg-transparent text-[10px] text-gray-300 p-3 outline-none resize-none placeholder:text-gray-700"
-          />
-        </div>
       </div>
     </div>
   );

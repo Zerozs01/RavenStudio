@@ -1,6 +1,9 @@
 import {
   formatSceneMetricsInline,
+  formatSceneSymbolBeatsInline,
   formatSceneSymbolsInline,
+  normalizeSceneCharacterArcBeats,
+  normalizeSceneSymbolBeats,
 } from "./sceneMetadata";
 
 export const generateAtmosphereDossier = (projectDoc) => {
@@ -165,15 +168,73 @@ export const generateCharacterDossier = (projectDoc) => {
   return dossier;
 };
 
-export const generateSceneMetricsDossier = (sceneData) => {
+export const generateSceneMetricsDossier = (
+  sceneData,
+  chapterData = null,
+  projectDoc = null,
+) => {
   if (!sceneData) return "";
 
   const metricsLine = formatSceneMetricsInline(sceneData.metrics);
+  const symbolBeatsLine = formatSceneSymbolBeatsInline(
+    sceneData.symbolBeats,
+    sceneData.symbols,
+  );
   const symbolsLine = formatSceneSymbolsInline(sceneData.symbols);
+  const characterArcBeats = normalizeSceneCharacterArcBeats(
+    sceneData.characterArcBeats,
+  );
+  const symbolBeats = normalizeSceneSymbolBeats(
+    sceneData.symbolBeats,
+    sceneData.symbols,
+  );
   let dossier = `> **Scene Metrics:** ${metricsLine}\n`;
 
-  if (symbolsLine) {
+  if (symbolBeatsLine) {
+    dossier += `> **Symbols:** ${symbolBeatsLine}\n`;
+  } else if (symbolsLine) {
     dossier += `> **Symbols:** ${symbolsLine}\n`;
+  }
+
+  const notedSymbolBeats = symbolBeats.filter((entry) => entry.note);
+  if (notedSymbolBeats.length > 0) {
+    dossier += `> **Symbolic Beats:**\n`;
+    notedSymbolBeats.forEach((entry) => {
+      dossier += `> - ${entry.label} [${entry.stage}] — ${entry.note}\n`;
+    });
+  }
+  const chapterCharacterIds = Array.isArray(chapterData?.characters)
+    ? chapterData.characters
+    : [];
+  const orderedCharacterIds = [
+    ...chapterCharacterIds.filter((characterId) => characterArcBeats[characterId]),
+    ...Object.keys(characterArcBeats).filter(
+      (characterId) => !chapterCharacterIds.includes(characterId),
+    ),
+  ];
+
+  if (orderedCharacterIds.length > 0) {
+    const projectCharacters = Array.isArray(projectDoc?.characters)
+      ? projectDoc.characters
+      : [];
+    dossier += `> **Character Arc:**\n`;
+
+    orderedCharacterIds.forEach((characterId) => {
+      const beat = characterArcBeats[characterId];
+      const labels = [];
+      if (beat.needPressure) labels.push("Need Pressure");
+      if (beat.lieExposed) labels.push("Lie Exposed");
+      if (beat.truthHint) labels.push("Truth Hint");
+      if (beat.somaticCue) labels.push("Somatic Cue");
+
+      const characterName =
+        projectCharacters.find((character) => character.id === characterId)
+          ?.name || "Unknown Character";
+      const detail = labels.length > 0 ? labels.join(", ") : "Note only";
+      dossier += `> - ${characterName}: ${detail}${
+        beat.note ? ` — ${beat.note}` : ""
+      }\n`;
+    });
   }
 
   dossier += "\n";

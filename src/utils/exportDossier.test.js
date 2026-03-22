@@ -35,11 +35,47 @@ describe("exportDossier", () => {
         emotionBeat: 5,
       },
       symbols: ["Scarf", "Mirror"],
+      symbolBeats: [
+        { id: "scarf_0", label: "Scarf", stage: "setup", note: "Shown in the mirror frame" },
+        { id: "mirror_1", label: "Mirror", stage: "payoff", note: "" },
+      ],
     });
 
     expect(dossier).toContain(
       "**Scene Metrics:** Tension 3/5 | Info Pressure 1/5 | Time Pressure 2/5 | Physical Pressure 4/5 | Emotion Beat 5/5",
     );
-    expect(dossier).toContain("**Symbols:** Scarf, Mirror");
+    expect(dossier).toContain("**Symbols:** Scarf [setup], Mirror [payoff]");
+    expect(dossier).toContain(
+      "**Symbolic Beats:**",
+    );
+    expect(dossier).toContain(
+      "Scarf [setup] — Shown in the mirror frame",
+    );
+  });
+
+  it("renders character-arc checklist lines when the scene tracks them", () => {
+    const dossier = generateSceneMetricsDossier(
+      {
+        metrics: { tension: 2 },
+        characterArcBeats: {
+          rin: {
+            needPressure: true,
+            lieExposed: true,
+            note: "Lets the mask slip during the argument",
+          },
+        },
+      },
+      {
+        characters: ["rin"],
+      },
+      {
+        characters: [{ id: "rin", name: "Rin" }],
+      },
+    );
+
+    expect(dossier).toContain("**Character Arc:**");
+    expect(dossier).toContain(
+      "Rin: Need Pressure, Lie Exposed — Lets the mask slip during the argument",
+    );
   });
 });

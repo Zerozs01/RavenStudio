@@ -276,6 +276,11 @@ Completed in this pass:
 - added compact scene-metrics scan rows to `Outliner` for fast scene-by-scene review
 - added chapter-level `Corkboard` pulse ribbons so each expanded chapter has its own local metrics read
 - kept `Timeline` as the full-project metrics overview surface instead of repeating that same job in every writer mode
+- added a scene-level character arc checklist driven by each chapter's pinned cast
+- persisted additive `scene.characterArcBeats` data so Writer can track need/lie/truth/somatic pressure per character
+- extended export output so scene bundles can carry character arc notes alongside metrics/symbols
+- upgraded `scene.symbols` into scene-level symbolic beat tracking with setup / trigger / payoff / echo stages
+- added structured symbolic notes in the inspector while keeping legacy `symbols` export-compatible
 
 Recommended implementation order:
 

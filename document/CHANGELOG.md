@@ -1064,3 +1064,9 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 ---
 
 _Last Updated: 2026-01-18_
+# 2026-03-22
+
+- Writer: added scene-level Character Arc Check in the inspector, driven by chapter cast assignments and character `need/coreLie/coreTruth`
+- Writer/Export: scene exports now include character arc checklist beats and scene notes beside metrics/symbols
+- Writer: scene metrics tab now includes Symbolic Bomb tracking with `setup / trigger / payoff / echo` stages and per-symbol notes
+- Export: symbol lines now preserve stage labels and symbolic beat notes when present

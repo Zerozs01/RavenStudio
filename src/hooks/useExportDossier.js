@@ -87,7 +87,14 @@ export const useExportDossier = ({
 
         bundle += `---\n\n`;
         bundle += `# 📄 SCENE CONTENT\n\n`;
-        bundle += generateSceneMetricsDossier(currentSceneData);
+        const currentChapterData = selectedScene
+          ? currentDoc?.manuscript?.[selectedScene.chapterIdx]
+          : null;
+        bundle += generateSceneMetricsDossier(
+          currentSceneData,
+          currentChapterData,
+          currentDoc,
+        );
 
         const mdContent = convertHtmlToMarkdown(content);
         bundle += extractMetadata(mdContent);
@@ -120,7 +127,11 @@ export const useExportDossier = ({
               const meta = extractMetadata(sceneMd);
               if (meta) bundle += meta;
               else if (scene.synopsis) bundle += `> **Synopsis:** ${scene.synopsis}\n\n`;
-              bundle += generateSceneMetricsDossier(scene);
+              bundle += generateSceneMetricsDossier(
+                scene,
+                chapter,
+                currentDoc,
+              );
 
               bundle += `\n${sceneMd || "(No Content)"}\n\n`;
               bundle += `---\n\n`;

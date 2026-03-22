@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   createDefaultSceneMetadata,
   formatSceneMetricsInline,
+  formatSceneSymbolBeatsInline,
   formatSceneSymbolsInline,
   getSceneMetricEntries,
   mergeSceneMetadata,
+  normalizeSceneRating,
+  normalizeSceneSymbolBeats,
   normalizeSceneMetrics,
   normalizeSceneSymbols,
+  normalizeSceneCharacterArcBeats,
 } from "./sceneMetadata";
 
 describe("sceneMetadata", () => {
@@ -19,7 +23,10 @@ describe("sceneMetadata", () => {
         physicalPressure: 0,
         emotionBeat: 0,
       },
+      rating: 0,
       symbols: [],
+      symbolBeats: [],
+      characterArcBeats: {},
     });
   });
 
@@ -41,10 +48,38 @@ describe("sceneMetadata", () => {
     });
   });
 
+  it("normalizes scene ratings into the supported 0-10 range", () => {
+    expect(normalizeSceneRating(undefined)).toBe(0);
+    expect(normalizeSceneRating(-3)).toBe(0);
+    expect(normalizeSceneRating(8.9)).toBe(8);
+    expect(normalizeSceneRating(999)).toBe(10);
+  });
+
   it("normalizes symbols from textarea-style input and removes duplicates", () => {
     expect(
       normalizeSceneSymbols("Scarf\nMirror, scarf,   Key "),
     ).toEqual(["Scarf", "Mirror", "Key"]);
+  });
+
+  it("hydrates symbol beats from symbols and keeps setup as default stage", () => {
+    expect(normalizeSceneSymbolBeats(undefined, ["Scarf", "Mirror"])).toEqual([
+      {
+        id: "scarf_0",
+        label: "Scarf",
+        stage: "setup",
+        note: "",
+      },
+      {
+        id: "mirror_1",
+        label: "Mirror",
+        stage: "setup",
+        note: "",
+      },
+    ]);
+  });
+
+  it("keeps an explicit empty symbolBeats array empty instead of restoring fallback symbols", () => {
+    expect(normalizeSceneSymbolBeats([], ["Scarf", "Mirror"])).toEqual([]);
   });
 
   it("merges metadata updates without dropping existing scene data", () => {
@@ -54,11 +89,24 @@ describe("sceneMetadata", () => {
         synopsis: "Intro",
         metrics: { tension: 2, infoPressure: 1 },
         symbols: ["Door"],
+        symbolBeats: [
+          { id: "door_0", label: "Door", stage: "setup", note: "" },
+        ],
+        characterArcBeats: {
+          rin: { needPressure: true, note: "Push her to ask for help" },
+        },
       },
       {
         synopsis: "Updated",
         metrics: { tension: 4, physicalPressure: 3 },
-        symbols: "Door, Bell",
+        symbolBeats: [
+          { id: "door_0", label: "Door", stage: "payoff", note: "Finally opened" },
+          { id: "bell_1", label: "Bell", stage: "trigger", note: "" },
+        ],
+        characterArcBeats: {
+          rin: { lieExposed: true },
+          crow: { truthHint: true },
+        },
       },
     );
 
@@ -72,7 +120,63 @@ describe("sceneMetadata", () => {
         physicalPressure: 3,
         emotionBeat: 0,
       },
+      rating: 0,
       symbols: ["Door", "Bell"],
+      symbolBeats: [
+        {
+          id: "door_0",
+          label: "Door",
+          stage: "payoff",
+          note: "Finally opened",
+        },
+        {
+          id: "bell_1",
+          label: "Bell",
+          stage: "trigger",
+          note: "",
+        },
+      ],
+      characterArcBeats: {
+        rin: {
+          needPressure: true,
+          lieExposed: true,
+          truthHint: false,
+          somaticCue: false,
+          note: "Push her to ask for help",
+        },
+        crow: {
+          needPressure: false,
+          lieExposed: false,
+          truthHint: true,
+          somaticCue: false,
+          note: "",
+        },
+      },
+    });
+  });
+
+  it("normalizes character-arc checklist entries and drops empty rows", () => {
+    expect(
+      normalizeSceneCharacterArcBeats({
+        rin: {
+          needPressure: 1,
+          lieExposed: 0,
+          truthHint: true,
+          somaticCue: "",
+          note: "  voice breaks  ",
+        },
+        empty: {
+          note: "   ",
+        },
+      }),
+    ).toEqual({
+      rin: {
+        needPressure: true,
+        lieExposed: false,
+        truthHint: true,
+        somaticCue: false,
+        note: "voice breaks",
+      },
     });
   });
 
@@ -99,5 +203,11 @@ describe("sceneMetadata", () => {
     expect(formatSceneSymbolsInline("Scarf, Mirror\nKey")).toBe(
       "Scarf, Mirror, Key",
     );
+    expect(
+      formatSceneSymbolBeatsInline([
+        { id: "scarf_0", label: "Scarf", stage: "setup" },
+        { id: "mirror_1", label: "Mirror", stage: "payoff" },
+      ]),
+    ).toBe("Scarf [setup], Mirror [payoff]");
   });
 });

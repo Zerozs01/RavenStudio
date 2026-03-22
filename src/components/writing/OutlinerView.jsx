@@ -3,7 +3,12 @@ import { ChevronDown, ChevronRight, FolderOpen } from "lucide-react";
 import ChapterMetricInlineSummary from "./metrics/ChapterMetricInlineSummary";
 import { getSceneLabelStyle } from "../../utils/sceneLabelPalette";
 import { normalizeChapterRating } from "../../utils/chapterMetadata";
-import { useBinderStore } from "../../stores/useBinderStore";
+import { buildChapterMetricSummary } from "../../utils/chapterMetrics";
+import {
+  normalizeSceneRating,
+  normalizeSceneSymbolBeats,
+  SCENE_SYMBOL_STAGE_DEFINITIONS,
+} from "../../utils/sceneMetadata";
 
 const getStatusBadgeClass = (status) => {
   if (status === "done" || status === "final_draft") {
@@ -30,6 +35,134 @@ const getChapterRatingAccent = (rating) => {
   return "#6b7280";
 };
 
+const getChapterSymbolStageCounts = (chapter) => {
+  const counts = SCENE_SYMBOL_STAGE_DEFINITIONS.reduce((acc, definition) => {
+    acc[definition.key] = 0;
+    return acc;
+  }, {});
+
+  (chapter?.scenes || []).forEach((scene) => {
+    normalizeSceneSymbolBeats(scene?.symbolBeats, scene?.symbols).forEach(
+      (entry) => {
+        if (entry?.stage && entry.stage in counts) {
+          counts[entry.stage] += 1;
+        }
+      },
+    );
+  });
+
+  return SCENE_SYMBOL_STAGE_DEFINITIONS.map((definition) => ({
+    ...definition,
+    count: counts[definition.key] || 0,
+  }));
+};
+
+const getSceneSymbolStageCounts = (scene) => {
+  const counts = SCENE_SYMBOL_STAGE_DEFINITIONS.reduce((acc, definition) => {
+    acc[definition.key] = 0;
+    return acc;
+  }, {});
+
+  normalizeSceneSymbolBeats(scene?.symbolBeats, scene?.symbols).forEach(
+    (entry) => {
+      if (entry?.stage && entry.stage in counts) {
+        counts[entry.stage] += 1;
+      }
+    },
+  );
+
+  return SCENE_SYMBOL_STAGE_DEFINITIONS.map((definition) => ({
+    ...definition,
+    count: counts[definition.key] || 0,
+  }));
+};
+
+const CHAPTER_PULSE_WIDTH = 172;
+const CHAPTER_PULSE_HEIGHT = 78;
+const CHAPTER_PULSE_PADDING_X = 10;
+const CHAPTER_PULSE_PADDING_Y = 8;
+const OUTLINE_GRID_CLASS =
+  "grid grid-cols-[minmax(0,5.8fr)_minmax(0,1.9fr)_minmax(0,3.2fr)_minmax(0,2.2fr)_minmax(0,2.1fr)] gap-4";
+
+const formatChapterAverageRating = (value) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return "0.0";
+  return Number.isInteger(numeric) ? `${numeric}.0` : numeric.toFixed(1);
+};
+
+const ChapterMetricMiniRibbon = ({ chapter, chapterIdx }) => {
+  const summary = buildChapterMetricSummary(chapter, chapterIdx);
+  const plotWidth = CHAPTER_PULSE_WIDTH - CHAPTER_PULSE_PADDING_X * 2;
+  const plotHeight = CHAPTER_PULSE_HEIGHT - CHAPTER_PULSE_PADDING_Y * 2;
+  const getX = (order) =>
+    CHAPTER_PULSE_PADDING_X +
+    (summary.scenes.length <= 1
+      ? plotWidth / 2
+      : (order / (summary.scenes.length - 1)) * plotWidth);
+  const getY = (value) =>
+    CHAPTER_PULSE_PADDING_Y + ((5 - value) / 5) * plotHeight;
+
+  return (
+    <div className="rounded-2xl border border-[#242831] bg-[linear-gradient(180deg,rgba(15,16,20,0.96),rgba(10,11,14,0.98))] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.01)]">
+      <svg
+        width={CHAPTER_PULSE_WIDTH}
+        height={CHAPTER_PULSE_HEIGHT}
+        className="block"
+        role="img"
+        aria-label={`Metrics pulse for ${summary.chapterTitle}`}
+      >
+        {[0, 1, 2, 3, 4, 5].map((value) => {
+          const y = getY(value);
+          return (
+            <line
+              key={`mini-grid-${chapterIdx}-${value}`}
+              x1={CHAPTER_PULSE_PADDING_X}
+              x2={CHAPTER_PULSE_WIDTH - CHAPTER_PULSE_PADDING_X}
+              y1={y}
+              y2={y}
+              stroke="rgba(255,255,255,0.06)"
+              strokeDasharray="3 5"
+            />
+          );
+        })}
+
+        {summary.series.map((metric) => {
+          const points = metric.points
+            .map((point) => `${getX(point.order)},${getY(point.value)}`)
+            .join(" ");
+
+          return (
+            <g key={`mini-series-${chapterIdx}-${metric.key}`}>
+              {metric.points.length > 1 && (
+                <polyline
+                  fill="none"
+                  stroke={metric.color}
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity="0.9"
+                  points={points}
+                />
+              )}
+              {metric.points.map((point) => (
+                <circle
+                  key={point.id}
+                  cx={getX(point.order)}
+                  cy={getY(point.value)}
+                  r={metric.points.length === 1 ? "3" : "2.4"}
+                  fill={metric.color}
+                  stroke="rgba(8,8,10,0.88)"
+                  strokeWidth="0.8"
+                />
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+};
+
 const OutlinerView = ({
   manuscript,
   selectedScene,
@@ -39,17 +172,8 @@ const OutlinerView = ({
   expandedOutlineChapters,
   setExpandedOutlineChapters,
 }) => {
-  const updateChapterMetadata = useBinderStore(
-    (state) => state.updateChapterMetadata,
-  );
-  const [chapterRatingDrafts, setChapterRatingDrafts] = React.useState({});
-
   const isChapterExpanded = (chapterIdx) =>
     expandedOutlineChapters?.[chapterIdx] !== false;
-
-  const getChapterRatingValue = (chapter, chapterIdx) =>
-    chapterRatingDrafts[chapterIdx] ??
-    normalizeChapterRating(chapter?.chapterRating);
 
   const toggleChapter = (chapterIdx, event) => {
     event.stopPropagation();
@@ -59,37 +183,6 @@ const OutlinerView = ({
     }));
   };
 
-  const updateChapterRatingDraft = (chapterIdx, value) => {
-    setChapterRatingDrafts((prev) => ({
-      ...prev,
-      [chapterIdx]: normalizeChapterRating(value),
-    }));
-  };
-
-  const commitChapterRating = async (chapterIdx, chapter) => {
-    const draftValue = getChapterRatingValue(chapter, chapterIdx);
-    const currentValue = normalizeChapterRating(chapter?.chapterRating);
-    if (draftValue === currentValue) {
-      setChapterRatingDrafts((prev) => {
-        if (!(chapterIdx in prev)) return prev;
-        const next = { ...prev };
-        delete next[chapterIdx];
-        return next;
-      });
-      return;
-    }
-
-    await updateChapterMetadata(chapterIdx, {
-      chapterRating: draftValue,
-    });
-
-    setChapterRatingDrafts((prev) => {
-      if (!(chapterIdx in prev)) return prev;
-      const next = { ...prev };
-      delete next[chapterIdx];
-      return next;
-    });
-  };
 
   const totalScenes = manuscript.reduce(
     (sum, chapter) => sum + (chapter.scenes?.length || 0),
@@ -99,7 +192,7 @@ const OutlinerView = ({
 
   return (
     <div className="flex-1 overflow-auto custom-scrollbar bg-[#080808]">
-      <div className="sticky top-0 z-10 border-b border-white/10 bg-[linear-gradient(180deg,rgba(16,16,18,0.98),rgba(11,11,12,0.96))]">
+      <div className="sticky top-0 z-10 border-b border-[#161920] bg-[linear-gradient(180deg,rgba(16,16,18,0.98),rgba(11,11,12,0.96))]">
         <div className="flex items-center justify-between px-5 py-4">
           <div>
             <h3 className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">
@@ -118,20 +211,38 @@ const OutlinerView = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-12 gap-3 px-5 py-2 text-[9px] font-black uppercase tracking-[0.18em] text-gray-500">
-          <div className="col-span-6">Item</div>
-          <div className="col-span-2 text-center">Rating</div>
-          <div className="col-span-2 text-center">Draft</div>
-          <div className="col-span-2 text-center">Progress</div>
+        <div
+          className={`${OUTLINE_GRID_CLASS} px-5 py-2 text-[9px] font-black uppercase tracking-[0.18em] text-gray-500`}
+        >
+          <div>Item</div>
+          <div />
+          <div />
+          <div className="text-center">Rating</div>
+          <div className="text-center">Progress</div>
         </div>
       </div>
 
-      <div className="divide-y divide-[#242730]">
+      <div>
         {manuscript.map((chapter, chapterIdx) => {
           const scenes = chapter.scenes || [];
-          const chapterRating = getChapterRatingValue(chapter, chapterIdx);
-          const chapterRatingAccent = getChapterRatingAccent(chapterRating);
+          const sceneRatings = scenes.map((scene) =>
+            normalizeSceneRating(scene?.rating),
+          );
+          const chapterAverageRating =
+            sceneRatings.length > 0
+              ? Math.round(
+                  (sceneRatings.reduce((sum, rating) => sum + rating, 0) /
+                    sceneRatings.length) *
+                    10,
+                ) / 10
+              : normalizeChapterRating(chapter?.chapterRating);
+          const chapterRatingAccent = getChapterRatingAccent(
+            Math.round(chapterAverageRating),
+          );
+          const chapterSymbolCounts = getChapterSymbolStageCounts(chapter);
           const isActiveChapter = activeChapterIdx === chapterIdx;
+          const shouldShowChapterChart =
+            isActiveChapter || isChapterExpanded(chapterIdx);
           const chapterWordCount = scenes.reduce(
             (sum, scene) =>
               sum + (scene.content?.split(/\s+/).filter(Boolean).length || 0),
@@ -149,25 +260,30 @@ const OutlinerView = ({
           return (
             <div
               key={chapter.id || chapterIdx}
-              className={
+              className={`border-b border-[#111318] ${
                 isActiveChapter
                   ? "bg-[linear-gradient(180deg,rgba(28,30,36,0.78),rgba(12,13,17,0.2))]"
                   : ""
-              }
+              }`}
             >
               <div
                 onClick={() => selectChapter(chapterIdx)}
-                className={`grid grid-cols-12 gap-3 px-5 py-4 cursor-pointer border-y transition-all ${
+                className={`${OUTLINE_GRID_CLASS} cursor-pointer px-5 py-4 transition-all ${
                   isActiveChapter
-                    ? "border-[#2b2f39] bg-[linear-gradient(180deg,rgba(40,43,50,0.96),rgba(24,26,32,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.01)]"
-                    : "hover:bg-white/[0.03]"
+                    ? "bg-[linear-gradient(180deg,rgba(40,43,50,0.96),rgba(24,26,32,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.01),inset_0_-1px_0_rgba(17,19,24,1)]"
+                    : "shadow-[inset_0_-1px_0_rgba(17,19,24,1)] hover:bg-white/[0.03]"
                 }`}
               >
-                <div className="col-span-6 min-w-0">
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <button
                       onClick={(event) => toggleChapter(chapterIdx, event)}
-                      className="text-amber-500 hover:text-amber-400"
+                      className="flex h-8 w-8 items-center justify-center rounded-xl text-amber-500 transition-colors hover:bg-white/[0.04] hover:text-amber-400"
+                      aria-label={
+                        isChapterExpanded(chapterIdx)
+                          ? `Collapse ${chapter.title}`
+                          : `Expand ${chapter.title}`
+                      }
                     >
                       {isChapterExpanded(chapterIdx) ? (
                         <ChevronDown size={14} />
@@ -196,22 +312,47 @@ const OutlinerView = ({
                         chapter={chapter}
                         chapterIdx={chapterIdx}
                       />
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {chapterSymbolCounts.map((entry) => (
+                          <span
+                            key={`${chapterIdx}-inline-${entry.key}`}
+                            className="text-[9px] font-black uppercase tracking-[0.12em]"
+                            style={{
+                              color: entry.color,
+                            }}
+                          >
+                            {entry.shortLabel} {entry.count}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
 
-                <div className="col-span-2 flex items-center justify-center">
+                <div className="flex items-center justify-center" />
+
+                <div className="flex items-center justify-start">
+                  {shouldShowChapterChart ? (
+                    <div className="-ml-24">
+                      <ChapterMetricMiniRibbon
+                        chapter={chapter}
+                        chapterIdx={chapterIdx}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center justify-center">
                   <div
-                    className={`w-full max-w-[12rem] rounded-2xl border px-3 py-2 shadow-[0_14px_30px_rgba(0,0,0,0.16)] ${
+                    className={`w-full max-w-[10rem] rounded-2xl border px-3 py-2 shadow-[0_14px_30px_rgba(0,0,0,0.16)] ${
                       isActiveChapter
-                        ? "border-white/[0.1] bg-[linear-gradient(180deg,rgba(24,25,30,0.98),rgba(13,14,17,0.98))]"
-                        : "border-white/[0.08] bg-[linear-gradient(180deg,rgba(19,19,22,0.96),rgba(11,11,13,0.98))]"
+                        ? "border-[#2a2f39] bg-[linear-gradient(180deg,rgba(24,25,30,0.98),rgba(13,14,17,0.98))]"
+                        : "border-[#242831] bg-[linear-gradient(180deg,rgba(19,19,22,0.96),rgba(11,11,13,0.98))]"
                     }`}
-                    onClick={(event) => event.stopPropagation()}
                   >
                     <div className="mb-1 flex items-center justify-between">
                       <span className="text-[8px] font-black uppercase tracking-[0.16em] text-gray-500">
-                        Rating
+                        Avg Rating
                       </span>
                       <span
                         className="rounded-full border px-2 py-0.5 text-[10px] font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
@@ -222,31 +363,29 @@ const OutlinerView = ({
                             "linear-gradient(180deg,rgba(28,28,34,0.96),rgba(15,15,18,0.98))",
                         }}
                       >
-                        {chapterRating}/10
+                        {formatChapterAverageRating(chapterAverageRating)}/10
                       </span>
                     </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="10"
-                      step="1"
-                      value={chapterRating}
-                      onChange={(event) =>
-                        updateChapterRatingDraft(chapterIdx, event.target.value)
-                      }
-                      onPointerUp={() => commitChapterRating(chapterIdx, chapter)}
-                      onBlur={() => commitChapterRating(chapterIdx, chapter)}
-                      className="h-1.5 w-full cursor-pointer accent-violet-500"
-                      style={{ accentColor: chapterRatingAccent }}
-                    />
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#2a2d34]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${Math.max(
+                            0,
+                            Math.min(100, (chapterAverageRating / 10) * 100),
+                          )}%`,
+                          background: chapterRatingAccent,
+                          boxShadow: `0 0 14px ${chapterRatingAccent}26`,
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="col-span-2 flex items-center justify-end text-[10px] font-mono text-slate-300">
-                  {chapterWordCount.toLocaleString()} / {chapterTarget.toLocaleString()}
-                </div>
-
-                <div className="col-span-2 flex items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="min-w-[4.5rem] text-right text-[10px] font-mono text-slate-300">
+                    {chapterWordCount.toLocaleString()} / {chapterTarget.toLocaleString()}
+                  </div>
                   <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-[#1a1a1a]">
                     <div
                       className={`h-full rounded-full transition-all ${
@@ -272,6 +411,9 @@ const OutlinerView = ({
                   const wordCount =
                     scene.content?.split(/\s+/).filter(Boolean).length || 0;
                   const targetWords = scene.targetWords || 1000;
+                  const sceneSymbolCounts = getSceneSymbolStageCounts(scene);
+                  const sceneRating = normalizeSceneRating(scene?.rating);
+                  const sceneRatingAccent = getChapterRatingAccent(sceneRating);
                   const progress = Math.min(
                     100,
                     Math.round((wordCount / targetWords) * 100),
@@ -284,7 +426,7 @@ const OutlinerView = ({
                     <div
                       key={scene.id || sceneIdx}
                       onClick={() => selectScene(chapterIdx, sceneIdx)}
-                      className={`grid grid-cols-12 gap-3 px-5 py-3 cursor-pointer transition-all ${
+                      className={`${OUTLINE_GRID_CLASS} cursor-pointer px-5 py-3 transition-all ${
                         isSelected
                           ? "bg-[linear-gradient(180deg,rgba(18,18,28,0.96),rgba(12,12,16,0.96))]"
                           : isActiveChapter
@@ -292,7 +434,7 @@ const OutlinerView = ({
                             : "hover:bg-white/[0.02]"
                       }`}
                     >
-                      <div className="col-span-6 min-w-0 pl-7">
+                      <div className="min-w-0 pl-7">
                         <div className="flex items-center gap-2">
                           {scene.label && scene.label !== "none" && (
                             <div
@@ -311,7 +453,7 @@ const OutlinerView = ({
                         </p>
                       </div>
 
-                      <div className="col-span-2 flex items-center justify-center">
+                      <div className="flex items-center justify-center">
                         {scene.status ? (
                           <span
                             className={`rounded px-2 py-0.5 text-[8px] font-bold ${getStatusBadgeClass(scene.status)}`}
@@ -325,11 +467,46 @@ const OutlinerView = ({
                         )}
                       </div>
 
-                      <div className="col-span-2 flex items-center justify-end text-[10px] font-mono text-slate-300">
-                        {wordCount.toLocaleString()} / {targetWords.toLocaleString()}
+                      <div className="flex items-center justify-center">
+                        <div className="flex flex-wrap items-center justify-start gap-1">
+                          {sceneSymbolCounts.some((entry) => entry.count > 0) ? (
+                            sceneSymbolCounts.map((entry) =>
+                              entry.count > 0 ? (
+                                <span
+                                  key={`${chapterIdx}-${sceneIdx}-${entry.key}`}
+                                  className="text-[9px] font-black uppercase tracking-[0.12em]"
+                                  style={{
+                                    color: entry.color,
+                                  }}
+                                >
+                                  {entry.shortLabel} {entry.count}
+                                </span>
+                              ) : null,
+                            )
+                          ) : (
+                            <span className="text-[9px] uppercase tracking-[0.14em] text-gray-700">
+                              No Bombs
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="col-span-2 flex items-center gap-2">
+                      <div className="flex items-center justify-center">
+                        <span
+                          className="rounded-full border px-2 py-0.5 text-[9px] font-black text-white"
+                          style={{
+                            borderColor: `${sceneRatingAccent}55`,
+                            background: "rgba(15,16,19,0.92)",
+                          }}
+                        >
+                          {sceneRating}/10
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="min-w-[4.5rem] text-right text-[10px] font-mono text-slate-300">
+                          {wordCount.toLocaleString()} / {targetWords.toLocaleString()}
+                        </div>
                         <div className="flex-1 h-1 overflow-hidden rounded-full bg-[#1a1a1a]">
                           <div
                             className={`h-full rounded-full transition-all ${

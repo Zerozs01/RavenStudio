@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronDown, ChevronRight, FileText, FolderOpen } from "lucide-react";
 import { getSceneMetricEntries } from "../../utils/sceneMetadata";
 import ChapterMetricInlineSummary from "./metrics/ChapterMetricInlineSummary";
-import SceneMetricStrip from "./metrics/SceneMetricStrip";
+import SceneMetricHistogram from "./metrics/SceneMetricHistogram";
 import { getSceneLabelStyle } from "../../utils/sceneLabelPalette";
 
 const CorkboardView = ({
@@ -127,11 +127,10 @@ const CorkboardView = ({
                             {scene.synopsis || "No synopsis..."}
                           </p>
 
-                          <SceneMetricStrip
+                          <SceneMetricHistogram
                             entries={sceneMetricEntries}
-                            variant="card"
                             className="mb-4"
-                            titlePrefix={`${scene.title} scene pulse`}
+                            titlePrefix={`${scene.title} scene histogram`}
                           />
 
                           <div className="flex items-center gap-2 mb-4">
