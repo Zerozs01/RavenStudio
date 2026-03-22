@@ -82,7 +82,9 @@ const CHAPTER_PULSE_HEIGHT = 78;
 const CHAPTER_PULSE_PADDING_X = 10;
 const CHAPTER_PULSE_PADDING_Y = 8;
 const OUTLINE_GRID_CLASS =
-  "grid grid-cols-[minmax(0,5.8fr)_minmax(0,1.9fr)_minmax(0,3.2fr)_minmax(0,2.2fr)_minmax(0,2.1fr)] gap-4";
+  "grid grid-cols-[minmax(0,5.8fr)_minmax(0,1.8fr)_minmax(0,3.1fr)_minmax(0,1.7fr)_minmax(0,2.35fr)] gap-4";
+const OUTLINE_CHAPTER_GRID_CLASS =
+  "grid grid-cols-[minmax(0,5.9fr)_minmax(0,5.9fr)_minmax(0,2.15fr)] gap-3";
 
 const formatChapterAverageRating = (value) => {
   const numeric = Number(value);
@@ -268,7 +270,7 @@ const OutlinerView = ({
             >
               <div
                 onClick={() => selectChapter(chapterIdx)}
-                className={`${OUTLINE_GRID_CLASS} cursor-pointer px-5 py-4 transition-all ${
+                className={`${OUTLINE_CHAPTER_GRID_CLASS} cursor-pointer px-5 py-4 transition-all ${
                   isActiveChapter
                     ? "bg-[linear-gradient(180deg,rgba(40,43,50,0.96),rgba(24,26,32,0.96))] shadow-[inset_0_1px_0_rgba(255,255,255,0.01),inset_0_-1px_0_rgba(17,19,24,1)]"
                     : "shadow-[inset_0_-1px_0_rgba(17,19,24,1)] hover:bg-white/[0.03]"
@@ -329,22 +331,17 @@ const OutlinerView = ({
                   )}
                 </div>
 
-                <div className="flex items-center justify-center" />
-
-                <div className="flex items-center justify-start">
+                <div className="flex min-w-0 items-center justify-start gap-3">
                   {shouldShowChapterChart ? (
-                    <div className="-ml-24">
+                    <div className="-ml-10 shrink-0">
                       <ChapterMetricMiniRibbon
                         chapter={chapter}
                         chapterIdx={chapterIdx}
                       />
                     </div>
                   ) : null}
-                </div>
-
-                <div className="flex items-center justify-center">
                   <div
-                    className={`w-full max-w-[10rem] rounded-2xl border px-3 py-2 shadow-[0_14px_30px_rgba(0,0,0,0.16)] ${
+                    className={`ml-10 w-full max-w-[6.8rem] shrink-0 rounded-2xl border px-2.5 py-2 shadow-[0_14px_30px_rgba(0,0,0,0.16)] ${
                       isActiveChapter
                         ? "border-[#2a2f39] bg-[linear-gradient(180deg,rgba(24,25,30,0.98),rgba(13,14,17,0.98))]"
                         : "border-[#242831] bg-[linear-gradient(180deg,rgba(19,19,22,0.96),rgba(11,11,13,0.98))]"
@@ -355,7 +352,7 @@ const OutlinerView = ({
                         Avg Rating
                       </span>
                       <span
-                        className="rounded-full border px-2 py-0.5 text-[10px] font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+                        className="rounded-full border px-1.5 py-0.5 text-[10px] font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
                         style={{
                           color: "#ffffff",
                           borderColor: `${chapterRatingAccent}55`,
@@ -382,11 +379,11 @@ const OutlinerView = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="min-w-[4.5rem] text-right text-[10px] font-mono text-slate-300">
+                <div className="flex items-center justify-end gap-1.5">
+                  <div className="min-w-[3.2rem] text-right text-[8px] font-mono text-slate-300">
                     {chapterWordCount.toLocaleString()} / {chapterTarget.toLocaleString()}
                   </div>
-                  <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-[#1a1a1a]">
+                  <div className="h-1.5 w-10 overflow-hidden rounded-full bg-[#1a1a1a] sm:w-12">
                     <div
                       className={`h-full rounded-full transition-all ${
                         chapterProgress >= 100
@@ -400,7 +397,7 @@ const OutlinerView = ({
                       style={{ width: `${chapterProgress}%` }}
                     />
                   </div>
-                  <span className="text-[9px] font-mono text-gray-500">
+                  <span className="w-5 text-right text-[8px] font-mono text-gray-500">
                     {chapterProgress}%
                   </span>
                 </div>
@@ -503,11 +500,11 @@ const OutlinerView = ({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <div className="min-w-[4.5rem] text-right text-[10px] font-mono text-slate-300">
+                      <div className="flex items-center justify-end gap-2">
+                        <div className="min-w-[3.6rem] text-right text-[9px] font-mono text-slate-300">
                           {wordCount.toLocaleString()} / {targetWords.toLocaleString()}
                         </div>
-                        <div className="flex-1 h-1 overflow-hidden rounded-full bg-[#1a1a1a]">
+                        <div className="h-1 w-14 overflow-hidden rounded-full bg-[#1a1a1a] sm:w-16">
                           <div
                             className={`h-full rounded-full transition-all ${
                               progress >= 100
@@ -521,7 +518,7 @@ const OutlinerView = ({
                             style={{ width: `${progress}%` }}
                           />
                         </div>
-                        <span className="text-[9px] font-mono text-gray-500">
+                        <span className="w-7 text-right text-[9px] font-mono text-gray-500">
                           {progress}%
                         </span>
                       </div>
