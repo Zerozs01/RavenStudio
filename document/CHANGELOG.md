@@ -18,6 +18,12 @@ All notable changes to this project will be documented in this file.
 - Corkboard chapters now render a chapter-local metrics pulse ribbon plus compact card-level scene metrics, giving chapter review a different role from the global timeline graph.
 - Outliner scene rows were simplified again so metrics stay chapter-level only there, while corkboard metrics were redesigned into progress rails and one-line histogram ribbons to reduce visual noise.
 - Outliner and corkboard metrics UI were re-polished again to restore clearer information hierarchy: outliner now keeps pulse only in a dedicated chapter column, while corkboard folds chapter pulse into the chapter header and keeps scene cards on a simpler rail-based layout.
+- Atlas Manager now includes a writer-native `6-layer world builder` surface so The Trap, dilemma, constraint loop, and all six pressure layers can live beside the pose library.
+- Atlas add/edit flow now supports dedicated world-template records without polluting pose categories inside the writer inspector.
+- The writer editor now includes a `Somatic Cue Prompt` pass that underlines direct tell-emotion wording and offers vocabulary-backed body-response suggestions inline.
+- Knowledge Archive now includes a `Somatic Cue Bank` for custom suggestion phrases that are prioritized ahead of the default vocabulary-backed somatic prompt pool.
+- Symbolic beat tracking now syncs a document-level `symbolId` registry so motifs can keep durable cross-scene references even when scene-local labels move around.
+- Symbolic Bombs now show cross-manuscript analytics in the writer inspector, including unresolved payoff warnings, stage counts, and latest scene trail per motif.
 
 ### 🏗️ Refactored
 

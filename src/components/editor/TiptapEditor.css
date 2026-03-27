@@ -17,6 +17,19 @@
 .ProseMirror ol {
   font-size: 1em !important;
 }
+
+.ProseMirror .somatic-cue-flag {
+  text-decoration-line: underline;
+  text-decoration-color: rgba(244, 114, 182, 0.9);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+  background-image: linear-gradient(
+    180deg,
+    transparent 64%,
+    rgba(168, 85, 247, 0.08) 64%
+  );
+  border-radius: 0.15rem;
+}
 .ProseMirror h1 {
   font-size: 2.25em !important;
 }

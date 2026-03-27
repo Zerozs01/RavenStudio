@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import { Settings } from "lucide-react";
+import { isWorldTemplate } from "../../../utils/atlasWorldBuilder";
 
 const PRIORITY_CATEGORIES = ["standing", "sitting", "laying_down"];
 
@@ -10,7 +11,10 @@ const formatCategoryLabel = (key) =>
     .toUpperCase();
 
 const buildCategoryOptions = (atlasMap = {}) => {
-  const keys = Object.keys(atlasMap || {}).filter((key) => Array.isArray(atlasMap[key]));
+  const keys = Object.keys(atlasMap || {}).filter((key) =>
+    Array.isArray(atlasMap[key]) &&
+    atlasMap[key].some((item) => !isWorldTemplate(item)),
+  );
   const preferred = PRIORITY_CATEGORIES.filter((key) => keys.includes(key));
   const extra = keys
     .filter((key) => !PRIORITY_CATEGORIES.includes(key))
@@ -19,7 +23,9 @@ const buildCategoryOptions = (atlasMap = {}) => {
   return [...preferred, ...extra].map((key) => ({
     key,
     label: formatCategoryLabel(key),
-    count: Array.isArray(atlasMap[key]) ? atlasMap[key].length : 0,
+    count: Array.isArray(atlasMap[key])
+      ? atlasMap[key].filter((item) => !isWorldTemplate(item)).length
+      : 0,
   }));
 };
 
@@ -29,7 +35,9 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => 
   const selectedCategory = categoryOptions.some((item) => item.key === atlasCat)
     ? atlasCat
     : fallbackCategory;
-  const poses = Array.isArray(dbAtlas?.[selectedCategory]) ? dbAtlas[selectedCategory] : [];
+  const poses = Array.isArray(dbAtlas?.[selectedCategory])
+    ? dbAtlas[selectedCategory].filter((item) => !isWorldTemplate(item))
+    : [];
 
   useEffect(() => {
     if (!selectedCategory || selectedCategory === atlasCat) return;
@@ -57,7 +65,7 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => 
             type="button"
             onClick={() => setModals?.({ active: "atlasManager", data: null })}
             className="rounded-md border border-violet-500/12 bg-[linear-gradient(180deg,rgba(20,20,26,0.96),rgba(11,11,14,0.98))] p-1.5 text-violet-200/80 transition-all hover:border-violet-400/22 hover:text-violet-100 hover:bg-violet-500/10"
-            title="Pose + Aftermath Settings"
+            title="Atlas Studio"
           >
             <Settings size={12} />
           </button>

@@ -18,6 +18,7 @@ import {
   createDefaultSceneMetadata,
   mergeSceneMetadata,
 } from "../utils/sceneMetadata";
+import { syncDocumentSymbolRegistry } from "../utils/symbolRegistry";
 import {
   createDefaultChapterMetadata,
   mergeChapterMetadata,
@@ -34,7 +35,31 @@ const persistBinderDocMutation = async (mutateDoc) => {
   return persistCurrentDocMutation({
     currentDoc,
     setCurrentDoc,
-    mutateDoc,
+    mutateDoc: (doc) => {
+      const result = mutateDoc(doc);
+      const normalizedResult =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? result
+          : { updatedDoc: result };
+
+      if (!normalizedResult?.updatedDoc?.manuscript) {
+        return normalizedResult;
+      }
+
+      const synced = syncDocumentSymbolRegistry(
+        normalizedResult.updatedDoc.manuscript,
+        normalizedResult.updatedDoc.symbolRegistry,
+      );
+
+      return {
+        ...normalizedResult,
+        updatedDoc: {
+          ...normalizedResult.updatedDoc,
+          manuscript: synced.manuscript,
+          symbolRegistry: synced.symbolRegistry,
+        },
+      };
+    },
   });
 };
 

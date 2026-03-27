@@ -6,6 +6,8 @@ import {
   normalizeSceneCharacterArcBeats,
 } from "../../../utils/sceneMetadata";
 
+const EMPTY_PROJECT_CHARACTERS = [];
+
 const CHECK_ITEMS = [
   {
     key: "needPressure",
@@ -45,6 +47,10 @@ const SceneCharacterArcSection = ({
   chapter,
   updateSceneMetadata,
 }) => {
+  const projectCharacters = useDocumentStore(
+    (state) => state.currentDoc?.characters ?? EMPTY_PROJECT_CHARACTERS,
+  );
+
   if (!selectedScene || !scene) {
     return (
       <div className="text-center py-8 text-gray-600">
@@ -53,10 +59,6 @@ const SceneCharacterArcSection = ({
       </div>
     );
   }
-
-  const projectCharacters = useDocumentStore(
-    (state) => state.currentDoc?.characters || [],
-  );
 
   const chapterCharacterIds = Array.isArray(chapter?.characters)
     ? chapter.characters

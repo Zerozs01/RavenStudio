@@ -18,6 +18,7 @@ import {
   normalizeHomeBannerPosition,
   normalizeHomeBannerUrl,
 } from "../constants/homeBanner";
+import { normalizeSomaticCueCustomSuggestions } from "../utils/somaticCuePrompt";
 
 export const useSettingsStore = create(
   persist(
@@ -39,6 +40,7 @@ export const useSettingsStore = create(
       homeBannerHistory: [],
       homeBannerMaskOpacity: DEFAULT_HOME_BANNER_MASK_OPACITY,
       homeBannerPosition: DEFAULT_HOME_BANNER_POSITION,
+      somaticCueCustomSuggestions: normalizeSomaticCueCustomSuggestions(),
 
       // === ACTIONS ===
       setScreenshotProtection: (enabled) =>
@@ -79,6 +81,14 @@ export const useSettingsStore = create(
         set({
           homeBannerPosition: normalizeHomeBannerPosition(position),
         }),
+      setSomaticCueCustomSuggestions: (value) =>
+        set((state) => ({
+          somaticCueCustomSuggestions: normalizeSomaticCueCustomSuggestions(
+            typeof value === "function"
+              ? value(state.somaticCueCustomSuggestions)
+              : value,
+          ),
+        })),
       addHomeBannerHistory: (url) =>
         set((state) => {
           const normalized = normalizeHomeBannerUrl(url);

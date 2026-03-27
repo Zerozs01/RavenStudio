@@ -99,6 +99,7 @@ export const createDefaultSceneCharacterArcBeat = () => ({
 
 export const createDefaultSceneSymbolBeat = () => ({
   id: "",
+  symbolId: "",
   label: "",
   stage: "setup",
   note: "",
@@ -187,6 +188,7 @@ const normalizeSceneSymbolBeatEntry = (entry = {}, index = 0) => {
     return label
       ? {
           id: slugifySymbolBeatId(label),
+          symbolId: "",
           label,
           stage: "setup",
           note: "",
@@ -201,6 +203,7 @@ const normalizeSceneSymbolBeatEntry = (entry = {}, index = 0) => {
 
   return {
     id: String(source.id || "").trim() || `${slugifySymbolBeatId(label)}_${index}`,
+    symbolId: String(source.symbolId || "").trim(),
     label,
     stage: normalizeSceneSymbolStage(source.stage),
     note: String(source.note || "").trim(),
@@ -228,6 +231,7 @@ export const normalizeSceneSymbolBeats = (symbolBeats, fallbackSymbols = []) => 
 
   return normalizeSceneSymbols(fallbackSymbols).map((label, index) => ({
     id: `${slugifySymbolBeatId(label)}_${index}`,
+    symbolId: "",
     label,
     stage: "setup",
     note: "",
@@ -253,6 +257,7 @@ export const syncSceneSymbolBeatsWithSymbols = (
         }
       : {
           id: `${slugifySymbolBeatId(label)}_${index}`,
+          symbolId: "",
           label,
           stage: "setup",
           note: "",

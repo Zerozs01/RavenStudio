@@ -36,6 +36,7 @@ import CharacterMentionList from "./CharacterMentionList";
 import Mention from "@tiptap/extension-mention";
 import SearchAndReplace from "@sereneinserenade/tiptap-search-and-replace";
 import tippy from "tippy.js";
+import { SomaticCuePrompt } from "../../extensions/SomaticCuePrompt";
 
 /**
  * Returns the slash command suggestion config object for Tiptap.
@@ -272,6 +273,7 @@ export function buildEditorExtensions({
       caseSensitive: false,
       disableRegex: false,
     }),
+    SomaticCuePrompt,
   ];
 }
 

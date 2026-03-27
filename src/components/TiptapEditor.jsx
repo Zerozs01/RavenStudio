@@ -8,30 +8,63 @@
  * @format
  */
 
-import React, { useEffect, useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import EditorToolbar from './EditorToolbar';
 import BlockContextMenu from './BlockContextMenu';
 import FloatingMenu from './FloatingMenu';
 import EditorSearchWidget from './editor/EditorSearchWidget';
+import SomaticCuePromptPanel from './editor/SomaticCuePromptPanel';
 import { debugLog } from '../utils/debug';
+import { useSettingsStore } from '../stores';
 import {
   useSlashCommandSuggestion,
   useCharacterMentionSuggestion,
   buildEditorExtensions,
   getEditorProseClass,
 } from './editor/useTiptapConfig';
+import {
+  analyzeSomaticCueText,
+  loadSomaticCueSuggestions,
+} from '../utils/somaticCuePrompt';
 import './editor/TiptapEditor.css';
 import 'tippy.js/dist/tippy.css';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode, characters }) => {
   const [fontSize, setFontSize] = useState(18);
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0 });
+  const [somaticPrompt, setSomaticPrompt] = useState({
+    key: null,
+    analysis: null,
+    suggestions: [],
+    loading: false,
+  });
+  const [dismissedPromptKey, setDismissedPromptKey] = useState(null);
   
   const isUpdatingRef = React.useRef(false);
+  const somaticRequestIdRef = React.useRef(0);
+  const somaticCueCustomSuggestions = useSettingsStore(
+    (state) => state.somaticCueCustomSuggestions,
+  );
 
   const getSuggestionConfig = useSlashCommandSuggestion();
   const getCharacterMentionConfig = useCharacterMentionSuggestion(characters);
+
+  const getActiveParagraphContext = useCallback((instance) => {
+    if (!instance) return null;
+
+    const { $from } = instance.state.selection;
+    for (let depth = $from.depth; depth >= 0; depth -= 1) {
+      const node = $from.node(depth);
+      if (node?.type?.name !== 'paragraph') continue;
+
+      return {
+        start: $from.start(depth),
+        text: node.textContent || '',
+      };
+    }
+    return null;
+  }, []);
 
   const editor = useEditor({
     extensions: buildEditorExtensions({ getSuggestionConfig, getCharacterMentionConfig }),
@@ -271,6 +304,73 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     }
   }, [editor, setEditorRef]);
 
+  useEffect(() => {
+    if (!editor) return;
+
+    let active = true;
+
+    const syncSomaticPrompt = async () => {
+      const context = getActiveParagraphContext(editor);
+      const text = String(context?.text || '').trim();
+
+      if (!text) {
+        if (active) {
+          setSomaticPrompt({ key: null, analysis: null, suggestions: [], loading: false });
+        }
+        return;
+      }
+
+      const analysis = analyzeSomaticCueText(text);
+      const promptKey = `${context?.start || 0}:${text}`;
+
+      if (!analysis.hasPrompt || dismissedPromptKey === promptKey) {
+        if (active) {
+          setSomaticPrompt({ key: promptKey, analysis: null, suggestions: [], loading: false });
+        }
+        return;
+      }
+
+      const requestId = somaticRequestIdRef.current + 1;
+      somaticRequestIdRef.current = requestId;
+
+      setSomaticPrompt({
+        key: promptKey,
+        analysis,
+        suggestions: [],
+        loading: true,
+      });
+
+      const suggestions = await loadSomaticCueSuggestions(analysis.primaryIntentKey, {
+        limit: 6,
+        customSuggestions: somaticCueCustomSuggestions,
+      });
+
+      if (!active || somaticRequestIdRef.current !== requestId) return;
+
+      setSomaticPrompt({
+        key: promptKey,
+        analysis,
+        suggestions,
+        loading: false,
+      });
+    };
+
+    syncSomaticPrompt();
+    editor.on('selectionUpdate', syncSomaticPrompt);
+    editor.on('update', syncSomaticPrompt);
+
+    return () => {
+      active = false;
+      editor.off('selectionUpdate', syncSomaticPrompt);
+      editor.off('update', syncSomaticPrompt);
+    };
+  }, [
+    dismissedPromptKey,
+    editor,
+    getActiveParagraphContext,
+    somaticCueCustomSuggestions,
+  ]);
+
   // Handle external content updates (e.g. loading from DB, switching scenes)
   useEffect(() => {
       if (editor && content !== editor.getHTML()) {
@@ -322,6 +422,23 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     };
   }, [editor]);
 
+  const handleInsertSomaticSuggestion = useCallback(
+    (value) => {
+      if (!editor || !value) return;
+      editor.chain().focus().insertContent(`${value} `).run();
+      setDismissedPromptKey(somaticPrompt?.key || null);
+    },
+    [editor, somaticPrompt?.key],
+  );
+
+  const visibleSomaticPrompt = useMemo(
+    () =>
+      somaticPrompt?.analysis?.hasPrompt
+        ? somaticPrompt
+        : null,
+    [somaticPrompt],
+  );
+
   return (
     <div className="tiptap-container h-full flex flex-col relative">
       <EditorSearchWidget editor={editor} />
@@ -331,6 +448,15 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
       {/* Editor Content */}
       <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div className="max-w-4xl mx-auto px-8 py-6" style={{ fontSize: `${fontSize}px` }}>
+          {visibleSomaticPrompt && (
+            <SomaticCuePromptPanel
+              analysis={visibleSomaticPrompt.analysis}
+              suggestions={visibleSomaticPrompt.suggestions}
+              loading={visibleSomaticPrompt.loading}
+              onInsertSuggestion={handleInsertSomaticSuggestion}
+              onDismiss={() => setDismissedPromptKey(visibleSomaticPrompt.key)}
+            />
+          )}
           <EditorContent editor={editor} />
           
           {/* Floating Menu - appears when text is selected */}

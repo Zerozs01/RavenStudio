@@ -33,8 +33,12 @@ const AppModalSystem = ({
   if (!modals.active) return null;
 
   const modalTitleMap = {
-    atlasManager: "Pose + Aftermath Settings",
+    atlasManager: "Atlas Studio",
     knowledgeArchive: "Knowledge Archive",
+    addWorldTemplate: "New World Template",
+    editWorldTemplate: "Edit World Template",
+    addPose: "New Pose",
+    editPose: "Edit Pose",
   };
   const title = modalTitleMap[modals.active] || String(modals.active).replace(/([A-Z])/g, " $1").trim();
   const isWideManagerModal =

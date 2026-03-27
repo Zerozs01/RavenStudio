@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { BookOpen, Plus, Save, Trash2 } from "lucide-react";
+import { BookOpen, HeartPulse, Plus, Save, Trash2 } from "lucide-react";
 import { requireIpcRenderer } from "../../utils/electronBridge";
+import { useSettingsStore } from "../../stores";
+import {
+  SOMATIC_INTENT_DEFINITIONS,
+  normalizeSomaticCueCustomSuggestions,
+} from "../../utils/somaticCuePrompt";
 
 const ipcRenderer = requireIpcRenderer();
 
@@ -25,6 +30,14 @@ const WriterKnowledgeArchivePanel = ({
   );
   const [activeId, setActiveId] = useState(null);
   const [draft, setDraft] = useState(buildDraftFromEntry());
+  const somaticCueCustomSuggestions = useSettingsStore(
+    (state) => state.somaticCueCustomSuggestions,
+  );
+  const setSomaticCueCustomSuggestions = useSettingsStore(
+    (state) => state.setSomaticCueCustomSuggestions,
+  );
+  const [activeSomaticIntent, setActiveSomaticIntent] = useState("fear");
+  const [somaticDraft, setSomaticDraft] = useState("");
 
   useEffect(() => {
     if (modals.active !== "knowledgeArchive") return;
@@ -38,6 +51,15 @@ const WriterKnowledgeArchivePanel = ({
     setActiveId(current?.id || "new");
     setDraft(buildDraftFromEntry(current));
   }, [activeId, entries, modals.active]);
+
+  useEffect(() => {
+    if (modals.active !== "knowledgeArchive") return;
+
+    const normalized = normalizeSomaticCueCustomSuggestions(
+      somaticCueCustomSuggestions,
+    );
+    setSomaticDraft((normalized[activeSomaticIntent] || []).join("\n"));
+  }, [activeSomaticIntent, modals.active, somaticCueCustomSuggestions]);
 
   if (modals.active !== "knowledgeArchive") return null;
 
@@ -105,6 +127,17 @@ const WriterKnowledgeArchivePanel = ({
     }
   };
 
+  const handleSomaticDraftChange = (nextValue) => {
+    setSomaticDraft(nextValue);
+    setSomaticCueCustomSuggestions((current) => ({
+      ...current,
+      [activeSomaticIntent]: String(nextValue || "")
+        .split(/\n|,/)
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    }));
+  };
+
   return (
     <div className="grid grid-cols-[18rem_1fr] gap-6">
       <div className="rounded-[1.8rem] border border-[#2a2e39] bg-[linear-gradient(180deg,rgba(16,14,25,0.96),rgba(9,10,15,0.98))] p-4 space-y-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
@@ -156,6 +189,44 @@ const WriterKnowledgeArchivePanel = ({
               </button>
             );
           })}
+        </div>
+
+        <div className="rounded-[1.5rem] border border-[#2d313b] bg-[linear-gradient(180deg,rgba(12,12,18,0.96),rgba(9,10,14,0.98))] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
+          <div className="flex items-start gap-2">
+            <HeartPulse size={14} className="mt-0.5 text-fuchsia-300" />
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-fuchsia-200/95">
+                Somatic Cue Bank
+              </p>
+              <p className="mt-1 text-[10px] leading-relaxed text-gray-500">
+                เพิ่ม phrase ที่อยากให้ prompt แนะนำก่อน vocabulary ปกติ
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {SOMATIC_INTENT_DEFINITIONS.map((intent) => (
+              <button
+                key={intent.key}
+                type="button"
+                onClick={() => setActiveSomaticIntent(intent.key)}
+                className={`rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] transition-all ${
+                  activeSomaticIntent === intent.key
+                    ? "border-fuchsia-400/30 bg-fuchsia-500/16 text-fuchsia-50"
+                    : "border-[#313543] bg-white/[0.02] text-gray-500 hover:border-[#43495a] hover:text-white"
+                }`}
+              >
+                {intent.label}
+              </button>
+            ))}
+          </div>
+
+          <textarea
+            value={somaticDraft}
+            onChange={(event) => handleSomaticDraftChange(event.target.value)}
+            placeholder="หนึ่งบรรทัดต่อหนึ่ง phrase หรือคั่นด้วย comma"
+            className="mt-3 min-h-[9rem] w-full resize-none rounded-[1.2rem] border border-[#2d313a] bg-[#07080c] px-3 py-3 text-[11px] text-white outline-none transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.015)] placeholder:text-gray-700 focus:border-[#5a4268]"
+          />
         </div>
       </div>
 

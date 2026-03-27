@@ -120,6 +120,7 @@ const RightInspector = ({
           <SceneSymbolicBombsTab
             selectedScene={selectedScene}
             getSelectedSceneObj={getSelectedSceneObj}
+            getManuscript={getManuscript}
             updateSceneMetadata={updateSceneMetadata}
           />
         )}

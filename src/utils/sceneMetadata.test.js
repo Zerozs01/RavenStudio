@@ -65,12 +65,14 @@ describe("sceneMetadata", () => {
     expect(normalizeSceneSymbolBeats(undefined, ["Scarf", "Mirror"])).toEqual([
       {
         id: "scarf_0",
+        symbolId: "",
         label: "Scarf",
         stage: "setup",
         note: "",
       },
       {
         id: "mirror_1",
+        symbolId: "",
         label: "Mirror",
         stage: "setup",
         note: "",
@@ -90,7 +92,7 @@ describe("sceneMetadata", () => {
         metrics: { tension: 2, infoPressure: 1 },
         symbols: ["Door"],
         symbolBeats: [
-          { id: "door_0", label: "Door", stage: "setup", note: "" },
+          { id: "door_0", symbolId: "", label: "Door", stage: "setup", note: "" },
         ],
         characterArcBeats: {
           rin: { needPressure: true, note: "Push her to ask for help" },
@@ -100,8 +102,8 @@ describe("sceneMetadata", () => {
         synopsis: "Updated",
         metrics: { tension: 4, physicalPressure: 3 },
         symbolBeats: [
-          { id: "door_0", label: "Door", stage: "payoff", note: "Finally opened" },
-          { id: "bell_1", label: "Bell", stage: "trigger", note: "" },
+          { id: "door_0", symbolId: "", label: "Door", stage: "payoff", note: "Finally opened" },
+          { id: "bell_1", symbolId: "", label: "Bell", stage: "trigger", note: "" },
         ],
         characterArcBeats: {
           rin: { lieExposed: true },
@@ -125,12 +127,14 @@ describe("sceneMetadata", () => {
       symbolBeats: [
         {
           id: "door_0",
+          symbolId: "",
           label: "Door",
           stage: "payoff",
           note: "Finally opened",
         },
         {
           id: "bell_1",
+          symbolId: "",
           label: "Bell",
           stage: "trigger",
           note: "",
@@ -205,8 +209,8 @@ describe("sceneMetadata", () => {
     );
     expect(
       formatSceneSymbolBeatsInline([
-        { id: "scarf_0", label: "Scarf", stage: "setup" },
-        { id: "mirror_1", label: "Mirror", stage: "payoff" },
+        { id: "scarf_0", symbolId: "", label: "Scarf", stage: "setup" },
+        { id: "mirror_1", symbolId: "", label: "Mirror", stage: "payoff" },
       ]),
     ).toBe("Scarf [setup], Mirror [payoff]");
   });

@@ -265,7 +265,7 @@ Completed in this pass:
 
 ### Phase 5: Gem Feature Batch
 
-Status: in progress
+Status: completed
 
 Current slice:
 
@@ -281,6 +281,12 @@ Completed in this pass:
 - extended export output so scene bundles can carry character arc notes alongside metrics/symbols
 - upgraded `scene.symbols` into scene-level symbolic beat tracking with setup / trigger / payoff / echo stages
 - added structured symbolic notes in the inspector while keeping legacy `symbols` export-compatible
+- added writer-native `6-layer world builder` templates on top of Atlas so world pressure can be stored without reviving the old global Atlas page flow
+- separated pose-only Atlas categories from world-builder templates so `Poses` stays clean while Atlas Manager handles both reference surfaces
+- added a writer-side `Somatic cue prompt` that underlines direct tell-emotion wording, suppresses itself when body markers already exist, and surfaces vocabulary-backed somatic suggestions inline inside the editor
+- added a `Somatic Cue Bank` in writer tools so custom somatic suggestion phrases can be configured on top of the default prompt pool
+- hardened symbolic beat tracking with document-level durable `symbolId` registry sync so recurring motifs can keep stable cross-scene references
+- added cross-manuscript symbolic bomb analytics in the inspector so motifs can warn when they are still awaiting payoff and show their latest scene trail
 
 Recommended implementation order:
 
@@ -290,11 +296,15 @@ Recommended implementation order:
 4. Atlas world-builder template
 5. Somatic cue prompt
 
+Recommended follow-up after Phase 5:
+
+1. inline editorial filters for Outline / Corkboard
+2. chapter/scene QA dashboards built on top of the new symbol + metrics analytics
+
 Reason:
 
-- the first two reuse existing Writer + Inspector surfaces with the least architectural risk
-- symbolic tracking should wait until entity/reference cleanup is stable
-- atlas and editor lint/prompt features can come after the scene/character schema settles
+- the core Gem feature batch is now live across Writer, export, Atlas, and editor-side prompting
+- the next gains come from cross-surface polish and analytics depth more than another schema expansion pass
 
 ---
 
