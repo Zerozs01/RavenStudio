@@ -1,18 +1,15 @@
 import React from "react";
 import PosesTab from "./PosesTab";
-import AftermathTab from "./AftermathTab";
 
 const SceneSupportTab = ({
   atlasCat,
   setAtlasCat,
   dbAtlas,
   insertText,
-  selectedAftermath,
-  setSelectedAftermath,
   setModals,
 }) => {
   return (
-    <div className="space-y-5">
+    <div>
       <PosesTab
         atlasCat={atlasCat}
         setAtlasCat={setAtlasCat}
@@ -20,14 +17,6 @@ const SceneSupportTab = ({
         insertText={insertText}
         setModals={setModals}
       />
-
-      <div className="border-t border-white/5 pt-4">
-        <AftermathTab
-          insertText={insertText}
-          selectedAftermath={selectedAftermath}
-          setSelectedAftermath={setSelectedAftermath}
-        />
-      </div>
     </div>
   );
 };

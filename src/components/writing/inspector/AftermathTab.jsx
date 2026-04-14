@@ -8,23 +8,37 @@ const AFTERMATH_TAGS = [
   { label: "Surrender", value: "ยอมจำนนอย่างสิ้นเชิง ไม่มีแรงต่อต้าน" },
 ];
 
-const AftermathTab = ({ insertText, selectedAftermath, setSelectedAftermath }) => {
+const AftermathTab = ({
+  insertText,
+  setSelectedAftermath,
+  showHeading = true,
+}) => {
   return (
     <div className="space-y-2">
-      <h4 className="text-[9px] font-black text-red-500 uppercase tracking-widest mb-2">Aftermath</h4>
+      {showHeading && (
+        <h4 className="mb-2 text-[9px] font-black uppercase tracking-widest text-pink-400">
+          Aftermath
+        </h4>
+      )}
       {AFTERMATH_TAGS.map((tag) => (
         <button
           key={tag.label}
           onClick={() => {
             insertText(tag.value);
-            setSelectedAftermath([...selectedAftermath, tag.label]);
+            if (typeof setSelectedAftermath === "function") {
+              setSelectedAftermath((previous = []) =>
+                previous.includes(tag.label)
+                  ? previous
+                  : [...previous, tag.label],
+              );
+            }
           }}
-          className="w-full text-left p-2 bg-[#111] hover:bg-red-900/10 border border-white/5 hover:border-red-900/30 rounded-lg group transition-all"
+          className="group w-full rounded-lg border border-white/5 bg-[#111] p-2 text-left transition-all hover:border-pink-500/30 hover:bg-pink-900/10"
         >
-          <span className="text-[9px] font-black text-gray-300 block group-hover:text-red-400">
+          <span className="block text-[9px] font-black text-gray-300 transition-colors group-hover:text-pink-300">
             {tag.label}
           </span>
-          <span className="text-[8px] text-gray-600 line-clamp-1 group-hover:text-gray-400">
+          <span className="line-clamp-1 text-[8px] text-gray-600 transition-colors group-hover:text-gray-400">
             {tag.value}
           </span>
         </button>

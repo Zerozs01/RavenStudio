@@ -41,6 +41,7 @@ export const useSettingsStore = create(
       homeBannerMaskOpacity: DEFAULT_HOME_BANNER_MASK_OPACITY,
       homeBannerPosition: DEFAULT_HOME_BANNER_POSITION,
       somaticCueCustomSuggestions: normalizeSomaticCueCustomSuggestions(),
+      vocabularyAftermathExpanded: true,
 
       // === ACTIONS ===
       setScreenshotProtection: (enabled) =>
@@ -89,6 +90,10 @@ export const useSettingsStore = create(
               : value,
           ),
         })),
+      setVocabularyAftermathExpanded: (expanded) =>
+        set({
+          vocabularyAftermathExpanded: Boolean(expanded),
+        }),
       addHomeBannerHistory: (url) =>
         set((state) => {
           const normalized = normalizeHomeBannerUrl(url);
@@ -141,6 +146,10 @@ export const useSettingsStore = create(
       toggleSingleClickNav: () =>
         set((state) => ({
           singleClickNav: !state.singleClickNav,
+        })),
+      toggleVocabularyAftermathExpanded: () =>
+        set((state) => ({
+          vocabularyAftermathExpanded: !state.vocabularyAftermathExpanded,
         })),
     }),
     {

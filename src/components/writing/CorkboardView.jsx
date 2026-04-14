@@ -3,7 +3,9 @@ import { ChevronDown, ChevronRight, FileText, FolderOpen } from "lucide-react";
 import { getSceneMetricEntries } from "../../utils/sceneMetadata";
 import ChapterMetricInlineSummary from "./metrics/ChapterMetricInlineSummary";
 import SceneMetricHistogram from "./metrics/SceneMetricHistogram";
+import WriterEditorialFilterBar from "./WriterEditorialFilterBar";
 import { getSceneLabelStyle } from "../../utils/sceneLabelPalette";
+import { buildWriterEditorialFilterModel } from "../../utils/writerEditorialFilters";
 
 const CorkboardView = ({
   manuscript,
@@ -13,11 +15,31 @@ const CorkboardView = ({
   selectedChapter,
   selectScene,
   selectChapter,
+  symbolRegistry,
+  editorialFilterKeys,
+  setEditorialFilterKeys,
 }) => {
   const activeChapterIdx = selectedScene?.chapterIdx ?? selectedChapter;
+  const filterModel = React.useMemo(
+    () =>
+      buildWriterEditorialFilterModel(
+        manuscript,
+        symbolRegistry,
+        editorialFilterKeys,
+      ),
+    [editorialFilterKeys, manuscript, symbolRegistry],
+  );
+  const visibleChapters = filterModel.chapters;
 
   const isChapterExpanded = (chapterIdx) => {
     return viewExpandedChapters[chapterIdx] !== false;
+  };
+  const toggleEditorialFilter = (filterKey) => {
+    setEditorialFilterKeys?.((current) =>
+      current.includes(filterKey)
+        ? current.filter((key) => key !== filterKey)
+        : [...current, filterKey],
+    );
   };
 
   return (
@@ -25,13 +47,37 @@ const CorkboardView = ({
       <div className="flex items-center justify-between mb-6 px-2">
         <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Corkboard View</h3>
         <div className="flex gap-4 text-[9px] text-gray-600">
-          <span className="flex items-center gap-1"><FolderOpen size={10}/> {manuscript.length} Chapters</span>
-          <span className="flex items-center gap-1"><FileText size={10}/> {manuscript.reduce((sum, ch) => sum + (ch.scenes?.length || 0), 0)} Scenes</span>
+          <span className="flex items-center gap-1"><FolderOpen size={10}/> {filterModel.totalVisibleChapters} / {filterModel.totalChapters} Chapters</span>
+          <span className="flex items-center gap-1"><FileText size={10}/> {filterModel.totalVisibleScenes} / {filterModel.totalScenes} Scenes</span>
         </div>
       </div>
 
+      <div className="mb-6 rounded-2xl border border-[#151920] bg-[linear-gradient(180deg,rgba(12,12,15,0.88),rgba(9,10,13,0.94))]">
+        <WriterEditorialFilterBar
+          activeFilterKeys={editorialFilterKeys}
+          countsByKey={filterModel.countsByKey}
+          totalVisibleScenes={filterModel.totalVisibleScenes}
+          totalScenes={filterModel.totalScenes}
+          onToggleFilter={toggleEditorialFilter}
+          onClearFilters={() => setEditorialFilterKeys?.([])}
+        />
+      </div>
+
       <div className="space-y-6">
-        {manuscript.map((chapter, chapterIdx) => {
+        {visibleChapters.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-[#1d222b] px-6 py-10 text-center text-gray-600">
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-gray-400">
+              No scenes match the active editorial filters
+            </p>
+            <p className="mt-2 text-[10px] text-gray-600">
+              ลอง clear filter เพื่อกลับมาดูทุก chapter
+            </p>
+          </div>
+        )}
+
+        {visibleChapters.map((chapterEntry) => {
+          const { chapter, chapterIdx, scenes: visibleScenes, totalSceneCount } =
+            chapterEntry;
           const isExpanded = isChapterExpanded(chapterIdx);
           const isActiveChapter = activeChapterIdx === chapterIdx;
           const scenes = chapter.scenes || [];
@@ -61,7 +107,9 @@ const CorkboardView = ({
                   <span className="font-bold text-amber-400">{chapter.title}</span>
                   <span className="inline-flex rounded-full bg-[linear-gradient(135deg,rgba(34,211,238,0.96),rgba(59,130,246,0.98),rgba(139,92,246,0.96))] p-[1px] shadow-[0_12px_26px_rgba(76,116,255,0.18)]">
                     <span className="rounded-full bg-[linear-gradient(180deg,rgba(19,23,34,0.96),rgba(13,16,24,0.98))] px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                      {scenes.length} {scenes.length === 1 ? "scene" : "scenes"}
+                      {editorialFilterKeys.length > 0
+                        ? `${visibleScenes.length}/${totalSceneCount} scenes`
+                        : `${scenes.length} ${scenes.length === 1 ? "scene" : "scenes"}`}
                     </span>
                   </span>
                 </div>
@@ -85,7 +133,7 @@ const CorkboardView = ({
 
               {isExpanded && scenes.length > 0 && (
                 <div className="p-5 grid grid-cols-3 gap-4">
-                    {scenes.map((scene, sceneIdx) => {
+                    {visibleScenes.map(({ scene, sceneIdx }) => {
                       const wordCount = scene.content?.split(/\s+/).filter(Boolean).length || 0;
                       const targetWords = scene.targetWords || 1000;
                       const progress = Math.min(100, Math.round((wordCount / targetWords) * 100));

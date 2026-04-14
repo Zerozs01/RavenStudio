@@ -42,6 +42,7 @@ const WriterCenterPane = ({
   const manuscript = getManuscript();
   const [viewExpandedChapters, setViewExpandedChapters] = useState({});
   const [expandedOutlineChapters, setExpandedOutlineChapters] = useState({});
+  const [editorialFilterKeys, setEditorialFilterKeys] = useState([]);
   const initializedViewModesRef = useRef({
     outline: false,
     corkboard: false,
@@ -63,6 +64,7 @@ const WriterCenterPane = ({
     };
     setViewExpandedChapters({});
     setExpandedOutlineChapters({});
+    setEditorialFilterKeys([]);
   }, [currentDoc?.id]);
 
   useEffect(() => {
@@ -135,6 +137,9 @@ const WriterCenterPane = ({
           selectChapter={selectChapter}
           expandedOutlineChapters={expandedOutlineChapters}
           setExpandedOutlineChapters={setExpandedOutlineChapters}
+          symbolRegistry={currentDoc?.symbolRegistry ?? []}
+          editorialFilterKeys={editorialFilterKeys}
+          setEditorialFilterKeys={setEditorialFilterKeys}
         />
       )}
 
@@ -147,6 +152,9 @@ const WriterCenterPane = ({
           selectedChapter={selectedChapter}
           selectScene={selectScene}
           selectChapter={selectChapter}
+          symbolRegistry={currentDoc?.symbolRegistry ?? []}
+          editorialFilterKeys={editorialFilterKeys}
+          setEditorialFilterKeys={setEditorialFilterKeys}
         />
       )}
 

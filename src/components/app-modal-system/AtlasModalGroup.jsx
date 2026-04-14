@@ -161,7 +161,7 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
               }
             }}
           />
-          <div className="grid grid-cols-[1fr_auto] gap-3">
+          <div className="grid grid-cols-[1fr_auto_auto] gap-3">
             <input
               name="thumbnail"
               type="text"
@@ -176,6 +176,14 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
               className="px-4 rounded-2xl bg-[#141414] border border-white/10 text-[11px] font-black text-gray-200 hover:text-white hover:border-indigo-500/60 transition-colors uppercase"
             >
               Upload
+            </button>
+            <button
+              type="button"
+              onClick={() => setThumbnailPreview("")}
+              disabled={!thumbnailPreview}
+              className="px-4 rounded-2xl bg-[#141414] border border-white/10 text-[11px] font-black text-gray-200 hover:text-white hover:border-rose-500/60 transition-colors uppercase disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              Clear
             </button>
           </div>
           <div className="h-28 w-full rounded-2xl overflow-hidden border border-white/10 bg-[#080808] flex items-center justify-center">

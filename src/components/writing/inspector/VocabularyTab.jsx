@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { BookOpenText, ChevronDown, Flame } from "lucide-react";
+import { BookOpenText, ChevronDown, ChevronUp, Flame } from "lucide-react";
+import { useSettingsStore } from "../../../stores";
 import { CATEGORY_DEFINITIONS } from "../../../data/vocabularyDefinitions";
 import { loadVocabularyCategory } from "../../../data/vocabularyLoader";
+import AftermathTab from "./AftermathTab";
 
 const VocabularyTab = ({
   isRawMode,
@@ -10,9 +12,17 @@ const VocabularyTab = ({
   setWordCat,
   insertText,
   setVocabManagerOpen,
+  selectedAftermath,
+  setSelectedAftermath,
 }) => {
   const [categoryData, setCategoryData] = useState({});
   const [isCategoryLoading, setIsCategoryLoading] = useState(false);
+  const vocabularyAftermathExpanded = useSettingsStore(
+    (state) => state.vocabularyAftermathExpanded,
+  );
+  const setVocabularyAftermathExpanded = useSettingsStore(
+    (state) => state.setVocabularyAftermathExpanded,
+  );
 
   useEffect(() => {
     let isCancelled = false;
@@ -141,6 +151,39 @@ const VocabularyTab = ({
             );
           });
         })()}
+      </div>
+
+      <div className="border-t border-white/5 pt-3">
+        <button
+          type="button"
+          onClick={() =>
+            setVocabularyAftermathExpanded(!vocabularyAftermathExpanded)
+          }
+          className="flex w-full items-center justify-between rounded-lg border border-[#2a2e36] bg-[#0f1117] px-2.5 py-2 text-left transition-all hover:border-pink-400/40"
+        >
+          <h4 className="text-[9px] font-black uppercase tracking-widest text-pink-400">
+            Aftermath
+          </h4>
+          <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-[0.12em] text-gray-400">
+            {vocabularyAftermathExpanded ? "Hide" : "Show"}
+            {vocabularyAftermathExpanded ? (
+              <ChevronUp size={12} />
+            ) : (
+              <ChevronDown size={12} />
+            )}
+          </span>
+        </button>
+
+        {vocabularyAftermathExpanded && (
+          <div className="mt-2">
+            <AftermathTab
+              insertText={insertText}
+              selectedAftermath={selectedAftermath}
+              setSelectedAftermath={setSelectedAftermath}
+              showHeading={false}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

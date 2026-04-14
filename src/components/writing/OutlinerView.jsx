@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown, ChevronRight, FolderOpen } from "lucide-react";
 import ChapterMetricInlineSummary from "./metrics/ChapterMetricInlineSummary";
+import WriterEditorialFilterBar from "./WriterEditorialFilterBar";
 import { getSceneLabelStyle } from "../../utils/sceneLabelPalette";
 import { normalizeChapterRating } from "../../utils/chapterMetadata";
 import { buildChapterMetricSummary } from "../../utils/chapterMetrics";
@@ -9,6 +10,7 @@ import {
   normalizeSceneSymbolBeats,
   SCENE_SYMBOL_STAGE_DEFINITIONS,
 } from "../../utils/sceneMetadata";
+import { buildWriterEditorialFilterModel } from "../../utils/writerEditorialFilters";
 
 const getStatusBadgeClass = (status) => {
   if (status === "done" || status === "final_draft") {
@@ -173,9 +175,22 @@ const OutlinerView = ({
   selectChapter,
   expandedOutlineChapters,
   setExpandedOutlineChapters,
+  symbolRegistry,
+  editorialFilterKeys,
+  setEditorialFilterKeys,
 }) => {
   const isChapterExpanded = (chapterIdx) =>
     expandedOutlineChapters?.[chapterIdx] !== false;
+  const filterModel = React.useMemo(
+    () =>
+      buildWriterEditorialFilterModel(
+        manuscript,
+        symbolRegistry,
+        editorialFilterKeys,
+      ),
+    [editorialFilterKeys, manuscript, symbolRegistry],
+  );
+  const visibleChapters = filterModel.chapters;
 
   const toggleChapter = (chapterIdx, event) => {
     event.stopPropagation();
@@ -186,11 +201,14 @@ const OutlinerView = ({
   };
 
 
-  const totalScenes = manuscript.reduce(
-    (sum, chapter) => sum + (chapter.scenes?.length || 0),
-    0,
-  );
   const activeChapterIdx = selectedScene?.chapterIdx ?? selectedChapter;
+  const toggleEditorialFilter = (filterKey) => {
+    setEditorialFilterKeys?.((current) =>
+      current.includes(filterKey)
+        ? current.filter((key) => key !== filterKey)
+        : [...current, filterKey],
+    );
+  };
 
   return (
     <div className="flex-1 overflow-auto custom-scrollbar bg-[#080808]">
@@ -205,13 +223,22 @@ const OutlinerView = ({
           <div className="flex items-center gap-4 text-[9px] text-gray-600">
             <span className="flex items-center gap-1">
               <FolderOpen size={10} />
-              {manuscript.length} chapters
+              {filterModel.totalVisibleChapters} / {filterModel.totalChapters} chapters
             </span>
             <span className="flex items-center gap-1">
-              {totalScenes} scenes
+              {filterModel.totalVisibleScenes} / {filterModel.totalScenes} scenes
             </span>
           </div>
         </div>
+
+        <WriterEditorialFilterBar
+          activeFilterKeys={editorialFilterKeys}
+          countsByKey={filterModel.countsByKey}
+          totalVisibleScenes={filterModel.totalVisibleScenes}
+          totalScenes={filterModel.totalScenes}
+          onToggleFilter={toggleEditorialFilter}
+          onClearFilters={() => setEditorialFilterKeys?.([])}
+        />
 
         <div
           className={`${OUTLINE_GRID_CLASS} px-5 py-2 text-[9px] font-black uppercase tracking-[0.18em] text-gray-500`}
@@ -225,7 +252,20 @@ const OutlinerView = ({
       </div>
 
       <div>
-        {manuscript.map((chapter, chapterIdx) => {
+        {visibleChapters.length === 0 && (
+          <div className="px-5 py-12 text-center text-gray-600">
+            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-gray-400">
+              No scenes match the active editorial filters
+            </p>
+            <p className="mt-2 text-[10px] text-gray-600">
+              ลองปิดบาง filter เพื่อกลับมาดู manuscript ทั้งหมด
+            </p>
+          </div>
+        )}
+
+        {visibleChapters.map((chapterEntry) => {
+          const { chapter, chapterIdx, scenes: visibleScenes, totalSceneCount } =
+            chapterEntry;
           const scenes = chapter.scenes || [];
           const sceneRatings = scenes.map((scene) =>
             normalizeSceneRating(scene?.rating),
@@ -304,7 +344,9 @@ const OutlinerView = ({
                           : "bg-white/[0.04] text-gray-500"
                       }`}
                     >
-                      {scenes.length}
+                      {editorialFilterKeys.length > 0
+                        ? `${visibleScenes.length}/${totalSceneCount}`
+                        : scenes.length}
                     </span>
                   </div>
 
@@ -404,7 +446,7 @@ const OutlinerView = ({
               </div>
 
               {isChapterExpanded(chapterIdx) &&
-                scenes.map((scene, sceneIdx) => {
+                visibleScenes.map(({ scene, sceneIdx }) => {
                   const wordCount =
                     scene.content?.split(/\s+/).filter(Boolean).length || 0;
                   const targetWords = scene.targetWords || 1000;

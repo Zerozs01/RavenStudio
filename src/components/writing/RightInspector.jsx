@@ -13,7 +13,7 @@ const TOOLKIT_TABS = [
   { key: 'symbols', title: 'Symbolic Bombs', icon: Tag },
   { key: 'arc', title: 'Character Arc', icon: Users },
   { key: 'vocab', title: 'Vocabulary', icon: BookIcon },
-  { key: 'body', title: 'Poses + Aftermath', icon: Wind },
+  { key: 'body', title: 'Poses', icon: Wind },
 ];
 
 
@@ -143,6 +143,8 @@ const RightInspector = ({
             setWordCat={setWordCat}
             insertText={insertText}
             setVocabManagerOpen={setVocabManagerOpen}
+            selectedAftermath={selectedAftermath}
+            setSelectedAftermath={setSelectedAftermath}
           />
         )}
         
@@ -153,8 +155,6 @@ const RightInspector = ({
             setAtlasCat={setAtlasCat}
             dbAtlas={dbAtlas}
             insertText={insertText}
-            selectedAftermath={selectedAftermath}
-            setSelectedAftermath={setSelectedAftermath}
             setModals={setModals}
           />
         )}

@@ -1,5 +1,13 @@
-import React from "react";
-import { Flame, HeartPulse, Shield, Sparkles, Users } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Flame,
+  HeartPulse,
+  Shield,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { useDocumentStore } from "../../../stores";
 import {
   createDefaultSceneCharacterArcBeat,
@@ -14,28 +22,28 @@ const CHECK_ITEMS = [
     label: "Need Pressure",
     icon: Shield,
     activeClass:
-      "border-violet-400/30 bg-violet-500/16 text-violet-100 shadow-[0_10px_24px_rgba(139,92,246,0.12)]",
+      "border-violet-300/70 bg-[linear-gradient(180deg,rgba(139,92,246,0.42),rgba(76,29,149,0.5))] text-white shadow-[0_14px_30px_rgba(139,92,246,0.32)] ring-1 ring-violet-300/30",
   },
   {
     key: "lieExposed",
     label: "Lie Exposed",
     icon: Flame,
     activeClass:
-      "border-blue-400/30 bg-blue-500/16 text-blue-100 shadow-[0_10px_24px_rgba(59,130,246,0.12)]",
+      "border-sky-300/70 bg-[linear-gradient(180deg,rgba(56,189,248,0.42),rgba(30,58,138,0.5))] text-white shadow-[0_14px_30px_rgba(14,165,233,0.3)] ring-1 ring-sky-300/30",
   },
   {
     key: "truthHint",
     label: "Truth Hint",
     icon: Sparkles,
     activeClass:
-      "border-amber-400/30 bg-amber-500/16 text-amber-100 shadow-[0_10px_24px_rgba(245,158,11,0.12)]",
+      "border-amber-300/70 bg-[linear-gradient(180deg,rgba(245,158,11,0.42),rgba(120,53,15,0.5))] text-white shadow-[0_14px_30px_rgba(245,158,11,0.3)] ring-1 ring-amber-300/30",
   },
   {
     key: "somaticCue",
     label: "Somatic Cue",
     icon: HeartPulse,
     activeClass:
-      "border-fuchsia-400/30 bg-fuchsia-500/16 text-fuchsia-100 shadow-[0_10px_24px_rgba(162,28,175,0.12)]",
+      "border-fuchsia-300/70 bg-[linear-gradient(180deg,rgba(217,70,239,0.42),rgba(112,26,117,0.5))] text-white shadow-[0_14px_30px_rgba(217,70,239,0.3)] ring-1 ring-fuchsia-300/30",
   },
 ];
 
@@ -47,6 +55,14 @@ const SceneCharacterArcSection = ({
   chapter,
   updateSceneMetadata,
 }) => {
+  const [expandedCharacterIds, setExpandedCharacterIds] = useState(new Set());
+
+  const sceneIdentity = `${selectedScene?.chapterIdx ?? "none"}:${selectedScene?.sceneIdx ?? "none"}`;
+
+  useEffect(() => {
+    setExpandedCharacterIds(new Set());
+  }, [sceneIdentity]);
+
   const projectCharacters = useDocumentStore(
     (state) => state.currentDoc?.characters ?? EMPTY_PROJECT_CHARACTERS,
   );
@@ -96,6 +112,18 @@ const SceneCharacterArcSection = ({
     });
   };
 
+  const toggleCharacterDetails = (characterId) => {
+    setExpandedCharacterIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(characterId)) {
+        next.delete(characterId);
+      } else {
+        next.add(characterId);
+      }
+      return next;
+    });
+  };
+
   return (
     <div>
       <div className="mb-2 flex items-center gap-2">
@@ -124,6 +152,8 @@ const SceneCharacterArcSection = ({
             const arcEntry =
               sceneCharacterArcBeats[character.id] ||
               createDefaultSceneCharacterArcBeat();
+            const isExpanded = expandedCharacterIds.has(character.id);
+            const panelId = `character-arc-panel-${String(character.id || "").replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 
             return (
               <div
@@ -139,78 +169,98 @@ const SceneCharacterArcSection = ({
                       {character.role || character.aliases || "No role set"}
                     </p>
                   </div>
+
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-controls={panelId}
+                    onClick={() => toggleCharacterDetails(character.id)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[9px] font-black uppercase tracking-[0.12em] transition-all ${
+                      isExpanded
+                        ? "border-cyan-300/40 bg-cyan-500/18 text-cyan-100"
+                        : "border-[#2a2d36] bg-white/[0.02] text-gray-400 hover:border-[#3a3f4d] hover:text-white"
+                    }`}
+                    title={isExpanded ? "Hide character details" : "Show character details"}
+                  >
+                    {isExpanded ? "Hide" : "Show"}
+                    {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                  </button>
                 </div>
 
-                <div className="mt-3 grid gap-2">
-                  <div className="rounded-xl bg-white/[0.02] px-3 py-2">
-                    <p className="text-[9px] font-black uppercase tracking-[0.16em] text-violet-300/80">
-                      Need
-                    </p>
-                    <p className={hintClass}>
-                      {character.need || "No need set yet"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-white/[0.02] px-3 py-2">
-                    <p className="text-[9px] font-black uppercase tracking-[0.16em] text-blue-300/80">
-                      Core Lie
-                    </p>
-                    <p className={hintClass}>
-                      {character.coreLie || "No core lie set yet"}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-white/[0.02] px-3 py-2">
-                    <p className="text-[9px] font-black uppercase tracking-[0.16em] text-amber-300/80">
-                      Core Truth
-                    </p>
-                    <p className={hintClass}>
-                      {character.coreTruth || "No core truth set yet"}
-                    </p>
-                  </div>
-                </div>
+                {isExpanded ? (
+                  <div id={panelId} className="mt-3">
+                    <div className="grid gap-2">
+                      <div className="rounded-xl bg-white/[0.02] px-3 py-2">
+                        <p className="text-[9px] font-black uppercase tracking-[0.16em] text-violet-300/80">
+                          Need
+                        </p>
+                        <p className={hintClass}>
+                          {character.need || "No need set yet"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.02] px-3 py-2">
+                        <p className="text-[9px] font-black uppercase tracking-[0.16em] text-blue-300/80">
+                          Core Lie
+                        </p>
+                        <p className={hintClass}>
+                          {character.coreLie || "No core lie set yet"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.02] px-3 py-2">
+                        <p className="text-[9px] font-black uppercase tracking-[0.16em] text-amber-300/80">
+                          Core Truth
+                        </p>
+                        <p className={hintClass}>
+                          {character.coreTruth || "No core truth set yet"}
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  {CHECK_ITEMS.map((item) => {
-                    const Icon = item.icon;
-                    const active = arcEntry[item.key];
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() =>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      {CHECK_ITEMS.map((item) => {
+                        const Icon = item.icon;
+                        const active = arcEntry[item.key];
+                        return (
+                          <button
+                            key={item.key}
+                            type="button"
+                            onClick={() =>
+                              patchCharacterArc(character.id, {
+                                [item.key]: !active,
+                              })
+                            }
+                            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-all ${
+                              active
+                                ? item.activeClass
+                                : "border-[#2a2d36] bg-white/[0.02] text-gray-400 hover:border-[#3a3f4d] hover:text-white"
+                            }`}
+                          >
+                            <Icon size={12} />
+                            <span className="text-[10px] font-black uppercase tracking-[0.12em]">
+                              {item.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-3">
+                      <label className="mb-2 block text-[9px] font-black uppercase tracking-[0.16em] text-gray-500">
+                        Scene Note
+                      </label>
+                      <textarea
+                        value={arcEntry.note || ""}
+                        onChange={(event) =>
                           patchCharacterArc(character.id, {
-                            [item.key]: !active,
+                            note: event.target.value,
                           })
                         }
-                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-all ${
-                          active
-                            ? item.activeClass
-                            : "border-[#2a2d36] bg-white/[0.02] text-gray-400 hover:border-[#3a3f4d] hover:text-white"
-                        }`}
-                      >
-                        <Icon size={12} />
-                        <span className="text-[10px] font-black uppercase tracking-[0.12em]">
-                          {item.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="mt-3">
-                  <label className="mb-2 block text-[9px] font-black uppercase tracking-[0.16em] text-gray-500">
-                    Scene Note
-                  </label>
-                  <textarea
-                    value={arcEntry.note || ""}
-                    onChange={(event) =>
-                      patchCharacterArc(character.id, {
-                        note: event.target.value,
-                      })
-                    }
-                    placeholder="ฉากนี้บีบ Need, ทำให้ Lie ร้าว, หรือทิ้งสัญญาณทางกายอะไรไว้?"
-                    className="min-h-[74px] w-full resize-none rounded-xl border border-[#2a2d36] bg-[#0c0d11] px-3 py-2 text-[10px] text-gray-200 outline-none transition-colors placeholder:text-gray-700 focus:border-[#4a5060]"
-                  />
-                </div>
+                        placeholder="ฉากนี้บีบ Need, ทำให้ Lie ร้าว, หรือทิ้งสัญญาณทางกายอะไรไว้?"
+                        className="min-h-[74px] w-full resize-none rounded-xl border border-[#2a2d36] bg-[#0c0d11] px-3 py-2 text-[10px] text-gray-200 outline-none transition-colors placeholder:text-gray-700 focus:border-[#4a5060]"
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </div>
             );
           })}
