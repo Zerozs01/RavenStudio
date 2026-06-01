@@ -14,29 +14,31 @@ import {
   X,
 } from "lucide-react";
 import { requireIpcRenderer } from "../../utils/electronBridge";
+import { useUIStore, useDocumentStore, useBinderStore, useVaultStore } from "../../stores";
 
 const ipcRenderer = requireIpcRenderer();
 
 const getExportFolderPath = (filePath = "") => filePath.replace(/[\\/][^\\/]+$/, "");
 
 const WritingHeader = ({
-  hasUnsavedChanges,
-  isEditingTitle,
-  editingTitleValue,
-  setEditingTitleValue,
-  setEditingTitle,
-  updateDocumentById,
-  currentDoc,
-  toggleIncognito,
-  isIncognito,
-  selectedScene,
-  setAlchemyModal,
-  setModals,
   executeExport,
-  dbLibrary,
   saveCurrentDoc,
   saveStatus,
 }) => {
+  const {
+    hasUnsavedChanges,
+    isEditingTitle,
+    editingTitleValue,
+    setEditingTitleValue,
+    setEditingTitle,
+    updateDocumentById,
+    currentDoc,
+  } = useDocumentStore();
+
+  const { toggleIncognito, isIncognito, setModals } = useUIStore();
+  const { selectedScene, setAlchemyModal } = useBinderStore();
+  const { dbLibrary } = useVaultStore();
+
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [selectedKnowledgeIds, setSelectedKnowledgeIds] = useState([]);
   const [exportScope, setExportScope] = useState("project");

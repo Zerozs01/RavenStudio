@@ -58,7 +58,7 @@ export const useAutoSave = ({
         });
 
         if (updatedDoc) {
-          await saveItem("documents", currentDoc.id, updatedDoc);
+          await saveItem("documents", currentDoc.id, updatedDoc, { skipMirror: true });
 
           const now = Date.now();
           if (now - lastSnapshotTimeRef.current > snapshotIntervalMs) {

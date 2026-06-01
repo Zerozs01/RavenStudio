@@ -14,14 +14,14 @@ import {
   Users,
 } from "lucide-react";
 import { NavItem } from "../ui";
+import { useUIStore, useDocumentStore } from "../../stores";
 
 const AppSidebar = ({
-  isSidebarOpen,
-  setSidebarOpen,
-  activeTab,
   handleTabSwitch,
-  currentDoc,
 }) => {
+  const { isSidebarOpen, setSidebarOpen, activeTab } = useUIStore();
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+
   return (
     <nav
       className={`${isSidebarOpen ? "w-48" : "w-16"} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}

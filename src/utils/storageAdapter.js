@@ -331,9 +331,10 @@ export const getItem = async (category, id) => {
  * @param {string} category - Category/table name
  * @param {string} id - Item ID
  * @param {object} data - Item data
+ * @param {object} options - Options containing skipMirror flag
  * @returns {Promise<{success: boolean, id?: string, error?: string}>}
  */
-export const saveItem = async (category, id, data) => {
+export const saveItem = async (category, id, data, { skipMirror = false } = {}) => {
   const normalizedCategory = normalizeCategory(category);
   const storage = await getStorageSettings();
 
@@ -384,13 +385,15 @@ export const saveItem = async (category, id, data) => {
       };
     }
 
-    try {
-      await writeVaultItem(normalizedCategory, id, payload);
-    } catch (vaultError) {
-      console.warn(
-        `Vault mirror save failed for "${normalizedCategory}:${id}" after SQLite success:`,
-        vaultError,
-      );
+    if (!skipMirror) {
+      try {
+        await writeVaultItem(normalizedCategory, id, payload);
+      } catch (vaultError) {
+        console.warn(
+          `Vault mirror save failed for "${normalizedCategory}:${id}" after SQLite success:`,
+          vaultError,
+        );
+      }
     }
 
     return dbResult;
@@ -538,9 +541,10 @@ export const searchItems = async (query, category = null) => {
  * Bulk save items (optimized for SQLite transactions)
  * @param {string} category - Category/table name
  * @param {Array<{id: string, data: object}>} items - Items to save
+ * @param {object} options - Options containing skipMirror flag
  * @returns {Promise<{success: boolean, count: number}>}
  */
-export const bulkSave = async (category, items) => {
+export const bulkSave = async (category, items, options = {}) => {
   const normalizedCategory = normalizeCategory(category);
   const storage = await getStorageSettings();
 
@@ -552,7 +556,7 @@ export const bulkSave = async (category, items) => {
   ) {
     let count = 0;
     for (const item of items) {
-      const result = await saveItem(normalizedCategory, item.id, item.data);
+      const result = await saveItem(normalizedCategory, item.id, item.data, options);
       if (result?.success) count++;
     }
     return { success: count === items.length, count };

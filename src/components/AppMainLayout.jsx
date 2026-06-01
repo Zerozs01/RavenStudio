@@ -80,30 +80,13 @@ const AppMainLayout = ({
   return (
     <>
       <AppSidebar
-        isSidebarOpen={isSidebarOpen}
-        setSidebarOpen={setSidebarOpen}
-        activeTab={activeTab}
         handleTabSwitch={handleTabSwitch}
-        currentDoc={currentDoc}
       />
 
       <main className="flex-1 flex flex-col bg-[#050505] relative overflow-hidden">
         {activeTab === "writing" && (
           <WritingHeader
-            hasUnsavedChanges={hasUnsavedChanges}
-            isEditingTitle={isEditingTitle}
-            editingTitleValue={editingTitleValue}
-            setEditingTitleValue={setEditingTitleValue}
-            setEditingTitle={setEditingTitle}
-            updateDocumentById={updateDocumentById}
-            currentDoc={currentDoc}
-            toggleIncognito={toggleIncognito}
-            isIncognito={isIncognito}
-            selectedScene={selectedScene}
-            setAlchemyModal={setAlchemyModal}
-            setModals={setModals}
             executeExport={executeExport}
-            dbLibrary={dbLibrary}
             saveCurrentDoc={saveCurrentDoc}
             saveStatus={saveStatus}
           />

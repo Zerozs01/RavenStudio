@@ -26,10 +26,10 @@ const App = () => {
   // === ZUSTAND: UI State (Phase 2.2) ===
   const {
     activeTab, setActiveTab,
-    isSidebarOpen, isRightSidebarOpen,
+    isRightSidebarOpen,
     setSidebarOpen, setRightSidebarOpen,
     viewMode, setViewMode,
-    isIncognito, toggleIncognito,
+    isIncognito,
     isRawMode, toggleRawMode,
     toolkitTab, setToolkitTab,
     wordCat, setWordCat,
@@ -107,10 +107,6 @@ const App = () => {
     hasUnsavedChanges,
     setHasUnsavedChanges,
     closeDocument,
-    isEditingTitle,
-    editingTitleValue,
-    setEditingTitle,
-    setEditingTitleValue,
   } = useDocumentStore();
 
   const {
@@ -605,31 +601,22 @@ const App = () => {
 
 
 
+
+
   return (
     <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`} data-raw-mode={isRawMode ? 'true' : undefined}>
       <AppMainLayout
         isRawMode={isRawMode}
-        isSidebarOpen={isSidebarOpen}
-        setSidebarOpen={setSidebarOpen}
         activeTab={activeTab}
         handleTabSwitch={handleTabSwitch}
         currentDoc={currentDoc}
-        hasUnsavedChanges={hasUnsavedChanges}
-        isEditingTitle={isEditingTitle}
-        editingTitleValue={editingTitleValue}
-        setEditingTitleValue={setEditingTitleValue}
-        setEditingTitle={setEditingTitle}
         updateDocumentById={updateDocumentById}
-        toggleIncognito={toggleIncognito}
         isIncognito={isIncognito}
-        selectedScene={selectedScene}
-        setAlchemyModal={setAlchemyModal}
         setModals={setModals}
         executeExport={executeExport}
         saveCurrentDoc={saveCurrentDoc}
         saveStatus={saveStatus}
         dbTags={dbTags}
-        setDbTags={setDbTags}
         dbDocuments={dbDocuments}
         tagPath={tagPath}
         setTagPath={setTagPath}
