@@ -14,6 +14,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import Paragraph from "@tiptap/extension-paragraph";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
+import FontFamily from "@tiptap/extension-font-family";
 import Highlight from "@tiptap/extension-highlight";
 import Placeholder from "@tiptap/extension-placeholder";
 import Dropcursor from "@tiptap/extension-dropcursor";
@@ -216,6 +217,7 @@ export function buildEditorExtensions({
     }),
     TextStyle,
     FontSize,
+    FontFamily,
     Color,
     Highlight.configure({ multicolor: true }),
     Callout,
@@ -281,5 +283,5 @@ export function buildEditorExtensions({
  * Generates the prose class string based on editor modes.
  */
 export function getEditorProseClass(isIncognito, isRawMode) {
-  return `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 font-serif leading-relaxed ${isIncognito ? "blur-3xl opacity-5 select-none grayscale" : "opacity-100"} ${isRawMode ? "prose-red" : "prose-indigo"}`;
+  return `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 leading-relaxed ${isIncognito ? "blur-3xl opacity-5 select-none grayscale" : "opacity-100"} ${isRawMode ? "prose-red" : "prose-indigo"}`;
 }

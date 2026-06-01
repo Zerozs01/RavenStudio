@@ -11,12 +11,25 @@
 /* Dynamic Font Size Override for Tailwind Prose */
 .ProseMirror {
   font-size: 1em; /* Inherit from wrapper */
+  font-family: 'Sarabun', 'Kanit', 'Mitr', 'RavenSupermarket', 'RavenMahaniyom', sans-serif;
 }
 .ProseMirror p,
 .ProseMirror ul,
 .ProseMirror ol {
   font-size: 1em !important;
 }
+
+/* Force Custom Font Families */
+.ProseMirror [style*="font-family: RavenSupermarket"],
+.ProseMirror [style*="font-family:RavenSupermarket"] {
+  font-family: 'RavenSupermarket' !important;
+}
+
+.ProseMirror [style*="font-family: RavenMahaniyom"],
+.ProseMirror [style*="font-family:RavenMahaniyom"] {
+  font-family: 'RavenMahaniyom' !important;
+}
+
 
 .ProseMirror .somatic-cue-flag {
   text-decoration-line: underline;
@@ -30,14 +43,18 @@
   );
   border-radius: 0.15rem;
 }
+
 .ProseMirror h1 {
   font-size: 2.25em !important;
+  font-family: inherit !important;
 }
 .ProseMirror h2 {
   font-size: 1.75em !important;
+  font-family: inherit !important;
 }
 .ProseMirror h3 {
   font-size: 1.5em !important;
+  font-family: inherit !important;
 }
 
 /* Quote Block - Notion Style */

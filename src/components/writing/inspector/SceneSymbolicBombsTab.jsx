@@ -236,15 +236,15 @@ const SceneSymbolicBombsTab = ({
                   }
                 }}
                 placeholder="Add symbol or motif..."
-                className="flex-1 rounded-xl border border-[#2b2f39] bg-[#0d0f14] px-3 py-2 text-[11px] text-white outline-none placeholder:text-gray-700 focus:border-[#4a5060]"
+                className="min-w-0 flex-1 rounded-xl border border-[#2b2f39] bg-[#0d0f14] px-3 py-2 text-[11px] text-white outline-none placeholder:text-gray-700 focus:border-[#4a5060]"
               />
               <button
                 type="button"
                 onClick={addSymbolBeat}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#454c5a] bg-[linear-gradient(135deg,rgba(70,51,180,0.92),rgba(120,52,171,0.92))] px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-white transition-all hover:border-[#596174] hover:brightness-110"
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-[#454c5a] bg-[linear-gradient(135deg,rgba(70,51,180,0.92),rgba(120,52,171,0.92))] px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-white transition-all hover:border-[#596174] hover:brightness-110"
               >
                 <Plus size={11} />
-                Add
+                <span className="hidden sm:inline">Add</span>
               </button>
             </div>
 

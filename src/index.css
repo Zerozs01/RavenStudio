@@ -4,6 +4,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Custom Thai Fonts - Enhanced Detection */
+@font-face {
+  font-family: 'RavenSupermarket';
+  src: local('SUPERMARKET'), 
+       local('Supermarket'), 
+       local('Supermarket Regular'),
+       url('https://db.onlinewebfonts.com/t/e5154118388c7ffbf546c7299de4302e.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'RavenMahaniyom';
+  src: local('Layiji Mahaniyom'), 
+       local('Layiji MaHaNiYoM'), 
+       local('Layiji MaHaNiYoM V1.5'),
+       local('Layiji Mahaniyom V1.5');
+}
+
+
 body {
   margin: 0;
   padding: 0;

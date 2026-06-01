@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, ChevronRight, Layers, StickyNote } from "lucide-react";
+import { ChevronDown, ChevronRight, Layers, StickyNote, Maximize2, X } from "lucide-react";
 import SceneInspectorHeader from "./SceneInspectorHeader";
 import { normalizeSceneRating } from "../../../utils/sceneMetadata";
 import { SCENE_LABEL_OPTIONS, getSceneLabelStyle } from "../../../utils/sceneLabelPalette";
@@ -49,6 +49,7 @@ const SceneInfoTab = ({
   setDocNotes,
 }) => {
   const [notesOpen, setNotesOpen] = React.useState(true);
+  const [isModalOpen, setIsModalOpen] = React.useState(false);
   const manuscript = getManuscript();
   const scene = selectedScene ? getSelectedSceneObj() : null;
   const chapter = selectedScene ? manuscript?.[selectedScene.chapterIdx] : null;
@@ -196,11 +197,24 @@ const SceneInfoTab = ({
               Notes
             </span>
           </div>
-          {notesOpen ? (
-            <ChevronDown size={12} className="text-gray-600" />
-          ) : (
-            <ChevronRight size={12} className="text-gray-600" />
-          )}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsModalOpen(true);
+              }}
+              className="p-1 rounded-md hover:bg-white/5 text-gray-600 hover:text-gray-300 transition-colors"
+              title="Read full size"
+            >
+              <Maximize2 size={10} />
+            </button>
+            {notesOpen ? (
+              <ChevronDown size={12} className="text-gray-600" />
+            ) : (
+              <ChevronRight size={12} className="text-gray-600" />
+            )}
+          </div>
         </button>
 
         {notesOpen && (
@@ -215,8 +229,58 @@ const SceneInfoTab = ({
               value={docNotes}
               onChange={(e) => setDocNotes(e.target.value)}
               placeholder="Add notes for this document..."
-              className="min-h-[140px] w-full resize-none bg-transparent p-3 text-[10px] text-gray-300 outline-none placeholder:text-gray-700"
+              className="min-h-[140px] w-full resize-none bg-transparent p-3 text-[10px] text-gray-300 outline-none placeholder:text-gray-700 minimal-scrollbar"
             />
+          </div>
+        )}
+
+        {/* Full Size Notes Modal */}
+        {isModalOpen && (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-8 animate-in fade-in duration-200">
+            <div 
+              className="relative w-full max-w-4xl h-[80vh] bg-[#0c0d11] border border-white/10 rounded-2xl shadow-2xl flex flex-col animate-in zoom-in-95 duration-200"
+              style={{ borderColor: `${sceneRatingAccent}33` }}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/5">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
+                    <StickyNote size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-widest text-white">Full Notes</h3>
+                    <p className="text-[10px] text-gray-500">{scene?.title || 'Untitled Scene'}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsModalOpen(false)}
+                  className="p-2 rounded-full hover:bg-white/5 text-gray-500 hover:text-white transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="flex-1 p-6">
+                <textarea
+                  autoFocus
+                  value={docNotes}
+                  onChange={(e) => setDocNotes(e.target.value)}
+                  placeholder="Start writing your detailed notes here..."
+                  className="w-full h-full bg-transparent text-sm leading-relaxed text-gray-300 outline-none resize-none placeholder:text-gray-800 minimal-scrollbar"
+                />
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-6 py-4 border-t border-white/5 flex justify-end">
+                <button
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-6 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white text-[10px] font-black uppercase tracking-widest transition-all"
+                >
+                  Close View
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

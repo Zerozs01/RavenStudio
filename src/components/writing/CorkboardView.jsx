@@ -5,6 +5,7 @@ import ChapterMetricInlineSummary from "./metrics/ChapterMetricInlineSummary";
 import SceneMetricHistogram from "./metrics/SceneMetricHistogram";
 import WriterEditorialFilterBar from "./WriterEditorialFilterBar";
 import { getSceneLabelStyle } from "../../utils/sceneLabelPalette";
+import EditorialFilterDropdown from "./EditorialFilterDropdown";
 import { buildWriterEditorialFilterModel } from "../../utils/writerEditorialFilters";
 
 const CorkboardView = ({
@@ -45,23 +46,21 @@ const CorkboardView = ({
   return (
     <div className="flex-1 overflow-auto p-6 custom-scrollbar bg-[#080808]">
       <div className="flex items-center justify-between mb-6 px-2">
-        <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Corkboard View</h3>
+        <div className="flex items-center">
+          <h3 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Corkboard View</h3>
+          <EditorialFilterDropdown
+            activeFilterKeys={editorialFilterKeys}
+            countsByKey={filterModel.countsByKey}
+            onToggleFilter={toggleEditorialFilter}
+            onClearFilters={() => setEditorialFilterKeys?.([])}
+          />
+        </div>
         <div className="flex gap-4 text-[9px] text-gray-600">
           <span className="flex items-center gap-1"><FolderOpen size={10}/> {filterModel.totalVisibleChapters} / {filterModel.totalChapters} Chapters</span>
           <span className="flex items-center gap-1"><FileText size={10}/> {filterModel.totalVisibleScenes} / {filterModel.totalScenes} Scenes</span>
         </div>
       </div>
 
-      <div className="mb-6 rounded-2xl border border-[#151920] bg-[linear-gradient(180deg,rgba(12,12,15,0.88),rgba(9,10,13,0.94))]">
-        <WriterEditorialFilterBar
-          activeFilterKeys={editorialFilterKeys}
-          countsByKey={filterModel.countsByKey}
-          totalVisibleScenes={filterModel.totalVisibleScenes}
-          totalScenes={filterModel.totalScenes}
-          onToggleFilter={toggleEditorialFilter}
-          onClearFilters={() => setEditorialFilterKeys?.([])}
-        />
-      </div>
 
       <div className="space-y-6">
         {visibleChapters.length === 0 && (

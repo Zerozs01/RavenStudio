@@ -33,9 +33,10 @@ const manualChunks = (id) => {
     return "icons-vendor";
   }
 
-  // Removed "state-vendor" to avoid circular dependency errors with use-sync-external-store
-
-  return "vendor";
+  // Let Rollup place all other third-party modules automatically.
+  // Forcing everything else into a single "vendor" chunk can create
+  // circular chunk init order (vendor <-> editor-vendor) in production.
+  return undefined;
 };
 
 // https://vitejs.dev/config/

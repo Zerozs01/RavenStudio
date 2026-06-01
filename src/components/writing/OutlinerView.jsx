@@ -1,8 +1,9 @@
 import React from "react";
-import { ChevronDown, ChevronRight, FolderOpen } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderOpen, Info } from "lucide-react";
 import ChapterMetricInlineSummary from "./metrics/ChapterMetricInlineSummary";
-import WriterEditorialFilterBar from "./WriterEditorialFilterBar";
+import EditorialFilterDropdown from "./EditorialFilterDropdown";
 import { getSceneLabelStyle } from "../../utils/sceneLabelPalette";
+import SceneMetricStrip from "./metrics/SceneMetricStrip";
 import { normalizeChapterRating } from "../../utils/chapterMetadata";
 import { buildChapterMetricSummary } from "../../utils/chapterMetrics";
 import {
@@ -107,7 +108,29 @@ const ChapterMetricMiniRibbon = ({ chapter, chapterIdx }) => {
     CHAPTER_PULSE_PADDING_Y + ((5 - value) / 5) * plotHeight;
 
   return (
-    <div className="rounded-2xl border border-[#242831] bg-[linear-gradient(180deg,rgba(15,16,20,0.96),rgba(10,11,14,0.98))] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.01)]">
+    <div className="relative group rounded-2xl border border-[#242831] bg-[linear-gradient(180deg,rgba(15,16,20,0.96),rgba(10,11,14,0.98))] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.01)]">
+      {/* Metrics Tooltip/Overlay */}
+      <div className="absolute top-1 right-1 z-20">
+        <div className="relative group/info">
+          <button className="p-1 rounded-full text-gray-600 hover:text-amber-500 hover:bg-white/[0.05] transition-all">
+            <Info size={12} />
+          </button>
+          
+          <div className="invisible group-hover/info:visible absolute right-0 top-6 z-50 animate-in fade-in zoom-in duration-150 origin-top-right">
+            <div className="bg-[#16181d] border border-white/10 rounded-xl p-3 shadow-2xl min-w-[140px]">
+              <div className="mb-2 text-[8px] font-black uppercase tracking-widest text-gray-500 border-b border-white/5 pb-1">
+                Chapter Metrics
+              </div>
+              <SceneMetricStrip
+                entries={summary.averageEntries}
+                variant="compact"
+                className="flex-col !items-start"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
       <svg
         width={CHAPTER_PULSE_WIDTH}
         height={CHAPTER_PULSE_HEIGHT}
@@ -214,10 +237,16 @@ const OutlinerView = ({
     <div className="flex-1 overflow-auto custom-scrollbar bg-[#080808]">
       <div className="sticky top-0 z-10 border-b border-[#161920] bg-[linear-gradient(180deg,rgba(16,16,18,0.98),rgba(11,11,12,0.96))]">
         <div className="flex items-center justify-between px-5 py-4">
-          <div>
+          <div className="flex items-center">
             <h3 className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">
               Outline Ledger
             </h3>
+            <EditorialFilterDropdown
+              activeFilterKeys={editorialFilterKeys}
+              countsByKey={filterModel.countsByKey}
+              onToggleFilter={toggleEditorialFilter}
+              onClearFilters={() => setEditorialFilterKeys?.([])}
+            />
           </div>
 
           <div className="flex items-center gap-4 text-[9px] text-gray-600">
@@ -231,14 +260,6 @@ const OutlinerView = ({
           </div>
         </div>
 
-        <WriterEditorialFilterBar
-          activeFilterKeys={editorialFilterKeys}
-          countsByKey={filterModel.countsByKey}
-          totalVisibleScenes={filterModel.totalVisibleScenes}
-          totalScenes={filterModel.totalScenes}
-          onToggleFilter={toggleEditorialFilter}
-          onClearFilters={() => setEditorialFilterKeys?.([])}
-        />
 
         <div
           className={`${OUTLINE_GRID_CLASS} px-5 py-2 text-[9px] font-black uppercase tracking-[0.18em] text-gray-500`}
@@ -352,22 +373,20 @@ const OutlinerView = ({
 
                   {scenes.length > 0 && (
                     <div className="mt-2 pl-6">
-                      <ChapterMetricInlineSummary
-                        chapter={chapter}
-                        chapterIdx={chapterIdx}
-                      />
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                        {chapterSymbolCounts.map((entry) => (
-                          <span
-                            key={`${chapterIdx}-inline-${entry.key}`}
-                            className="text-[9px] font-black uppercase tracking-[0.12em]"
-                            style={{
-                              color: entry.color,
-                            }}
-                          >
-                            {entry.shortLabel} {entry.count}
-                          </span>
-                        ))}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {chapterSymbolCounts
+                          .filter((entry) => entry.count > 0)
+                          .map((entry) => (
+                            <span
+                              key={`${chapterIdx}-inline-${entry.key}`}
+                              className="text-[9px] font-black uppercase tracking-[0.12em]"
+                              style={{
+                                color: entry.color,
+                              }}
+                            >
+                              {entry.shortLabel} {entry.count}
+                            </span>
+                          ))}
                       </div>
                     </div>
                   )}
