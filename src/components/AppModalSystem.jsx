@@ -7,32 +7,40 @@ import ExportModalGroup from "./app-modal-system/ExportModalGroup";
 import TagModalGroup from "./app-modal-system/TagModalGroup";
 import WriterAtlasManagerPanel from "./app-modal-system/WriterAtlasManagerPanel";
 import WriterKnowledgeArchivePanel from "./app-modal-system/WriterKnowledgeArchivePanel";
+import { useUIStore, useVaultStore, useDocumentStore, usePlaceStore } from "../stores";
 
 const AppModalSystem = ({
-  modals,
-  closeModals,
-  saveToVault,
-  setDbTags,
-  dbTags,
-  currentDoc,
-  updateDocumentById,
-  dbLibrary,
-  dbAtlas,
-  loadVault,
-  deleteVaultItem,
-  saveVaultItem,
-  setQuickViewPlace,
   openDocument,
-  currentPath,
+  updateDocumentById,
   applyFormat,
   handleExport,
   executeExport,
-  setModals,
   insertText,
 }) => {
+  const { modals, closeModals, setModals } = useUIStore();
+  const {
+    dbLibrary,
+    dbAtlas,
+    dbTags,
+    loadVault,
+    saveToVault,
+    deleteFromVault,
+    saveToVault: saveVaultItem,
+    setDbTags,
+  } = useVaultStore();
+
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+  const currentPath = useDocumentStore((state) => state.currentPath);
+  const setQuickViewPlace = usePlaceStore((state) => state.setQuickViewPlace);
+
+  const deleteVaultItem = React.useCallback(async (category, id) => {
+    await deleteFromVault(category, id);
+  }, [deleteFromVault]);
+
   if (!modals.active) return null;
 
   const modalTitleMap = {
+    customTemplate: "Custom Template Setup",
     atlasManager: "Atlas Studio",
     knowledgeArchive: "Knowledge Archive",
     addWorldTemplate: "New World Template",

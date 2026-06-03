@@ -20,30 +20,30 @@ const useCanvasNodeActions = ({
     [setScenePicker]
   );
 
-  const addTextNode = useCallback(() => {
+  const addTextNode = useCallback((position, customData) => {
     const newNode = {
       id: createCanvasNodeId(),
       type: 'textNode',
-      position: { x: 250, y: 250 },
-      data: { text: '', color: '#fbbf24', updateNodeData },
+      position: position || { x: 250, y: 250 },
+      data: { text: '', color: '#fbbf24', updateNodeData, ...customData },
     };
     setNodes((currentNodes) => [...currentNodes, newNode]);
     markAsChanged();
   }, [setNodes, updateNodeData, markAsChanged]);
 
-  const addSceneNode = useCallback(() => {
+  const addSceneNode = useCallback((position, sceneData) => {
     setNodes((currentNodes) => {
       const nextSceneNumber =
         currentNodes.filter((node) => node.type === 'sceneNode').length + 1;
       const newNode = {
         id: createCanvasNodeId(),
         type: 'sceneNode',
-        position: { x: 300, y: 200 },
+        position: position || { x: 300, y: 200 },
         data: {
-          title: 'New Scene',
-          summary: '',
-          status: 'draft',
-          number: nextSceneNumber,
+          title: sceneData?.title || 'New Scene',
+          summary: sceneData?.summary || '',
+          status: sceneData?.status || 'draft',
+          number: sceneData?.number || nextSceneNumber,
           updateNodeData,
           onNavigateToScene,
           onOpenScenePicker: handleOpenScenePicker,
@@ -54,11 +54,11 @@ const useCanvasNodeActions = ({
     markAsChanged();
   }, [setNodes, updateNodeData, onNavigateToScene, handleOpenScenePicker, markAsChanged]);
 
-  const addImageNode = useCallback(() => {
+  const addImageNode = useCallback((position) => {
     const newNode = {
       id: createCanvasNodeId(),
       type: 'imageNode',
-      position: { x: 200, y: 200 },
+      position: position || { x: 200, y: 200 },
       data: { src: '', label: '', updateNodeData },
     };
     setNodes((currentNodes) => [...currentNodes, newNode]);
@@ -66,7 +66,7 @@ const useCanvasNodeActions = ({
   }, [setNodes, updateNodeData, markAsChanged]);
 
   const addImageNodeFromResearch = useCallback(
-    (imageSrc, imageName) => {
+    (imageSrc, imageName, position) => {
       const img = new window.Image();
       img.onload = () => {
         const maxInitialSize = 300;
@@ -74,7 +74,7 @@ const useCanvasNodeActions = ({
         const newNode = {
           id: createCanvasNodeId(),
           type: 'imageNode',
-          position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+          position: position || { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
           data: {
             src: imageSrc,
             label: imageName || '',
@@ -93,7 +93,7 @@ const useCanvasNodeActions = ({
         const newNode = {
           id: createCanvasNodeId(),
           type: 'imageNode',
-          position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+          position: position || { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
           data: { src: imageSrc, label: imageName || '', updateNodeData },
         };
         setNodes((currentNodes) => [...currentNodes, newNode]);
@@ -107,12 +107,12 @@ const useCanvasNodeActions = ({
   );
 
   const addCharacterNode = useCallback(
-    (character) => {
+    (character, position) => {
       const newNodeId = createCanvasNodeId();
       const newNode = {
         id: newNodeId,
         type: 'characterNode',
-        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+        position: position || { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
         data: {
           refId: character.id,
           label: character.name,
@@ -173,11 +173,11 @@ const useCanvasNodeActions = ({
   );
 
   const addPlaceNode = useCallback(
-    (place) => {
+    (place, position) => {
       const newNode = {
         id: createCanvasNodeId(),
         type: 'placeNode',
-        position: { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
+        position: position || { x: 150 + Math.random() * 100, y: 150 + Math.random() * 100 },
         data: {
           refId: place.id,
           label: place.name,

@@ -69,6 +69,20 @@ export const useUIStore = create((set, get) => ({
   closeModal: () => set({ modals: { active: null, data: null } }),
   closeModals: () => set({ modals: { active: null, data: null } }),
 
+  // === RESEARCH BROWSER MODAL ===
+  researchBrowserModal: { isOpen: false, insertCallback: null, mode: "insert" },
+  setResearchBrowserModal: (value) =>
+    set((state) => ({
+      researchBrowserModal:
+        typeof value === "function"
+          ? value(state.researchBrowserModal)
+          : value,
+    })),
+
+  // === GLOBAL SEARCH MODAL ===
+  isSearchOpen: false,
+  setIsSearchOpen: (open) => set({ isSearchOpen: open }),
+
   // === CONTEXT MENUS ===
   contextMenu: { visible: false, x: 0, y: 0, target: null },
   binderContextMenu: {
@@ -111,10 +125,12 @@ export const useUIStore = create((set, get) => ({
   toolkitTab: "scene", // 'scene' | 'metrics' | 'vocab' | 'body'
   wordCat: "anatomy",
   atlasCat: "standing",
+  vocabManagerOpen: false,
 
   setToolkitTab: (tab) => set({ toolkitTab: tab }),
   setWordCat: (cat) => set({ wordCat: cat }),
   setAtlasCat: (cat) => set({ atlasCat: cat }),
+  setVocabManagerOpen: (open) => set({ vocabManagerOpen: open }),
 }));
 
 export default useUIStore;

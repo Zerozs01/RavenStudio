@@ -1,12 +1,20 @@
 import React from "react";
 import { Trash2 } from "lucide-react";
+import { useBinderStore } from "../../stores";
+import { useDeleteHandler } from "../../hooks/useDeleteHandler";
 
-const DeleteConfirmModal = ({
-  deleteConfirm,
-  setDeleteConfirm,
-  confirmDelete,
-  getManuscript,
-}) => {
+const DeleteConfirmModal = () => {
+  const deleteConfirm = useBinderStore((state) => state.deleteConfirm);
+  const setDeleteConfirm = useBinderStore((state) => state.setDeleteConfirm);
+  const requestDeleteAction = useBinderStore((state) => state.requestDelete);
+  const getManuscript = useBinderStore((state) => state.getManuscript);
+
+  const { confirmDelete } = useDeleteHandler({
+    requestDeleteAction,
+    deleteConfirm,
+    setDeleteConfirm,
+  });
+
   if (!deleteConfirm?.show) return null;
 
   return (

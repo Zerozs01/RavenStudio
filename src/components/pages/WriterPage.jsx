@@ -11,6 +11,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useDocumentStore, useCharacterStore, usePlaceStore, useBinderStore, useUIStore } from '../../stores';
 import { useWriterPanelLayout, useWriterBinderActions } from '../../hooks';
 
@@ -68,14 +69,30 @@ const WriterPage = ({
   // Misc
   ipcRenderer,
   }) => {
-  const { currentDoc, content, setContent, docNotes, setDocNotes } = useDocumentStore();
+  const { currentDoc, content, setContent, docNotes, setDocNotes } = useDocumentStore(
+    useShallow((state) => ({
+      currentDoc: state.currentDoc,
+      content: state.content,
+      setContent: state.setContent,
+      docNotes: state.docNotes,
+      setDocNotes: state.setDocNotes,
+    }))
+  );
   const {
     setEditingProjectChar,
     setShowImportCharModal,
     setDeleteCharConfirm,
     removeFromProject: removeFromProjectAction,
     hasGlobalBackup,
-  } = useCharacterStore();
+  } = useCharacterStore(
+    useShallow((state) => ({
+      setEditingProjectChar: state.setEditingProjectChar,
+      setShowImportCharModal: state.setShowImportCharModal,
+      setDeleteCharConfirm: state.setDeleteCharConfirm,
+      removeFromProject: state.removeFromProject,
+      hasGlobalBackup: state.hasGlobalBackup,
+    }))
+  );
   const {
     quickViewPlace,
     setQuickViewPlace,
@@ -85,8 +102,25 @@ const WriterPage = ({
     exportPlaceToGlobal: exportPlaceToGlobalAction,
     hasGlobalPlaceBackup,
     canExportPlace,
-  } = usePlaceStore();
-  const { isBinderOpen, setBinderOpen, showBinderContextMenu } = useUIStore();
+  } = usePlaceStore(
+    useShallow((state) => ({
+      quickViewPlace: state.quickViewPlace,
+      setQuickViewPlace: state.setQuickViewPlace,
+      setShowImportPlaceModal: state.setShowImportPlaceModal,
+      setDeleteProjectPlaceConfirm: state.setDeleteProjectPlaceConfirm,
+      removePlaceFromProject: state.removePlaceFromProject,
+      exportPlaceToGlobal: state.exportPlaceToGlobal,
+      hasGlobalPlaceBackup: state.hasGlobalPlaceBackup,
+      canExportPlace: state.canExportPlace,
+    }))
+  );
+  const { isBinderOpen, setBinderOpen, showBinderContextMenu } = useUIStore(
+    useShallow((state) => ({
+      isBinderOpen: state.isBinderOpen,
+      setBinderOpen: state.setBinderOpen,
+      showBinderContextMenu: state.showBinderContextMenu,
+    }))
+  );
   const {
     selectedScene,
     selectedChapter,
@@ -107,7 +141,29 @@ const WriterPage = ({
     restoreFromProjectTrash: restoreFromProjectTrashAction,
     deleteFromProjectTrash: deleteFromProjectTrashAction,
     updateSceneMetadata: updateSceneMetadataAction,
-  } = useBinderStore();
+  } = useBinderStore(
+    useShallow((state) => ({
+      selectedScene: state.selectedScene,
+      selectedChapter: state.selectedChapter,
+      expandedChapters: state.expandedChapters,
+      setExpandedChapters: state.setExpandedChapters,
+      isRenamingBinder: state.isRenamingBinder,
+      setIsRenamingBinder: state.setIsRenamingBinder,
+      renameValue: state.renameValue,
+      setRenameValue: state.setRenameValue,
+      getManuscript: state.getManuscript,
+      getSelectedSceneObj: state.getSelectedSceneObj,
+      addChapter: state.addChapter,
+      addScene: state.addScene,
+      renameChapter: state.renameChapter,
+      renameScene: state.renameScene,
+      moveChapter: state.moveChapter,
+      moveScene: state.moveScene,
+      restoreFromProjectTrash: state.restoreFromProjectTrash,
+      deleteFromProjectTrash: state.deleteFromProjectTrash,
+      updateSceneMetadata: state.updateSceneMetadata,
+    }))
+  );
 
   const {
     getManuscript,

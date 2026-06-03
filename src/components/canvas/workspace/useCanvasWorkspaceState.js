@@ -17,6 +17,7 @@ const useCanvasWorkspaceState = () => {
   const [isPaletteCollapsed, setIsPaletteCollapsed] = useState(false);
   const [isEdgeColorChartVisible, setIsEdgeColorChartVisible] = useState(true);
   const [isMiniMapVisible, setIsMiniMapVisible] = useState(false);
+  const [activeSidebarMenu, setActiveSidebarMenu] = useState('tools');
 
   const handleFitView = useCallback(() => {
     if (reactFlowInstance) {
@@ -75,6 +76,8 @@ const useCanvasWorkspaceState = () => {
     setIsEdgeColorChartVisible,
     isMiniMapVisible,
     setIsMiniMapVisible,
+    activeSidebarMenu,
+    setActiveSidebarMenu,
     handleFitView,
     handleResetView,
     handleOpenResearchBrowser,

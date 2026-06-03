@@ -2,15 +2,19 @@ import React from "react";
 import { EyeOff, Share2 } from "lucide-react";
 import CharacterProfileModal from "../CharacterProfileModal";
 import { debugLog } from "../../utils/debug";
+import { useCharacterStore, useDocumentStore } from "../../stores";
 
-const CharacterEditorOverlay = ({
-  editingProjectChar,
-  setEditingProjectChar,
-  exportToGlobalCharacter,
-  addProjectCharacter,
-  editProjectCharacter,
-  projectId
-}) => {
+const CharacterEditorOverlay = () => {
+  const {
+    editingProjectChar,
+    setEditingProjectChar,
+    exportToGlobalCharacter,
+    addProjectCharacter,
+    editProjectCharacter,
+  } = useCharacterStore();
+
+  const projectId = useDocumentStore((state) => state.currentDoc?.id);
+
   if (!editingProjectChar) return null;
 
   return (

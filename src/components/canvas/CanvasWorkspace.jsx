@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useCallback } from 'react';
 import { ChevronRight } from 'lucide-react';
 import 'reactflow/dist/style.css';
 import '@reactflow/node-resizer/dist/style.css';
@@ -76,6 +76,9 @@ const CanvasWorkspace = ({
     toggleEdgeColorChartVisible,
     toggleMiniMapVisible,
     updateEdge,
+    reactFlowInstance,
+    activeSidebarMenu,
+    setActiveSidebarMenu,
   } = useCanvasWorkspaceController({
     canvasId,
     projectId,
@@ -91,6 +94,63 @@ const CanvasWorkspace = ({
     onSaveCharacter,
   });
 
+  const onDragOver = useCallback((event) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  }, []);
+
+  const onDrop = useCallback(
+    (event) => {
+      event.preventDefault();
+      if (!reactFlowWrapper.current || !reactFlowInstance) return;
+
+      const type = event.dataTransfer.getData('application/reactflow/type');
+      const payloadStr = event.dataTransfer.getData('application/reactflow/payload');
+
+      if (!type) return;
+
+      const reactFlowBounds = reactFlowWrapper.current.getBoundingClientRect();
+      const position = reactFlowInstance.project({
+        x: event.clientX - reactFlowBounds.left,
+        y: event.clientY - reactFlowBounds.top,
+      });
+
+      let payload = null;
+      if (payloadStr) {
+        try {
+          payload = JSON.parse(payloadStr);
+        } catch (e) {
+          console.error("Failed to parse drag payload", e);
+        }
+      }
+
+      if (type === 'characterNode' && payload) {
+        addCharacterNode(payload, position);
+      } else if (type === 'placeNode' && payload) {
+        addPlaceNode(payload, position);
+      } else if (type === 'sceneNode') {
+        addSceneNode(position, payload);
+      } else if (type === 'textNode') {
+        addTextNode(position, payload);
+      } else if (type === 'imageNode') {
+        if (payload && payload.src) {
+          addImageNodeFromResearch(payload.src, payload.name, position);
+        } else {
+          addImageNode(position);
+        }
+      }
+    },
+    [
+      reactFlowInstance,
+      addCharacterNode,
+      addPlaceNode,
+      addSceneNode,
+      addTextNode,
+      addImageNode,
+      addImageNodeFromResearch,
+    ]
+  );
+
   return (
     <div className="w-full h-full flex bg-[#0a0a0a]">
       {!isPaletteCollapsed && (
@@ -103,6 +163,7 @@ const CanvasWorkspace = ({
           onCreatePlace={onCreatePlace}
           characters={characters}
           places={places}
+          scenes={scenes}
           addCharacterNode={addCharacterNode}
           addPlaceNode={addPlaceNode}
           selectedEdgeStyle={selectedEdgeStyle}
@@ -111,10 +172,17 @@ const CanvasWorkspace = ({
           onTogglePalette={togglePaletteCollapsed}
           isEdgeColorChartVisible={isEdgeColorChartVisible}
           onToggleEdgeColorChart={toggleEdgeColorChartVisible}
+          activeSidebarMenu={activeSidebarMenu}
+          setActiveSidebarMenu={setActiveSidebarMenu}
         />
       )}
 
-      <div className="flex-1 relative" ref={reactFlowWrapper}>
+      <div
+        className="flex-1 relative h-full"
+        ref={reactFlowWrapper}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
+      >
         {isPaletteCollapsed && (
           <button
             onClick={togglePaletteCollapsed}

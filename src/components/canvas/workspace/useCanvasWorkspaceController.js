@@ -61,6 +61,8 @@ export const useCanvasWorkspaceController = ({
     toggleEdgeColorChartVisible,
     isMiniMapVisible,
     toggleMiniMapVisible,
+    activeSidebarMenu,
+    setActiveSidebarMenu,
   } = useCanvasWorkspaceState();
 
   const isInitialLoadRef = useCanvasInitialLoadGuard();
@@ -215,12 +217,15 @@ export const useCanvasWorkspaceController = ({
     setEdgeLabelInput,
     setEdgeStyleInput,
     setReactFlowInstance,
+    reactFlowInstance,
     setSelectedEdgeStyle,
     showResearchBrowser,
     toggleEdgeColorChartVisible,
     toggleMiniMapVisible,
     togglePaletteCollapsed,
     updateEdge,
+    activeSidebarMenu,
+    setActiveSidebarMenu,
   };
 };
 

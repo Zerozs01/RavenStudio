@@ -14,12 +14,19 @@ import {
   Users,
 } from "lucide-react";
 import { NavItem } from "../ui";
+import { useShallow } from "zustand/react/shallow";
 import { useUIStore, useDocumentStore } from "../../stores";
 
 const AppSidebar = ({
   handleTabSwitch,
 }) => {
-  const { isSidebarOpen, setSidebarOpen, activeTab } = useUIStore();
+  const { isSidebarOpen, setSidebarOpen, activeTab } = useUIStore(
+    useShallow((state) => ({
+      isSidebarOpen: state.isSidebarOpen,
+      setSidebarOpen: state.setSidebarOpen,
+      activeTab: state.activeTab,
+    }))
+  );
   const currentDoc = useDocumentStore((state) => state.currentDoc);
 
   return (

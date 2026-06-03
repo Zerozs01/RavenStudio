@@ -27,14 +27,6 @@ export const useVaultStore = create((set, get) => ({
   dbCanvases: [],
   dbTags: [],
 
-  // === NAVIGATION ===
-  currentPath: [], // Array of folder objects for breadcrumb
-  tagPath: [], // Array of tag objects for tag navigation
-
-  // === SELECTION ===
-  selection: [], // Array of IDs
-  clipboard: { op: null, items: [] }, // { op: 'cut'|'copy', items: [] }
-
   // === LOADING STATE ===
   isLoading: false,
 
@@ -130,64 +122,7 @@ export const useVaultStore = create((set, get) => ({
       dbTags: typeof value === "function" ? value(state.dbTags) : value,
     })),
 
-  // === NAVIGATION ===
-
-  setCurrentPath: (path) => set({ currentPath: path, selection: [] }),
-  navigateToFolder: (folder) =>
-    set((state) => ({
-      currentPath: [
-        ...state.currentPath,
-        { id: folder.id, title: folder.title },
-      ],
-      selection: [],
-    })),
-  navigateUp: () =>
-    set((state) => ({
-      currentPath: state.currentPath.slice(0, -1),
-      selection: [],
-    })),
-  navigateToRoot: () => set({ currentPath: [], selection: [] }),
-
-  setTagPath: (path) => set({ tagPath: path }),
-  navigateToTag: (tag) =>
-    set((state) => ({
-      tagPath: [...state.tagPath, { id: tag.id, title: tag.title }],
-    })),
-
-  // === SELECTION ===
-
-  setSelection: (ids) => set({ selection: ids }),
-  toggleSelection: (id) =>
-    set((state) => ({
-      selection: state.selection.includes(id)
-        ? state.selection.filter((i) => i !== id)
-        : [...state.selection, id],
-    })),
-  selectAll: () => {
-    const visibleDocs = get().getVisibleDocs();
-    set({ selection: visibleDocs.map((d) => d.id) });
-  },
-  clearSelection: () => set({ selection: [] }),
-
-  // === CLIPBOARD ===
-
-  cut: (ids) => set({ clipboard: { op: "cut", items: ids } }),
-  copy: (ids) => set({ clipboard: { op: "copy", items: ids } }),
-  clearClipboard: () => set({ clipboard: { op: null, items: [] } }),
-
   // === HELPERS ===
-
-  getVisibleDocs: () => {
-    const { dbDocuments, currentPath } = get();
-    const currentId =
-      currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-
-    return dbDocuments.filter((d) => {
-      if (!d || !d.id) return false;
-      if (d.isTrashed || d.isTrashed === "true") return false;
-      return d.parentId === currentId || (!d.parentId && currentId === null);
-    });
-  },
 
   getTagChildren: (parentId) => {
     const { dbTags } = get();

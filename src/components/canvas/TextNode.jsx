@@ -8,6 +8,45 @@ import CanvasDirectionalHandles from './CanvasDirectionalHandles';
  * Supports inline editing and color customization
  * Uses updateNodeData callback from CanvasWorkspace
  */
+const ShapeBackground = ({ shape, color }) => {
+  const fill = `${color}20`; // ~12% opacity
+  const stroke = color;
+
+  switch (shape) {
+    case 'circle':
+      return (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <ellipse cx="50" cy="50" rx="45" ry="45" fill={fill} stroke={stroke} strokeWidth="2.5" />
+        </svg>
+      );
+    case 'triangle':
+      return (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polygon points="50,6 94,92 6,92" fill={fill} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'hexagon':
+      return (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polygon points="50,6 92,30 92,70 50,94 8,70 8,30" fill={fill} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'callout':
+      return (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d="M 6,6 H 94 V 76 H 45 L 30,92 L 30,76 H 6 Z" fill={fill} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'square':
+    default:
+      return (
+        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <rect x="3" y="3" width="94" height="94" rx="10" ry="10" fill={fill} stroke={stroke} strokeWidth="2.5" />
+        </svg>
+      );
+  }
+};
+
 const TextNode = memo(({ data, selected, id }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -32,6 +71,8 @@ const TextNode = memo(({ data, selected, id }) => {
   ];
 
   const currentColor = colors.find(c => c.value === data.color) || colors[0];
+  const shape = data.shape || 'square';
+  const isCustomShape = shape !== 'square';
 
   useEffect(() => {
     if (isEditing && textRef.current) {
@@ -76,9 +117,9 @@ const TextNode = memo(({ data, selected, id }) => {
   return (
     <div 
       className={`
-        relative h-full w-full min-h-[120px] min-w-[180px] border-2 rounded-xl overflow-hidden shadow-xl
+        relative h-full w-full min-h-[120px] min-w-[180px] group overflow-visible
         transition-all duration-300
-        ${currentColor.bg} ${currentColor.border}
+        ${isCustomShape ? '' : `border-2 rounded-xl ${currentColor.bg} ${currentColor.border}`}
         ${selected ? 'shadow-[0_0_20px_rgba(251,191,36,0.3)]' : ''}
       `}
       onDoubleClick={handleDoubleClick}
@@ -91,24 +132,42 @@ const TextNode = memo(({ data, selected, id }) => {
         sourceClassName="!w-2 !h-2 !bg-white/50 !border-none"
       />
 
-      {/* Header with color picker */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
-        <div className="flex items-center gap-1.5 text-white/50">
-          <StickyNote size={12} />
-          <span className="text-[8px] font-bold uppercase tracking-widest">Note</span>
+      {/* Shape Background layer */}
+      {isCustomShape && <ShapeBackground shape={shape} color={currentColor.value} />}
+
+      {/* Header overlay for Note (Original Note only) */}
+      {!isCustomShape && (
+        <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 relative z-10">
+          <div className="flex items-center gap-1.5 text-white/50">
+            <StickyNote size={12} />
+            <span className="text-[8px] font-bold uppercase tracking-widest">Note</span>
+          </div>
+          
+          <button 
+            onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }}
+            className="p-1 rounded hover:bg-white/10 transition-colors"
+          >
+            <Palette size={12} className="text-white/50" />
+          </button>
         </div>
-        
-        <button 
-          onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }}
-          className="p-1 rounded hover:bg-white/10 transition-colors"
-        >
-          <Palette size={12} className="text-white/50" />
-        </button>
-      </div>
+      )}
+
+      {/* Floating Toolbar on Hover for Custom Shapes */}
+      {isCustomShape && (
+        <div className="absolute -top-7 right-0 z-10 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+          <button 
+            onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }}
+            className="p-1 rounded bg-[#161618] border border-white/10 hover:bg-[#252528] text-white/70 transition-colors shadow-lg cursor-pointer"
+            title="เปลี่ยนสี"
+          >
+            <Palette size={10} />
+          </button>
+        </div>
+      )}
 
       {/* Color Picker Dropdown */}
       {showColorPicker && (
-        <div className="absolute top-10 right-2 z-50 bg-[#1a1a1a] border border-white/10 rounded-lg p-2 flex gap-1 shadow-xl">
+        <div className="absolute -top-10 left-0 z-50 bg-[#1a1a1a] border border-white/10 rounded-lg p-2 flex gap-1 shadow-xl nodrag">
           {colors.map(color => (
             <button
               key={color.value}
@@ -116,7 +175,7 @@ const TextNode = memo(({ data, selected, id }) => {
                 e.stopPropagation();
                 handleColorChange(color.value);
               }}
-              className="w-5 h-5 rounded-full border-2 border-white/20 hover:scale-110 transition-transform"
+              className="w-5 h-5 rounded-full border-2 border-white/20 hover:scale-110 transition-transform cursor-pointer"
               style={{ backgroundColor: color.value }}
               title={color.name}
             />
@@ -125,7 +184,10 @@ const TextNode = memo(({ data, selected, id }) => {
       )}
 
       {/* Content */}
-      <div className="p-3">
+      <div className={`
+        w-full h-full flex flex-col justify-center items-center text-center
+        ${isCustomShape ? 'absolute inset-0 pt-6 pb-6 pl-8 pr-8' : 'p-3'}
+      `}>
         {isEditing ? (
           <textarea
             ref={textRef}
@@ -133,22 +195,22 @@ const TextNode = memo(({ data, selected, id }) => {
             onChange={(e) => setLocalText(e.target.value)}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
-            className="w-full min-h-[60px] bg-transparent text-sm text-white resize-none outline-none"
+            className="w-full h-full bg-transparent text-sm text-white resize-none outline-none text-center flex items-center justify-center min-h-[40px] nodrag"
             placeholder="พิมพ์โน้ตที่นี่..."
           />
         ) : (
           <p 
-            className="text-sm text-white/90 whitespace-pre-wrap min-h-[40px] cursor-text"
+            className="text-sm text-white/90 whitespace-pre-wrap cursor-text text-center w-full break-words select-text"
             onClick={handleDoubleClick}
           >
-            {data.text || 'Double-click เพื่อแก้ไข...'}
+            {data.text || (isCustomShape ? `Double-click เพื่อพิมพ์ข้อความ...` : 'Double-click เพื่อแก้ไข...')}
           </p>
         )}
       </div>
 
       {/* Edit hint */}
-      {isEditing && (
-        <div className="px-3 pb-2 text-[8px] text-white/30">
+      {isEditing && !isCustomShape && (
+        <div className="px-3 pb-2 text-[8px] text-white/30 relative z-10">
           Ctrl+Enter เพื่อบันทึก | Esc เพื่อยกเลิก
         </div>
       )}

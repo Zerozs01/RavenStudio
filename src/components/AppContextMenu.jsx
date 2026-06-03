@@ -6,18 +6,21 @@ import ProjectLabelSection from "./app-context-menu/ProjectLabelSection";
 import ProjectStatusSection from "./app-context-menu/ProjectStatusSection";
 import ProjectTagsSection from "./app-context-menu/ProjectTagsSection";
 import TagColorSection from "./app-context-menu/TagColorSection";
+import { useUIStore, useDocumentStore, useVaultStore } from "../stores";
 
 const AppContextMenu = ({
-  contextMenu,
-  hideContextMenu,
-  setModals,
   updateDocumentById,
-  dbTags,
-  saveToVault,
-  updateContextMenuTarget,
-  currentPath,
-  setCurrentPath,
 }) => {
+  const {
+    contextMenu,
+    hideContextMenu,
+    setModals,
+    updateContextMenuTarget,
+  } = useUIStore();
+
+  const { currentPath, setCurrentPath } = useDocumentStore();
+  const { dbTags, saveToVault } = useVaultStore();
+
   const [iconSubmenuOpen, setIconSubmenuOpen] = useState(false);
 
   useEffect(() => {

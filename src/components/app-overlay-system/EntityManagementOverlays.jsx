@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { MapPin, User } from "lucide-react";
 import {
   DeleteEntityConfirmModal,
@@ -6,37 +6,144 @@ import {
   ImportCharacterModal,
   ImportPlaceModal,
 } from "../ui";
+import {
+  useUIStore,
+  useDocumentStore,
+  useCharacterStore,
+  usePlaceStore,
+  useVaultStore,
+} from "../../stores";
+import { deleteItem, getItem, getStorageBackend, saveItem } from "../../utils/storageAdapter";
+import { requireIpcRenderer } from "../../utils/electronBridge";
+import { useVaultGlobalDeleteCleanup } from "../../hooks/vault-io/useVaultGlobalDeleteCleanup";
+import { flattenResearchItemsContextual } from "../../utils/researchUtils";
 
-const EntityManagementOverlays = ({
-  showImportCharModal,
-  activeGlobalCharacters,
-  currentDoc,
-  importGlobalCharacter,
-  setShowImportCharModal,
-  showImportPlaceModal,
-  activeGlobalPlaces,
-  importGlobalPlace,
-  setShowImportPlaceModal,
-  deleteCharConfirm,
-  setDeleteCharConfirm,
-  deleteProjectCharacter,
-  deleteGlobalCharConfirm,
-  setDeleteGlobalCharConfirm,
-  deleteGlobalCharacterAction,
-  deleteGlobalPlaceConfirm,
-  setDeleteGlobalPlaceConfirm,
-  deleteGlobalPlaceAction,
-  deleteProjectPlaceConfirm,
-  setDeleteProjectPlaceConfirm,
-  removePlaceFromProject,
-  modals,
-  deleteModalTarget,
-  deleteModalUsageCount,
-  deleteInputName,
-  setDeleteInputName,
-  setModals,
-  handleConfirmDeleteGlobal,
-}) => {
+const ipcRenderer = requireIpcRenderer();
+
+const EntityManagementOverlays = () => {
+  const { modals, setModals } = useUIStore();
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+
+  // Character Store
+  const {
+    showImportCharModal,
+    setShowImportCharModal,
+    deleteCharConfirm,
+    setDeleteCharConfirm,
+    deleteProjectCharacter,
+    deleteGlobalCharConfirm,
+    setDeleteGlobalCharConfirm,
+    deleteGlobalCharacter: deleteGlobalCharacterAction,
+    importGlobalCharacter,
+    getActiveCharacters,
+  } = useCharacterStore();
+
+  // Place Store
+  const {
+    showImportPlaceModal,
+    setShowImportPlaceModal,
+    deleteGlobalPlaceConfirm,
+    setDeleteGlobalPlaceConfirm,
+    deleteGlobalPlace: deleteGlobalPlaceAction,
+    deleteProjectPlaceConfirm,
+    setDeleteProjectPlaceConfirm,
+    removePlaceFromProject,
+    importGlobalPlace,
+    getActivePlaces,
+  } = usePlaceStore();
+
+  // Vault Store & global deletion hooks
+  const loadVault = useVaultStore((state) => state.loadVault);
+  const dbTags = useVaultStore((state) => state.dbTags || []);
+  const dbDocuments = useVaultStore((state) => state.dbDocuments || []);
+  const dbResearch = useVaultStore((state) => state.dbResearch || []);
+  const dbCanvases = useVaultStore((state) => state.dbCanvases || []);
+  const setDbTags = useVaultStore((state) => state.setDbTags);
+  const setDbDocuments = useVaultStore((state) => state.setDbDocuments);
+  const setDbPlaces = usePlaceStore((state) => state.setDbPlaces);
+  const setDbCharacters = useCharacterStore((state) => state.setDbCharacters);
+
+  const deleteVaultItem = useCallback(async (category, id) => {
+    await deleteItem(category, id);
+  }, []);
+
+  const saveVaultItem = useCallback(async (category, id, data) => {
+    await saveItem(category, id, data);
+  }, []);
+
+  const getFullVaultItem = useCallback(async (category, id) => {
+    const backend = await getStorageBackend();
+    if (backend === "sqlite") {
+      return getItem(category, id);
+    }
+    return ipcRenderer.invoke("vault:getFullItem", { category, id });
+  }, []);
+
+  const deleteCharacterTimelineEntries = useCallback(async (characterIds = []) => {
+    const ids = [...new Set((characterIds || []).filter(Boolean))];
+    for (const characterId of ids) {
+      await ipcRenderer.invoke("db:relTimeline:deleteByChar", { characterId });
+    }
+  }, []);
+
+  const notifyVaultChange = useCallback(() => {
+    window.dispatchEvent(new CustomEvent("raven:refresh-vault"));
+    loadVault();
+  }, [loadVault]);
+
+  const { deleteGlobalItemWithCleanup } = useVaultGlobalDeleteCleanup({
+    loadVault,
+    deleteVaultItem,
+    getFullVaultItem,
+    saveVaultItem,
+    setDbTags,
+    setDbPlaces,
+    setDbCharacters,
+    setDbDocuments,
+    deleteCharacterTimelineEntries,
+  });
+
+  // Local state for delete confirmation text
+  const [deleteInputName, setDeleteInputName] = useState("");
+
+  const handleConfirmDeleteGlobal = useCallback(async () => {
+    const target = modals.data;
+    if (!target || !target.id) {
+      console.error("[handleConfirmDeleteGlobal] target is invalid or has no id:", target);
+      setModals({ active: null, data: null });
+      setDeleteInputName("");
+      return;
+    }
+
+    await deleteGlobalItemWithCleanup({
+      target,
+      documents: dbDocuments,
+      tags: dbTags,
+      notifyVaultChange,
+    });
+
+    setModals({ active: null, data: null });
+    setDeleteInputName("");
+  }, [modals.data, dbDocuments, dbTags, notifyVaultChange, deleteGlobalItemWithCleanup, setModals]);
+
+  // Derived state for modals
+  const deleteModalTarget = modals.active === "deleteItem" ? modals.data : null;
+
+  const allTaggableItems = useMemo(() => [
+    ...dbDocuments,
+    ...flattenResearchItemsContextual(dbResearch),
+    ...(dbCanvases || []).map((c) => ({ ...c, _source: "canvas", title: c.name, type: "canvas" })),
+  ], [dbDocuments, dbResearch, dbCanvases]);
+
+  const deleteModalUsageCount = useMemo(() => {
+    return deleteModalTarget?._type === "tag"
+      ? allTaggableItems.filter((item) => (item.tags || []).includes(deleteModalTarget.id)).length
+      : 0;
+  }, [deleteModalTarget, allTaggableItems]);
+
+  const activeGlobalCharacters = getActiveCharacters();
+  const activeGlobalPlaces = getActivePlaces();
+
   return (
     <>
       <ImportCharacterModal
