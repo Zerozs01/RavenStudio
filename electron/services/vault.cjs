@@ -74,6 +74,7 @@ class VaultService {
       "research",
       "canvases", // Phase Canvas: Infinite Graph System
       "versions", // Phase 3: Local Version History
+      "research_files", // JSON mirror directory for promoted assets mapping
     ];
 
     if (!fs.existsSync(this.vaultPath)) {

@@ -13,7 +13,7 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-import { getItem, listItems, saveItem } from "../utils/storageAdapter";
+import { getItem, listItems, saveItem, bulkSave } from "../utils/storageAdapter";
 import {
   persistCurrentDocMutation,
   persistCurrentDocPatch,
@@ -200,6 +200,7 @@ export const usePlaceStore = create((set, get) => ({
       await saveItem("places", placeId, trashedPlace);
 
       const docs = await listItems("documents", { force: true });
+      const docsToSave = [];
 
       for (const docMeta of docs || []) {
         const fullDoc = await getItem("documents", docMeta.id);
@@ -213,11 +214,15 @@ export const usePlaceStore = create((set, get) => ({
           updatedAt: new Date().toISOString(),
         };
 
-        await saveItem("documents", fullDoc.id, updatedDoc);
+        docsToSave.push({ id: fullDoc.id, data: updatedDoc });
 
         if (currentDoc?.id === fullDoc.id) {
           setCurrentDoc(updatedDoc);
         }
+      }
+
+      if (docsToSave.length > 0) {
+        await bulkSave("documents", docsToSave);
       }
 
       const refreshed = await listItems("places", { force: true });

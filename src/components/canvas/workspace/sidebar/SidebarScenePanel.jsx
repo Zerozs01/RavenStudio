@@ -45,12 +45,39 @@ const SidebarScenePanel = ({
     );
   }, [places, searchQuery]);
 
+  // Flatten scenes structure (project -> chapters -> scenes) if nested
+  const flatScenes = useMemo(() => {
+    if (!Array.isArray(scenes)) return [];
+    if (scenes.length === 0) return [];
+
+    // If first item contains chapters or projectId, it's the project-grouped structure
+    if (scenes[0] && (scenes[0].chapters || 'projectId' in scenes[0])) {
+      const list = [];
+      scenes.forEach((project) => {
+        project.chapters?.forEach((chapter) => {
+          chapter.scenes?.forEach((scene) => {
+            list.push({
+              ...scene,
+              projectTitle: project.projectTitle,
+              projectId: project.projectId,
+              chapterTitle: chapter.title,
+              chapterIdx: chapter.chapterIdx,
+            });
+          });
+        });
+      });
+      return list;
+    }
+    return scenes;
+  }, [scenes]);
+
   const filteredScenes = useMemo(() => {
-    return scenes.filter(scene => 
+    return flatScenes.filter(scene => 
       (scene.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (scene.summary && scene.summary.toLowerCase().includes(searchQuery.toLowerCase()))
+      (scene.summary && scene.summary.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (scene.projectTitle && scene.projectTitle.toLowerCase().includes(searchQuery.toLowerCase()))
     );
-  }, [scenes, searchQuery]);
+  }, [flatScenes, searchQuery]);
 
   return (
     <div className="w-full h-full flex flex-col bg-[#0c0c0e] text-gray-200">
@@ -146,9 +173,9 @@ const SidebarScenePanel = ({
               {filteredCharacters.length === 0 ? (
                 <p className="text-[9px] text-gray-600 italic px-1">ไม่มีข้อมูลตัวละคร</p>
               ) : (
-                filteredCharacters.slice(0, 15).map((char) => (
+                filteredCharacters.slice(0, 15).map((char, index) => (
                   <div
-                    key={char.id}
+                    key={char.id || `char-${index}`}
                     draggable
                     onDragStart={(e) => onDragStart(e, 'characterNode', char)}
                     onClick={() => addCharacterNode(char)}
@@ -199,9 +226,9 @@ const SidebarScenePanel = ({
               {filteredPlaces.length === 0 ? (
                 <p className="text-[9px] text-gray-600 italic px-1">ไม่มีข้อมูลสถานที่</p>
               ) : (
-                filteredPlaces.slice(0, 15).map((place) => (
+                filteredPlaces.slice(0, 15).map((place, index) => (
                   <div
-                    key={place.id}
+                    key={place.id || `place-${index}`}
                     draggable
                     onDragStart={(e) => onDragStart(e, 'placeNode', place)}
                     onClick={() => addPlaceNode(place)}
@@ -243,9 +270,9 @@ const SidebarScenePanel = ({
               {filteredScenes.length === 0 ? (
                 <p className="text-[9px] text-gray-600 italic px-1">ไม่มีข้อมูลฉากนิยาย</p>
               ) : (
-                filteredScenes.slice(0, 15).map((scene) => (
+                filteredScenes.slice(0, 15).map((scene, index) => (
                   <div
-                    key={scene.id}
+                    key={`${scene.projectId || ''}_${scene.chapterIdx ?? ''}_${scene.id || index}`}
                     draggable
                     onDragStart={(e) => onDragStart(e, 'sceneNode', scene)}
                     onClick={() => addSceneNode(undefined, scene)}

@@ -13,7 +13,7 @@
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
 import { requireIpcRenderer } from "../utils/electronBridge";
-import { getItem, listItems, saveItem } from "../utils/storageAdapter";
+import { getItem, listItems, saveItem, bulkSave } from "../utils/storageAdapter";
 import {
   persistCurrentDocMutation,
   persistCurrentDocPatch,
@@ -311,6 +311,8 @@ export const useCharacterStore = create((set, get) => ({
       await saveItem("characters", charId, trashedChar);
 
       const docs = await listItems("documents", { force: true });
+      const docsToSave = [];
+      const timelineCleanupCharIds = [];
 
       for (const docMeta of docs || []) {
         const fullDoc = await getItem("documents", docMeta.id);
@@ -328,12 +330,22 @@ export const useCharacterStore = create((set, get) => ({
           updatedAt: new Date().toISOString(),
         };
 
-        await saveItem("documents", fullDoc.id, updatedDoc);
-        await deleteCharacterTimelineEntries(cleanupResult.removedCharacterIds);
+        docsToSave.push({ id: fullDoc.id, data: updatedDoc });
+        if (cleanupResult.removedCharacterIds && cleanupResult.removedCharacterIds.length > 0) {
+          timelineCleanupCharIds.push(...cleanupResult.removedCharacterIds);
+        }
 
         if (currentDoc?.id === fullDoc.id) {
           setCurrentDoc(updatedDoc);
         }
+      }
+
+      if (docsToSave.length > 0) {
+        await bulkSave("documents", docsToSave);
+      }
+
+      if (timelineCleanupCharIds.length > 0) {
+        await deleteCharacterTimelineEntries(timelineCleanupCharIds);
       }
 
       const refreshed = await listItems("characters", { force: true });
@@ -360,19 +372,23 @@ export const useCharacterStore = create((set, get) => ({
       });
 
       const updatedDbChars = [...dbCharacters];
-
-      for (const char of charsToUpdate) {
-        const updatedChar = {
+      const charsToSave = charsToUpdate.map((char) => ({
+        id: char.id,
+        data: {
           ...char,
           folder: cleanNewFolder,
           updatedAt: new Date().toISOString(),
-        };
-        await saveItem("characters", char.id, updatedChar);
+        },
+      }));
 
-        const index = updatedDbChars.findIndex((c) => c.id === char.id);
-        if (index !== -1) {
-          updatedDbChars[index] = updatedChar;
-        }
+      if (charsToSave.length > 0) {
+        await bulkSave("characters", charsToSave);
+        charsToSave.forEach((item) => {
+          const index = updatedDbChars.findIndex((c) => c.id === item.id);
+          if (index !== -1) {
+            updatedDbChars[index] = item.data;
+          }
+        });
       }
 
       set({ dbCharacters: updatedDbChars });
@@ -385,6 +401,7 @@ export const useCharacterStore = create((set, get) => ({
       const updatedGlobalIds = charsToUpdate.map((c) => c.id);
 
       if (allDocs) {
+        const docsToSave = [];
         for (const doc of allDocs) {
           if (!doc.characters || doc.characters.length === 0) continue;
 
@@ -411,13 +428,17 @@ export const useCharacterStore = create((set, get) => ({
               updatedAt: new Date().toISOString(),
             };
 
-            await saveItem("documents", doc.id, updatedDoc);
+            docsToSave.push({ id: doc.id, data: updatedDoc });
 
             // If the modified doc is the currently active doc, update the state
             if (currentDoc && currentDoc.id === doc.id) {
               setCurrentDoc(updatedDoc);
             }
           }
+        }
+
+        if (docsToSave.length > 0) {
+          await bulkSave("documents", docsToSave);
         }
       }
     } catch (err) {

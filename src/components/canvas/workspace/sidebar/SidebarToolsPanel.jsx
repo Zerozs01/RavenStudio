@@ -116,10 +116,7 @@ const SidebarToolsPanel = ({
           </div>
         </div>
 
-        {/* Tip section */}
-        <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 text-[9px] text-gray-500 leading-relaxed">
-          💡 <span className="font-bold text-gray-400">วิธีใช้งาน:</span> สามารถคลิกเครื่องหมาย <span className="text-white">+</span> เพื่อวางในตำแหน่งเริ่มต้น หรือ <span className="font-bold text-white">ลากและปล่อย (Drag & Drop)</span> ไปยังจุดที่ต้องการบนกระดานได้ทันที
-        </div>
+       
       </div>
     </div>
   );

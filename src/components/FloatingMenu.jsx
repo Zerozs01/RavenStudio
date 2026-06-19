@@ -13,36 +13,40 @@ const FloatingMenu = ({ editor }) => {
   const textColors = [
     { name: 'Default', color: '#f8fafc' },
     { name: 'Slate', color: '#94a3b8' },
-    { name: 'Amber', color: '#fbbf24' },
+    { name: 'Red', color: '#ef4444' },
     { name: 'Orange', color: '#fb923c' },
+    { name: 'Amber', color: '#fbbf24' },
+    { name: 'Green', color: '#22c55e' },
     { name: 'Cyan', color: '#22d3ee' },
     { name: 'Blue', color: '#3b82f6' },
     { name: 'Violet', color: '#8b5cf6' },
     { name: 'Magenta', color: '#d946ef' },
+    { name: 'Brown', color: '#b45309' },
   ];
 
   const bgColors = [
     { name: 'None', color: 'transparent' },
     { name: 'Slate', color: 'rgba(148, 163, 184, 0.28)' },
-    { name: 'Amber', color: 'rgba(251, 191, 36, 0.28)' },
+    { name: 'Red', color: 'rgba(239, 68, 68, 0.24)' },
     { name: 'Orange', color: 'rgba(251, 146, 60, 0.28)' },
+    { name: 'Amber', color: 'rgba(251, 191, 36, 0.28)' },
+    { name: 'Green', color: 'rgba(34, 197, 94, 0.24)' },
     { name: 'Cyan', color: 'rgba(34, 211, 238, 0.24)' },
     { name: 'Blue', color: 'rgba(59, 130, 246, 0.24)' },
     { name: 'Violet', color: 'rgba(139, 92, 246, 0.24)' },
     { name: 'Magenta', color: 'rgba(217, 70, 239, 0.22)' },
+    { name: 'Brown', color: 'rgba(180, 83, 9, 0.28)' },
   ];
 
   useEffect(() => {
     if (!editor) return;
     
     // === GUARD: Wait for editor view to be available ===
-    // editor.view may throw error if accessed too early
     try {
       if (!editor.view || !editor.view.dom) {
         return;
       }
     } catch (e) {
-      // editor.view throws when not ready
       return;
     }
 
@@ -54,7 +58,6 @@ const FloatingMenu = ({ editor }) => {
     };
 
     const handleMouseUp = () => {
-      // Small delay to ensure selection is complete
       setTimeout(() => {
         isDragging = false;
         updateMenuPosition();
@@ -64,7 +67,6 @@ const FloatingMenu = ({ editor }) => {
     const updateMenuPosition = () => {
       if (isDragging) return;
       
-      // Guard against unmounted editor
       try {
         if (!editor.view || !editor.state) return;
       } catch (e) {
@@ -73,13 +75,11 @@ const FloatingMenu = ({ editor }) => {
       
       const { from, to, empty } = editor.state.selection;
       
-      // Only show if there's actual text selected
       if (empty || from === to) {
         setIsVisible(false);
         return;
       }
 
-      // Check if selection has content (not just cursor)
       const selectedText = editor.state.doc.textBetween(from, to, '');
       if (!selectedText || selectedText.length === 0) {
         setIsVisible(false);
@@ -97,7 +97,6 @@ const FloatingMenu = ({ editor }) => {
       setIsVisible(true);
     };
 
-    // Listen to mouse events on editor
     let editorElement;
     try {
       editorElement = editor.view.dom;
@@ -193,7 +192,7 @@ const FloatingMenu = ({ editor }) => {
           <span className="font-bold text-sm" style={{ color: editor.getAttributes('textStyle').color || '#fff' }}>A</span>
         </ToolBtn>
         {showColors && (
-          <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 bg-[#1f1f1f] border border-white/10 rounded-lg shadow-xl p-2 grid grid-cols-3 gap-1.5 z-[1001] min-w-[100px]">
+          <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 bg-[#1f1f1f] border border-white/10 rounded-lg shadow-xl p-2 grid grid-cols-4 gap-1.5 z-[1001] min-w-[130px]">
             {textColors.map((c) => (
               <button
                 key={c.name}
@@ -220,7 +219,7 @@ const FloatingMenu = ({ editor }) => {
           <Highlighter size={16} />
         </ToolBtn>
         {showBgColors && (
-          <div className="absolute top-full right-0 mt-2 bg-[#1f1f1f] border border-white/10 rounded-lg shadow-xl p-2 grid grid-cols-3 gap-1.5 z-[1001] min-w-[100px]">
+          <div className="absolute top-full right-0 mt-2 bg-[#1f1f1f] border border-white/10 rounded-lg shadow-xl p-2 grid grid-cols-4 gap-1.5 z-[1001] min-w-[130px]">
             {bgColors.map((c) => (
               <button
                 key={c.name}

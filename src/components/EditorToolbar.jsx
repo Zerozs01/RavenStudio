@@ -29,8 +29,9 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   };
 
   const colors = [
-    '#f8fafc', '#94a3b8', '#fbbf24', '#fb923c', '#22d3ee',
-    '#3b82f6', '#8b5cf6', '#d946ef'
+    '#f8fafc', '#94a3b8', '#ef4444', '#fb923c', '#fbbf24',
+    '#22c55e', '#22d3ee', '#3b82f6', '#8b5cf6', '#d946ef',
+    '#b45309'
   ];
 
   const fonts = [
@@ -43,8 +44,8 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   ];
 
   const highlightColors = [
-    '#e2e8f0', '#fde68a', '#fdba74', '#a5f3fc', '#bfdbfe',
-    '#ddd6fe', '#f5d0fe', '#fed7aa', '#cffafe', '#c7d2fe'
+    '#e2e8f0', '#fca5a5', '#fdba74', '#fde68a', '#bbf7d0',
+    '#a5f3fc', '#bfdbfe', '#ddd6fe', '#f5d0fe', '#d9c3b0'
   ];
 
   const ToolButton = ({ onClick, isActive, children, title, disabled }) => (

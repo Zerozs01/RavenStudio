@@ -31,6 +31,7 @@ const SQLITE_CATEGORIES = new Set([
   "ideas",
   "tags",
   "canvases",
+  "research_files",
 ]);
 
 const SQLITE_MIGRATION_PLAN = [
@@ -207,6 +208,32 @@ function register(ipcMain) {
     }
     const db = getDatabase(vault.vaultPath);
     return db.save(normalizedCategory, id, data);
+  });
+
+  // Bulk save items (runs in a single transaction)
+  ipcMain.handle("db:bulkSave", async (event, { category, items }) => {
+    const normalizedCategory = normalizeDbCategory(category);
+    if (!SQLITE_CATEGORIES.has(normalizedCategory)) {
+      return {
+        success: false,
+        error: `Unsupported SQLite category: ${category}`,
+      };
+    }
+    const db = getDatabase(vault.vaultPath);
+    try {
+      const count = db.transaction(() => {
+        let savedCount = 0;
+        for (const item of items) {
+          const res = db.save(normalizedCategory, item.id, item.data);
+          if (res?.success) savedCount++;
+        }
+        return savedCount;
+      });
+      return { success: count === items.length, count };
+    } catch (error) {
+      console.error("DB Bulk Save Handler Error:", error);
+      return { success: false, error: error.message };
+    }
   });
 
   // Delete item

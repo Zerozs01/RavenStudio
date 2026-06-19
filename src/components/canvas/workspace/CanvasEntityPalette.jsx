@@ -25,6 +25,10 @@ const CanvasEntityPalette = ({
   activeSidebarMenu,
   setActiveSidebarMenu,
 }) => {
+  const handleClose = useCallback(() => {
+    setActiveSidebarMenu(null);
+  }, [setActiveSidebarMenu]);
+
   // Render the appropriate detail panel based on active tab
   const renderDetailPanel = useCallback(() => {
     switch (activeSidebarMenu) {
@@ -33,14 +37,14 @@ const CanvasEntityPalette = ({
           <SidebarToolsPanel
             addTextNode={addTextNode}
             addSceneNode={addSceneNode}
-            onClose={() => setActiveSidebarMenu(null)}
+            onClose={handleClose}
           />
         );
       case 'elements':
         return (
           <SidebarElementsPanel
             addTextNode={addTextNode}
-            onClose={() => setActiveSidebarMenu(null)}
+            onClose={handleClose}
           />
         );
       case 'scene':
@@ -54,7 +58,7 @@ const CanvasEntityPalette = ({
             addSceneNode={addSceneNode}
             onCreateCharacter={onCreateCharacter}
             onCreatePlace={onCreatePlace}
-            onClose={() => setActiveSidebarMenu(null)}
+            onClose={handleClose}
           />
         );
       case 'research':
@@ -62,7 +66,7 @@ const CanvasEntityPalette = ({
           <SidebarResearchPanel
             addImageNode={addImageNode}
             onOpenResearchBrowser={onOpenResearchBrowser}
-            onClose={() => setActiveSidebarMenu(null)}
+            onClose={handleClose}
           />
         );
       case 'settings':
@@ -71,7 +75,7 @@ const CanvasEntityPalette = ({
             selectedEdgeStyle={selectedEdgeStyle}
             onSelectEdgeStyle={onSelectEdgeStyle}
             edgeStyles={edgeStyles}
-            onClose={() => setActiveSidebarMenu(null)}
+            onClose={handleClose}
           />
         );
       default:

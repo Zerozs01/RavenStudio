@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { listItems } from "../../utils/storageAdapter";
+import { requireIpcRenderer } from "../../utils/electronBridge";
 import {
   removeImportedCharacterFromProjectDoc,
   removeImportedPlaceFromProjectDoc,
@@ -175,6 +176,13 @@ export const useVaultGlobalDeleteCleanup = ({
             updatedAt: now,
           };
           await saveVaultItem("canvases", target.id, trashedCanvas);
+
+          try {
+            const ipcRenderer = requireIpcRenderer();
+            await ipcRenderer.invoke("vault:clearCanvasAssetsFolder", { canvasId: target.id });
+          } catch (err) {
+            console.error("❌ Failed to clear canvas assets folder on canvas delete:", err);
+          }
         } else if (target._type === "place") {
           const trashedPlace = {
             ...target,

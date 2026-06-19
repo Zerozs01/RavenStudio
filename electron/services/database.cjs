@@ -104,6 +104,7 @@ class DatabaseService {
         kinks TEXT,
         relationship TEXT,
         avatar TEXT,
+        meta TEXT,
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       );
@@ -116,6 +117,7 @@ class DatabaseService {
         desc TEXT,
         tags TEXT,
         linked_to TEXT,
+        meta TEXT,
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       );
@@ -129,6 +131,7 @@ class DatabaseService {
         sensory TEXT,
         hidden_features TEXT,
         project_id TEXT,
+        meta TEXT,
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       );
@@ -163,6 +166,7 @@ class DatabaseService {
         name TEXT NOT NULL UNIQUE,
         parent_id TEXT,
         color TEXT,
+        meta TEXT,
         created_at TEXT DEFAULT (datetime('now'))
       );
 
@@ -173,6 +177,7 @@ class DatabaseService {
         nodes TEXT,
         edges TEXT,
         viewport TEXT,
+        meta TEXT,
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       );
@@ -187,6 +192,17 @@ class DatabaseService {
         url_note TEXT,
         created_at TEXT,
         updated_at TEXT
+      );
+
+      -- Research Files (promoted assets)
+      CREATE TABLE IF NOT EXISTS research_files (
+        id TEXT PRIMARY KEY,
+        filename TEXT NOT NULL,
+        path TEXT NOT NULL,
+        mime_type TEXT,
+        size INTEGER,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
       );
 
       -- Character Relationship Timeline (per-chapter snapshots)
@@ -351,7 +367,7 @@ class DatabaseService {
       .get();
 
     const currentVersion = versionRow?.value || "1.0.0";
-    const targetVersion = "1.4.0";
+    const targetVersion = "1.6.0";
 
     if (currentVersion !== targetVersion) {
       console.log(
@@ -645,6 +661,69 @@ class DatabaseService {
         `);
       }
 
+      // Upgrade Phase 1.5.0: Research Files table
+      if (currentVersion < "1.5.0") {
+        console.log(
+          "🔨 Upgrading to 1.5.0: Adding research_files table...",
+        );
+
+        const researchFilesExists = this.db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='research_files'",
+          )
+          .get();
+
+        if (!researchFilesExists) {
+          this.db.exec(`
+            CREATE TABLE IF NOT EXISTS research_files (
+              id TEXT PRIMARY KEY,
+              filename TEXT NOT NULL,
+              path TEXT NOT NULL,
+              mime_type TEXT,
+              size INTEGER,
+              created_at TEXT DEFAULT (datetime('now')),
+              updated_at TEXT DEFAULT (datetime('now'))
+            );
+          `);
+          console.log("✅ SQLite: research_files table created");
+        }
+      }
+
+      // Upgrade Phase 1.6.0: Adding meta column to core tables (characters, places, atlas, canvases, tags)
+      if (currentVersion < "1.6.0") {
+        console.log("🔨 Upgrading to 1.6.0: Adding meta column to core tables...");
+        const tablesToUpdate = ["characters", "places", "atlas", "canvases", "tags"];
+        for (const table of tablesToUpdate) {
+          const cols = getColumns(table);
+          if (!cols.includes("meta")) {
+            console.log(`🔨 Adding meta column to ${table} table...`);
+            this.db.exec(`ALTER TABLE ${table} ADD COLUMN meta TEXT`);
+          }
+        }
+
+        // Populate meta column for existing records from JSON files
+        console.log("🔨 Populating meta column for existing records from JSON...");
+        const vault = require("./vault.cjs");
+        for (const table of tablesToUpdate) {
+          try {
+            const rows = this.db.prepare(`SELECT id FROM ${table}`).all();
+            const updateStmt = this.db.prepare(`UPDATE ${table} SET meta = ? WHERE id = ?`);
+            for (const row of rows) {
+              try {
+                const fullItem = vault.getFullItem(table, row.id);
+                if (fullItem) {
+                  updateStmt.run(JSON.stringify(fullItem), row.id);
+                }
+              } catch (err) {
+                console.warn(`Failed to populate meta for ${table}/${row.id}:`, err.message);
+              }
+            }
+          } catch (tableErr) {
+            console.warn(`Failed to scan rows for table ${table}:`, tableErr.message);
+          }
+        }
+      }
+
       this.db
         .prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)")
         .run("schema_version", targetVersion);
@@ -698,8 +777,8 @@ class DatabaseService {
 
     this.statements.saveCharacter = this.db.prepare(`
       INSERT OR REPLACE INTO characters 
-      (id, name, role, desc, stamina, kinks, relationship, avatar, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+      (id, name, role, desc, stamina, kinks, relationship, avatar, meta, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
 
     this.statements.deleteCharacter = this.db.prepare(
@@ -717,8 +796,8 @@ class DatabaseService {
 
     this.statements.saveAtlas = this.db.prepare(`
       INSERT OR REPLACE INTO atlas 
-      (id, name, type, desc, tags, linked_to, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+      (id, name, type, desc, tags, linked_to, meta, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
 
     this.statements.deleteAtlas = this.db.prepare(
@@ -736,8 +815,8 @@ class DatabaseService {
 
     this.statements.savePlace = this.db.prepare(`
       INSERT OR REPLACE INTO places 
-      (id, name, type, cover, sensory, hidden_features, project_id, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+      (id, name, type, cover, sensory, hidden_features, project_id, meta, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
 
     this.statements.deletePlace = this.db.prepare(
@@ -784,16 +863,16 @@ class DatabaseService {
 
     // === TAGS ===
     this.statements.listTags = this.db.prepare(`
-      SELECT id, name, parent_id, color, created_at FROM tags ORDER BY name ASC
+      SELECT id, name, parent_id, color, meta, created_at FROM tags ORDER BY name ASC
     `);
 
     this.statements.getTag = this.db.prepare(
-      "SELECT id, name, parent_id, color, created_at FROM tags WHERE id = ?",
+      "SELECT id, name, parent_id, color, meta, created_at FROM tags WHERE id = ?",
     );
 
     this.statements.saveTag = this.db.prepare(`
-      INSERT OR REPLACE INTO tags (id, name, parent_id, color, created_at)
-      VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')))
+      INSERT OR REPLACE INTO tags (id, name, parent_id, color, meta, created_at)
+      VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))
     `);
 
     this.statements.deleteTag = this.db.prepare(
@@ -802,7 +881,7 @@ class DatabaseService {
 
     // === CANVASES ===
     this.statements.listCanvases = this.db.prepare(`
-      SELECT id, name, viewport, created_at, updated_at FROM canvases 
+      SELECT id, name, viewport, meta, created_at, updated_at FROM canvases 
       ORDER BY updated_at DESC
     `);
 
@@ -812,12 +891,31 @@ class DatabaseService {
 
     this.statements.saveCanvas = this.db.prepare(`
       INSERT OR REPLACE INTO canvases 
-      (id, name, nodes, edges, viewport, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+      (id, name, nodes, edges, viewport, meta, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
     `);
 
     this.statements.deleteCanvas = this.db.prepare(
       "DELETE FROM canvases WHERE id = ?",
+    );
+
+    // === RESEARCH FILES ===
+    this.statements.listResearchFiles = this.db.prepare(`
+      SELECT * FROM research_files ORDER BY updated_at DESC
+    `);
+
+    this.statements.getResearchFile = this.db.prepare(
+      "SELECT * FROM research_files WHERE id = ?"
+    );
+
+    this.statements.saveResearchFile = this.db.prepare(`
+      INSERT OR REPLACE INTO research_files 
+      (id, filename, path, mime_type, size, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')), datetime('now'))
+    `);
+
+    this.statements.deleteResearchFile = this.db.prepare(
+      "DELETE FROM research_files WHERE id = ?"
     );
 
     // === SEARCH ===
@@ -1227,6 +1325,7 @@ class DatabaseService {
       ideas: "Idea",
       tags: "Tag",
       canvases: "Canvas",
+      research_files: "ResearchFile",
     };
     return map[str] || str;
   }
@@ -1255,11 +1354,12 @@ class DatabaseService {
     // Fields that are stored as JSON strings
     const jsonFields = {
       documents: ["manuscript", "meta"],
-      characters: ["kinks"],
-      atlas: ["tags", "linked_to"],
-      places: ["sensory", "hidden_features"],
+      characters: ["kinks", "meta"],
+      atlas: ["tags", "linked_to", "meta"],
+      places: ["sensory", "hidden_features", "meta"],
       ideas: ["tags"],
-      canvases: ["nodes", "edges", "viewport"],
+      canvases: ["nodes", "edges", "viewport", "meta"],
+      tags: ["meta"],
       research_meta: ["tags"],
     };
 
@@ -1275,18 +1375,6 @@ class DatabaseService {
     }
 
     if (category === "documents") {
-      if (
-        result.meta &&
-        typeof result.meta === "object" &&
-        !Array.isArray(result.meta)
-      ) {
-        const docMeta = result.meta;
-        delete result.meta;
-        Object.assign(result, docMeta, result);
-      } else if (typeof result.meta === "string") {
-        delete result.meta;
-      }
-
       if (result.parentId === undefined && result.parent_id !== undefined) {
         result.parentId = result.parent_id;
       }
@@ -1297,6 +1385,19 @@ class DatabaseService {
           // Keep as string when invalid JSON.
         }
       }
+    }
+
+    // Merge meta column into result if present
+    if (
+      result.meta &&
+      typeof result.meta === "object" &&
+      !Array.isArray(result.meta)
+    ) {
+      const metadata = result.meta;
+      delete result.meta;
+      Object.assign(result, metadata, result);
+    } else if (typeof result.meta === "string") {
+      delete result.meta;
     }
 
     // Ensure camelCase timestamp aliases are always present for renderer parity
@@ -1355,6 +1456,7 @@ class DatabaseService {
           stringify(data.kinks),
           data.relationship || null,
           data.avatar || null,
+          stringify(data),
           data.createdAt || data.created_at || null,
         ];
 
@@ -1366,6 +1468,7 @@ class DatabaseService {
           data.desc || null,
           stringify(data.tags),
           stringify(data.linkedTo || data.linked_to),
+          stringify(data),
           data.createdAt || data.created_at || null,
         ];
 
@@ -1378,6 +1481,7 @@ class DatabaseService {
           stringify(data.sensory),
           stringify(data.hiddenFeatures || data.hidden_features),
           data.projectId || data.project_id || null,
+          stringify(data),
           data.createdAt || data.created_at || null,
         ];
 
@@ -1409,6 +1513,7 @@ class DatabaseService {
           data.name || data.title || id,
           data.parentId || data.parent_id || null,
           data.color || null,
+          stringify(data),
           data.created_at || data.createdAt || null,
         ];
 
@@ -1419,6 +1524,17 @@ class DatabaseService {
           stringify(data.nodes),
           stringify(data.edges),
           stringify(data.viewport),
+          stringify(data),
+          data.createdAt || data.created_at || null,
+        ];
+
+      case "research_files":
+        return [
+          id,
+          data.filename || data.name || "unknown",
+          data.path || "",
+          data.mime_type || data.mimeType || null,
+          data.size || 0,
           data.createdAt || data.created_at || null,
         ];
 

@@ -26,6 +26,7 @@ const SQLITE_SUPPORTED_CATEGORIES = new Set([
   "ideas",
   "tags",
   "canvases",
+  "research_files",
 ]);
 
 const normalizeCategory = (category) => {
@@ -58,12 +59,7 @@ const isSyntheticTagName = (value) => {
   return /^tag_\d+/i.test(text) || /^raven_\d+/i.test(text);
 };
 
-const SQLITE_PARTIAL_ROW_CATEGORIES = new Set([
-  "characters",
-  "places",
-  "canvases",
-  "atlas",
-]);
+const SQLITE_PARTIAL_ROW_CATEGORIES = new Set([]);
 
 const mergeRowsWithVaultMirror = async (category, rows, force = false) => {
   if (
@@ -177,49 +173,19 @@ export const listItems = async (category, { force = false } = {}) => {
     }
 
     if (normalizedCategory === "tags") {
-      // Keep tag labels stable even when older SQLite rows miss title/parent fields.
-      const vaultTags = await readVaultList("tags", force);
-      if (
-        (!rows || rows.length === 0) &&
-        Array.isArray(vaultTags) &&
-        vaultTags.length > 0
-      ) {
-        console.warn(
-          `SQLite list returned empty for "tags", using vault fallback (${vaultTags.length} items).`,
-        );
-        return sanitizeList(
-          vaultTags.map((tag) => ({
-            ...tag,
-            title: tag.title || tag.name || tag.id,
-            name: tag.name || tag.title || tag.id,
-            parentId: tag.parentId ?? null,
-          })),
-        );
+      if (rows && rows.length > 0) {
+        return sanitizeList(rows);
       }
 
-      const vaultById = new Map((vaultTags || []).map((tag) => [tag.id, tag]));
-
+      // Keep tag labels stable even when older SQLite rows miss title/parent fields.
+      const vaultTags = await readVaultList("tags", force);
       return sanitizeList(
-        (rows || []).map((tag) => {
-          const fallback = vaultById.get(tag.id) || {};
-          const dbTitle = tag.title || tag.name || "";
-          const fallbackTitle = fallback.title || fallback.name || "";
-          const title =
-            (!dbTitle || isSyntheticTagName(dbTitle)) && fallbackTitle
-              ? fallbackTitle
-              : dbTitle || fallbackTitle || tag.id;
-          return {
-            ...tag,
-            ...fallback,
-            title,
-            name:
-              !tag.name || isSyntheticTagName(tag.name)
-                ? fallback.name || title
-                : tag.name,
-            parentId:
-              tag.parentId ?? tag.parent_id ?? fallback.parentId ?? null,
-          };
-        }),
+        (vaultTags || []).map((tag) => ({
+          ...tag,
+          title: tag.title || tag.name || tag.id,
+          name: tag.name || tag.title || tag.id,
+          parentId: tag.parentId ?? null,
+        })),
       );
     }
 
@@ -548,26 +514,71 @@ export const bulkSave = async (category, items, options = {}) => {
   const normalizedCategory = normalizeCategory(category);
   const storage = await getStorageSettings();
 
+  const normalizedItems = items.map((item) => {
+    const payload = { ...item.data };
+    if (normalizedCategory === "tags") {
+      const title = payload.title || payload.name || item.id;
+      payload.title = title;
+      payload.name = payload.name || title;
+    }
+    return { id: item.id, data: payload };
+  });
+
   if (
     storage.sqliteEnabled &&
     canUseSQLite(normalizedCategory, {
       sqliteDocumentsEnabled: storage.sqliteDocumentsEnabled,
     })
   ) {
-    let count = 0;
-    for (const item of items) {
-      const result = await saveItem(normalizedCategory, item.id, item.data, options);
-      if (result?.success) count++;
+    try {
+      const dbResult = await measureTime(
+        `storageAdapter:bulkSave:sqlite:${normalizedCategory}`,
+        () =>
+          ipcRenderer.invoke("db:bulkSave", {
+            category: normalizedCategory,
+            items: normalizedItems,
+          }),
+      );
+
+      if (dbResult?.success) {
+        if (!options.skipMirror) {
+          try {
+            await ipcRenderer.invoke("vault:bulkSave", {
+              category: normalizedCategory,
+              items: normalizedItems,
+            });
+          } catch (vaultError) {
+            console.warn(
+              `Vault mirror bulkSave failed for "${normalizedCategory}" after SQLite success:`,
+              vaultError,
+            );
+          }
+        }
+        return dbResult;
+      }
+
+      console.warn(
+        `SQLite bulkSave returned failure for "${normalizedCategory}", falling back to vault:`,
+        dbResult?.error || "",
+      );
+    } catch (error) {
+      console.warn(
+        `SQLite bulkSave failed for "${normalizedCategory}", falling back to vault:`,
+        error,
+      );
     }
-    return { success: count === items.length, count };
-  } else {
-    // JSON: Save each file individually
-    let count = 0;
-    for (const item of items) {
-      await writeVaultItem(normalizedCategory, item.id, item.data);
-      count++;
-    }
-    return { success: true, count };
+  }
+
+  // Fallback: Save to JSON vault in bulk
+  try {
+    const vaultResult = await ipcRenderer.invoke("vault:bulkSave", {
+      category: normalizedCategory,
+      items: normalizedItems,
+    });
+    return vaultResult;
+  } catch (error) {
+    console.error(`Vault bulkSave completely failed for "${normalizedCategory}":`, error);
+    return { success: false, error: error.message };
   }
 };
 

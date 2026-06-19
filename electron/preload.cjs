@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const ALLOWED_INVOKE_CHANNELS = new Set([
   "db:backup",
+  "db:bulkSave",
   "db:delete",
   "db:get",
   "db:init",
@@ -25,6 +26,7 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   "maintenance:purgeSoftDeleted",
   "shell:open",
   "toggle-content-protection",
+  "vault:bulkSave",
   "vault:createSnapshot",
   "vault:delete",
   "vault:deleteAllVersions",
@@ -54,6 +56,11 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   "vault:saveResearchMeta",
   "vault:syncTags",
   "vault:updateLink",
+  "vault:cacheCanvasAsset",
+  "vault:promoteCanvasAsset",
+  "vault:deleteCachedAsset",
+  "vault:clearCanvasAssetsFolder",
+  "vault:startDragAsset",
   "window:focus",
 ]);
 

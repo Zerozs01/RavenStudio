@@ -2,6 +2,7 @@ import React, { useRef, useCallback } from 'react';
 import { ChevronRight } from 'lucide-react';
 import 'reactflow/dist/style.css';
 import '@reactflow/node-resizer/dist/style.css';
+import { requireIpcRenderer } from '../../utils/electronBridge';
 
 import CanvasEntityPalette from './workspace/CanvasEntityPalette';
 import CanvasFlowSurface from './workspace/CanvasFlowSurface';
@@ -100,20 +101,76 @@ const CanvasWorkspace = ({
   }, []);
 
   const onDrop = useCallback(
-    (event) => {
+    async (event) => {
       event.preventDefault();
       if (!reactFlowWrapper.current || !reactFlowInstance) return;
 
+      const position = reactFlowInstance.screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+
+      // === THE BIOLOGICAL VAULT PROTOCOL: DROP HANDLER ===
+      const ipcRenderer = requireIpcRenderer();
+
+      // 1. Local files drop
+      if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+        const files = Array.from(event.dataTransfer.files);
+        const imageFiles = files.filter(f => f.type.startsWith('image/'));
+        if (imageFiles.length > 0) {
+          for (const file of imageFiles) {
+            try {
+              const res = await ipcRenderer.invoke("vault:cacheCanvasAsset", {
+                canvasId,
+                sourcePath: file.path,
+                isWebImage: false,
+                filename: file.name
+              });
+              if (res && res.success) {
+                addImageNodeFromResearch(res.path, file.name, position);
+              }
+            } catch (err) {
+              console.error("Failed to cache dropped local file:", err);
+            }
+          }
+          return;
+        }
+      }
+
+      // 2. Web image drop (URL)
+      const htmlData = event.dataTransfer.getData('text/html');
+      if (htmlData) {
+        const match = htmlData.match(/<img[^>]+src="([^">]+)"/);
+        let webUrl = match ? match[1] : null;
+        if (!webUrl) {
+          const plainUrl = event.dataTransfer.getData('text/plain');
+          if (plainUrl && (plainUrl.startsWith('http://') || plainUrl.startsWith('https://'))) {
+            webUrl = plainUrl;
+          }
+        }
+
+        if (webUrl) {
+          try {
+            const res = await ipcRenderer.invoke("vault:cacheCanvasAsset", {
+              canvasId,
+              sourcePath: webUrl,
+              isWebImage: true
+            });
+            if (res && res.success) {
+              addImageNodeFromResearch(res.path, res.filename || 'Web Image', position);
+            }
+          } catch (err) {
+            console.error("Failed to cache dropped web URL:", err);
+          }
+          return;
+        }
+      }
+
+      // 3. Fallback: Internal drag flow
       const type = event.dataTransfer.getData('application/reactflow/type');
       const payloadStr = event.dataTransfer.getData('application/reactflow/payload');
 
       if (!type) return;
-
-      const reactFlowBounds = reactFlowWrapper.current.getBoundingClientRect();
-      const position = reactFlowInstance.project({
-        x: event.clientX - reactFlowBounds.left,
-        y: event.clientY - reactFlowBounds.top,
-      });
 
       let payload = null;
       if (payloadStr) {
@@ -141,6 +198,7 @@ const CanvasWorkspace = ({
       }
     },
     [
+      canvasId,
       reactFlowInstance,
       addCharacterNode,
       addPlaceNode,

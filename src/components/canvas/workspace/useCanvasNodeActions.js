@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { createCanvasNodeId } from './canvasSerialization';
+import { requireIpcRenderer } from '../../../utils/electronBridge';
 
 const useCanvasNodeActions = ({
   nodes,
@@ -194,7 +195,25 @@ const useCanvasNodeActions = ({
   );
 
   const deleteSelectedNodes = useCallback(() => {
-    setNodes((currentNodes) => currentNodes.filter((node) => !node.selected));
+    setNodes((currentNodes) => {
+      const selectedImageNodes = currentNodes.filter((node) => node.selected && node.type === 'imageNode');
+      if (selectedImageNodes.length > 0) {
+        const ipcRenderer = requireIpcRenderer();
+        selectedImageNodes.forEach((node) => {
+          const src = node.data?.src;
+          if (src && src.startsWith("raven-asset://canvas/")) {
+            const parts = src.replace("raven-asset://canvas/", "").split("/");
+            if (parts.length >= 2) {
+              const canvasId = parts[0];
+              const filename = parts.slice(1).join("/");
+              ipcRenderer.invoke("vault:deleteCachedAsset", { canvasId, filename })
+                .catch((err) => console.error("❌ Failed to delete cached asset on node deletion:", err));
+            }
+          }
+        });
+      }
+      return currentNodes.filter((node) => !node.selected);
+    });
     setEdges((currentEdges) => currentEdges.filter((edge) => !edge.selected));
     markAsChanged();
   }, [setNodes, setEdges, markAsChanged]);

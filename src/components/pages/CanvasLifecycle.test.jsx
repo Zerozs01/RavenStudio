@@ -104,9 +104,9 @@ describe('Canvas Lifecycle End-to-End', () => {
     });
 
     // Creating a canvas automatically opens it in workspace mode.
-    // Workspace mode renders an 'Entity Palette'.
+    // Workspace mode renders an 'Entity Palette' with Tools panel by default.
     await waitFor(() => {
-      expect(screen.getByText('Entity Palette')).toBeTruthy();
+      expect(screen.getByText('Note Card')).toBeTruthy();
     });
 
     // Let's close the workspace to return to list. The button is actually "Back to list" or has a back arrow title.

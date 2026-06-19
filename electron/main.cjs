@@ -11,6 +11,11 @@
  */
 
 const { app, BrowserWindow, ipcMain, protocol } = require("electron");
+
+// Disable security warnings in dev mode to clean up the console (since Vite requires unsafe-eval for HMR)
+if (!app.isPackaged) {
+  process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
+}
 const fs = require("fs");
 const path = require("path");
 const vault = require("./services/vault.cjs");
@@ -28,6 +33,16 @@ const systemHandlers = require("./ipc/systemHandlers.cjs");
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "vault",
+    privileges: {
+      secure: true,
+      standard: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
+  {
+    scheme: "raven-asset",
     privileges: {
       secure: true,
       standard: true,
@@ -137,6 +152,57 @@ app.whenReady().then(() => {
       }
     } catch (error) {
       console.error("❌ [vault://] Fatal Error:", error);
+      return new Response("Internal Server Error", { status: 500 });
+    }
+  });
+
+  // Register raven-asset:// protocol for moodboard and research assets
+  protocol.handle("raven-asset", async (request) => {
+    try {
+      const url = request.url.replace(/^raven-asset:\/\//, "");
+      const decodedUrl = decodeURI(url);
+      
+      let filePath = "";
+      if (decodedUrl.startsWith("canvas/")) {
+        const relativePath = decodedUrl.replace(/^canvas\//, "");
+        filePath = path.join(vault.vaultPath, ".canvas_assets", relativePath);
+      } else if (decodedUrl.startsWith("research/")) {
+        const fileId = decodedUrl.replace(/^research\//, "");
+        const db = require("./services/database.cjs").getDatabase(vault.vaultPath);
+        const fileRecord = db.get("research_files", fileId);
+        if (fileRecord && fileRecord.path) {
+          filePath = path.join(vault.vaultPath, fileRecord.path);
+        } else {
+          console.error(`❌ [raven-asset://] File record NOT FOUND in SQLite for ID: ${fileId}`);
+          return new Response("File record not found in DB", { status: 404 });
+        }
+      } else {
+        console.error(`❌ [raven-asset://] Invalid path format: ${decodedUrl}`);
+        return new Response("Invalid URL format", { status: 400 });
+      }
+
+      // Security check (prevent path traversal)
+      if (!filePath.startsWith(vault.vaultPath)) {
+        console.error("❌ [raven-asset://] Access Denied - Path Traversal Attempt");
+        return new Response("Access Denied", { status: 403 });
+      }
+
+      if (!fs.existsSync(filePath)) {
+        console.error(`❌ [raven-asset://] File NOT FOUND on disk: ${filePath}`);
+        return new Response("File not found on disk", { status: 404 });
+      }
+
+      try {
+        return await require("./services/protocolHandler.cjs").handleFileRequest(
+          request,
+          filePath,
+        );
+      } catch (err) {
+        console.error("❌ [raven-asset://] Protocol Handler Error:", err);
+        return new Response("File read error", { status: 500 });
+      }
+    } catch (error) {
+      console.error("❌ [raven-asset://] Fatal Error:", error);
       return new Response("Internal Server Error", { status: 500 });
     }
   });
