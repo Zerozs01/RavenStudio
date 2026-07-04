@@ -186,10 +186,9 @@ const SceneInfoTab = ({
       </div>
 
       <div className="border-t border-[#1a1c23] pt-2">
-        <button
-          type="button"
+        <div
           onClick={() => setNotesOpen((prev) => !prev)}
-          className="flex w-full items-center justify-between py-2 text-left transition-colors"
+          className="flex w-full items-center justify-between py-2 text-left transition-colors cursor-pointer select-none"
         >
           <div className="flex items-center gap-2">
             <StickyNote size={12} className="text-gray-600" />
@@ -215,7 +214,7 @@ const SceneInfoTab = ({
               <ChevronRight size={12} className="text-gray-600" />
             )}
           </div>
-        </button>
+        </div>
 
         {notesOpen && (
           <div

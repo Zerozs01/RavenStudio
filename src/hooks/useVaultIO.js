@@ -49,6 +49,7 @@ export const useVaultIO = ({
     loadVaultCritical,
     loadVaultSecondary,
     loadVault,
+    loadCategory,
     loadVaultFast,
   } = useVaultLoaders({
     setDbDocuments,
@@ -162,6 +163,7 @@ export const useVaultIO = ({
     loadVaultCritical,
     loadVaultSecondary,
     loadVault,
+    loadCategory,
     loadVaultFast,
     saveToVault,
     saveVaultItem,

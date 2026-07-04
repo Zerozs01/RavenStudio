@@ -51,7 +51,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
   const getCharacterMentionConfig = useCharacterMentionSuggestion(characters);
 
   const getActiveParagraphContext = useCallback((instance) => {
-    if (!instance) return null;
+    // ป้องกันการแครชหาก Editor ถูกทำลายแล้ว (เช่น ตอนเปลี่ยนหน้า/สลับแท็บอย่างรวดเร็วใน React StrictMode)
+    if (!instance || instance.isDestroyed || !instance.state) return null;
 
     const { $from } = instance.state.selection;
     for (let depth = $from.depth; depth >= 0; depth -= 1) {
@@ -305,7 +306,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
   }, [editor, setEditorRef]);
 
   useEffect(() => {
-    if (!editor) return;
+    // หลีกเลี่ยงการรันเอฟเฟกต์หาก editor ถูกทำลายแล้วในระหว่าง cleanup/re-mount ของ React DEV mode
+    if (!editor || editor.isDestroyed) return;
 
     let active = true;
 
@@ -373,7 +375,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
 
   // Handle external content updates (e.g. loading from DB, switching scenes)
   useEffect(() => {
-      if (editor && content !== editor.getHTML()) {
+      // ตรวจสอบ isDestroyed เพื่อป้องกัน _DOMSerializer.fromSchema แครชจาก schema ที่เป็น null บนอินสแตนซ์เก่า
+      if (editor && !editor.isDestroyed && content !== editor.getHTML()) {
            if (!isUpdatingRef.current) {
                editor.commands.setContent(content || '');
            }
@@ -383,7 +386,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
 
   // Update editor classes when modes change (Incognito / Raw Mode)
   useEffect(() => {
-    if (!editor) return;
+    // ป้องกันการเรียกใช้ setOptions บนอินสแตนซ์ที่หมดอายุการใช้งานแล้ว
+    if (!editor || editor.isDestroyed) return;
     
     editor.setOptions({
       editorProps: {
@@ -401,10 +405,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
       const isDragHandle = e.target.classList.contains('drag-handle') || e.target.closest('.drag-handle');
       const isToggleArrowContextMenu = e.type === 'contextmenu' && e.target.closest('.toggle-arrow');
       
-      if ((isDragHandle || isToggleArrowContextMenu) && editor) {
+      // ป้องกันการคำนวณตำแหน่งพิกัดของ เมาส์ บน editor ที่ถูกทำลายไปแล้ว
+      if ((isDragHandle || isToggleArrowContextMenu) && editor && !editor.isDestroyed) {
         e.preventDefault();
         
-        const pos = editor.view.posAtCoords({ left: e.clientX + 30, top: e.clientY });
+        const pos = editor.view?.posAtCoords({ left: e.clientX + 30, top: e.clientY });
         if (pos) {
           editor.chain().focus().setTextSelection(pos.pos).run();
         }

@@ -39,7 +39,7 @@ const FloatingMenu = ({ editor }) => {
   ];
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     
     // === GUARD: Wait for editor view to be available ===
     try {
@@ -116,7 +116,7 @@ const FloatingMenu = ({ editor }) => {
     };
   }, [editor, editor?.view]);
 
-  if (!editor || !isVisible) return null;
+  if (!editor || editor.isDestroyed || !isVisible) return null;
 
   const ToolBtn = ({ onClick, isActive, children, title }) => (
     <button

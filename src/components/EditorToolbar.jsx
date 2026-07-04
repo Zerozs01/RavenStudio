@@ -12,7 +12,8 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   const [showHighlightPicker, setShowHighlightPicker] = useState(false);
   const [showFontDropdown, setShowFontDropdown] = useState(false);
 
-  if (!editor) return null;
+  // ป้องกันการแครชหาก Editor ถูกทำลายแล้ว (เช่น ตอนสลับฉากใน React StrictMode)
+  if (!editor || editor.isDestroyed) return null;
 
   const currentInlineSize = editor.getAttributes('textStyle').fontSize;
   const parsedSize = currentInlineSize ? parseInt(currentInlineSize, 10) : (fontSize || 18);

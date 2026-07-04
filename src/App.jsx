@@ -357,7 +357,9 @@ const App = () => {
   // --- VAULT I/O ---
   const {
     loadVault,
+    loadVaultSecondary,
     loadVaultFast,
+    loadCategory,
     saveToVault,
     saveVaultItem,
     deleteVaultItem,
@@ -486,7 +488,35 @@ const App = () => {
 
   useEffect(() => {
     loadVaultFast();
-  }, [loadVaultFast]);
+
+    // Preload secondary categories in the background after 1.5 seconds to avoid blocking initial startup
+    const timer = setTimeout(() => {
+      loadVaultSecondary().catch((err) => {
+        console.warn("Background preload of secondary categories failed:", err);
+      });
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [loadVaultFast, loadVaultSecondary]);
+
+  // === LAZY LOAD SECONDARY CATEGORIES ON DEMAND ===
+  useEffect(() => {
+    if (activeTab === "canvas") {
+      loadCategory("canvases");
+    } else if (activeTab === "places") {
+      loadCategory("places");
+    } else if (activeTab === "research") {
+      loadCategory("research");
+      loadCategory("archive");
+    } else if (activeTab === "writing") {
+      loadCategory("atlas");
+    } else if (activeTab === "tags") {
+      loadCategory("canvases");
+    } else if (activeTab === "trash") {
+      loadCategory("canvases");
+      loadCategory("ideas");
+    }
+  }, [activeTab, loadCategory]);
   
   // Delete Handlers
   const { requestDelete, confirmDelete, deleteChapter, deleteScene } = useDeleteHandler({

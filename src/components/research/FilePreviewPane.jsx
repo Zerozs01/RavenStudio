@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { ExternalLink, File, Hash, Link, PanelRightClose, Pin, Plus, ZoomIn, ZoomOut } from 'lucide-react';
 
 const FilePreviewPane = ({ 
@@ -25,11 +25,24 @@ const FilePreviewPane = ({
     setPan({ x: 0, y: 0 });
   }, [item.id]);
 
-  const handleWheelZoom = (e) => {
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setZoom(prev => Math.min(Math.max(0.1, prev * delta), 5));
-  };
+  const containerRef = useRef(null);
+
+  // จัดการการซูมรูปภาพด้วย Wheel เมาส์แบบ non-passive เพื่อเลี่ยงข้อผิดพลาดใน Console
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 0.9 : 1.1;
+      setZoom(prev => Math.min(Math.max(0.1, prev * delta), 5));
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+    };
+  }, []);
   
   const handleStartPan = (e) => {
     e.preventDefault();
@@ -92,8 +105,8 @@ const FilePreviewPane = ({
 
       {/* 2. Image Body */}
       <div 
+        ref={containerRef}
         className="flex-1 overflow-hidden relative bg-[#050505] cursor-grab active:cursor-grabbing flex items-center justify-center"
-        onWheel={handleWheelZoom}
         onMouseDown={handleStartPan}
         onMouseMove={handlePan}
         onMouseUp={handleStopPan}

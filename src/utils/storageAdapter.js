@@ -118,25 +118,35 @@ const mergeRowsWithVaultMirror = async (category, rows, force = false) => {
  * Get current storage backend preference
  * @returns {Promise<boolean>} - true if SQLite is enabled
  */
+let lastSettingsStr = null;
+let cachedSettings = null;
+
 const getStorageSettings = async () => {
   try {
     // Read from localStorage (same key as Zustand persist)
-    const settings = localStorage.getItem("raven-settings");
-    if (settings) {
-      const parsed = JSON.parse(settings);
+    const settingsStr = localStorage.getItem("raven-settings");
+    if (settingsStr === lastSettingsStr && cachedSettings) {
+      return cachedSettings;
+    }
+    lastSettingsStr = settingsStr;
+    if (settingsStr) {
+      const parsed = JSON.parse(settingsStr);
       const state = parsed?.state || {};
       const sqliteEnabled =
         state.useSQLite === true && state.sqliteMigrated === true;
-      return {
+      cachedSettings = {
         sqliteEnabled,
         sqliteDocumentsEnabled:
           sqliteEnabled && state.sqliteDocumentsEnabled === true,
       };
+      return cachedSettings;
     }
-    return { sqliteEnabled: false, sqliteDocumentsEnabled: false };
+    cachedSettings = { sqliteEnabled: false, sqliteDocumentsEnabled: false };
+    return cachedSettings;
   } catch (error) {
     console.warn("Could not read SQLite setting, defaulting to JSON:", error);
-    return { sqliteEnabled: false, sqliteDocumentsEnabled: false };
+    cachedSettings = { sqliteEnabled: false, sqliteDocumentsEnabled: false };
+    return cachedSettings;
   }
 };
 

@@ -48,6 +48,8 @@ const BlockContextMenu = ({ editor, position, onClose }) => {
     };
   }, [onClose]);
 
+  if (!editor || editor.isDestroyed) return null;
+
   return (
     <div
       ref={menuRef}

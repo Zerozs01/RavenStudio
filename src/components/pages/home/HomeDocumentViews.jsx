@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { FileText } from "lucide-react";
 
 const HomeDocumentViews = ({
@@ -21,6 +21,30 @@ const HomeDocumentViews = ({
   folderChildCountById,
   tagById,
 }) => {
+  const gridContainerRef = useRef(null);
+
+  // จัดการการซูม Grid Scale ด้วย Wheel เมาส์ร่วมกับ Ctrl แบบ non-passive เพื่อเลี่ยงข้อผิดพลาดใน Console
+  useEffect(() => {
+    const container = gridContainerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e) => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+        if (e.deltaY < 0) {
+          setGridScale((prev) => Math.max(2, prev - 1));
+        } else {
+          setGridScale((prev) => Math.min(6, prev + 1));
+        }
+      }
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+    };
+  }, [homeViewMode, setGridScale]);
+
   if (visibleDocs.length === 0) {
     return (
       <div
@@ -48,18 +72,9 @@ const HomeDocumentViews = ({
   if (homeViewMode === "grid") {
     return (
       <div
+        ref={gridContainerRef}
         className="grid gap-4 transition-all duration-200"
         style={{ gridTemplateColumns: `repeat(${gridScale}, minmax(0, 1fr))` }}
-        onWheel={(e) => {
-          if (e.ctrlKey) {
-            e.preventDefault();
-            if (e.deltaY < 0) {
-              setGridScale((prev) => Math.max(2, prev - 1));
-            } else {
-              setGridScale((prev) => Math.min(6, prev + 1));
-            }
-          }
-        }}
       >
         {visibleDocs.map((doc, index) => {
           const isCut = clipboard.op === "cut" && clipboard.items.includes(doc.id);

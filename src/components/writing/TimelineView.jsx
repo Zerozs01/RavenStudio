@@ -46,6 +46,24 @@ const TimelineView = ({
   const [hasDragged, setHasDragged] = useState(false);
   const [editingLane, setEditingLane] = useState(null);
 
+  // จัดการ Scroll แนวนอนด้วย Wheel เมาส์แบบ non-passive เพื่อป้องกันแจ้งเตือนใน Console
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e) => {
+      if (!e.ctrlKey && !e.shiftKey) {
+        e.preventDefault();
+        container.scrollLeft += e.deltaY * 2;
+      }
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+    };
+  }, []);
+
   // Default lanes if none provided
   const lanes = timelineLayout?.lanes || [
     { id: 'main', name: 'Main Plot', color: '#f97316' },
@@ -254,15 +272,6 @@ const TimelineView = ({
           transformOrigin: 'top left',
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
-        }}
-        onWheel={(e) => {
-          if (!e.ctrlKey && !e.shiftKey) {
-            e.preventDefault();
-            const container = containerRef.current;
-            if (container) {
-              container.scrollLeft += e.deltaY * 2;
-            }
-          }
         }}
       >
         {/* Lanes */}

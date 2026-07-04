@@ -3,7 +3,7 @@ import { Search, X, ChevronUp, ChevronDown, Check } from 'lucide-react';
 
 /** Helper: safely clear search highlighting */
 const clearSearch = (editor) => {
-  if (!editor) return;
+  if (!editor || editor.isDestroyed) return;
   try {
     editor.commands.setSearchTerm('');
     editor.commands.setReplaceTerm('');
@@ -24,6 +24,8 @@ const EditorSearchWidget = ({ editor }) => {
 
   // Toggle widget visibility on Ctrl+F
   useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -53,7 +55,7 @@ const EditorSearchWidget = ({ editor }) => {
 
   // Sync search state with extension
   useEffect(() => {
-    if (!isOpen || !editor) return;
+    if (!isOpen || !editor || editor.isDestroyed) return;
     // Guard: if the extension commands are not available yet, skip
     if (typeof editor.commands.setSearchTerm !== 'function') return;
 
@@ -76,7 +78,7 @@ const EditorSearchWidget = ({ editor }) => {
     }
   }, [searchTerm, matchCase, isOpen, editor]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !editor || editor.isDestroyed) return null;
 
   const updateIndex = () => {
     setTimeout(() => {

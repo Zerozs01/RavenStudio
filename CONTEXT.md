@@ -26,9 +26,10 @@ graph TD
 
 ### 2. งานจัดการข้อมูล (CRUD), SQLite และ JSON Storage
 - **Zustand State Management (Frontend):** แก้ไขที่ไฟล์ใน `[src/stores/](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/src/stores/)`
-- **Frontend Storage Logic:** ดูการทำงานที่ประสานงานการเขียนอ่านผ่าน SQLite/JSON ที่ `[storageAdapter.js](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/src/utils/storageAdapter.js)`
+- **Frontend Storage Logic:** ดูการทำงานที่ประสานงานการเขียนอ่านผ่าน SQLite/JSON ที่ `[storageAdapter.js](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/src/utils/storageAdapter.js)` และระบบหลีกเลี่ยงการ parse JSON ซ้ำซ้อนของ `localStorage`
 - **Electron IPC (Backend):** การดึง Query SQL หรือการจัดการ Vault บนเครื่อง ให้ดูใน `[electron/ipc/](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/ipc/)` โดยเฉพาะ `[sqliteHandlers.cjs](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/ipc/sqliteHandlers.cjs)`
-- **Database & Schema Service:** ดู logic การสร้าง/แก้ไขโครงสร้างตาราง SQLite ได้ที่ `[database.cjs](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/services/database.cjs)`
+- **Database & Schema Service:** ดู logic การสร้าง/แก้ไขโครงสร้างตาราง SQLite และระบบ **List Cache** (อินเมโมรีแคชข้อมูลคิวรี) ได้ที่ `[database.cjs](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/services/database.cjs)`
+- **Performance Optimizations:** มีการตั้งค่าพอร์ตพัฒนาเลี่ยงชนกันที่พอร์ต `5190`, ทำ Lazy/Background Migration ข้อมูล Base64 ใน `[vault.cjs](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/services/vault.cjs)` และมีระบบ Background Preload ข้อมูลหมวดหมู่รองใน `[App.jsx](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/src/App.jsx)` เพื่อรีดความเร็วตอนสลับหน้าจอ
 
 ---
 

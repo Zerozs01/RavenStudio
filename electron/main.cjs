@@ -75,10 +75,16 @@ const requestRendererFlushBeforeQuit =
 function createWindow() {
   const isDev = !app.isPackaged;
 
+  // Resolve app icon: use src/image/ in dev, bundled path in production
+  const iconPath = isDev
+    ? path.join(__dirname, "../src/image/Raven_Studio.png")
+    : path.join(app.getAppPath(), "src/image/Raven_Studio.png");
+
   const win = new BrowserWindow({
     width: 1600,
     height: 1000,
     backgroundColor: "#050505",
+    icon: iconPath,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       nodeIntegration: false,
@@ -114,7 +120,7 @@ function createWindow() {
   });
 
   if (isDev) {
-    win.loadURL("http://localhost:5174");
+    win.loadURL("http://localhost:5190");
   } else {
     win.loadFile(path.join(__dirname, "../dist/index.html"));
   }

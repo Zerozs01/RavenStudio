@@ -16,6 +16,7 @@ class DatabaseService {
     this.db = null;
     this.statements = {};
     this.dbPath = null;
+    this.listCache = {};
   }
 
   /**
@@ -233,6 +234,10 @@ class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_documents_pinned ON documents(pinned DESC);
       CREATE INDEX IF NOT EXISTS idx_characters_name ON characters(name);
       CREATE INDEX IF NOT EXISTS idx_places_project ON places(project_id);
+      CREATE INDEX IF NOT EXISTS idx_places_updated ON places(updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_atlas_updated ON atlas(updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_archive_updated ON archive(updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_canvases_updated ON canvases(updated_at DESC);
       CREATE INDEX IF NOT EXISTS idx_tags_name ON tags(name);
       CREATE INDEX IF NOT EXISTS idx_ideas_heat ON ideas(heat DESC);
       CREATE INDEX IF NOT EXISTS idx_rel_timeline_char ON character_rel_timeline(character_id);
@@ -367,13 +372,16 @@ class DatabaseService {
       .get();
 
     const currentVersion = versionRow?.value || "1.0.0";
-    const targetVersion = "1.6.0";
+    const targetVersion = "1.7.0";
 
-    if (currentVersion !== targetVersion) {
-      console.log(
-        `🔄 SQLite: Upgrading schema from ${currentVersion} to ${targetVersion}...`,
-      );
+    // === FAST PATH: Skip all migration work if already at target version ===
+    if (currentVersion === targetVersion) {
+      return; // Nothing to do — avoids all PRAGMA table_info queries on every startup
     }
+
+    console.log(
+      `🔄 SQLite: Upgrading schema from ${currentVersion} to ${targetVersion}...`,
+    );
 
     try {
       const getColumns = (table) => {
@@ -724,6 +732,16 @@ class DatabaseService {
         }
       }
 
+      if (currentVersion < "1.7.0") {
+        console.log("🔨 Upgrading to 1.7.0: Creating indexes on updated_at...");
+        this.db.exec(`
+          CREATE INDEX IF NOT EXISTS idx_places_updated ON places(updated_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_atlas_updated ON atlas(updated_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_archive_updated ON archive(updated_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_canvases_updated ON canvases(updated_at DESC);
+        `);
+      }
+
       this.db
         .prepare("INSERT OR REPLACE INTO _meta (key, value) VALUES (?, ?)")
         .run("schema_version", targetVersion);
@@ -987,6 +1005,10 @@ class DatabaseService {
    * @returns {Array} Array of items
    */
   list(category) {
+    if (this.listCache[category]) {
+      return this.listCache[category];
+    }
+
     const stmtKey = `list${this._capitalize(category)}`;
     const stmt = this.statements[stmtKey];
 
@@ -998,7 +1020,9 @@ class DatabaseService {
     const rows = stmt.all();
 
     // Parse JSON fields
-    return rows.map((row) => this._parseJsonFields(category, row));
+    const parsed = rows.map((row) => this._parseJsonFields(category, row));
+    this.listCache[category] = parsed;
+    return parsed;
   }
 
   /**
@@ -1055,6 +1079,11 @@ class DatabaseService {
    */
   save(category, id, data) {
     try {
+      // Invalidate cache
+      delete this.listCache[category];
+      if (category === "archive") delete this.listCache["library"];
+      if (category === "library") delete this.listCache["archive"];
+
       const stmtKey = `save${this._capitalize(this._singularize(category))}`;
       const stmt = this.statements[stmtKey];
 
@@ -1081,6 +1110,11 @@ class DatabaseService {
    */
   delete(category, id) {
     try {
+      // Invalidate cache
+      delete this.listCache[category];
+      if (category === "archive") delete this.listCache["library"];
+      if (category === "library") delete this.listCache["archive"];
+
       const stmtKey = `delete${this._capitalize(this._singularize(category))}`;
       const stmt = this.statements[stmtKey];
 

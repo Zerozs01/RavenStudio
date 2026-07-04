@@ -207,7 +207,8 @@ function register(ipcMain) {
       };
     }
     const db = getDatabase(vault.vaultPath);
-    return db.save(normalizedCategory, id, data);
+    const processedData = vault.processBase64Images(normalizedCategory, id, data);
+    return db.save(normalizedCategory, id, processedData);
   });
 
   // Bulk save items (runs in a single transaction)
@@ -224,7 +225,8 @@ function register(ipcMain) {
       const count = db.transaction(() => {
         let savedCount = 0;
         for (const item of items) {
-          const res = db.save(normalizedCategory, item.id, item.data);
+          const processedData = vault.processBase64Images(normalizedCategory, item.id, item.data);
+          const res = db.save(normalizedCategory, item.id, processedData);
           if (res?.success) savedCount++;
         }
         return savedCount;

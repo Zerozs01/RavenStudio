@@ -27,31 +27,61 @@ export const useVaultLoaders = ({
     return { docs, chars, tags };
   }, [setDbDocuments, setDbCharacters, setDbTags]);
 
-  const loadVaultSecondary = useCallback(async () => {
-    const [library, atlasItems, ideas, places, research, canvases] =
-      await Promise.all([
-        listItems("archive"),
-        listItems("atlas"),
-        listItems("ideas"),
-        listItems("places", { force: true }),
-        listItems("research"),
-        listItems("canvases"),
-      ]);
-
-    setDbLibrary(library);
-    setDbIdeas(ideas || []);
-    setDbPlaces(places || []);
-    setDbResearch(research || []);
-    setDbAtlas(buildAtlasCategoryMap(atlasItems || []));
-    setDbCanvases(canvases || []);
+  const loadCategory = useCallback(async (category) => {
+    try {
+      if (category === "places") {
+        const places = await listItems("places", { force: true });
+        setDbPlaces(places || []);
+      } else if (category === "canvases") {
+        const canvases = await listItems("canvases");
+        setDbCanvases(canvases || []);
+      } else if (category === "research") {
+        const research = await listItems("research");
+        setDbResearch(research || []);
+      } else if (category === "archive" || category === "library") {
+        const library = await listItems("archive");
+        setDbLibrary(library || []);
+      } else if (category === "ideas") {
+        const ideas = await listItems("ideas");
+        setDbIdeas(ideas || []);
+      } else if (category === "atlas") {
+        const atlasItems = await listItems("atlas");
+        setDbAtlas(buildAtlasCategoryMap(atlasItems || []));
+      } else if (category === "characters") {
+        const chars = await listItems("characters");
+        setDbCharacters(chars || []);
+      } else if (category === "documents") {
+        const docs = await listItems("documents");
+        setDbDocuments(docs || []);
+      } else if (category === "tags") {
+        const tags = await listItems("tags");
+        setDbTags(tags || []);
+      }
+    } catch (err) {
+      console.warn(`Lazy-load for category "${category}" failed:`, err);
+    }
   }, [
+    setDbPlaces,
+    setDbCanvases,
+    setDbResearch,
     setDbLibrary,
     setDbIdeas,
-    setDbPlaces,
-    setDbResearch,
     setDbAtlas,
-    setDbCanvases,
+    setDbCharacters,
+    setDbDocuments,
+    setDbTags,
   ]);
+
+  const loadVaultSecondary = useCallback(async () => {
+    await Promise.all([
+      loadCategory("archive"),
+      loadCategory("atlas"),
+      loadCategory("ideas"),
+      loadCategory("places"),
+      loadCategory("research"),
+      loadCategory("canvases"),
+    ]);
+  }, [loadCategory]);
 
   const loadVault = useCallback(async () => {
     await loadVaultCritical();
@@ -59,17 +89,16 @@ export const useVaultLoaders = ({
   }, [loadVaultCritical, loadVaultSecondary]);
 
   const loadVaultFast = useCallback(() => {
-    loadVaultCritical().then(() => {
-      loadVaultSecondary().catch((err) => {
-        console.warn("Secondary vault data load failed:", err);
-      });
+    loadVaultCritical().catch((err) => {
+      console.warn("Critical vault data load failed:", err);
     });
-  }, [loadVaultCritical, loadVaultSecondary]);
+  }, [loadVaultCritical]);
 
   return {
     loadVaultCritical,
     loadVaultSecondary,
     loadVault,
+    loadCategory,
     loadVaultFast,
   };
 };
