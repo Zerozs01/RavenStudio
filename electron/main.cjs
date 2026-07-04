@@ -137,7 +137,8 @@ app.whenReady().then(() => {
       const filePath = path.join(vault.vaultPath, decodedUrl);
 
       // Security: prevent path traversal
-      if (!filePath.startsWith(vault.vaultPath)) {
+      const relativePath = path.relative(vault.vaultPath, filePath);
+      if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
         console.error("❌ [vault://] Access Denied - Path Traversal Attempt");
         return new Response("Access Denied", { status: 403 });
       }
@@ -188,7 +189,8 @@ app.whenReady().then(() => {
       }
 
       // Security check (prevent path traversal)
-      if (!filePath.startsWith(vault.vaultPath)) {
+      const relativeAssetPath = path.relative(vault.vaultPath, filePath);
+      if (relativeAssetPath.startsWith("..") || path.isAbsolute(relativeAssetPath)) {
         console.error("❌ [raven-asset://] Access Denied - Path Traversal Attempt");
         return new Response("Access Denied", { status: 403 });
       }

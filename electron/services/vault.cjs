@@ -168,6 +168,16 @@ class VaultService {
           const imagePath = path.join(destDir, filename);
           fs.writeFileSync(imagePath, base64Data, "base64");
           
+          // Invalidate custom protocol cache for this image path
+          try {
+            const protocolHandler = require("./protocolHandler.cjs");
+            if (protocolHandler && typeof protocolHandler.invalidateCachedFile === "function") {
+              protocolHandler.invalidateCachedFile(imagePath);
+            }
+          } catch (cacheErr) {
+            console.warn("Failed to invalidate protocol cache for image:", cacheErr.message);
+          }
+          
           cleaned[key] = `vault://${folder}/${filename}`;
           console.log(`📦 Extracted base64 image in ${key} to ${folder}/${filename}`);
         } catch (e) {

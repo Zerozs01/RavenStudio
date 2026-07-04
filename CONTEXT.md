@@ -30,6 +30,7 @@ graph TD
 - **Electron IPC (Backend):** การดึง Query SQL หรือการจัดการ Vault บนเครื่อง ให้ดูใน `[electron/ipc/](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/ipc/)` โดยเฉพาะ `[sqliteHandlers.cjs](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/ipc/sqliteHandlers.cjs)`
 - **Database & Schema Service:** ดู logic การสร้าง/แก้ไขโครงสร้างตาราง SQLite และระบบ **List Cache** (อินเมโมรีแคชข้อมูลคิวรี) ได้ที่ `[database.cjs](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/services/database.cjs)`
 - **Performance Optimizations:** มีการตั้งค่าพอร์ตพัฒนาเลี่ยงชนกันที่พอร์ต `5190`, ทำ Lazy/Background Migration ข้อมูล Base64 ใน `[vault.cjs](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/electron/services/vault.cjs)` และมีระบบ Background Preload ข้อมูลหมวดหมู่รองใน `[App.jsx](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/src/App.jsx)` เพื่อรีดความเร็วตอนสลับหน้าจอ
+- **Robust Modal I/O (แก้ไขบั๊กหน้าจอย่อยค้าง):** มีการปรับปรุงให้ฟังก์ชันการบันทึกข้อมูลของ Modals หลักทั้งหมดปิดตัวลงและกู้คืนหน้าจออย่างสมบูรณ์แบบหลังทำงานเสร็จ ผ่านการระบุ `closeModals()` ในทุก callbacks และครอบด้วย `try-catch-finally` ใน `saveToVault` เพื่อรับประกันความลื่นไหลในการใช้งาน ปราศจากปัญหาหน้าต่างตั้งค่าหรือฟอร์มต่างๆ ค้างบนจอภาพ (Hanging UI Modals)
 
 ---
 

@@ -79,9 +79,13 @@ export const useVaultStore = create((set, get) => ({
 
   // Save to vault
   saveToVault: async (category, data) => {
-    const id = data.id || `raven_${Date.now()}`;
-    await saveItem(category, id, { ...data, id });
-    await get().loadVault();
+    try {
+      const id = data.id || `raven_${Date.now()}`;
+      await saveItem(category, id, { ...data, id });
+      await get().loadVault();
+    } catch (err) {
+      console.error(`Failed to save ${category} to vault store:`, err);
+    }
   },
 
   // Delete from vault

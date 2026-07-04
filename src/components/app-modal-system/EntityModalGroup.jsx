@@ -22,6 +22,7 @@ const EntityModalGroup = ({
             ...data,
           };
           await saveToVault("characters", saveData);
+          closeModals();
         }}
       />
     );
@@ -70,6 +71,7 @@ const EntityModalGroup = ({
           } else {
             await saveToVault("places", saveData);
             setQuickViewPlace(null);
+            closeModals();
             return;
           }
 

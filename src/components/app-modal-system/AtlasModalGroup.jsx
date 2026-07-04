@@ -71,6 +71,7 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
             thumbnail: String(fd.get("thumbnail") || "").trim(),
           };
           await saveToVault("atlas", data);
+          closeModals();
         }}
         className="space-y-10 animate-in slide-in-from-bottom-4"
       >
@@ -253,6 +254,7 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
             }),
           };
           await saveToVault("atlas", data);
+          closeModals();
         }}
         className="space-y-8 animate-in slide-in-from-bottom-4"
       >

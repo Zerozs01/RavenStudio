@@ -196,4 +196,15 @@ function clearCache() {
   console.log('🧹 Protocol cache cleared');
 }
 
-module.exports = { handleFileRequest, getCacheStats, clearCache };
+// Invalidate specific file from cache when written/updated
+function invalidateCachedFile(filePath) {
+  if (!filePath) return;
+  const cached = protocolCache.get(filePath);
+  if (cached) {
+    currentCacheSize -= cached.buffer.length;
+    protocolCache.delete(filePath);
+    console.log(`🧹 Protocol cache invalidated for: ${path.basename(filePath)}`);
+  }
+}
+
+module.exports = { handleFileRequest, getCacheStats, clearCache, invalidateCachedFile };

@@ -382,6 +382,7 @@ const DocumentModalGroup = ({
             createdAt: new Date().toISOString(),
           };
           await saveToVault("research", data);
+          closeModals();
         }}
         className="space-y-8 animate-in slide-in-from-bottom-4"
       >
@@ -446,6 +447,7 @@ const DocumentModalGroup = ({
             tags: ["General"],
           };
           await saveToVault("archive", data);
+          closeModals();
         }}
         className="space-y-10 animate-in slide-in-from-bottom-4"
       >
@@ -499,6 +501,7 @@ const DocumentModalGroup = ({
           };
           await saveToVault("documents", data);
           await openDocument(data);
+          closeModals();
         }}
         className="space-y-10 animate-in slide-in-from-bottom-4"
       >
@@ -572,6 +575,7 @@ const DocumentModalGroup = ({
             createdAt: new Date().toISOString(),
           };
           await saveToVault("documents", folder);
+          closeModals();
         }}
       />
     );
