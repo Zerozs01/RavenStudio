@@ -60,20 +60,7 @@ const CanvasTopToolbar = ({
         )}
       </button>
 
-      {onToggleMiniMap && (
-        <button
-          onClick={onToggleMiniMap}
-          className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${
-            isMiniMapVisible
-              ? 'bg-blue-500/15 text-blue-300 border border-blue-400/30 hover:bg-blue-500/25'
-              : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
-          }`}
-          title={isMiniMapVisible ? 'Hide MiniMap' : 'Show MiniMap'}
-        >
-          <LayoutGrid size={14} />
-          MiniMap
-        </button>
-      )}
+      
 
       {onExportRelationships && (
         <button
@@ -87,7 +74,22 @@ const CanvasTopToolbar = ({
           title="Export Canvas Relationships to Character Profiles"
         >
           <Network size={14} />
-          Export Relations
+          Relations
+        </button>
+      )}
+
+      {onToggleMiniMap && (
+        <button
+          onClick={onToggleMiniMap}
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${
+            isMiniMapVisible
+              ? 'bg-blue-500/15 text-blue-300 border border-blue-400/30 hover:bg-blue-500/25'
+              : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
+          }`}
+          title={isMiniMapVisible ? 'Hide MiniMap' : 'Show MiniMap'}
+        >
+          <LayoutGrid size={14} />
+          
         </button>
       )}
 

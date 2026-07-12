@@ -75,7 +75,7 @@ const SidebarResearchPanel = ({
               <FolderSearch size={18} />
             </div>
             <div className="flex-1">
-              <div className="text-xs font-bold text-cyan-400">Open Research Browser</div>
+              <div className="text-xs font-bold text-cyan-400">Research</div>
               <div className="text-[8px] text-gray-500 mt-0.5">เปิดเบราว์เซอร์รูปภาพและบทความใน Vault</div>
             </div>
           </button>

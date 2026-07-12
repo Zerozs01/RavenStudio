@@ -85,8 +85,8 @@ function createWindow() {
     : path.join(app.getAppPath(), "src/image/Raven_Studio.png");
 
   const win = new BrowserWindow({
-    width: 1600,
-    height: 1000,
+    width: 1920,
+    height: 1080,
     backgroundColor: "#050505",
     icon: iconPath,
     webPreferences: {

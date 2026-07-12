@@ -16,7 +16,7 @@ const HomeBanner = ({ coverImage, maskOpacity, position, onChangeCover }) => {
   const resolvedPosition = normalizeHomeBannerPosition(position ?? DEFAULT_HOME_BANNER_POSITION);
 
   return (
-    <div className="relative h-[12.5rem] mb-6 rounded-[2.5rem] overflow-hidden bg-[#0a0a0a] border border-white/5 shadow-2xl group">
+    <div className="relative h-[8rem] mb-6 overflow-hidden bg-[#0a0a0a] border-b border-white/5 shadow-2xl group">
       <div
         className="absolute inset-0 bg-cover bg-center opacity-100 transition-opacity"
         style={{

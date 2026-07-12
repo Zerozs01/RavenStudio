@@ -139,7 +139,7 @@ const HomePage = ({
     }, [currentPath, setCurrentPath, setSelection]);
 
     return (
-              <div className="w-full px-6 pt-2 pb-36 animate-in fade-in duration-500">
+              <div className="w-full pb-36 animate-in fade-in duration-500">
                 <HomeBanner
                   coverImage={homeBannerCover}
                   maskOpacity={homeBannerMaskOpacity}
@@ -147,63 +147,65 @@ const HomePage = ({
                   onChangeCover={() => setModals({ active: "changeCover", data: null })}
                 />
 
-                <div className="mb-2 flex items-center justify-between gap-4">
-                  <HomeBreadcrumbs
-                    currentPath={currentPath}
-                    setCurrentPath={setCurrentPath}
-                    setSelection={setSelection}
-                    getDraggedDocumentIds={getDraggedDocumentIds}
-                    moveDocumentsToParent={moveDocumentsToParent}
-                    className="flex-1"
-                  />
-                  <HomeToolbar
-                    currentPath={currentPath}
-                    visibleCount={visibleDocs.length}
-                    setModals={setModals}
-                    filterPanelOpen={filterPanelOpen}
-                    setFilterPanelOpen={setFilterPanelOpen}
-                    currentFilters={currentFilters}
-                    setCurrentFilters={setCurrentFilters}
-                    hasActiveFilters={hasActiveFilters}
-                    homeViewMode={homeViewMode}
-                    setHomeViewMode={setHomeViewMode}
-                    hideTitle
-                  />
-                </div>
+                <div className="px-6 pt-2">
+                  <div className="mb-2 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <HomeBreadcrumbs
+                        currentPath={currentPath}
+                        setCurrentPath={setCurrentPath}
+                        setSelection={setSelection}
+                        getDraggedDocumentIds={getDraggedDocumentIds}
+                        moveDocumentsToParent={moveDocumentsToParent}
+                      />
+                      <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.24em] shrink-0 mt-0.5">
+                        ({visibleDocs.length})
+                      </span>
+                    </div>
+                    <HomeToolbar
+                      currentPath={currentPath}
+                      visibleCount={visibleDocs.length}
+                      setModals={setModals}
+                      filterPanelOpen={filterPanelOpen}
+                      setFilterPanelOpen={setFilterPanelOpen}
+                      currentFilters={currentFilters}
+                      setCurrentFilters={setCurrentFilters}
+                      hasActiveFilters={hasActiveFilters}
+                      homeViewMode={homeViewMode}
+                      setHomeViewMode={setHomeViewMode}
+                      hideTitle
+                    />
+                  </div>
 
-                {/* Documents Grid */}
-                <div 
-                    className="mb-8 min-h-[50vh]"
-                    onContextMenu={(e) => {
-                        e.preventDefault();
-                        showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
-                    }}
-                >
-                  <h3 className="mb-3 text-[10px] font-black text-gray-500 uppercase tracking-[0.24em]">
-                    {currentPath.length > 0 ? currentPath[currentPath.length - 1].title : "All Documents"} (
-                    {visibleDocs.length})
-                  </h3>
+                  {/* Documents Grid */}
+                  <div 
+                      className="mb-8 min-h-[50vh]"
+                      onContextMenu={(e) => {
+                          e.preventDefault();
+                          showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
+                      }}
+                  >
 
-                <HomeDocumentViews
-                  visibleDocs={visibleDocs}
-                  homeViewMode={homeViewMode}
-                  gridScale={gridScale}
-                  setGridScale={setGridScale}
-                  clipboard={clipboard}
-                  selection={selection}
-                  settings={settings}
-                  currentPath={currentPath}
-                  showContextMenu={showContextMenu}
-                  getDraggedDocumentIds={getDraggedDocumentIds}
-                  moveDocumentsToParent={moveDocumentsToParent}
-                  setDocumentDragPayload={setDocumentDragPayload}
-                  toggleDocumentSelection={toggleDocumentSelection}
-                  openFolder={openFolder}
-                  openDocument={openDocument}
-                  setSelection={setSelection}
-                  folderChildCountById={folderChildCountById}
-                  tagById={tagById}
-                />
+                    <HomeDocumentViews
+                      visibleDocs={visibleDocs}
+                      homeViewMode={homeViewMode}
+                      gridScale={gridScale}
+                      setGridScale={setGridScale}
+                      clipboard={clipboard}
+                      selection={selection}
+                      settings={settings}
+                      currentPath={currentPath}
+                      showContextMenu={showContextMenu}
+                      getDraggedDocumentIds={getDraggedDocumentIds}
+                      moveDocumentsToParent={moveDocumentsToParent}
+                      setDocumentDragPayload={setDocumentDragPayload}
+                      toggleDocumentSelection={toggleDocumentSelection}
+                      openFolder={openFolder}
+                      openDocument={openDocument}
+                      setSelection={setSelection}
+                      folderChildCountById={folderChildCountById}
+                      tagById={tagById}
+                    />
+                  </div>
                 </div>
               </div>
     );

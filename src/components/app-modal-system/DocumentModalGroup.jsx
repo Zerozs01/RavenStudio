@@ -19,6 +19,48 @@ const readFileAsDataUrl = (file) =>
     reader.readAsDataURL(file);
   });
 
+const compressImageToWebP = (file, quality = 0.8) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        let width = img.width;
+        let height = img.height;
+        const maxDimension = 1920;
+
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+
+        try {
+          const webpDataUrl = canvas.toDataURL("image/webp", quality);
+          resolve(webpDataUrl);
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error("Failed to load image element"));
+      img.src = String(event.target?.result || "");
+    };
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+};
+
 const DocumentModalGroup = ({
   modals,
   closeModals,
@@ -112,13 +154,14 @@ const DocumentModalGroup = ({
       return;
     }
 
-    if (file.size > 2_500_000) {
-      setBannerError("Image is too large. Max 2.5MB.");
+    if (file.size > 20_000_000) {
+      setBannerError("Image is too large. Max 20MB.");
       return;
     }
 
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      setBannerError("Compressing image...");
+      const dataUrl = await compressImageToWebP(file);
       addHomeBannerHistory(dataUrl);
       setBannerError("");
       closeModals();

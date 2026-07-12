@@ -7,10 +7,10 @@ const NOTES_HEIGHT_LAYOUT_V2_KEY = "raven-notes-panel-height-layout-v2";
 export const useWriterPanelLayout = () => {
   const [rightSidebarWidth, setRightSidebarWidth] = useState(() => {
     try {
-      const saved = localStorage.getItem("raven-right-sidebar-width");
-      return saved ? parseInt(saved, 10) : 450;
+      const saved = localStorage.getItem("raven-right-sidebar-width-v3");
+      return saved ? parseInt(saved, 10) : 280;
     } catch {
-      return 450;
+      return 280;
     }
   });
 
@@ -29,7 +29,7 @@ export const useWriterPanelLayout = () => {
   });
 
   useEffect(() => {
-    localStorage.setItem("raven-right-sidebar-width", String(rightSidebarWidth));
+    localStorage.setItem("raven-right-sidebar-width-v3", String(rightSidebarWidth));
   }, [rightSidebarWidth]);
 
   useEffect(() => {

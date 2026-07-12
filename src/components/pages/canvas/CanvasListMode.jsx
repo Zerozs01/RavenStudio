@@ -40,11 +40,9 @@ const CanvasListMode = ({
           <div className="border-l-4 border-[#FF8705] pl-6">
             <h1 className="text-4xl font-black text-white uppercase tracking-wider flex items-center gap-4">
               <Network className="text-[#FF8705]" size={36} />
-              Plotting Canvas
+             Canvas
             </h1>
-            <p className="text-gray-600 text-sm mt-1 font-mono uppercase tracking-widest">
-              The Conspiracy Board • แผนผังความสัมพันธ์และการวางพล็อต
-            </p>
+            
           </div>
 
           <div className="flex items-center gap-2">

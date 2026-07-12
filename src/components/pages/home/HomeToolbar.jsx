@@ -20,7 +20,7 @@ const HomeToolbar = ({
 
   const controls = (
     <div className="flex items-center gap-2">
-      <div className="flex gap-1">
+     <div className="flex gap-1">
         <button
           onClick={() => setModals({ active: "newDocument", data: null })}
           className="p-2 text-indigo-400 hover:text-white hover:bg-indigo-600 rounded-lg transition-all"
@@ -36,8 +36,7 @@ const HomeToolbar = ({
           <FolderPlus size={16} />
         </button>
       </div>
-
-      <div className="relative">
+        <div className="relative">
         <button
           onClick={() => setFilterPanelOpen((prev) => !prev)}
           className={`px-3 py-2 text-xs font-bold uppercase tracking-wider rounded-lg border transition-all flex items-center gap-2 ${
@@ -47,7 +46,7 @@ const HomeToolbar = ({
           }`}
           title="Filter Documents"
         >
-          <Filter size={14} /> Filter
+          <Filter size={14} /> 
           {hasActiveFilters && <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />}
         </button>
 
@@ -58,7 +57,6 @@ const HomeToolbar = ({
           setCurrentFilters={setCurrentFilters}
         />
       </div>
-
       <div className="w-px h-5 bg-white/10"></div>
 
       <div className="flex gap-1 bg-[#0a0a0a] p-1 rounded-xl border border-white/5">
@@ -92,7 +90,14 @@ const HomeToolbar = ({
           <List size={14} />
         </button>
       </div>
+     
+
+      <div className="w-px h-5 bg-white/10"></div>
+
+      
     </div>
+
+    
   );
 
   if (hideTitle) {
