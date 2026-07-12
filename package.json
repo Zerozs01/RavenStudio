@@ -16,7 +16,9 @@
     "build:mac": "vite build && node build-helper.cjs --mac",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "rebuild-deps": "node build-helper.cjs install-app-deps"
+    "rebuild-deps": "node build-helper.cjs install-app-deps",
+    "rebuild-sqlite": "prebuild-install --platform=win32 --arch=x64 --target=28.0.0 --runtime=electron --path=node_modules/better-sqlite3",
+    "postinstall": "node build-helper.cjs install-app-deps"
   },
   "dependencies": {
     "@reactflow/node-resizer": "^2.2.14",
@@ -38,7 +40,8 @@
     "@tiptap/react": "^3.14.0",
     "@tiptap/starter-kit": "^3.14.0",
     "@tiptap/suggestion": "^3.14.0",
-    "better-sqlite3": "^12.6.2",
+    "better-sqlite3": "11.3.0",
+    "bindings": "^1.5.0",
     "clsx": "^2.1.1",
     "exiftool-vendored": "^35.0.0",
     "lucide-react": "^0.292.0",
@@ -87,6 +90,10 @@
   "build": {
     "appId": "com.ravenstudio.app",
     "productName": "Raven Studio",
+    "npmRebuild": false,
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**/*"
+    ],
     "directories": {
       "output": "release",
       "buildResources": "build"

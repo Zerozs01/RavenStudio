@@ -38,6 +38,7 @@ graph TD
 
 ### ⚙️ Configuration & Main Files
 - `[package.json](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/package.json)` — Dependencies & build scripts
+- **Auto Rebuild Native Modules (SQLite/better-sqlite3):** มีการตั้งค่า `"postinstall"` hook ใน [package.json](file:///c:/Users/beelink/Downloads/Code/Personal/Electron/RavenStudio/package.json) เพื่อทำการ rebuild native dependencies (`better-sqlite3`) สำหรับเวอร์ชัน Electron โดยอัตโนมัติเมื่อทำ `pnpm install` หรือ `pnpm i`
 - `[vite.config.js](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/vite.config.js)` — Vite configuration for React & HMR
 - `[tailwind.config.js](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/tailwind.config.js)` — Tailwind css layout presets
 - `[index.html](file:///e:/CODE/Personal project/[4] Work_Area/[3] Electron/2026/RavenStudio/index.html)` — Frontend index shell

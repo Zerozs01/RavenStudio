@@ -12,6 +12,10 @@
 
 const { app, BrowserWindow, ipcMain, protocol } = require("electron");
 
+// Append switches to bypass GPU Sandbox and driver issues on Windows
+app.commandLine.appendSwitch('disable-gpu-sandbox');
+app.commandLine.appendSwitch('no-sandbox');
+
 // Disable security warnings in dev mode to clean up the console (since Vite requires unsafe-eval for HMR)
 if (!app.isPackaged) {
   process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
@@ -101,6 +105,10 @@ function createWindow() {
     `🛡️ Initial content protection: ${!isDev ? "ON" : "OFF (dev mode)"}`,
   );
 
+  if (isDev) {
+    win.webContents.openDevTools();
+  }
+
   // Remove default menu bar
   win.setMenuBarVisibility(false);
 
@@ -120,7 +128,7 @@ function createWindow() {
   });
 
   if (isDev) {
-    win.loadURL("http://localhost:5190");
+    win.loadURL("http://127.0.0.1:5190");
   } else {
     win.loadFile(path.join(__dirname, "../dist/index.html"));
   }
