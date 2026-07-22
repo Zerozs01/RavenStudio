@@ -23,6 +23,7 @@ const AppMainLayout = ({
   setAlchemyModal,
   setModals,
   executeExport,
+  exportToGoogleDoc,
   saveCurrentDoc,
   saveStatus,
   dbTags,
@@ -87,6 +88,7 @@ const AppMainLayout = ({
         {activeTab === "writing" && (
           <WritingHeader
             executeExport={executeExport}
+            exportToGoogleDoc={exportToGoogleDoc}
             saveCurrentDoc={saveCurrentDoc}
             saveStatus={saveStatus}
           />

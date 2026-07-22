@@ -15,6 +15,7 @@ const AppOverlaySystem = ({
   applyFormat,
   handleExport,
   executeExport,
+  exportToGoogleDoc,
   insertText,
 }) => {
   const { vocabManagerOpen, setVocabManagerOpen, isRawMode } = useUIStore();
@@ -31,6 +32,7 @@ const AppOverlaySystem = ({
         applyFormat={applyFormat}
         handleExport={handleExport}
         executeExport={executeExport}
+        exportToGoogleDoc={exportToGoogleDoc}
         insertText={insertText}
       />
 

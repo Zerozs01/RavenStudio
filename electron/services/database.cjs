@@ -1020,7 +1020,7 @@ class DatabaseService {
     const rows = stmt.all();
 
     // Parse JSON fields
-    const parsed = rows.map((row) => this._parseJsonFields(category, row));
+    const parsed = rows.map((row) => this._parseJsonFields(category, row, true));
     this.listCache[category] = parsed;
     return parsed;
   }
@@ -1368,7 +1368,7 @@ class DatabaseService {
    * Parse JSON fields in a row
    * @private
    */
-  _parseJsonFields(category, row) {
+  _parseJsonFields(category, row, isList = false) {
     if (!row) return null;
 
     const result = { ...row };
@@ -1427,11 +1427,44 @@ class DatabaseService {
       typeof result.meta === "object" &&
       !Array.isArray(result.meta)
     ) {
-      const metadata = result.meta;
+      const metadata = { ...result.meta };
       delete result.meta;
-      Object.assign(result, metadata, result);
+
+      if (isList) {
+        // Strip heavy fields from metadata for list view
+        delete metadata.content;
+        if (metadata.manuscript && Array.isArray(metadata.manuscript)) {
+          metadata.manuscript = metadata.manuscript.map((ch) => ({
+            id: ch.id,
+            title: ch.title,
+            scenes: (ch.scenes || []).map((s) => {
+              const cleanedScene = { ...s };
+              delete cleanedScene.content;
+              return cleanedScene;
+            }),
+          }));
+        }
+      }
+
+      const originalResult = { ...result };
+      Object.assign(result, metadata, originalResult);
     } else if (typeof result.meta === "string") {
       delete result.meta;
+    }
+
+    if (isList) {
+      delete result.content;
+      if (result.manuscript && Array.isArray(result.manuscript)) {
+        result.manuscript = result.manuscript.map((ch) => ({
+          id: ch.id,
+          title: ch.title,
+          scenes: (ch.scenes || []).map((s) => {
+            const cleanedScene = { ...s };
+            delete cleanedScene.content;
+            return cleanedScene;
+          }),
+        }));
+      }
     }
 
     // Ensure camelCase timestamp aliases are always present for renderer parity
@@ -1455,6 +1488,20 @@ class DatabaseService {
 
     switch (category) {
       case "documents": {
+        const metaDoc = { ...data };
+        delete metaDoc.content;
+        if (metaDoc.manuscript && Array.isArray(metaDoc.manuscript)) {
+          metaDoc.manuscript = metaDoc.manuscript.map((ch) => ({
+            id: ch.id,
+            title: ch.title,
+            scenes: (ch.scenes || []).map((s) => {
+              const cleanedScene = { ...s };
+              delete cleanedScene.content;
+              return cleanedScene;
+            }),
+          }));
+        }
+
         const normalizedDoc = {
           ...data,
           id,
@@ -1475,7 +1522,7 @@ class DatabaseService {
           normalizedDoc.icon,
           normalizedDoc.pinned,
           stringify(normalizedDoc.manuscript),
-          stringify(normalizedDoc),
+          stringify(metaDoc),
           normalizedDoc.createdAt,
         ];
       }

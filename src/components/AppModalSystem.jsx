@@ -15,6 +15,7 @@ const AppModalSystem = ({
   applyFormat,
   handleExport,
   executeExport,
+  exportToGoogleDoc,
   insertText,
 }) => {
   const { modals, closeModals, setModals } = useUIStore();
@@ -157,6 +158,7 @@ const AppModalSystem = ({
             modals={modals}
             closeModals={closeModals}
             executeExport={executeExport}
+            exportToGoogleDoc={exportToGoogleDoc}
             handleExport={handleExport}
           />
         </div>

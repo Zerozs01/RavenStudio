@@ -22,6 +22,7 @@ const getExportFolderPath = (filePath = "") => filePath.replace(/[\\/][^\\/]+$/,
 
 const WritingHeader = ({
   executeExport,
+  exportToGoogleDoc,
   saveCurrentDoc,
   saveStatus,
 }) => {
@@ -77,6 +78,18 @@ const WritingHeader = ({
     });
     setIsExporting(false);
     setExportResult(result || { success: false, error: "Unknown export error" });
+  };
+
+  const handleGoogleDocRun = async () => {
+    if (exportScope === "scene" && !canExportScene) return;
+
+    setIsExporting(true);
+    await exportToGoogleDoc?.({
+      mode: exportScope,
+      archiveIds: selectedKnowledgeIds,
+    });
+    setIsExporting(false);
+    setIsExportOpen(false);
   };
 
   const handleOpenExportTarget = async (targetPath) => {
@@ -297,33 +310,49 @@ const WritingHeader = ({
                 </div>
 
                 <div className="rounded-[1.6rem] bg-gradient-to-r from-violet-500/18 via-fuchsia-500/8 to-amber-500/18 p-[1px] shadow-[0_16px_45px_rgba(12,8,20,0.45)]">
-                  <div className="flex items-center justify-between gap-4 rounded-[calc(1.6rem-1px)] bg-[linear-gradient(135deg,rgba(17,11,24,0.98),rgba(10,10,12,0.98))] px-4 py-4">
+                  <div className="flex flex-col gap-3 rounded-[calc(1.6rem-1px)] bg-[linear-gradient(135deg,rgba(17,11,24,0.98),rgba(10,10,12,0.98))] px-4 py-4">
                     <div className="min-w-0">
                       <p className="text-[10px] font-black uppercase tracking-[0.2em] text-violet-200/90">
                         Export Action
                       </p>
                       <p className="mt-1 text-[10px] text-gray-400">
-                        บันทึกไฟล์ลง `exports` ใน Raven Vault พร้อม knowledge ที่เลือกไว้
+                        เลือกส่งออกเป็นไฟล์ หรือส่งต่อไปยัง Google Doc ({exportScope === "scene" ? "Current Scene" : "Full Manuscript"})
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleExportRun}
-                      disabled={isExporting || exportFormat !== "md" || (exportScope === "scene" && !canExportScene)}
-                      className={`inline-flex items-center gap-2 rounded-[1rem] px-4 py-3 text-[10px] font-black uppercase tracking-[0.16em] transition-all ${
-                        exportScope === "scene"
-                          ? "border border-amber-400/35 bg-gradient-to-r from-amber-500/80 to-orange-500/80 text-[#1f1403] shadow-[0_10px_28px_rgba(245,158,11,0.28)] hover:brightness-110"
-                          : "border border-violet-400/35 bg-gradient-to-r from-violet-500/80 to-fuchsia-600/80 text-white shadow-[0_10px_28px_rgba(139,92,246,0.24)] hover:brightness-110"
-                      } ${
-                        isExporting || (exportScope === "scene" && !canExportScene)
-                          ? "cursor-not-allowed opacity-50"
-                          : ""
-                      }`}
-                    >
-                      {isExporting && <RefreshCw size={12} className="animate-spin" />}
-                      {!isExporting && <Download size={12} />}
-                      {isExporting ? "Exporting..." : exportLabel}
-                    </button>
+                    <div className="flex items-center gap-2.5 w-full">
+                      <button
+                        type="button"
+                        onClick={handleExportRun}
+                        disabled={isExporting || exportFormat !== "md" || (exportScope === "scene" && !canExportScene)}
+                        className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[1rem] px-3 py-3 text-[10px] font-black uppercase tracking-[0.14em] transition-all ${
+                          exportScope === "scene"
+                            ? "border border-amber-400/35 bg-gradient-to-r from-amber-500/80 to-orange-500/80 text-[#1f1403] shadow-[0_10px_28px_rgba(245,158,11,0.28)] hover:brightness-110"
+                            : "border border-violet-400/35 bg-gradient-to-r from-violet-500/80 to-fuchsia-600/80 text-white shadow-[0_10px_28px_rgba(139,92,246,0.24)] hover:brightness-110"
+                        } ${
+                          isExporting || (exportScope === "scene" && !canExportScene)
+                            ? "cursor-not-allowed opacity-50"
+                            : ""
+                        }`}
+                      >
+                        {isExporting && <RefreshCw size={12} className="animate-spin" />}
+                        {!isExporting && <Download size={12} />}
+                        {isExporting ? "Exporting..." : exportLabel}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleGoogleDocRun}
+                        disabled={isExporting || (exportScope === "scene" && !canExportScene)}
+                        className={`inline-flex items-center justify-center gap-2 rounded-[1rem] px-4 py-3 text-[10px] font-black uppercase tracking-[0.14em] transition-all border border-blue-400/40 bg-gradient-to-r from-blue-600/80 to-indigo-600/80 text-white shadow-[0_10px_28px_rgba(59,130,246,0.3)] hover:brightness-110 ${
+                          isExporting || (exportScope === "scene" && !canExportScene)
+                            ? "cursor-not-allowed opacity-50"
+                            : ""
+                        }`}
+                      >
+                        <ExternalLink size={12} />
+                        Send to Google Doc
+                      </button>
+                    </div>
                   </div>
                 </div>
 

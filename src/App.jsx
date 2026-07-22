@@ -595,13 +595,11 @@ const App = () => {
     // Check if going to Home -> ensure currentDoc is cleared and refresh data
     if (newTab === 'home') {
         closeDocument();
-        await loadVault();
         setTimeout(() => window.focus(), 100);
     }
     
     // Auto-refresh when going to Trash page to sync latest deleted items
     if (newTab === 'trash') {
-        await loadVault();
         setTimeout(() => window.focus(), 100);
     }
     
@@ -611,7 +609,7 @@ const App = () => {
 
   // === EXPORT DOSSIER LOGIC (Raven Dossier Protocol) ===
   
-  const { executeExport, handleExport } = useExportDossier({
+  const { executeExport, exportToGoogleDoc, handleExport } = useExportDossier({
     selectedScene,
     content,
     getManuscript,
@@ -667,6 +665,7 @@ const App = () => {
         isIncognito={isIncognito}
         setModals={setModals}
         executeExport={executeExport}
+        exportToGoogleDoc={exportToGoogleDoc}
         saveCurrentDoc={saveCurrentDoc}
         saveStatus={saveStatus}
         dbTags={dbTags}
@@ -727,6 +726,7 @@ const App = () => {
         applyFormat={applyFormat}
         handleExport={handleExport}
         executeExport={executeExport}
+        exportToGoogleDoc={exportToGoogleDoc}
         insertText={insertText}
       />
     </div>

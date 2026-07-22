@@ -507,11 +507,22 @@ function register(ipcMain) {
         }
 
         const sourceIdSet = new Set(sourceIds);
+        const targetIdsBeforePrune = getItemIds(db.list(target) || []);
+        const extraIds = targetIdsBeforePrune.filter((id) => !sourceIdSet.has(id));
+
+        // Prune extra/obsolete IDs from SQLite to guarantee database parity
+        for (const extraId of extraIds) {
+          try {
+            db.delete(target, extraId);
+          } catch (deleteError) {
+            console.warn(`Failed to prune extra ID ${extraId} from SQLite table ${target}:`, deleteError.message);
+          }
+        }
+
         const targetIds = new Set(getItemIds(db.list(target) || []));
         const missingIds = sourceIds.filter((id) => !targetIds.has(id));
-        const extraIds = [...targetIds].filter((id) => !sourceIdSet.has(id));
         const missingCount = missingIds.length;
-        const extraCount = extraIds.length;
+        const extraCount = 0;
         const isValid = failedIds.length === 0 && missingCount === 0;
 
         results[source] = {

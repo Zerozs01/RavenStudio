@@ -120,12 +120,21 @@ const mergeRowsWithVaultMirror = async (category, rows, force = false) => {
  */
 let lastSettingsStr = null;
 let cachedSettings = null;
+let sqliteInitFailed = false;
+
+const markSqliteFailed = () => {
+  sqliteInitFailed = true;
+  cachedSettings = null;
+};
 
 const getStorageSettings = async () => {
   try {
     // Read from localStorage (same key as Zustand persist)
     const settingsStr = localStorage.getItem("raven-settings");
     if (settingsStr === lastSettingsStr && cachedSettings) {
+      if (sqliteInitFailed && cachedSettings.sqliteEnabled) {
+        cachedSettings = { sqliteEnabled: false, sqliteDocumentsEnabled: false };
+      }
       return cachedSettings;
     }
     lastSettingsStr = settingsStr;
@@ -133,7 +142,7 @@ const getStorageSettings = async () => {
       const parsed = JSON.parse(settingsStr);
       const state = parsed?.state || {};
       const sqliteEnabled =
-        state.useSQLite === true && state.sqliteMigrated === true;
+        !sqliteInitFailed && state.useSQLite === true && state.sqliteMigrated === true;
       cachedSettings = {
         sqliteEnabled,
         sqliteDocumentsEnabled:
@@ -174,6 +183,7 @@ export const listItems = async (category, { force = false } = {}) => {
         () => ipcRenderer.invoke("db:list", { category: normalizedCategory }),
       );
     } catch (error) {
+      markSqliteFailed();
       console.warn(
         `SQLite list failed for "${normalizedCategory}", falling back to vault:`,
         error,
@@ -255,6 +265,7 @@ export const getItem = async (category, id) => {
           ipcRenderer.invoke("db:get", { category: normalizedCategory, id }),
       );
     } catch (error) {
+      markSqliteFailed();
       console.warn(
         `SQLite get failed for "${normalizedCategory}:${id}", falling back to vault:`,
         error,
@@ -339,6 +350,7 @@ export const saveItem = async (category, id, data, { skipMirror = false } = {}) 
           }),
       );
     } catch (error) {
+      markSqliteFailed();
       console.warn(
         `SQLite save failed for "${normalizedCategory}:${id}", falling back to vault:`,
         error,
@@ -404,6 +416,7 @@ export const deleteItem = async (category, id) => {
         }),
       );
     } catch (error) {
+      markSqliteFailed();
       console.warn(
         `SQLite delete failed for "${normalizedCategory}:${id}", falling back to vault:`,
         error,
@@ -437,80 +450,84 @@ export const searchItems = async (query, category = null) => {
   const storage = await getStorageSettings();
 
   if (storage.sqliteEnabled) {
-    const results = await ipcRenderer.invoke("db:search", { query });
-    const filtered = normalizedCategory
-      ? results.filter(
-          (r) => normalizeCategory(r._category) === normalizedCategory,
-        )
-      : results;
+    try {
+      const results = await ipcRenderer.invoke("db:search", { query });
+      const filtered = normalizedCategory
+        ? results.filter(
+            (r) => normalizeCategory(r._category) === normalizedCategory,
+          )
+        : results;
 
-    // Include research results (file system) when requested or for all
-    if (!normalizedCategory || normalizedCategory === "research") {
-      try {
-        const researchTree = await ipcRenderer.invoke("vault:list", {
-          category: "research",
-        });
-        const flatResearch = [];
-        const flatten = (items = []) => {
-          items.forEach((item) => {
-            const entry = {
-              ...item,
-              _category: "research",
-              title:
-                item.name || item.displayName || item.originalName || item.id,
-            };
-            flatResearch.push(entry);
-            if (item.children && item.children.length > 0) {
-              flatten(item.children);
-            }
+      // Include research results (file system) when requested or for all
+      if (!normalizedCategory || normalizedCategory === "research") {
+        try {
+          const researchTree = await ipcRenderer.invoke("vault:list", {
+            category: "research",
           });
-        };
-        flatten(researchTree);
+          const flatResearch = [];
+          const flatten = (items = []) => {
+            items.forEach((item) => {
+              const entry = {
+                ...item,
+                _category: "research",
+                title:
+                  item.name || item.displayName || item.originalName || item.id,
+              };
+              flatResearch.push(entry);
+              if (item.children && item.children.length > 0) {
+                flatten(item.children);
+              }
+            });
+          };
+          flatten(researchTree);
 
-        const q = String(query || "").toLowerCase();
-        const researchMatches = flatResearch.filter((item) => {
-          const tags = Array.isArray(item.tags) ? item.tags.join(" ") : "";
-          const haystack = [
-            item.name,
-            item.displayName,
-            item.originalName,
-            item.title,
-            item.description,
-            item.urlNote,
-            item.id,
-            tags,
-          ]
-            .filter(Boolean)
-            .join(" ")
-            .toLowerCase();
-          return haystack.includes(q);
-        });
+          const q = String(query || "").toLowerCase();
+          const researchMatches = flatResearch.filter((item) => {
+            const tags = Array.isArray(item.tags) ? item.tags.join(" ") : "";
+            const haystack = [
+              item.name,
+              item.displayName,
+              item.originalName,
+              item.title,
+              item.description,
+              item.urlNote,
+              item.id,
+              tags,
+            ]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+            return haystack.includes(q);
+          });
 
-        return normalizedCategory === "research"
-          ? researchMatches.slice(0, 50)
-          : [...filtered, ...researchMatches].slice(0, 50);
-      } catch (error) {
-        console.warn("Research search fallback failed:", error);
+          return normalizedCategory === "research"
+            ? researchMatches.slice(0, 50)
+            : [...filtered, ...researchMatches].slice(0, 50);
+        } catch (error) {
+          console.warn("Research search fallback failed:", error);
+        }
       }
-    }
 
-    return filtered;
-  } else {
-    // Fallback: Basic search for JSON backend
-    if (normalizedCategory) {
-      const items = await listItems(normalizedCategory);
-      const lowerQuery = String(query || "").toLowerCase();
-      return items.filter((item) => {
-        const title = item.title || item.name || "";
-        const content = item.content || "";
-        return (
-          title.toLowerCase().includes(lowerQuery) ||
-          String(content).toLowerCase().includes(lowerQuery)
-        );
-      });
+      return filtered;
+    } catch (error) {
+      markSqliteFailed();
     }
-    return [];
   }
+
+  // Fallback: Basic search for JSON backend
+  if (normalizedCategory) {
+    const items = await listItems(normalizedCategory);
+    const lowerQuery = String(query || "").toLowerCase();
+    return items.filter((item) => {
+      const title = item.title || item.name || "";
+      const content = item.content || "";
+      return (
+        title.toLowerCase().includes(lowerQuery) ||
+        String(content).toLowerCase().includes(lowerQuery)
+      );
+    });
+  }
+  return [];
 };
 
 /**
@@ -572,6 +589,7 @@ export const bulkSave = async (category, items, options = {}) => {
         dbResult?.error || "",
       );
     } catch (error) {
+      markSqliteFailed();
       console.warn(
         `SQLite bulkSave failed for "${normalizedCategory}", falling back to vault:`,
         error,
@@ -600,8 +618,13 @@ export const getStats = async () => {
   const storage = await getStorageSettings();
 
   if (storage.sqliteEnabled) {
-    return await ipcRenderer.invoke("db:stats");
-  } else {
+    try {
+      return await ipcRenderer.invoke("db:stats");
+    } catch (error) {
+      markSqliteFailed();
+    }
+  }
+  {
     // For JSON, return basic stats
     const categories = [
       "documents",

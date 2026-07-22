@@ -80,3 +80,53 @@ export const convertHtmlToMarkdown = (html) => {
   // Trim
   return md.trim();
 };
+
+/**
+ * Utility to convert Markdown bundle to HTML for Clipboard (Google Docs compatibility)
+ */
+export const convertMarkdownToHtml = (md) => {
+  if (!md) return "";
+  let html = md;
+
+  // Escape HTML entities to prevent accidental XML rendering
+  html = html
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+  // Headers
+  html = html.replace(/^#### (.*$)/gim, "<h4>$1</h4>");
+  html = html.replace(/^### (.*$)/gim, "<h3>$1</h3>");
+  html = html.replace(/^## (.*$)/gim, "<h2>$1</h2>");
+  html = html.replace(/^# (.*$)/gim, "<h1>$1</h1>");
+
+  // Horizontal rules
+  html = html.replace(/^---$/gim, "<hr>");
+
+  // Blockquotes
+  html = html.replace(/^&gt; (.*$)/gim, "<blockquote>$1</blockquote>");
+
+  // Bold & Italic
+  html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+  html = html.replace(/\*(.*?)\*/g, "<em>$1</em>");
+
+  // Unordered Lists
+  html = html.replace(/^- (.*$)/gim, "<li>$1</li>");
+  html = html.replace(/(<li>.*<\/li>)/g, "<ul>$1</ul>");
+
+  // Split into paragraphs for double newlines
+  const paragraphs = html.split(/\n\n+/);
+  html = paragraphs
+    .map((p) => {
+      const trimmed = p.trim();
+      if (!trimmed) return "";
+      if (/^<(h[1-6]|hr|blockquote|ul|ol|li)/i.test(trimmed)) {
+        return trimmed;
+      }
+      return `<p>${trimmed.replace(/\n/g, "<br>")}</p>`;
+    })
+    .join("\n");
+
+  return html;
+};
+

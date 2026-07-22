@@ -2,6 +2,9 @@ import { useCallback } from "react";
 import { listItems } from "../../utils/storageAdapter";
 import { buildAtlasCategoryMap } from "../../utils/atlas";
 
+// Track loaded categories globally in memory to avoid redundant IPC loads on tab switch
+const loadedCategories = new Set();
+
 export const useVaultLoaders = ({
   setDbDocuments,
   setDbTags,
@@ -24,10 +27,18 @@ export const useVaultLoaders = ({
     setDbCharacters(chars);
     setDbTags(tags || []);
 
+    loadedCategories.add("documents");
+    loadedCategories.add("characters");
+    loadedCategories.add("tags");
+
     return { docs, chars, tags };
   }, [setDbDocuments, setDbCharacters, setDbTags]);
 
   const loadCategory = useCallback(async (category) => {
+    // Skip loading if already loaded in this app session
+    if (loadedCategories.has(category)) return;
+    loadedCategories.add(category);
+
     try {
       if (category === "places") {
         const places = await listItems("places");
@@ -84,6 +95,8 @@ export const useVaultLoaders = ({
   }, [loadCategory]);
 
   const loadVault = useCallback(async () => {
+    // Clear the tracking set to force a full reload from storage
+    loadedCategories.clear();
     await loadVaultCritical();
     await loadVaultSecondary();
   }, [loadVaultCritical, loadVaultSecondary]);
