@@ -63,16 +63,21 @@ const WritingHeader = ({
   }, [isExportOpen, safeLibrary, selectedScene]);
 
   const canExportScene = Boolean(selectedScene);
-  const exportLabel =
-    exportScope === "scene" ? "Export Current Scene (.md)" : "Export Full Manuscript (.md)";
+  const exportLabel = useMemo(() => {
+    if (exportFormat === "splitTxt") return "Export Split .txt Folder";
+    if (exportScope === "scene") {
+      return exportFormat === "txt" ? "Export Current Scene (.txt)" : "Export Current Scene (.md)";
+    }
+    return exportFormat === "txt" ? "Export Full Manuscript (.txt)" : "Export Full Manuscript (.md)";
+  }, [exportFormat, exportScope]);
 
   const handleExportRun = async () => {
-    if (exportFormat !== "md") return;
-    if (exportScope === "scene" && !canExportScene) return;
+    if (exportScope === "scene" && !canExportScene && exportFormat !== "splitTxt") return;
 
     setIsExporting(true);
     const result = await executeExport?.({
-      mode: exportScope,
+      mode: exportFormat === "splitTxt" ? "splitPages" : exportScope,
+      format: exportFormat === "splitTxt" ? "txt" : exportFormat,
       archiveIds: selectedKnowledgeIds,
       notify: false,
     });
@@ -192,7 +197,7 @@ const WritingHeader = ({
                   <span className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-500">
                     Format
                   </span>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-3 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setExportFormat("md")}
@@ -202,37 +207,77 @@ const WritingHeader = ({
                           : "border-white/8 bg-black/40 hover:border-white/15 hover:bg-white/5"
                       }`}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <FileText
-                          size={14}
+                          size={13}
                           className={exportFormat === "md" ? "text-violet-200" : "text-violet-300"}
                         />
-                        <p className={`text-[11px] font-black uppercase tracking-[0.16em] ${
+                        <p className={`text-[10px] font-black uppercase tracking-[0.14em] ${
                           exportFormat === "md" ? "text-violet-50" : "text-white"
                         }`}>
                           Markdown (.md)
                         </p>
                       </div>
-                      <p className={`mt-1 text-[10px] ${
+                      <p className={`mt-1 text-[9px] ${
                         exportFormat === "md" ? "text-violet-100/75" : "text-gray-500"
                       }`}>
-                        ใช้งานต่อกับ AI, note app หรือ editor ได้ตรงที่สุด
+                        ไฟล์รวมโครงสร้าง Markdown
                       </p>
                     </button>
-                    <div className={`${exportCardBaseClass} border-white/8 bg-black/30 opacity-55`}>
-                      <div className="flex items-center gap-2">
-                        <FileText size={14} className="text-gray-500" />
-                        <p className="text-[11px] font-black uppercase tracking-[0.16em] text-white">
-                          PDF
+
+                    <button
+                      type="button"
+                      onClick={() => setExportFormat("txt")}
+                      className={`${exportCardBaseClass} ${
+                        exportFormat === "txt"
+                          ? "border-amber-400/60 bg-gradient-to-br from-amber-500/28 via-orange-500/18 to-[#1a1208] shadow-[0_14px_40px_rgba(245,158,11,0.14)]"
+                          : "border-white/8 bg-black/40 hover:border-white/15 hover:bg-white/5"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <FileText
+                          size={13}
+                          className={exportFormat === "txt" ? "text-amber-300" : "text-amber-400"}
+                        />
+                        <p className={`text-[10px] font-black uppercase tracking-[0.14em] ${
+                          exportFormat === "txt" ? "text-amber-50" : "text-white"
+                        }`}>
+                          Plain Text (.txt)
                         </p>
-                        <span className="rounded-full border border-white/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-gray-500">
-                          Soon
-                        </span>
                       </div>
-                      <p className="mt-1 text-[10px] text-gray-600">
-                        ตอนนี้ระบบ export พร้อมสำหรับ markdown ก่อน
+                      <p className={`mt-1 text-[9px] ${
+                        exportFormat === "txt" ? "text-amber-100/75" : "text-gray-500"
+                      }`}>
+                        ข้อความเพียวๆ (.txt)
                       </p>
-                    </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setExportFormat("splitTxt")}
+                      className={`${exportCardBaseClass} ${
+                        exportFormat === "splitTxt"
+                          ? "border-emerald-400/60 bg-gradient-to-br from-emerald-500/28 via-teal-500/18 to-[#091a14] shadow-[0_14px_40px_rgba(16,185,129,0.14)]"
+                          : "border-white/8 bg-black/40 hover:border-white/15 hover:bg-white/5"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <FolderOpen
+                          size={13}
+                          className={exportFormat === "splitTxt" ? "text-emerald-300" : "text-emerald-400"}
+                        />
+                        <p className={`text-[10px] font-black uppercase tracking-[0.14em] ${
+                          exportFormat === "splitTxt" ? "text-emerald-50" : "text-white"
+                        }`}>
+                          Split Pages (.txt)
+                        </p>
+                      </div>
+                      <p className={`mt-1 text-[9px] ${
+                        exportFormat === "splitTxt" ? "text-emerald-100/75" : "text-gray-500"
+                      }`}>
+                        แยกไฟล์ .txt รายหน้า/รายฉาก
+                      </p>
+                    </button>
                   </div>
                 </div>
 
@@ -316,20 +361,24 @@ const WritingHeader = ({
                         Export Action
                       </p>
                       <p className="mt-1 text-[10px] text-gray-400">
-                        เลือกส่งออกเป็นไฟล์ หรือส่งต่อไปยัง Google Doc ({exportScope === "scene" ? "Current Scene" : "Full Manuscript"})
+                        {exportFormat === "splitTxt"
+                          ? "ส่งออกแยกไฟล์ .txt รายหน้า/รายฉากลงในโฟลเดอร์"
+                          : `เลือกส่งออกเป็นไฟล์ (${exportFormat.toUpperCase()}) หรือส่งต่อไปยัง Google Doc (${exportScope === "scene" ? "Current Scene" : "Full Manuscript"})`}
                       </p>
                     </div>
                     <div className="flex items-center gap-2.5 w-full">
                       <button
                         type="button"
                         onClick={handleExportRun}
-                        disabled={isExporting || exportFormat !== "md" || (exportScope === "scene" && !canExportScene)}
+                        disabled={isExporting || (exportFormat !== "splitTxt" && exportScope === "scene" && !canExportScene)}
                         className={`flex-1 inline-flex items-center justify-center gap-2 rounded-[1rem] px-3 py-3 text-[10px] font-black uppercase tracking-[0.14em] transition-all ${
-                          exportScope === "scene"
+                          exportFormat === "splitTxt"
+                            ? "border border-emerald-400/35 bg-gradient-to-r from-emerald-500/80 to-teal-600/80 text-white shadow-[0_10px_28px_rgba(16,185,129,0.28)] hover:brightness-110"
+                            : exportScope === "scene"
                             ? "border border-amber-400/35 bg-gradient-to-r from-amber-500/80 to-orange-500/80 text-[#1f1403] shadow-[0_10px_28px_rgba(245,158,11,0.28)] hover:brightness-110"
                             : "border border-violet-400/35 bg-gradient-to-r from-violet-500/80 to-fuchsia-600/80 text-white shadow-[0_10px_28px_rgba(139,92,246,0.24)] hover:brightness-110"
                         } ${
-                          isExporting || (exportScope === "scene" && !canExportScene)
+                          isExporting || (exportFormat !== "splitTxt" && exportScope === "scene" && !canExportScene)
                             ? "cursor-not-allowed opacity-50"
                             : ""
                         }`}

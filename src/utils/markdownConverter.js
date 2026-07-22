@@ -82,6 +82,49 @@ export const convertHtmlToMarkdown = (html) => {
 };
 
 /**
+ * Utility to convert HTML string to Clean Plain Text (.txt)
+ */
+export const convertHtmlToPlainText = (html) => {
+  if (!html) return "";
+  let text = html;
+  text = text.replace(/&nbsp;/g, " ");
+  text = text.replace(/<br\s*\/?>/gi, "\n");
+  text = text.replace(/<\/p>/gi, "\n\n");
+  text = text.replace(/<\/div>/gi, "\n");
+  text = text.replace(/<\/h[1-6]>/gi, "\n\n");
+  text = text.replace(/<li[^>]*>/gi, "• ");
+  text = text.replace(/<\/li>/gi, "\n");
+  text = text.replace(/<hr\s*\/?>/gi, "\n----------------------------------------\n");
+  text = text.replace(/<[^>]+>/g, "");
+
+  const entities = {
+    "&lt;": "<",
+    "&gt;": ">",
+    "&amp;": "&",
+    "&quot;": '"',
+    "&#39;": "'",
+  };
+  text = text.replace(/&[a-z0-9#]+;/g, (match) => entities[match] || match);
+  text = text.replace(/\n{3,}/g, "\n\n");
+  return text.trim();
+};
+
+/**
+ * Utility to strip Markdown formatting and yield pure Plain Text (.txt)
+ */
+export const convertMarkdownToPlainText = (md) => {
+  if (!md) return "";
+  let text = md;
+  text = text.replace(/^#{1,6}\s+/gm, "");
+  text = text.replace(/(\*\*|__|\*|_)(.*?)\1/g, "$2");
+  text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  text = text.replace(/^>\s+/gm, "");
+  text = text.replace(/^---+$/gm, "----------------------------------------");
+  text = text.replace(/\n{3,}/g, "\n\n");
+  return text.trim();
+};
+
+/**
  * Utility to convert Markdown bundle to HTML for Clipboard (Google Docs compatibility)
  */
 export const convertMarkdownToHtml = (md) => {
