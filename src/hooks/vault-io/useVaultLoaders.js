@@ -30,7 +30,7 @@ export const useVaultLoaders = ({
   const loadCategory = useCallback(async (category) => {
     try {
       if (category === "places") {
-        const places = await listItems("places", { force: true });
+        const places = await listItems("places");
         setDbPlaces(places || []);
       } else if (category === "canvases") {
         const canvases = await listItems("canvases");

@@ -30,7 +30,7 @@ const CharactersPage = ({ setModals }) => {
       <div className="flex justify-between items-center border-l-4 border-[#92AEFF] pl-6 mb-6">
         <div>
           <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Character</h3>
-          <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">โปรไฟล์ตัวละคร</p>
+
         </div>
         <div className="flex items-center gap-3">
           <div className="relative">

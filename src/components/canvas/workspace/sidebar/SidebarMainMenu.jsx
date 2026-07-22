@@ -16,9 +16,7 @@ const SidebarMainMenu = ({
 }) => {
   const menuItems = [
     { id: 'tools', label: 'Tools', icon: Wrench, description: 'เครื่องมือผืนผ้าใบ' },
-    { id: 'elements', label: 'Elements', icon: Shapes, description: 'รูปร่างพื้นฐาน' },
     { id: 'scene', label: 'Scene', icon: Film, description: 'เอนทิตีเรื่องราว' },
-    { id: 'research', label: 'Research', icon: Search, description: 'อ้างอิงวิจัย' },
     { id: 'templates', label: 'Templates', icon: LayoutTemplate, description: 'เทมเพลต (Coming Soon)', disabled: true },
   ];
 

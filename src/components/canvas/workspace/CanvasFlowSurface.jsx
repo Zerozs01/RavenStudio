@@ -9,6 +9,7 @@ import ReactFlow, {
 
 import CanvasTopToolbar from "./CanvasTopToolbar";
 import CanvasViewControls from "./CanvasViewControls";
+import DrawingSvgLayer from "./DrawingSvgLayer";
 import { EDGE_STYLES, getMiniMapNodeColor } from "./canvasConstants";
 import { CANVAS_NODE_TYPES, DEFAULT_EDGE_OPTIONS } from "./canvasFlowConfig";
 
@@ -33,6 +34,8 @@ const CanvasFlowSurface = ({
   isMiniMapVisible,
   hasRelationshipChanges,
   onExportRelationships,
+  currentTool = "pan",
+  strokes = [],
 }) => {
   const connectionLineStyle = useMemo(
     () => ({
@@ -41,6 +44,8 @@ const CanvasFlowSurface = ({
     }),
     [selectedEdgeStyle]
   );
+
+  const isDrawing = currentTool !== "pan";
 
   return (
     <ReactFlow
@@ -55,11 +60,19 @@ const CanvasFlowSurface = ({
       defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
       connectionLineType={ConnectionLineType.SmoothStep}
       connectionLineStyle={connectionLineStyle}
+      panOnDrag={!isDrawing}
+      zoomOnScroll={true}
+      nodesDraggable={!isDrawing}
+      nodesConnectable={!isDrawing}
+      elementsSelectable={!isDrawing}
+      panActivationKeyCode="Space"
       fitView
       snapToGrid
       snapGrid={[15, 15]}
       className="bg-[#0a0a0a]"
     >
+      <DrawingSvgLayer strokes={strokes} />
+
       <Panel position="top-right" className="flex gap-2">
         <CanvasTopToolbar
           onUndo={onUndo}
@@ -96,12 +109,6 @@ const CanvasFlowSurface = ({
         />
       )}
 
-      <Controls
-        className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl !shadow-xl"
-        showZoom={true}
-        showFitView={false}
-        showInteractive={false}
-      />
     </ReactFlow>
   );
 };

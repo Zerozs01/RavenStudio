@@ -68,14 +68,17 @@ export const useVaultIO = ({
       try {
         const id = data.id || `raven_${Date.now()}`;
         await saveItem(category, id, { ...data, id });
-        await loadVault();
+        await loadCategory(category);
+        if (category === "documents") {
+          await loadCategory("tags");
+        }
       } catch (error) {
         console.error(`Error in saveToVault for category "${category}":`, error);
       } finally {
         if (typeof closeModals === "function") closeModals();
       }
     },
-    [closeModals, loadVault]
+    [closeModals, loadCategory]
   );
 
   const saveVaultItem = useCallback(

@@ -6,6 +6,7 @@ export const buildCanvasSavePayload = ({
   projectId,
   nodes = [],
   edges = [],
+  meta = {},
   reactFlowInstance,
 }) => {
   if (!reactFlowInstance) {
@@ -19,6 +20,7 @@ export const buildCanvasSavePayload = ({
     nodes: sanitizeCanvasNodes(nodes),
     edges,
     viewport: reactFlowInstance.getViewport(),
+    meta,
     updatedAt: new Date().toISOString(),
   };
 };
@@ -35,6 +37,7 @@ export const createCanvasSaveFingerprint = (canvasData) => {
     nodes: canvasData.nodes,
     edges: canvasData.edges,
     viewport: canvasData.viewport,
+    meta: canvasData.meta,
   });
 };
 

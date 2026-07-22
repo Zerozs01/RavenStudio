@@ -11,6 +11,8 @@ const useCanvasPersistence = ({
   projectId,
   nodes,
   edges,
+  strokes = [],
+  initialMeta = {},
   reactFlowInstance,
   onSave,
   hasUnsavedChanges,
@@ -22,6 +24,8 @@ const useCanvasPersistence = ({
   const hasUnsavedRef = useRef(hasUnsavedChanges);
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
+  const strokesRef = useRef(strokes);
+  const initialMetaRef = useRef(initialMeta);
   const reactFlowInstanceRef = useRef(reactFlowInstance);
   const onSaveRef = useRef(onSave);
   const autoSaveTimerRef = useRef(null);
@@ -33,29 +37,45 @@ const useCanvasPersistence = ({
     hasUnsavedRef.current = hasUnsavedChanges;
     nodesRef.current = nodes;
     edgesRef.current = edges;
+    strokesRef.current = strokes;
+    initialMetaRef.current = initialMeta;
     reactFlowInstanceRef.current = reactFlowInstance;
     onSaveRef.current = onSave;
-  }, [hasUnsavedChanges, nodes, edges, reactFlowInstance, onSave]);
+  }, [hasUnsavedChanges, nodes, edges, strokes, initialMeta, reactFlowInstance, onSave]);
 
   const buildCanvasData = useCallback(
-    (targetNodes = nodesRef.current, targetEdges = edgesRef.current) =>
-      buildCanvasSavePayload({
+    (
+      targetNodes = nodesRef.current, 
+      targetEdges = edgesRef.current, 
+      targetStrokes = strokesRef.current
+    ) => {
+      const cleanMeta = { ...initialMetaRef.current };
+      delete cleanMeta.id;
+      delete cleanMeta.name;
+      delete cleanMeta.nodes;
+      delete cleanMeta.edges;
+      delete cleanMeta.viewport;
+      delete cleanMeta.meta;
+
+      return buildCanvasSavePayload({
         canvasId,
         canvasName,
         projectId,
         nodes: targetNodes,
         edges: targetEdges,
+        meta: { ...cleanMeta, strokes: targetStrokes },
         reactFlowInstance: reactFlowInstanceRef.current,
-      }),
+      });
+    },
     [canvasId, canvasName, projectId]
   );
 
-  const persistCanvas = useCallback(async ({ targetNodes, targetEdges, reason = 'manual' } = {}) => {
+  const persistCanvas = useCallback(async ({ targetNodes, targetEdges, targetStrokes, reason = 'manual' } = {}) => {
     if (!reactFlowInstanceRef.current || typeof onSaveRef.current !== 'function') {
       return;
     }
 
-    const canvasData = buildCanvasData(targetNodes, targetEdges);
+    const canvasData = buildCanvasData(targetNodes, targetEdges, targetStrokes);
     if (!canvasData) {
       return;
     }
@@ -116,7 +136,12 @@ const useCanvasPersistence = ({
   }, [buildCanvasData, setHasUnsavedChanges, setSaveStatus]);
 
   const handleSave = useCallback(async () => {
-    return persistCanvas({ reason: 'manual' });
+    return persistCanvas({ 
+      targetNodes: nodesRef.current, 
+      targetEdges: edgesRef.current, 
+      targetStrokes: strokesRef.current, 
+      reason: 'manual' 
+    });
   }, [persistCanvas]);
 
   useEffect(() => {

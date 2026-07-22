@@ -1,5 +1,5 @@
-import React, { useRef, useCallback } from 'react';
-import { ChevronRight } from 'lucide-react';
+import React, { useRef, useCallback, useEffect } from 'react';
+import { ChevronRight, MousePointer, Pencil, Highlighter, Eraser } from 'lucide-react';
 import 'reactflow/dist/style.css';
 import '@reactflow/node-resizer/dist/style.css';
 import { requireIpcRenderer } from '../../utils/electronBridge';
@@ -19,6 +19,8 @@ const CanvasWorkspace = ({
   scenes = [],           // Available scenes from project (for SceneNode linking)
   initialNodes = [],
   initialEdges = [],
+  initialMeta = {},
+  initialViewport = null,
   onSave,
   onClose,
   onCreateCharacter,     // Callback to create new character
@@ -80,6 +82,17 @@ const CanvasWorkspace = ({
     reactFlowInstance,
     activeSidebarMenu,
     setActiveSidebarMenu,
+    currentTool,
+    setCurrentTool,
+    selectedDrawColor,
+    setSelectedDrawColor,
+    selectedDrawThickness,
+    setSelectedDrawThickness,
+    strokes,
+    drawingCanvasRef,
+    handleDrawingPointerDown,
+    handleDrawingPointerMove,
+    handleDrawingPointerUp,
   } = useCanvasWorkspaceController({
     canvasId,
     projectId,
@@ -89,6 +102,8 @@ const CanvasWorkspace = ({
     scenes,
     initialNodes,
     initialEdges,
+    initialMeta,
+    initialViewport,
     onSave,
     onOpenProfile,
     onNavigateToScene,
@@ -209,6 +224,15 @@ const CanvasWorkspace = ({
     ]
   );
 
+  useEffect(() => {
+    const canvas = drawingCanvasRef.current;
+    if (canvas && reactFlowWrapper.current) {
+      const rect = reactFlowWrapper.current.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+  }, [currentTool, drawingCanvasRef]);
+
   return (
     <div className="w-full h-full flex bg-[#0a0a0a]">
       {!isPaletteCollapsed && (
@@ -244,12 +268,100 @@ const CanvasWorkspace = ({
         {isPaletteCollapsed && (
           <button
             onClick={togglePaletteCollapsed}
-            className="absolute left-3 top-3 z-40 p-2 rounded-xl bg-[#0d0d0d]/90 border border-white/10 text-gray-300 hover:text-white hover:bg-[#151515] transition-colors shadow-lg"
+            className="absolute left-3 top-3 z-40 p-2 rounded-xl bg-[#0d0d0d]/90 border border-white/10 text-gray-300 hover:text-white hover:bg-[#151515] transition-colors shadow-lg animate-fade-in"
             title="แสดง Entity Palette"
             aria-label="Show entity palette"
           >
             <ChevronRight size={16} />
           </button>
+        )}
+
+        {/* Floating Drawing Toolbar */}
+        <div className="absolute bottom-3 left-3 z-40 bg-[#0d0d0d]/90 border border-white/10 p-1.5 rounded-xl shadow-2xl flex items-center gap-1.5 backdrop-blur-md">
+          <button
+            onClick={() => setCurrentTool("pan")}
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              currentTool === "pan" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+            title="Pan & Edit Tool"
+          >
+            <MousePointer size={14} />
+          </button>
+          <button
+            onClick={() => setCurrentTool("pencil")}
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              currentTool === "pencil" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+            title="Pencil Drawing Tool"
+          >
+            <Pencil size={14} />
+          </button>
+          <button
+            onClick={() => setCurrentTool("highlighter")}
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              currentTool === "highlighter" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+            title="Highlighter Tool"
+          >
+            <Highlighter size={14} />
+          </button>
+          <button
+            onClick={() => setCurrentTool("eraser")}
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${
+              currentTool === "eraser" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+            }`}
+            title="Eraser Tool"
+          >
+            <Eraser size={14} />
+          </button>
+
+          {(currentTool === "pencil" || currentTool === "highlighter") && (
+            <>
+              <div className="w-px h-5 bg-white/10 mx-1"></div>
+              
+              {/* Color Selector */}
+              <div className="flex gap-1.5 px-1.5">
+                {["#ef4444", "#3b82f6", "#22c55e", "#fbbf24", "#a855f7", "#ffffff"].map((color) => (
+                  <button
+                    key={color}
+                    onClick={() => setSelectedDrawColor(color)}
+                    className={`w-4 h-4 rounded-full border transition-transform cursor-pointer hover:scale-110 ${
+                      selectedDrawColor === color ? "border-white scale-110" : "border-transparent"
+                    }`}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </div>
+
+              <div className="w-px h-5 bg-white/10 mx-1"></div>
+
+              {/* Thickness Selector */}
+              <div className="flex items-center gap-1.5 px-1.5">
+                <span className="text-[10px] text-gray-500 font-bold uppercase">Size</span>
+                <input
+                  type="range"
+                  min="1"
+                  max="20"
+                  value={selectedDrawThickness}
+                  onChange={(e) => setSelectedDrawThickness(parseInt(e.target.value))}
+                  className="w-16 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                />
+                <span className="text-[10px] text-white font-mono w-4 text-right">
+                  {selectedDrawThickness}
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {currentTool !== "pan" && (
+          <canvas
+            ref={drawingCanvasRef}
+            className="absolute inset-0 z-30 cursor-crosshair"
+            onPointerDown={handleDrawingPointerDown}
+            onPointerMove={handleDrawingPointerMove}
+            onPointerUp={handleDrawingPointerUp}
+          />
         )}
 
         <CanvasFlowSurface
@@ -273,6 +385,8 @@ const CanvasWorkspace = ({
           isMiniMapVisible={isMiniMapVisible}
           hasRelationshipChanges={hasRelationshipChanges}
           onExportRelationships={handleExportRelationships}
+          currentTool={currentTool}
+          strokes={strokes}
         />
 
         <CanvasWorkspaceModals

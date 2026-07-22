@@ -32,45 +32,49 @@ export const useVaultStore = create((set, get) => ({
 
   // === ACTIONS ===
 
-  // Load all vault data
+  // Load vault data (Optimized 2-Phase Staggered Load for instant startup)
   loadVault: async () => {
     set({ isLoading: true });
 
     try {
-      const [
-        chars,
-        library,
-        atlasItems,
-        ideas,
-        places,
-        research,
-        docs,
-        canvases,
-        tags,
-      ] = await Promise.all([
+      // Phase 1: Critical primary categories required for initial UI render
+      const [chars, library, docs, places, tags] = await Promise.all([
         listItems("characters"),
         listItems("archive"),
-        listItems("atlas"),
-        listItems("ideas"),
-        listItems("places"),
-        listItems("research"),
         listItems("documents"),
-        listItems("canvases"),
+        listItems("places"),
         listItems("tags"),
       ]);
 
       set({
         dbCharacters: chars || [],
         dbLibrary: library || [],
-        dbAtlas: buildAtlasCategoryMap(atlasItems || []),
-        dbIdeas: ideas || [],
-        dbPlaces: places || [],
-        dbResearch: research || [],
         dbDocuments: docs || [],
-        dbCanvases: canvases || [],
+        dbPlaces: places || [],
         dbTags: tags || [],
         isLoading: false,
       });
+
+      // Phase 2: Deferred secondary categories loaded asynchronously in background
+      setTimeout(async () => {
+        try {
+          const [atlasItems, ideas, research, canvases] = await Promise.all([
+            listItems("atlas"),
+            listItems("ideas"),
+            listItems("research"),
+            listItems("canvases"),
+          ]);
+
+          set({
+            dbAtlas: buildAtlasCategoryMap(atlasItems || []),
+            dbIdeas: ideas || [],
+            dbResearch: research || [],
+            dbCanvases: canvases || [],
+          });
+        } catch (deferredErr) {
+          console.warn("Deferred vault loading warning:", deferredErr);
+        }
+      }, 100);
     } catch (err) {
       console.error("Failed to load vault:", err);
       set({ isLoading: false });

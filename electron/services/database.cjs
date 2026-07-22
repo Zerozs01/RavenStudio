@@ -765,7 +765,7 @@ class DatabaseService {
   _prepareStatements() {
     // === DOCUMENTS ===
     this.statements.listDocuments = this.db.prepare(`
-      SELECT *
+      SELECT id, title, type, icon, pinned, manuscript, meta, created_at, updated_at
       FROM documents 
       ORDER BY pinned DESC, updated_at DESC
     `);

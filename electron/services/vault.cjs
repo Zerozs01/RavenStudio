@@ -26,8 +26,8 @@ class VaultService {
     this.researchCache = null;
     this.researchCacheTime = 0;
 
-    // Cache TTL in milliseconds (5 seconds for dev, consider longer for production)
-    this.CACHE_TTL = 5000;
+    // Cache TTL in milliseconds (1 hour for session durability; invalidated on mutations)
+    this.CACHE_TTL = 3600000;
 
     this.base64MigrationCompleted = false;
     this.persistentCachePath = path.join(this.vaultPath, ".metadata_cache.json");
@@ -83,10 +83,10 @@ class VaultService {
 
       for (const [category, items] of Object.entries(raw.categories || {})) {
         if (category === "research") continue; // Skip research
-        this.metadataCache[category] = items;
+        this.metadataCache[category] = items || {};
         // Pre-warm cache timestamps so they are immediately valid for CACHE_TTL upon startup
         this.cacheTimestamps[category] = Date.now();
-        console.log(`⚡ ${category}: Loaded ${Object.keys(items).length} items from persistent cache`);
+        console.log(`⚡ ${category}: Loaded ${Object.keys(items || {}).length} items from persistent cache`);
       }
     } catch (e) {
       console.error("Failed to load persistent metadata cache:", e);
@@ -97,10 +97,13 @@ class VaultService {
   _savePersistentCache(category) {
     if (category === "research") return; // Skip research
     try {
-      let existing = {};
+      let existing = { version: "1.1", base64MigrationCompleted: this.base64MigrationCompleted, categories: {} };
       if (fs.existsSync(this.persistentCachePath)) {
         try {
-          existing = JSON.parse(fs.readFileSync(this.persistentCachePath, "utf-8"));
+          const raw = JSON.parse(fs.readFileSync(this.persistentCachePath, "utf-8"));
+          if (raw && typeof raw === "object") {
+            existing = { ...existing, ...raw };
+          }
         } catch (e) {
           // Ignore invalid cache and start fresh
         }
@@ -108,13 +111,21 @@ class VaultService {
       existing.version = "1.1";
       existing.base64MigrationCompleted = this.base64MigrationCompleted;
       existing.categories = existing.categories || {};
+      
       if (category) {
         existing.categories[category] = this.metadataCache[category] || {};
+      } else {
+        // Save ALL cached categories when no single category is passed
+        for (const [cat, items] of Object.entries(this.metadataCache || {})) {
+          if (cat !== "research") {
+            existing.categories[cat] = items || {};
+          }
+        }
       }
 
       fs.writeFileSync(this.persistentCachePath, JSON.stringify(existing, null, 2), "utf-8");
     } catch (e) {
-      console.error(`Failed to save persistent cache for ${category}:`, e);
+      console.error(`Failed to save persistent cache for ${category || "all"}:`, e);
     }
   }
 
@@ -196,7 +207,7 @@ class VaultService {
   }
 
   // === NEW: Migrate base64 avatars and thumbnails to files ===
-  migrateBase64ToFiles() {
+  async migrateBase64ToFiles() {
     try {
       const dbPath = path.join(this.vaultPath, "raven.db");
       let sqliteDb = null;
@@ -260,6 +271,8 @@ class VaultService {
             } catch (e) {
               console.error(`Failed to migrate place ${id}:`, e);
             }
+            // Yield control back to the event loop
+            await new Promise((resolve) => setImmediate(resolve));
           }
           continue;
         }
@@ -319,6 +332,8 @@ class VaultService {
           } catch (e) {
             console.error(`Failed to migrate ${category}/${id}:`, e);
           }
+          // Yield control back to the event loop
+          await new Promise((resolve) => setImmediate(resolve));
         }
       }
 

@@ -37,33 +37,6 @@ const SidebarResearchPanel = ({
       {/* Content */}
       <div className="flex-1 p-4 space-y-4 overflow-y-auto minimal-scrollbar">
         
-        {/* Upload Action */}
-        <div>
-          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Upload Image (นำเข้าภาพภายนอก)</h4>
-          <div
-            draggable
-            onDragStart={(e) => onDragStart(e, 'imageNode')}
-            className="group relative flex items-center justify-between p-3 bg-pink-950/20 hover:bg-pink-950/40 border border-pink-900/20 hover:border-pink-500/40 rounded-xl cursor-grab transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-pink-500/10 flex items-center justify-center text-pink-500">
-                <ImageIcon size={16} />
-              </div>
-              <div>
-                <h5 className="text-xs font-bold text-pink-500">Image Card</h5>
-                <p className="text-[8px] text-gray-500">สร้างบอร์ดภาพอ้างอิง/ภาพอารมณ์</p>
-              </div>
-            </div>
-            <button
-              onClick={() => addImageNode()}
-              className="p-1 rounded-lg bg-pink-500/10 text-pink-500 hover:bg-pink-500 hover:text-black transition-colors"
-              title="สร้างการ์ดรูปภาพ"
-            >
-              <Plus size={14} />
-            </button>
-          </div>
-        </div>
-
         {/* Research Browser Link */}
         <div>
           <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Vault Reference (คลังข้อมูลโครงการ)</h4>

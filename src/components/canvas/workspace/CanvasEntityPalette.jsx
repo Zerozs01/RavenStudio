@@ -1,9 +1,7 @@
 import React, { useCallback } from 'react';
 import SidebarMainMenu from './sidebar/SidebarMainMenu';
 import SidebarToolsPanel from './sidebar/SidebarToolsPanel';
-import SidebarElementsPanel from './sidebar/SidebarElementsPanel';
 import SidebarScenePanel from './sidebar/SidebarScenePanel';
-import SidebarResearchPanel from './sidebar/SidebarResearchPanel';
 import SidebarSettingsPanel from './sidebar/SidebarSettingsPanel';
 
 const CanvasEntityPalette = ({
@@ -37,13 +35,8 @@ const CanvasEntityPalette = ({
           <SidebarToolsPanel
             addTextNode={addTextNode}
             addSceneNode={addSceneNode}
-            onClose={handleClose}
-          />
-        );
-      case 'elements':
-        return (
-          <SidebarElementsPanel
-            addTextNode={addTextNode}
+            addImageNode={addImageNode}
+            onOpenResearchBrowser={onOpenResearchBrowser}
             onClose={handleClose}
           />
         );
@@ -61,14 +54,7 @@ const CanvasEntityPalette = ({
             onClose={handleClose}
           />
         );
-      case 'research':
-        return (
-          <SidebarResearchPanel
-            addImageNode={addImageNode}
-            onOpenResearchBrowser={onOpenResearchBrowser}
-            onClose={handleClose}
-          />
-        );
+
       case 'settings':
         return (
           <SidebarSettingsPanel

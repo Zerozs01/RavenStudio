@@ -105,9 +105,7 @@ function createWindow() {
     `🛡️ Initial content protection: ${!isDev ? "ON" : "OFF (dev mode)"}`,
   );
 
-  if (isDev) {
-    win.webContents.openDevTools();
-  }
+  // DevTools is available on-demand via F12 or Ctrl+Shift+I shortcut below to avoid launch delay
 
   // Remove default menu bar
   win.setMenuBarVisibility(false);

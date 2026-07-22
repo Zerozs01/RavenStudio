@@ -50,6 +50,7 @@ const ShapeBackground = ({ shape, color }) => {
 const TextNode = memo(({ data, selected, id }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showSizePicker, setShowSizePicker] = useState(false);
   const [localText, setLocalText] = useState(data.text || '');
   const textRef = useRef(null);
 
@@ -70,7 +71,16 @@ const TextNode = memo(({ data, selected, id }) => {
     { name: 'Gray', value: '#6b7280', bg: 'bg-gray-500/20', border: 'border-gray-500/50' },
   ];
 
+  const fontSizes = [
+    { label: 'XS', value: 'text-xs' },
+    { label: 'SM', value: 'text-sm' },
+    { label: 'MD', value: 'text-base' },
+    { label: 'LG', value: 'text-lg' },
+    { label: 'XL', value: 'text-xl' }
+  ];
+
   const currentColor = colors.find(c => c.value === data.color) || colors[0];
+  const currentFontSize = data.fontSize || 'text-sm';
   const shape = data.shape || 'square';
   const isCustomShape = shape !== 'square';
 
@@ -114,6 +124,13 @@ const TextNode = memo(({ data, selected, id }) => {
     setShowColorPicker(false);
   };
 
+  const handleFontSizeChange = (newSize) => {
+    if (data.updateNodeData) {
+      data.updateNodeData(id, { fontSize: newSize });
+    }
+    setShowSizePicker(false);
+  };
+
   return (
     <div 
       className={`
@@ -143,12 +160,22 @@ const TextNode = memo(({ data, selected, id }) => {
             <span className="text-[8px] font-bold uppercase tracking-widest">Note</span>
           </div>
           
-          <button 
-            onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }}
-            className="p-1 rounded hover:bg-white/10 transition-colors"
-          >
-            <Palette size={12} className="text-white/50" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button 
+              onClick={(e) => { e.stopPropagation(); setShowSizePicker(!showSizePicker); setShowColorPicker(false); }}
+              className="p-1 rounded hover:bg-white/10 transition-colors flex items-center justify-center min-w-[16px] h-[18px]"
+              title="ขนาดตัวอักษร"
+            >
+              <span className="text-[10px] font-bold text-white/50 hover:text-white">A</span>
+            </button>
+            <button 
+              onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); setShowSizePicker(false); }}
+              className="p-1 rounded hover:bg-white/10 transition-colors"
+              title="เปลี่ยนสี"
+            >
+              <Palette size={12} className="text-white/50" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -156,7 +183,14 @@ const TextNode = memo(({ data, selected, id }) => {
       {isCustomShape && (
         <div className="absolute -top-7 right-0 z-10 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
           <button 
-            onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); }}
+            onClick={(e) => { e.stopPropagation(); setShowSizePicker(!showSizePicker); setShowColorPicker(false); }}
+            className="p-1 rounded bg-[#161618] border border-white/10 hover:bg-[#252528] text-white/70 transition-colors shadow-lg cursor-pointer flex items-center justify-center min-w-[16px] h-[18px]"
+            title="ขนาดตัวอักษร"
+          >
+            <span className="text-[9px] font-black">A</span>
+          </button>
+          <button 
+            onClick={(e) => { e.stopPropagation(); setShowColorPicker(!showColorPicker); setShowSizePicker(false); }}
             className="p-1 rounded bg-[#161618] border border-white/10 hover:bg-[#252528] text-white/70 transition-colors shadow-lg cursor-pointer"
             title="เปลี่ยนสี"
           >
@@ -183,6 +217,28 @@ const TextNode = memo(({ data, selected, id }) => {
         </div>
       )}
 
+      {/* Font Size Picker Dropdown */}
+      {showSizePicker && (
+        <div className="absolute -top-10 left-0 z-50 bg-[#1a1a1a] border border-white/10 rounded-lg p-1 flex gap-1 shadow-xl nodrag">
+          {fontSizes.map(size => (
+            <button
+              key={size.value}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleFontSizeChange(size.value);
+              }}
+              className={`px-2 py-1 text-[10px] font-bold rounded cursor-pointer transition-colors ${
+                currentFontSize === size.value 
+                  ? 'bg-indigo-600 text-white' 
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              {size.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Content */}
       <div className={`
         w-full h-full flex flex-col justify-center items-center text-center
@@ -195,12 +251,12 @@ const TextNode = memo(({ data, selected, id }) => {
             onChange={(e) => setLocalText(e.target.value)}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
-            className="w-full h-full bg-transparent text-sm text-white resize-none outline-none text-center flex items-center justify-center min-h-[40px] nodrag"
+            className={`w-full h-full bg-transparent text-white resize-none outline-none text-center flex items-center justify-center min-h-[40px] nodrag ${currentFontSize}`}
             placeholder="พิมพ์โน้ตที่นี่..."
           />
         ) : (
           <p 
-            className="text-sm text-white/90 whitespace-pre-wrap cursor-text text-center w-full break-words select-text"
+            className={`text-white/90 whitespace-pre-wrap cursor-text text-center w-full break-words select-text ${currentFontSize}`}
             onClick={handleDoubleClick}
           >
             {data.text || (isCustomShape ? `Double-click เพื่อพิมพ์ข้อความ...` : 'Double-click เพื่อแก้ไข...')}
