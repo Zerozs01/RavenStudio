@@ -134,14 +134,31 @@ const TagsPage = ({
     const currentTags = dbTags.filter(t => tagPath.length === 0 ? !t.parentId : t.parentId === currentParentId);
 
     return (
-              <div className="max-w-6xl mx-auto animate-in fade-in duration-500 py-8 px-4">
-                {/* Header */}
-                <div className="flex justify-between items-center border-l-4 border-purple-500 pl-6 mb-8 mt-2">
-                  <div>
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Tags</h3>
-                    <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">ระบบป้ายกำกับข้อมูล</p>
-                  </div>
-                </div>
+      <div className="w-full h-full flex flex-col overflow-y-auto custom-scrollbar font-sans pb-40 animate-in fade-in duration-300">
+        {/* Full-width Top Header Toolbar */}
+        <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.2)]">
+              <Hash size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-3">
+                <h3 className="text-xl font-black italic uppercase tracking-wider bg-gradient-to-r from-white via-purple-100 to-purple-300 bg-clip-text text-transparent">
+                  Tags Directory
+                </h3>
+                <span className="text-[10px] font-mono font-bold bg-[#141824] px-2.5 py-0.5 rounded-full text-purple-300 border border-[#232a3d]">
+                  {dbTags.length} Tags
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-400 font-medium">
+                ระบบป้ายกำกับข้อมูลและโครงสร้างหมวดหมู่แบบเครือข่าย
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Content Body Container */}
+        <div className="w-full px-6 py-6 space-y-6 flex-1">
 
                 {/* Breadcrumbs */}
                 <div className="flex items-center gap-2 mb-6 text-sm">
@@ -270,6 +287,7 @@ const TagsPage = ({
                     />
                 )}
               </div>
+            </div>
     );
 };
 

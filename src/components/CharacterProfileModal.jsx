@@ -27,8 +27,8 @@ const TABS = [
   { key: 'relationships', label: 'สายสัมพันธ์', icon: <LinkIcon size={12}/> },
 ];
 
-const INPUT_CLASS = 'w-full bg-black border border-white/5 rounded-xl p-3 text-white outline-none focus:border-indigo-600 shadow-inner text-sm';
-const LABEL_CLASS = 'text-[10px] font-black text-gray-500 block mb-1.5 uppercase tracking-[0.15em]';
+const INPUT_CLASS = 'w-full bg-[#0d1017] border border-[#23293a] rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-500 outline-none focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/30 transition-all shadow-inner font-medium';
+const LABEL_CLASS = 'text-[10px] font-mono font-bold text-indigo-300/80 block mb-1 uppercase tracking-wider flex items-center gap-1.5';
 
 const CharacterProfileModal = ({ initialData, onClose, onSave, projectId }) => {
   const [activeTab, setActiveTab] = useState('identity');
@@ -288,11 +288,21 @@ const CharacterProfileModal = ({ initialData, onClose, onSave, projectId }) => {
       </div>
 
       {/* FOOTER */}
-      <div className="mt-5 pt-5 border-t border-white/5 flex gap-3">
-         <button type="button" onClick={onClose} className="flex-1 py-3 rounded-xl text-gray-500 font-bold hover:text-white hover:bg-white/5 transition-colors text-sm">ยกเลิก</button>
-         <button type="submit" className="flex-[2] bg-indigo-600 text-white font-black py-3 rounded-xl shadow-xl shadow-indigo-900/20 uppercase tracking-widest hover:bg-indigo-500 transition-all text-sm flex items-center justify-center gap-2">
-           <SaveIcon size={16}/> บันทึกข้อมูล
-         </button>
+      <div className="mt-5 pt-4 border-t border-[#1f2434] flex items-center justify-end gap-3">
+        <button 
+          type="button" 
+          onClick={onClose} 
+          className="px-5 py-2.5 rounded-xl text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 transition-all"
+        >
+          ยกเลิก
+        </button>
+        <button 
+          type="submit" 
+          className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-500 via-indigo-600 to-purple-600 px-6 py-2.5 rounded-xl text-white font-bold text-xs shadow-lg shadow-indigo-500/25 hover:brightness-110 active:scale-95 transition-all border border-indigo-400/30"
+        >
+          <SaveIcon size={15}/> 
+          <span>บันทึกข้อมูล</span>
+        </button>
       </div>
     </form>
   );

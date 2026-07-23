@@ -1,5 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Layers, Plus, Tag, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Layers,
+  Plus,
+  Tag,
+  X,
+  Flame,
+  Sparkles,
+  Target,
+  Radio,
+  Trash2,
+  Compass,
+  ArrowRight,
+  Info,
+  Zap,
+} from "lucide-react";
 import { useDocumentStore } from "../../../stores";
 import {
   SCENE_SYMBOL_STAGE_DEFINITIONS,
@@ -15,44 +31,71 @@ const EMPTY_SYMBOL_REGISTRY = [];
 const STATUS_STYLES = {
   awaiting_payoff: {
     label: "Awaiting Payoff",
-    className:
-      "border-amber-400/20 bg-amber-500/10 text-amber-200 shadow-[0_10px_24px_rgba(245,158,11,0.08)]",
-    Icon: AlertTriangle,
+    badgeBg: "bg-amber-500/10 border-amber-500/30 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.15)]",
+    dotColor: "bg-amber-400 animate-pulse",
+    Icon: Flame,
+    desc: "มี Setup/Trigger ปูไว้แล้ว แต่ยังไม่มี Payoff",
   },
   resolved: {
     label: "Resolved",
-    className:
-      "border-violet-400/20 bg-violet-500/10 text-violet-200 shadow-[0_10px_24px_rgba(139,92,246,0.08)]",
+    badgeBg: "bg-emerald-500/10 border-emerald-500/30 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.15)]",
+    dotColor: "bg-emerald-400",
     Icon: CheckCircle2,
+    desc: "ได้รับการเฉลย (Payoff) เรียบร้อยแล้ว",
   },
   echo_only: {
     label: "Echo Only",
-    className:
-      "border-fuchsia-400/20 bg-fuchsia-500/10 text-fuchsia-200 shadow-[0_10px_24px_rgba(162,28,175,0.08)]",
-    Icon: Tag,
+    badgeBg: "bg-fuchsia-500/10 border-fuchsia-500/30 text-fuchsia-300 shadow-[0_0_12px_rgba(217,70,239,0.15)]",
+    dotColor: "bg-fuchsia-400",
+    Icon: Radio,
+    desc: "เป็นฉากสะท้อนผลกระทบย้อนหลัง",
   },
   unseen: {
     label: "Unseen",
-    className: "border-[#2a2e36] bg-white/[0.03] text-gray-400",
+    badgeBg: "bg-[#1e2330] border-gray-700/50 text-gray-400",
+    dotColor: "bg-gray-500",
     Icon: Layers,
+    desc: "ยังไม่มีข้อมูลบันทึก",
   },
 };
 
-const STAGE_STYLE_BY_KEY = Object.fromEntries(
-  SCENE_SYMBOL_STAGE_DEFINITIONS.map((stage) => [stage.key, stage]),
-);
-const getTrackedStages = (stageCounts = {}) =>
-  SCENE_SYMBOL_STAGE_DEFINITIONS.filter(
-    (stage) => (stageCounts?.[stage.key] || 0) > 0,
-  );
-
-const SYMBOLIC_BOMBS_VIEW_MODES = [
-  { key: "scene", label: "Scene Beats" },
-  { key: "project", label: "Project Tracking" },
-];
+const STAGE_THEMES = {
+  setup: {
+    label: "Setup",
+    desc: "ปูสัญลักษณ์ไว้ในเรื่อง",
+    activeClass: "bg-amber-500/20 text-amber-200 border-amber-500/50 shadow-[0_0_12px_rgba(245,158,11,0.2)]",
+    hoverClass: "hover:border-amber-500/40 hover:text-amber-300",
+    badgeColor: "bg-amber-500/15 border-amber-500/30 text-amber-300",
+    color: "#f59e0b",
+  },
+  trigger: {
+    label: "Trigger",
+    desc: "สะกิด / จุดชนวนความหมาย",
+    activeClass: "bg-sky-500/20 text-sky-200 border-sky-500/50 shadow-[0_0_12px_rgba(14,165,233,0.2)]",
+    hoverClass: "hover:border-sky-500/40 hover:text-sky-300",
+    badgeColor: "bg-sky-500/15 border-sky-500/30 text-sky-300",
+    color: "#3b82f6",
+  },
+  payoff: {
+    label: "Payoff",
+    desc: "เฉลยปม / ระเบิดผลลัพธ์",
+    activeClass: "bg-violet-500/20 text-violet-200 border-violet-500/50 shadow-[0_0_12px_rgba(139,92,246,0.25)]",
+    hoverClass: "hover:border-violet-500/40 hover:text-violet-300",
+    badgeColor: "bg-violet-500/15 border-violet-500/30 text-violet-300",
+    color: "#8b5cf6",
+  },
+  echo: {
+    label: "Echo",
+    desc: "สะท้อนความหมายย้อนหลัง",
+    activeClass: "bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-500/50 shadow-[0_0_12px_rgba(217,70,239,0.2)]",
+    hoverClass: "hover:border-fuchsia-500/40 hover:text-fuchsia-300",
+    badgeColor: "bg-fuchsia-500/15 border-fuchsia-500/30 text-fuchsia-300",
+    color: "#a21caf",
+  },
+};
 
 const SYMBOLIC_BOMBS_TOOLTIP =
-  "ใช้จัดเส้น setup / trigger / payoff / echo ของ motif แต่ละตัวแบบเป็น scene beat";
+  " Symbolic Bombs: ใช้ติดตามพัฒนาการของ Motif/สัญลักษณ์ ตั้งแต่ขั้น Setup (ปูเรื่อง), Trigger (จุดชนวน), Payoff (เฉลยปม) จนถึง Echo (สะท้อนย้อนหลัง)";
 
 const SceneSymbolicBombsTab = ({
   selectedScene,
@@ -72,6 +115,7 @@ const SceneSymbolicBombsTab = ({
   const [symbolBeatDrafts, setSymbolBeatDrafts] = useState([]);
   const [newSymbolName, setNewSymbolName] = useState("");
   const [activeViewMode, setActiveViewMode] = useState("scene");
+  const [showTooltip, setShowTooltip] = useState(false);
   const sceneSymbolBeatSignature = JSON.stringify(sceneSymbolBeats);
 
   useEffect(() => {
@@ -119,13 +163,15 @@ const SceneSymbolicBombsTab = ({
       projectAnalytics.filter((entry) => entry.status === "awaiting_payoff"),
     [projectAnalytics],
   );
-  const projectTrackingItems = unresolvedProjectSymbols.slice(0, 6);
 
   if (!selectedScene) {
     return (
-      <div className="py-8 text-center text-gray-600">
-        <Layers size={32} className="mx-auto mb-3 opacity-30" />
-        <p className="text-[10px]">Select a scene from the Binder</p>
+      <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#2a2e3d] bg-gradient-to-b from-[#181c28] to-[#0f121a] text-gray-500 shadow-inner">
+          <Flame size={22} className="opacity-40" />
+        </div>
+        <p className="mt-3 text-xs font-semibold text-gray-400">กรุณาเลือกฉากจาก Binder</p>
+        <p className="mt-1 text-[10px] text-gray-600">เพื่อจัดการและติดตาม Symbolic Bombs ในฉากนี้</p>
       </div>
     );
   }
@@ -150,8 +196,8 @@ const SceneSymbolicBombsTab = ({
     commitSymbolBeats(symbolBeatDrafts.filter((entry) => entry.id !== symbolId));
   };
 
-  const addSymbolBeat = () => {
-    const label = String(newSymbolName || "").trim();
+  const addSymbolBeat = (nameToAdd) => {
+    const label = String(nameToAdd || newSymbolName || "").trim();
     if (!label) return;
 
     const dedupeKey = label.toLowerCase();
@@ -179,108 +225,149 @@ const SceneSymbolicBombsTab = ({
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h4 className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-gray-500">
-            <span className="group relative inline-flex items-center">
-              <Tag size={10} className="cursor-help" title={SYMBOLIC_BOMBS_TOOLTIP} />
-              <span
-                role="tooltip"
-                className="pointer-events-none absolute left-0 top-full z-30 mt-2 w-64 rounded-lg border border-[#2f3542] bg-[#0f1219] px-2.5 py-2 text-[9px] font-medium normal-case tracking-normal text-gray-300 opacity-0 shadow-[0_12px_30px_rgba(0,0,0,0.35)] transition-opacity duration-150 group-hover:opacity-100"
-              >
-                {SYMBOLIC_BOMBS_TOOLTIP}
-              </span>
-            </span>
-            Symbolic Bombs
-          </h4>
-
-          <div className="text-right font-mono text-[9px] uppercase tracking-[0.14em] text-gray-500">
-            <div>{projectAnalytics.length} tracked</div>
-            <div className="mt-1 text-amber-300/70">
-              {unresolvedProjectSymbols.length} awaiting payoff
+    <div className="space-y-3 font-sans">
+      {/* Top Title & Header Status */}
+      <div className="rounded-2xl border border-[#232836] bg-gradient-to-b from-[#151822] via-[#0d0f16] to-[#0a0b10] p-3 shadow-lg">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.15)]">
+              <Flame size={14} className="animate-pulse" />
             </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-200">
+                  Symbolic Bombs
+                </h4>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onMouseEnter={() => setShowTooltip(true)}
+                    onMouseLeave={() => setShowTooltip(false)}
+                    onClick={() => setShowTooltip(!showTooltip)}
+                    className="text-gray-500 hover:text-amber-400 transition-colors"
+                  >
+                    <Info size={11} />
+                  </button>
+                  {showTooltip && (
+                    <div className="absolute left-0 top-full z-50 mt-2 w-60 rounded-xl border border-[#2e3547] bg-[#0d1017] p-2.5 text-[10px] text-gray-300 shadow-2xl backdrop-blur-md">
+                      {SYMBOLIC_BOMBS_TOOLTIP}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="text-[9px] text-gray-500">Motif & Theme Beat Tracker</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {unresolvedProjectSymbols.length > 0 && (
+              <span className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-medium text-amber-300 shadow-sm" title="Motif ที่รอการเฉลยในนิยาย">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
+                {unresolvedProjectSymbols.length} Pending
+              </span>
+            )}
+            <span className="rounded-full border border-[#262c3d] bg-[#121622] px-2 py-0.5 text-[9px] font-mono text-gray-400">
+              {projectAnalytics.length} Total
+            </span>
           </div>
         </div>
 
-        <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-[#232833] bg-[#0a0d12] p-1">
-          {SYMBOLIC_BOMBS_VIEW_MODES.map((mode) => {
-            const isActive = activeViewMode === mode.key;
-            return (
-              <button
-                key={mode.key}
-                type="button"
-                onClick={() => setActiveViewMode(mode.key)}
-                className={`rounded-lg px-2.5 py-1.5 text-[9px] font-black uppercase tracking-[0.16em] transition-all ${
-                  isActive
-                    ? "border border-cyan-300/40 bg-cyan-500/18 text-cyan-100 shadow-[0_8px_24px_rgba(14,116,144,0.22)]"
-                    : "border border-transparent text-gray-500 hover:border-[#343b49] hover:bg-white/[0.02] hover:text-gray-200"
-                }`}
-              >
-                {mode.label}
-              </button>
-            );
-          })}
+        {/* View Mode Segmented Control Switcher */}
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-[#1e2330] bg-[#080a0e] p-1">
+          <button
+            type="button"
+            onClick={() => setActiveViewMode("scene")}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[10px] font-semibold transition-all duration-150 ${
+              activeViewMode === "scene"
+                ? "border border-amber-500/40 bg-gradient-to-r from-amber-500/20 to-orange-500/15 text-amber-200 shadow-sm"
+                : "border border-transparent text-gray-400 hover:text-gray-200 hover:bg-white/[0.03]"
+            }`}
+          >
+            <Sparkles size={12} className={activeViewMode === "scene" ? "text-amber-400" : ""} />
+            <span>Scene Beats ({symbolBeatDrafts.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveViewMode("project")}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[10px] font-semibold transition-all duration-150 ${
+              activeViewMode === "project"
+                ? "border border-indigo-500/40 bg-gradient-to-r from-indigo-500/20 to-violet-500/15 text-indigo-200 shadow-sm"
+                : "border border-transparent text-gray-400 hover:text-gray-200 hover:bg-white/[0.03]"
+            }`}
+          >
+            <Compass size={12} className={activeViewMode === "project" ? "text-indigo-400" : ""} />
+            <span>Project Tracker</span>
+          </button>
         </div>
+      </div>
 
-        {activeViewMode === "scene" ? (
-          <div className="rounded-2xl border border-[#232631] bg-[linear-gradient(180deg,rgba(14,15,19,0.98),rgba(8,9,12,0.98))] p-3">
+      {/* Main Content Area */}
+      {activeViewMode === "scene" ? (
+        <div className="space-y-3">
+          {/* Add Symbol Input Bar */}
+          <div className="rounded-xl border border-[#222736] bg-[#0c0e15] p-2 shadow-inner">
             <div className="flex items-center gap-2">
-              <input
-                value={newSymbolName}
-                onChange={(e) => setNewSymbolName(e.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addSymbolBeat();
-                  }
-                }}
-                placeholder="Add symbol or motif..."
-                className="min-w-0 flex-1 rounded-xl border border-[#2b2f39] bg-[#0d0f14] px-3 py-2 text-[11px] text-white outline-none placeholder:text-gray-700 focus:border-[#4a5060]"
-              />
+              <div className="relative flex-1">
+                <Tag size={12} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+                <input
+                  value={newSymbolName}
+                  onChange={(e) => setNewSymbolName(e.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addSymbolBeat();
+                    }
+                  }}
+                  placeholder="เพิ่ม Symbol หรือ Motif ในฉาก..."
+                  className="w-full rounded-lg border border-[#272c3b] bg-[#121520] pl-8 pr-3 py-1.5 text-[11px] text-white outline-none placeholder:text-gray-600 focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/30 transition-all"
+                />
+              </div>
               <button
                 type="button"
-                onClick={addSymbolBeat}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-[#454c5a] bg-[linear-gradient(135deg,rgba(70,51,180,0.92),rgba(120,52,171,0.92))] px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-white transition-all hover:border-[#596174] hover:brightness-110"
+                onClick={() => addSymbolBeat()}
+                disabled={!newSymbolName.trim()}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-gradient-to-r from-amber-500 to-amber-600 px-3 py-1.5 text-[10px] font-bold text-gray-950 shadow-md transition-all hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
               >
-                <Plus size={11} />
-                <span className="hidden sm:inline">Add</span>
+                <Plus size={12} strokeWidth={2.5} />
+                <span>Add</span>
               </button>
             </div>
+          </div>
 
-            <div className="mt-2 text-right font-mono text-[9px] uppercase tracking-[0.14em] text-gray-500">
-              <span>{symbolBeatDrafts.length} scene tracked</span>
-            </div>
-
-            {symbolBeatDrafts.length === 0 ? (
-              <div className="mt-3 rounded-xl border border-dashed border-[#2c3039] bg-black/20 px-3 py-4 text-center">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-gray-500">
-                  No symbolic beats yet
-                </p>
-                <p className="mt-1 text-[10px] text-gray-600">
-                  track setup, trigger, payoff, or echo per scene
-                </p>
+          {/* Cards List or Empty State */}
+          {symbolBeatDrafts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#232836] bg-[#0c0e14]/50 py-8 px-4 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-500/20 bg-amber-500/10 text-amber-400/80 mb-2">
+                <Target size={18} />
               </div>
-            ) : (
-              <div className="mt-3 space-y-3">
-                {symbolBeatDrafts.map((entry) => {
-                  const insight = sceneInsights.find(
-                    (item) => item.beat.id === entry.id,
-                  )?.summary;
-                  const statusStyle =
-                    STATUS_STYLES[insight?.status] || STATUS_STYLES.unseen;
-                  const StatusIcon = statusStyle.Icon;
-                  const trackedStages = getTrackedStages(insight?.stageCounts);
-                  const recentOccurrences = Array.isArray(insight?.occurrences)
-                    ? insight.occurrences.slice(-3).reverse()
-                    : [];
+              <p className="text-xs font-bold text-gray-300">ยังไม่มี Symbolic Beats ในฉากนี้</p>
+              <p className="mt-1 text-[10px] text-gray-500 max-w-[220px]">
+                บันทึกสัญลักษณ์สำคัญ (เช่น นาฬิกาโบราณ, รอยแผลเป็น, เสียงฝน) เพื่อวางปมและตามผลในภายหลัง
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {symbolBeatDrafts.map((entry) => {
+                const insight = sceneInsights.find(
+                  (item) => item.beat.id === entry.id,
+                )?.summary;
+                const statusStyle =
+                  STATUS_STYLES[insight?.status] || STATUS_STYLES.unseen;
+                const StatusIcon = statusStyle.Icon;
+                const recentOccurrences = Array.isArray(insight?.occurrences)
+                  ? insight.occurrences.slice(-3).reverse()
+                  : [];
 
-                  return (
-                    <div
-                      key={entry.id}
-                      className="rounded-[1.2rem] border border-[#2a2d36] bg-white/[0.02] p-3"
-                    >
-                      <div className="flex items-center justify-between gap-3">
+                return (
+                  <div
+                    key={entry.id}
+                    className="group rounded-2xl border border-[#232836] bg-gradient-to-b from-[#131620] to-[#0d0f16] p-3 shadow-md transition-all hover:border-[#32394d]"
+                  >
+                    {/* Card Header: Title & Delete */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-1 items-center gap-2">
+                        <Tag size={13} className="shrink-0 text-amber-400/80" />
                         <input
                           value={entry.label}
                           onChange={(event) =>
@@ -288,115 +375,100 @@ const SceneSymbolicBombsTab = ({
                               label: event.target.value,
                             })
                           }
-                          className="min-w-0 flex-1 rounded-lg border border-[#303540] bg-[#0b0d11] px-3 py-1.5 text-[11px] font-bold text-white outline-none focus:border-[#4a5060]"
+                          placeholder="ชื่อ Motif / สัญลักษณ์..."
+                          className="w-full bg-transparent text-[12px] font-bold text-white outline-none focus:border-b focus:border-amber-400/60 pb-0.5"
                         />
-                        <button
-                          type="button"
-                          onClick={() => removeSymbolBeat(entry.id)}
-                          className="rounded-lg border border-transparent p-1.5 text-gray-500 transition-all hover:border-rose-500/20 hover:bg-rose-500/10 hover:text-rose-200"
-                          title="Remove symbol"
-                        >
-                          <X size={12} />
-                        </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => removeSymbolBeat(entry.id)}
+                        className="rounded-lg p-1 text-gray-500 opacity-60 transition-all hover:bg-rose-500/10 hover:text-rose-400 hover:opacity-100"
+                        title="ลบสัญลักษณ์นี้"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
 
-                      <div className="mt-3 grid grid-cols-4 gap-1">
-                        {SCENE_SYMBOL_STAGE_DEFINITIONS.map((stage) => (
+                    {/* Stage Selector Pills */}
+                    <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl border border-[#1b1f2b] bg-[#090b10] p-1">
+                      {SCENE_SYMBOL_STAGE_DEFINITIONS.map((stage) => {
+                        const stageTheme = STAGE_THEMES[stage.key] || STAGE_THEMES.setup;
+                        const isSelected = entry.stage === stage.key;
+
+                        return (
                           <button
                             key={`${entry.id}-${stage.key}`}
                             type="button"
                             onClick={() =>
                               updateSymbolBeat(entry.id, { stage: stage.key })
                             }
-                            className={`rounded-lg px-1.5 py-1 text-[8px] font-black uppercase tracking-[0.1em] transition-all ${
-                              entry.stage === stage.key
-                                ? "text-white shadow-[0_10px_24px_rgba(0,0,0,0.18)]"
-                                : "border border-[#2b2f39] bg-[#0e1015] text-gray-500 hover:border-[#404654] hover:text-white"
+                            title={stageTheme.desc}
+                            className={`flex flex-col items-center justify-center rounded-lg py-1 px-1 transition-all ${
+                              isSelected
+                                ? stageTheme.activeClass
+                                : `border border-transparent text-gray-400 ${stageTheme.hoverClass}`
                             }`}
-                            style={
-                              entry.stage === stage.key
-                                ? {
-                                    background: `${stage.color}`,
-                                  }
-                                : undefined
-                            }
                           >
-                            {stage.shortLabel}
+                            <span className="text-[9px] font-bold tracking-tight">
+                              {stage.label}
+                            </span>
                           </button>
-                        ))}
+                        );
+                      })}
+                    </div>
+
+                    {/* Motif Status & Narrative Insights */}
+                    <div className="mt-2.5 rounded-xl border border-[#1d2230] bg-[#090b11] p-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#181c28] pb-2">
+                        <div className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${statusStyle.badgeBg}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dotColor}`} />
+                          <StatusIcon size={10} />
+                          <span>{statusStyle.label}</span>
+                        </div>
+
+                        <div className="flex items-center gap-1 font-mono text-[9px] text-gray-400">
+                          <span className="text-amber-400/90">{insight?.stageCounts?.setup || 0}S</span>
+                          <span className="text-gray-600">•</span>
+                          <span className="text-sky-400/90">{insight?.stageCounts?.trigger || 0}T</span>
+                          <span className="text-gray-600">•</span>
+                          <span className="text-violet-400/90">{insight?.stageCounts?.payoff || 0}P</span>
+                          <span className="text-gray-600">•</span>
+                          <span className="text-fuchsia-400/90">{insight?.stageCounts?.echo || 0}E</span>
+                        </div>
                       </div>
 
-                      <div className="mt-3 rounded-xl border border-[#232833] bg-[#0b0d12] p-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[9px] font-black uppercase tracking-[0.14em] ${statusStyle.className}`}
-                          >
-                            <StatusIcon size={10} />
-                            {statusStyle.label}
-                          </div>
-                          {trackedStages.map((stage) => {
-                            const count = insight?.stageCounts?.[stage.key] || 0;
+                      {/* Scene Occurrences Trail */}
+                      {recentOccurrences.length > 0 ? (
+                        <div className="mt-2 space-y-1">
+                          <p className="text-[8px] uppercase tracking-wider font-bold text-gray-500">
+                            Narrative Trail ({insight?.occurrences?.length || 0} scenes)
+                          </p>
+                          {recentOccurrences.map((occ) => {
+                            const occTheme = STAGE_THEMES[occ.stage] || STAGE_THEMES.setup;
                             return (
-                              <span
-                                key={`${entry.id}-${stage.key}-count`}
-                                className="rounded-full border px-2 py-1 text-[9px] font-black uppercase tracking-[0.14em]"
-                                style={{
-                                  borderColor: `${stage.color}33`,
-                                  background: `${stage.color}14`,
-                                  color: stage.color,
-                                }}
+                              <div
+                                key={`${entry.id}-${occ.chapterIdx}-${occ.sceneIdx}-${occ.stage}`}
+                                className="flex items-center justify-between text-[9px] text-gray-400 bg-white/[0.02] px-2 py-0.5 rounded border border-white/[0.02]"
                               >
-                                {stage.shortLabel} {count}
-                              </span>
+                                <span className="truncate max-w-[170px] text-gray-300">
+                                  {occ.locationLabel}
+                                </span>
+                                <span className={`px-1.5 py-0.2 rounded text-[8px] font-bold uppercase ${occTheme.badgeColor}`}>
+                                  {occ.stage}
+                                </span>
+                              </div>
                             );
                           })}
                         </div>
+                      ) : (
+                        <p className="mt-2 text-[9px] text-gray-500 italic">
+                          ยังไม่พบการใช้งาน Motif นี้ในฉากอื่น
+                        </p>
+                      )}
+                    </div>
 
-                        <div className="mt-2 grid gap-1 text-[9px] text-gray-500">
-                          <p>
-                            {insight?.occurrences?.length || 0} scene
-                            {insight?.occurrences?.length === 1 ? "" : "s"} tracked
-                            {insight?.latestOccurrence
-                              ? ` • latest ${insight.latestOccurrence.locationLabel}`
-                              : ""}
-                          </p>
-                          {insight?.status === "awaiting_payoff" && (
-                            <p className="text-amber-300/80">
-                              motif นี้มี scene ที่ปูไว้แล้ว แต่ยังไม่มี scene ไหนถูก mark เป็น payoff
-                            </p>
-                          )}
-                        </div>
-
-                        {recentOccurrences.length > 0 && (
-                          <div className="mt-2 space-y-1">
-                            {recentOccurrences.map((occurrence) => {
-                              const stageStyle =
-                                STAGE_STYLE_BY_KEY[occurrence.stage] ||
-                                STAGE_STYLE_BY_KEY.setup;
-                              return (
-                                <div
-                                  key={`${entry.id}-${occurrence.chapterIdx}-${occurrence.sceneIdx}-${occurrence.stage}`}
-                                  className="flex items-start justify-between gap-2 text-[9px]"
-                                >
-                                  <span className="min-w-0 truncate text-gray-500">
-                                    {occurrence.locationLabel}
-                                  </span>
-                                  <span
-                                    className="shrink-0 rounded-full px-2 py-0.5 font-black uppercase tracking-[0.14em]"
-                                    style={{
-                                      background: `${stageStyle.color}18`,
-                                      color: stageStyle.color,
-                                    }}
-                                  >
-                                    {stageStyle.shortLabel}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
+                    {/* Beat Note Textarea */}
+                    <div className="mt-2">
                       <textarea
                         value={entry.note || ""}
                         onChange={(event) =>
@@ -404,92 +476,88 @@ const SceneSymbolicBombsTab = ({
                             note: event.target.value,
                           })
                         }
-                        placeholder="What changes in this scene for this symbol?"
-                        className="mt-3 min-h-[68px] w-full resize-none rounded-xl border border-[#2b2f39] bg-[#0d0f14] px-3 py-2 text-[10px] text-gray-200 outline-none placeholder:text-gray-700 focus:border-[#4a5060]"
+                        placeholder="บันทึกรายละเอียดของสัญลักษณ์นี้ในฉากนี้..."
+                        rows={2}
+                        className="w-full resize-none rounded-xl border border-[#1f2433] bg-[#08090e] px-2.5 py-1.5 text-[10px] text-gray-200 outline-none placeholder:text-gray-600 focus:border-amber-500/40 focus:ring-1 focus:ring-amber-500/20 transition-all"
                       />
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Project Tracker View Mode */
+        <div className="rounded-2xl border border-[#222736] bg-gradient-to-b from-[#131620] to-[#0a0c12] p-3 shadow-md">
+          <div className="flex items-center justify-between mb-3 border-b border-[#1c212f] pb-2">
+            <div>
+              <h5 className="text-[11px] font-bold text-gray-200 flex items-center gap-1.5">
+                <Compass size={13} className="text-indigo-400" />
+                <span>Manuscript Motif Pipeline</span>
+              </h5>
+              <p className="text-[9px] text-gray-500">ติดตาม Motif ทั้งหมดที่ถูกปูไว้ในนิยาย</p>
+            </div>
+            <span className="text-[9px] font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full">
+              {unresolvedProjectSymbols.length} Unresolved
+            </span>
           </div>
-        ) : (
-          <div className="rounded-2xl border border-[#232631] bg-[linear-gradient(180deg,rgba(14,15,19,0.98),rgba(8,9,12,0.98))] p-3">
-            <p className="text-[10px] text-gray-600">
-              motif ที่ยังค้าง payoff ใน manuscript
-            </p>
 
-            {unresolvedProjectSymbols.length === 0 ? (
-              <div className="mt-3 border border-dashed border-[#20242d] px-3 py-4">
-                <p className="text-[10px] font-black uppercase tracking-[0.16em] text-gray-300">
-                  Clear
-                </p>
-                <p className="mt-1 text-[10px] text-gray-600">
-                  motif ที่มี setup หรือ trigger ตอนนี้มี payoff แล้ว หรือยังไม่ถูกใช้
-                </p>
-              </div>
-            ) : (
-              <div className="mt-3 overflow-hidden rounded-[1.15rem] border border-[#1d2129] bg-[#0b0d12]/72">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-[#1a1d24] px-3 py-2 text-[8px] font-black uppercase tracking-[0.18em] text-gray-600">
-                  <span>Motif</span>
-                  <span>Trail</span>
-                </div>
+          {projectAnalytics.length === 0 ? (
+            <div className="py-8 text-center text-gray-500">
+              <Zap size={20} className="mx-auto mb-1 opacity-30 text-indigo-400" />
+              <p className="text-xs font-semibold">ยังไม่มี Symbolic Beats ทั้งโปรเจกต์</p>
+              <p className="text-[10px] text-gray-600 mt-0.5">สลับกลับไปที่ Scene Beats เพื่อเริ่มสร้าง</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {projectAnalytics.map((item) => {
+                const statusStyle = STATUS_STYLES[item.status] || STATUS_STYLES.unseen;
+                const StatusIcon = statusStyle.Icon;
 
-                {projectTrackingItems.map((entry, index) => (
+                return (
                   <div
-                    key={entry.symbolId}
-                    className={`grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-3 py-2.5 transition-colors hover:bg-white/[0.02] ${
-                      index === projectTrackingItems.length - 1
-                        ? ""
-                        : "border-b border-[#171a21]"
-                    }`}
+                    key={item.symbolId}
+                    className="rounded-xl border border-[#1e2330] bg-[#0c0e15] p-2.5 transition-all hover:border-[#2d3448]"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-300/70" />
-                        <p className="truncate text-[10px] font-bold text-gray-100">
-                          {entry.label}
-                        </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Tag size={12} className="text-amber-400/80 shrink-0" />
+                        <span className="text-[11px] font-bold text-white truncate">
+                          {item.label}
+                        </span>
                       </div>
-                      <p className="mt-1 truncate pl-3.5 text-[9px] text-gray-500">
-                        latest {entry.latestOccurrence?.locationLabel || "unplaced"}
-                      </p>
+                      <div className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[8px] font-semibold ${statusStyle.badgeBg}`}>
+                        <StatusIcon size={9} />
+                        <span>{statusStyle.label}</span>
+                      </div>
                     </div>
 
-                    <div className="flex flex-col items-end gap-1.5">
-                      <div className="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-gray-500">
-                        {getTrackedStages(entry.stageCounts).map((stage) => {
-                          const count = entry.stageCounts[stage.key] || 0;
-                          return (
-                            <span
-                              key={`${entry.symbolId}-${stage.key}-summary`}
-                              className="rounded-full border px-2 py-0.5"
-                              style={{
-                                borderColor:
-                                  count > 0 ? `${stage.color}26` : "#232833",
-                                background:
-                                  count > 0 ? `${stage.color}12` : "transparent",
-                                color: count > 0 ? stage.color : "#687180",
-                              }}
-                            >
-                              {stage.shortLabel} {count}
-                            </span>
-                          );
-                        })}
+                    <div className="mt-2 flex items-center justify-between text-[9px] text-gray-400 border-t border-[#171a25] pt-1.5">
+                      <span className="truncate text-gray-500">
+                        {item.latestOccurrence
+                          ? `ล่าสุด: ${item.latestOccurrence.locationLabel}`
+                          : "ยังไม่จัดวางในฉาก"}
+                      </span>
+
+                      <div className="flex items-center gap-1 font-mono text-[8px]">
+                        <span className="text-amber-400">{item.stageCounts.setup} Set</span>
+                        <span>/</span>
+                        <span className="text-sky-400">{item.stageCounts.trigger} Trig</span>
+                        <span>/</span>
+                        <span className="text-violet-400">{item.stageCounts.payoff} Pay</span>
                       </div>
-                      <p className="text-[8px] font-mono uppercase tracking-[0.18em] text-amber-300/58">
-                        Awaiting payoff
-                      </p>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
 
 export default SceneSymbolicBombsTab;
+

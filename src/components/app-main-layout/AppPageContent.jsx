@@ -80,16 +80,7 @@ const AppPageContent = ({
   notifyVaultChange,
 }) => {
   return (
-    <div
-      className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${
-        activeTab === "home" ||
-        activeTab === "writing" ||
-        activeTab === "research" ||
-        activeTab === "canvas"
-          ? "p-0"
-          : "p-12"
-      }`}
-    >
+    <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] p-0">
       <ErrorBoundary resetKey={activeTab}>
         <Suspense fallback={loadingFallback}>
           {activeTab === "home" && (
