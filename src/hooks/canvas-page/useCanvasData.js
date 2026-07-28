@@ -78,8 +78,13 @@ export const useCanvasData = () => {
 
   useEffect(() => {
     loadCanvases();
-    loadAllProjects();
-  }, [loadCanvases, loadAllProjects]);
+  }, [loadCanvases]);
+
+  useEffect(() => {
+    if (activeCanvas) {
+      loadAllProjects();
+    }
+  }, [activeCanvas, loadAllProjects]);
 
   useEffect(() => {
     const handleOpenRequest = (event) => {

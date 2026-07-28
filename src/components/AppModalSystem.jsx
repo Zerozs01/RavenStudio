@@ -101,65 +101,108 @@ const AppModalSystem = ({
         )}
 
         <div className={`overflow-y-auto custom-scrollbar ${isWideManagerModal ? "max-h-[72vh] pr-2" : "max-h-[72vh] pr-2"}`}>
-          <WriterKnowledgeArchivePanel
-            modals={modals}
-            closeModals={closeModals}
-            dbLibrary={dbLibrary}
-            loadVault={loadVault}
-            saveVaultItem={saveVaultItem}
-            deleteVaultItem={deleteVaultItem}
-          />
+          {modals.active === "knowledgeArchive" && (
+            <WriterKnowledgeArchivePanel
+              modals={modals}
+              closeModals={closeModals}
+              dbLibrary={dbLibrary}
+              loadVault={loadVault}
+              saveVaultItem={saveVaultItem}
+              deleteVaultItem={deleteVaultItem}
+            />
+          )}
 
-          <WriterAtlasManagerPanel
-            modals={modals}
-            closeModals={closeModals}
-            dbAtlas={dbAtlas}
-            loadVault={loadVault}
-            deleteVaultItem={deleteVaultItem}
-            setModals={setModals}
-            insertText={insertText}
-          />
+          {modals.active === "atlasManager" && (
+            <WriterAtlasManagerPanel
+              modals={modals}
+              closeModals={closeModals}
+              dbAtlas={dbAtlas}
+              loadVault={loadVault}
+              deleteVaultItem={deleteVaultItem}
+              setModals={setModals}
+              insertText={insertText}
+            />
+          )}
 
-          <EntityModalGroup
-            modals={modals}
-            closeModals={closeModals}
-            saveToVault={saveToVault}
-            currentDoc={currentDoc}
-            updateDocumentById={updateDocumentById}
-            setQuickViewPlace={setQuickViewPlace}
-          />
+          {(modals.active === "editChar" ||
+            modals.active === "addChar" ||
+            modals.active === "editPlace" ||
+            modals.active === "addPlace" ||
+            modals.active === "characterProfile" ||
+            modals.active === "placeProfile") && (
+            <EntityModalGroup
+              modals={modals}
+              closeModals={closeModals}
+              saveToVault={saveToVault}
+              currentDoc={currentDoc}
+              updateDocumentById={updateDocumentById}
+              setQuickViewPlace={setQuickViewPlace}
+            />
+          )}
 
-          <TagModalGroup
-            modals={modals}
-            closeModals={closeModals}
-            saveToVault={saveToVault}
-            setDbTags={setDbTags}
-            dbTags={dbTags}
-          />
+          {(modals.active === "addIdea" ||
+            modals.active === "editIdea" ||
+            modals.active === "renameTag" ||
+            modals.active === "newTag" ||
+            modals.active === "addTag" ||
+            modals.active === "editTag" ||
+            modals.active === "tagManager") && (
+            <TagModalGroup
+              modals={modals}
+              closeModals={closeModals}
+              saveToVault={saveToVault}
+              setDbTags={setDbTags}
+              dbTags={dbTags}
+            />
+          )}
 
-          <DocumentModalGroup
-            modals={modals}
-            closeModals={closeModals}
-            saveToVault={saveToVault}
-            openDocument={openDocument}
-            currentPath={currentPath}
-            updateDocumentById={updateDocumentById}
-            applyFormat={applyFormat}
-          />
+          {(modals.active === "customTemplate" ||
+            modals.active === "addWorldTemplate" ||
+            modals.active === "editWorldTemplate" ||
+            modals.active === "newFolder" ||
+            modals.active === "newDocument" ||
+            modals.active === "homeBanner" ||
+            modals.active === "addLibrary" ||
+            modals.active === "renameItem" ||
+            modals.active === "colorPicker" ||
+            modals.active === "docSettings" ||
+            modals.active === "createDocument" ||
+            modals.active === "editDocument") && (
+            <DocumentModalGroup
+              modals={modals}
+              closeModals={closeModals}
+              saveToVault={saveToVault}
+              openDocument={openDocument}
+              currentPath={currentPath}
+              updateDocumentById={updateDocumentById}
+              applyFormat={applyFormat}
+            />
+          )}
 
-          <AtlasModalGroup
-            modals={modals}
-            closeModals={closeModals}
-            saveToVault={saveToVault}
-          />
+          {(modals.active === "addPose" ||
+            modals.active === "editPose" ||
+            modals.active === "atlasItem" ||
+            modals.active === "atlasLocation" ||
+            modals.active?.startsWith("atlas")) && (
+            <AtlasModalGroup
+              modals={modals}
+              closeModals={closeModals}
+              saveToVault={saveToVault}
+            />
+          )}
 
-          <ExportModalGroup
-            modals={modals}
-            closeModals={closeModals}
-            executeExport={executeExport}
-            exportToGoogleDoc={exportToGoogleDoc}
-            handleExport={handleExport}
-          />
+          {(modals.active === "export" ||
+            modals.active === "exportOptions" ||
+            modals.active === "exportManuscript" ||
+            modals.active === "compileManuscript") && (
+            <ExportModalGroup
+              modals={modals}
+              closeModals={closeModals}
+              executeExport={executeExport}
+              exportToGoogleDoc={exportToGoogleDoc}
+              handleExport={handleExport}
+            />
+          )}
         </div>
       </div>
     </div>

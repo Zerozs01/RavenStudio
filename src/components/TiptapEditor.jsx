@@ -67,6 +67,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     return null;
   }, []);
 
+  const lastSyncedContentRef = React.useRef(content);
+
   const editor = useEditor({
     extensions: buildEditorExtensions({ getSuggestionConfig, getCharacterMentionConfig }),
     content: content,
@@ -265,7 +267,8 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
             // But we can clean it up if needed
           });
 
-          return doc.body.innerHTML;
+          const parserResult = doc.body.innerHTML;
+          return parserResult;
         } catch (err) {
           console.error('Error transforming pasted HTML:', err);
           return html;
@@ -294,7 +297,9 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     },
     onUpdate: ({ editor }) => {
       isUpdatingRef.current = true;
-      onChange(editor.getHTML());
+      const newHtml = editor.getHTML();
+      lastSyncedContentRef.current = newHtml;
+      onChange(newHtml);
     },
   });
 
@@ -375,13 +380,15 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
 
   // Handle external content updates (e.g. loading from DB, switching scenes)
   useEffect(() => {
-      // ตรวจสอบ isDestroyed เพื่อป้องกัน _DOMSerializer.fromSchema แครชจาก schema ที่เป็น null บนอินสแตนซ์เก่า
-      if (editor && !editor.isDestroyed && content !== editor.getHTML()) {
-           if (!isUpdatingRef.current) {
-               editor.commands.setContent(content || '');
-           }
+    if (!editor || editor.isDestroyed) return;
+
+    if (content !== lastSyncedContentRef.current) {
+      lastSyncedContentRef.current = content;
+      if (!isUpdatingRef.current) {
+        editor.commands.setContent(content || "", false);
       }
-      isUpdatingRef.current = false;
+    }
+    isUpdatingRef.current = false;
   }, [content, editor]);
 
   // Update editor classes when modes change (Incognito / Raw Mode)

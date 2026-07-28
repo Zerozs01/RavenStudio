@@ -215,7 +215,7 @@ export const listItems = async (category, { force = false } = {}) => {
       force,
     );
 
-    if (!mergedRows || mergedRows.length === 0) {
+    if (force && (!mergedRows || mergedRows.length === 0)) {
       const fallbackRows = await readVaultList(normalizedCategory, force);
       if (Array.isArray(fallbackRows) && fallbackRows.length > 0) {
         console.warn(

@@ -81,12 +81,30 @@ export const useVaultStore = create((set, get) => ({
     }
   },
 
+  // Reload single category (targeted update without refetching all 9 categories)
+  reloadCategory: async (category) => {
+    try {
+      const items = await listItems(category, { force: true });
+      if (category === "characters") set({ dbCharacters: items || [] });
+      else if (category === "archive" || category === "library") set({ dbLibrary: items || [] });
+      else if (category === "documents") set({ dbDocuments: items || [] });
+      else if (category === "places") set({ dbPlaces: items || [] });
+      else if (category === "tags") set({ dbTags: items || [] });
+      else if (category === "atlas") set({ dbAtlas: buildAtlasCategoryMap(items || []) });
+      else if (category === "ideas") set({ dbIdeas: items || [] });
+      else if (category === "research") set({ dbResearch: items || [] });
+      else if (category === "canvases") set({ dbCanvases: items || [] });
+    } catch (err) {
+      console.warn(`Failed to reload category "${category}":`, err);
+    }
+  },
+
   // Save to vault
   saveToVault: async (category, data) => {
     try {
       const id = data.id || `raven_${Date.now()}`;
       await saveItem(category, id, { ...data, id });
-      await get().loadVault();
+      await get().reloadCategory(category);
     } catch (err) {
       console.error(`Failed to save ${category} to vault store:`, err);
     }
@@ -95,7 +113,7 @@ export const useVaultStore = create((set, get) => ({
   // Delete from vault
   deleteFromVault: async (category, id) => {
     await deleteItem(category, id);
-    await get().loadVault();
+    await get().reloadCategory(category);
   },
 
   // === DIRECT SETTERS (App migration helpers) ===
