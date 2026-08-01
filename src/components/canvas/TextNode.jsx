@@ -2,6 +2,7 @@ import React, { memo, useState, useRef, useEffect } from 'react';
 import { StickyNote, Palette } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
+import { useUIStore } from '../../stores';
 
 /**
  * TextNode - Sticky note style text node for canvas
@@ -48,6 +49,9 @@ const ShapeBackground = ({ shape, color }) => {
 };
 
 const TextNode = memo(({ data, selected, id }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
+
   const [isEditing, setIsEditing] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showSizePicker, setShowSizePicker] = useState(false);
@@ -62,13 +66,12 @@ const TextNode = memo(({ data, selected, id }) => {
   }, [data.text, isEditing]);
 
   const colors = [
-    { name: 'Yellow', value: '#fbbf24', bg: 'bg-yellow-500/20', border: 'border-yellow-500/50' },
-    { name: 'Red', value: '#ef4444', bg: 'bg-red-500/20', border: 'border-red-500/50' },
-    { name: 'Blue', value: '#3b82f6', bg: 'bg-blue-500/20', border: 'border-blue-500/50' },
-    { name: 'Green', value: '#22c55e', bg: 'bg-green-500/20', border: 'border-green-500/50' },
-    { name: 'Purple', value: '#a855f7', bg: 'bg-purple-500/20', border: 'border-purple-500/50' },
-    { name: 'Pink', value: '#ec4899', bg: 'bg-pink-500/20', border: 'border-pink-500/50' },
-    { name: 'Gray', value: '#6b7280', bg: 'bg-gray-500/20', border: 'border-gray-500/50' },
+    { name: 'French Beige', value: '#CFB580', bg: 'bg-[#CFB580]/15', border: 'border-[#CFB580]/50' },
+    { name: 'Steel Teal', value: '#578088', bg: 'bg-[#578088]/15', border: 'border-[#578088]/50' },
+    { name: 'Dolphin Gray', value: '#74948C', bg: 'bg-[#74948C]/15', border: 'border-[#74948C]/50' },
+    { name: 'Milk Chocolate', value: '#864E3E', bg: 'bg-[#864E3E]/20', border: 'border-[#864E3E]/50' },
+    { name: 'Copper Red', value: '#CA7C4C', bg: 'bg-[#CA7C4C]/20', border: 'border-[#CA7C4C]/50' },
+    { name: 'Muted Gray', value: '#6b7280', bg: 'bg-gray-500/15', border: 'border-gray-500/40' },
   ];
 
   const fontSizes = [
@@ -137,7 +140,7 @@ const TextNode = memo(({ data, selected, id }) => {
         relative h-full w-full min-h-[120px] min-w-[180px] group overflow-visible
         transition-all duration-300
         ${isCustomShape ? '' : `border-2 rounded-xl ${currentColor.bg} ${currentColor.border}`}
-        ${selected ? 'shadow-[0_0_20px_rgba(251,191,36,0.3)]' : ''}
+        ${selected ? 'shadow-[0_0_25px_rgba(207,181,128,0.35)]' : ''}
       `}
       onDoubleClick={handleDoubleClick}
     >
@@ -251,12 +254,12 @@ const TextNode = memo(({ data, selected, id }) => {
             onChange={(e) => setLocalText(e.target.value)}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
-            className={`w-full h-full bg-transparent text-white resize-none outline-none text-center flex items-center justify-center min-h-[40px] nodrag ${currentFontSize}`}
+            className={`w-full h-full bg-transparent resize-none outline-none text-center flex items-center justify-center min-h-[40px] nodrag ${isLight ? 'text-slate-900 placeholder:text-slate-500' : 'text-white placeholder:text-gray-400'} ${currentFontSize}`}
             placeholder="พิมพ์โน้ตที่นี่..."
           />
         ) : (
           <p 
-            className={`text-white/90 whitespace-pre-wrap cursor-text text-center w-full break-words select-text ${currentFontSize}`}
+            className={`whitespace-pre-wrap cursor-text text-center w-full break-words select-text ${isLight ? 'text-slate-900 font-medium' : 'text-white/90'} ${currentFontSize}`}
             onClick={handleDoubleClick}
           >
             {data.text || (isCustomShape ? `Double-click เพื่อพิมพ์ข้อความ...` : 'Double-click เพื่อแก้ไข...')}

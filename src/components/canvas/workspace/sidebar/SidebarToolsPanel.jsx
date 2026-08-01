@@ -14,6 +14,8 @@ import {
   ArrowRight
 } from 'lucide-react';
 
+import { useUIStore } from '../../../../stores';
+
 const SidebarToolsPanel = ({
   addTextNode,
   addSceneNode,
@@ -21,6 +23,9 @@ const SidebarToolsPanel = ({
   onOpenResearchBrowser,
   onClose,
 }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
+
   const onDragStart = (event, nodeType) => {
     event.dataTransfer.setData('application/reactflow/type', nodeType);
     event.dataTransfer.effectAllowed = 'move';
@@ -36,27 +41,27 @@ const SidebarToolsPanel = ({
   };
 
   const shapes = [
-    { label: 'Square', icon: Square, color: '#ef4444', text: 'สี่เหลี่ยม', shapeKey: 'square', bg: 'bg-red-500/10 hover:bg-red-500/20 text-red-400' },
-    { label: 'Circle', icon: Circle, color: '#3b82f6', text: 'วงกลม', shapeKey: 'circle', bg: 'bg-blue-500/10 hover:bg-blue-500/20 text-blue-400' },
-    { label: 'Triangle', icon: Triangle, color: '#fbbf24', text: 'สามเหลี่ยม', shapeKey: 'triangle', bg: 'bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400' },
-    { label: 'Polygon', icon: PolygonIcon, color: '#a855f7', text: 'หกเหลี่ยม', shapeKey: 'hexagon', bg: 'bg-purple-500/10 hover:bg-purple-500/20 text-purple-400' },
+    { label: 'Square', icon: Square, color: '#CA7C4C', text: 'สี่เหลี่ยม', shapeKey: 'square', bg: 'bg-[#CA7C4C]/10 hover:bg-[#CA7C4C]/20 text-[#CA7C4C]' },
+    { label: 'Circle', icon: Circle, color: '#578088', text: 'วงกลม', shapeKey: 'circle', bg: 'bg-[#578088]/10 hover:bg-[#578088]/20 text-[#578088]' },
+    { label: 'Triangle', icon: Triangle, color: '#CFB580', text: 'สามเหลี่ยม', shapeKey: 'triangle', bg: 'bg-[#CFB580]/10 hover:bg-[#CFB580]/20 text-[#CFB580]' },
+    { label: 'Polygon', icon: PolygonIcon, color: '#864E3E', text: 'หกเหลี่ยม', shapeKey: 'hexagon', bg: 'bg-[#864E3E]/10 hover:bg-[#864E3E]/20 text-[#864E3E]' },
   ];
 
   const callouts = [
-    { label: 'Speech Bubble', icon: SpeechBubbleIcon, color: '#ec4899', text: 'Callout', shapeKey: 'callout', bg: 'bg-pink-500/10 hover:bg-pink-500/20 text-pink-400' },
+    { label: 'Speech Bubble', icon: SpeechBubbleIcon, color: '#CA7C4C', text: 'Callout', shapeKey: 'callout', bg: 'bg-[#CA7C4C]/10 hover:bg-[#CA7C4C]/20 text-[#CA7C4C]' },
   ];
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#0c0c0e] text-gray-200">
+    <div className={`w-full h-full flex flex-col transition-colors ${isLight ? 'bg-white/95 text-slate-800 border-r border-slate-200 shadow-xl backdrop-blur-md' : 'bg-[#0c0c0e] text-gray-200'}`}>
       {/* Panel Header */}
-      <div className="p-4 border-b border-white/5 flex items-center justify-between">
+      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200' : 'border-white/5'}`}>
         <div>
-          <h3 className="text-xs font-black text-white uppercase tracking-widest">🧰 Tools</h3>
-          <p className="text-[9px] text-gray-500 mt-1">เครื่องมือและองค์ประกอบเบื้องต้น</p>
+          <h3 className={`text-xs font-black uppercase tracking-widest ${isLight ? 'text-slate-900' : 'text-white'}`}>🧰 Tools</h3>
+          <p className={`text-[9px] mt-1 ${isLight ? 'text-slate-500' : 'text-gray-500'}`}>เครื่องมือและองค์ประกอบเบื้องต้น</p>
         </div>
         <button
           onClick={onClose}
-          className="p-1 rounded hover:bg-white/5 text-gray-500 hover:text-white transition-colors"
+          className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-100 text-slate-400 hover:text-slate-700' : 'hover:bg-white/5 text-gray-500 hover:text-white'}`}
           title="ปิดหน้าต่างย่อย"
         >
           <X size={14} />
@@ -73,20 +78,20 @@ const SidebarToolsPanel = ({
             <div
               draggable
               onDragStart={(e) => onDragStart(e, 'textNode')}
-              className="group relative flex items-center justify-between p-3 bg-yellow-950/20 hover:bg-yellow-950/40 border border-yellow-900/20 hover:border-yellow-500/40 rounded-xl cursor-grab transition-all"
+              className="group relative flex items-center justify-between p-3 bg-[#CFB580]/10 hover:bg-[#CFB580]/20 border border-[#CFB580]/20 hover:border-[#CFB580]/50 rounded-xl cursor-grab transition-all"
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-yellow-500/10 flex items-center justify-center text-yellow-500">
+                <div className="w-8 h-8 rounded-lg bg-[#CFB580]/15 flex items-center justify-center text-[#CFB580]">
                   <StickyNote size={16} />
                 </div>
                 <div>
-                  <h5 className="text-xs font-bold text-yellow-500">Note Card</h5>
+                  <h5 className="text-xs font-bold text-[#CFB580]">Note Card</h5>
                   <p className="text-[8px] text-gray-500">ดับเบิ้ลคลิกเพื่อพิมพ์ข้อความ</p>
                 </div>
               </div>
               <button
                 onClick={() => addTextNode()}
-                className="p-1 rounded-lg bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500 hover:text-black transition-colors"
+                className="p-1 rounded-lg bg-[#CFB580]/20 text-[#CFB580] hover:bg-[#CFB580] hover:text-black transition-colors"
                 title="คลิกเพื่อเพิ่มลงกระดาน"
               >
                 <Plus size={14} />
@@ -97,20 +102,20 @@ const SidebarToolsPanel = ({
             <div
               draggable
               onDragStart={(e) => onDragStart(e, 'sceneNode')}
-              className="group relative flex items-center justify-between p-3 bg-amber-950/20 hover:bg-amber-950/40 border border-amber-900/20 hover:border-amber-500/40 rounded-xl cursor-grab transition-all"
+              className="group relative flex items-center justify-between p-3 bg-[#CA7C4C]/10 hover:bg-[#CA7C4C]/20 border border-[#CA7C4C]/20 hover:border-[#CA7C4C]/50 rounded-xl cursor-grab transition-all"
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-500">
+                <div className="w-8 h-8 rounded-lg bg-[#CA7C4C]/15 flex items-center justify-center text-[#CA7C4C]">
                   <Link2 size={16} />
                 </div>
                 <div>
-                  <h5 className="text-xs font-bold text-amber-500">Scene Card</h5>
+                  <h5 className="text-xs font-bold text-[#CA7C4C]">Scene Card</h5>
                   <p className="text-[8px] text-gray-500">สร้างฉากที่เชื่อมกับบทนิยาย</p>
                 </div>
               </div>
               <button
                 onClick={() => addSceneNode()}
-                className="p-1 rounded-lg bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-black transition-colors"
+                className="p-1 rounded-lg bg-[#CA7C4C]/20 text-[#CA7C4C] hover:bg-[#CA7C4C] hover:text-black transition-colors"
                 title="คลิกเพื่อเพิ่มลงกระดาน"
               >
                 <Plus size={14} />
@@ -121,20 +126,20 @@ const SidebarToolsPanel = ({
             <div
               draggable
               onDragStart={(e) => onDragStart(e, 'imageNode')}
-              className="group relative flex items-center justify-between p-3 bg-pink-950/20 hover:bg-pink-950/40 border border-pink-900/20 hover:border-pink-500/40 rounded-xl cursor-grab transition-all"
+              className="group relative flex items-center justify-between p-3 bg-[#74948C]/10 hover:bg-[#74948C]/20 border border-[#74948C]/20 hover:border-[#74948C]/50 rounded-xl cursor-grab transition-all"
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-pink-500/10 flex items-center justify-center text-pink-500">
+                <div className="w-8 h-8 rounded-lg bg-[#74948C]/15 flex items-center justify-center text-[#74948C]">
                   <ImageIcon size={16} />
                 </div>
                 <div>
-                  <h5 className="text-xs font-bold text-pink-500">Image Card</h5>
+                  <h5 className="text-xs font-bold text-[#74948C]">Image Card</h5>
                   <p className="text-[8px] text-gray-500">สร้างบอร์ดภาพอ้างอิง/ภาพอารมณ์</p>
                 </div>
               </div>
               <button
                 onClick={() => addImageNode()}
-                className="p-1 rounded-lg bg-pink-500/10 text-pink-500 hover:bg-pink-500 hover:text-black transition-colors"
+                className="p-1 rounded-lg bg-[#74948C]/20 text-[#74948C] hover:bg-[#74948C] hover:text-black transition-colors"
                 title="สร้างการ์ดรูปภาพ"
               >
                 <Plus size={14} />
@@ -148,14 +153,14 @@ const SidebarToolsPanel = ({
           <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Vault Reference (คลังข้อมูลโครงการ)</h4>
           <button
             onClick={onOpenResearchBrowser}
-            className="w-full flex items-center gap-3.5 p-3.5 rounded-xl bg-cyan-950/20 hover:bg-cyan-950/40 border border-cyan-900/25 hover:border-cyan-500/40 text-cyan-400 text-left transition-all cursor-pointer animate-pulse"
+            className="w-full flex items-center gap-3.5 p-3.5 rounded-xl bg-[#578088]/10 hover:bg-[#578088]/20 border border-[#578088]/30 hover:border-[#578088]/60 text-[#578088] text-left transition-all cursor-pointer"
             title="คลิกเพื่อเปิดคลังข้อมูลโครงการ"
           >
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/10 flex items-center justify-center text-cyan-400">
+            <div className="w-8 h-8 rounded-lg bg-[#578088]/20 flex items-center justify-center text-[#578088]">
               <FolderSearch size={18} />
             </div>
             <div className="flex-1">
-              <div className="text-xs font-bold text-cyan-400">Research Browser</div>
+              <div className="text-xs font-bold text-[#578088]">Research Browser</div>
               <div className="text-[8px] text-gray-500 mt-0.5">เปิดเบราว์เซอร์รูปภาพและบทความใน Vault</div>
             </div>
           </button>
@@ -229,7 +234,7 @@ const SidebarToolsPanel = ({
         <div className="pt-2 border-t border-white/5">
           <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Lines & Arrows (ลูกศรและเส้นเชื่อม)</h4>
           <div className="p-3 bg-white/[0.02] border border-white/5 rounded-xl space-y-2 text-[9px] text-gray-500 leading-relaxed">
-            <div className="flex items-center gap-2 text-indigo-400 font-bold">
+            <div className="flex items-center gap-2 text-[#578088] font-bold">
               <ArrowRight size={14} />
               <span>โหมดวาดลูกศรเชื่อมโยง</span>
             </div>

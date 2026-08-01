@@ -6,6 +6,7 @@ import { requireIpcRenderer } from '../../utils/electronBridge';
 
 import CanvasEntityPalette from './workspace/CanvasEntityPalette';
 import CanvasFlowSurface from './workspace/CanvasFlowSurface';
+import CanvasTopToolbar from './workspace/CanvasTopToolbar';
 import CanvasWorkspaceModals from './workspace/CanvasWorkspaceModals';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS } from './workspace/canvasConstants';
 import useCanvasWorkspaceController from './workspace/useCanvasWorkspaceController';
@@ -234,37 +235,53 @@ const CanvasWorkspace = ({
   }, [currentTool, drawingCanvasRef]);
 
   return (
-    <div className="w-full h-full flex bg-[#0a0a0a]">
-      {!isPaletteCollapsed && (
-        <CanvasEntityPalette
-          addTextNode={addTextNode}
-          addSceneNode={addSceneNode}
-          addImageNode={addImageNode}
-          onOpenResearchBrowser={handleOpenResearchBrowser}
-          onCreateCharacter={onCreateCharacter}
-          onCreatePlace={onCreatePlace}
-          characters={characters}
-          places={places}
-          scenes={scenes}
-          addCharacterNode={addCharacterNode}
-          addPlaceNode={addPlaceNode}
-          selectedEdgeStyle={selectedEdgeStyle}
-          onSelectEdgeStyle={setSelectedEdgeStyle}
-          edgeStyles={EDGE_STYLES}
-          onTogglePalette={togglePaletteCollapsed}
-          isEdgeColorChartVisible={isEdgeColorChartVisible}
-          onToggleEdgeColorChart={toggleEdgeColorChartVisible}
-          activeSidebarMenu={activeSidebarMenu}
-          setActiveSidebarMenu={setActiveSidebarMenu}
-        />
-      )}
+    <div className="w-full h-full flex flex-col bg-[#0a0a0a] overflow-hidden">
+      {/* Full-width Canva-Style Top Header Bar */}
+      <CanvasTopToolbar
+        canvasName={canvasName}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onSave={handleSave}
+        onClose={onClose}
+        saveStatus={saveStatus}
+        hasUnsavedChanges={hasUnsavedChanges}
+        onToggleMiniMap={toggleMiniMapVisible}
+        isMiniMapVisible={isMiniMapVisible}
+        hasRelationshipChanges={hasRelationshipChanges}
+        onExportRelationships={handleExportRelationships}
+      />
 
-      <div
-        className="flex-1 relative h-full"
-        ref={reactFlowWrapper}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
-      >
+      <div className="flex-1 w-full flex relative overflow-hidden">
+        {!isPaletteCollapsed && (
+          <CanvasEntityPalette
+            addTextNode={addTextNode}
+            addSceneNode={addSceneNode}
+            addImageNode={addImageNode}
+            onOpenResearchBrowser={handleOpenResearchBrowser}
+            onCreateCharacter={onCreateCharacter}
+            onCreatePlace={onCreatePlace}
+            characters={characters}
+            places={places}
+            scenes={scenes}
+            addCharacterNode={addCharacterNode}
+            addPlaceNode={addPlaceNode}
+            selectedEdgeStyle={selectedEdgeStyle}
+            onSelectEdgeStyle={setSelectedEdgeStyle}
+            edgeStyles={EDGE_STYLES}
+            onTogglePalette={togglePaletteCollapsed}
+            isEdgeColorChartVisible={isEdgeColorChartVisible}
+            onToggleEdgeColorChart={toggleEdgeColorChartVisible}
+            activeSidebarMenu={activeSidebarMenu}
+            setActiveSidebarMenu={setActiveSidebarMenu}
+          />
+        )}
+
+        <div
+          className="flex-1 relative h-full"
+          ref={reactFlowWrapper}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+        >
         {isPaletteCollapsed && (
           <button
             onClick={togglePaletteCollapsed}
@@ -281,7 +298,7 @@ const CanvasWorkspace = ({
           <button
             onClick={() => setCurrentTool("pan")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "pan" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "pan" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Pan & Edit Tool"
           >
@@ -290,7 +307,7 @@ const CanvasWorkspace = ({
           <button
             onClick={() => setCurrentTool("pencil")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "pencil" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "pencil" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Pencil Drawing Tool"
           >
@@ -299,7 +316,7 @@ const CanvasWorkspace = ({
           <button
             onClick={() => setCurrentTool("highlighter")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "highlighter" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "highlighter" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Highlighter Tool"
           >
@@ -308,7 +325,7 @@ const CanvasWorkspace = ({
           <button
             onClick={() => setCurrentTool("eraser")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "eraser" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "eraser" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Eraser Tool"
           >
@@ -321,7 +338,7 @@ const CanvasWorkspace = ({
               
               {/* Color Selector */}
               <div className="flex gap-1.5 px-1.5">
-                {["#ef4444", "#3b82f6", "#22c55e", "#fbbf24", "#a855f7", "#ffffff"].map((color) => (
+                {["#578088", "#74948C", "#CFB580", "#864E3E", "#CA7C4C", "#ffffff"].map((color) => (
                   <button
                     key={color}
                     onClick={() => setSelectedDrawColor(color)}
@@ -344,7 +361,7 @@ const CanvasWorkspace = ({
                   max="20"
                   value={selectedDrawThickness}
                   onChange={(e) => setSelectedDrawThickness(parseInt(e.target.value))}
-                  className="w-16 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                  className="w-16 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#578088]"
                 />
                 <span className="text-[10px] text-white font-mono w-4 text-right">
                   {selectedDrawThickness}
@@ -414,7 +431,8 @@ const CanvasWorkspace = ({
         />
       </div>
     </div>
-  );
+  </div>
+);
 };
 
 export default CanvasWorkspace;

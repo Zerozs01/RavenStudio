@@ -22,6 +22,7 @@ export const useUIStore = create((set, get) => ({
   isSidebarOpen: true,
   isRightSidebarOpen: true,
   isBinderOpen: true,
+  isCanvasFocus: false,
 
   toggleSidebar: () =>
     set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
@@ -31,6 +32,13 @@ export const useUIStore = create((set, get) => ({
   setSidebarOpen: (open) => set({ isSidebarOpen: open }),
   setRightSidebarOpen: (open) => set({ isRightSidebarOpen: open }),
   setBinderOpen: (open) => set({ isBinderOpen: open }),
+  setCanvasFocus: (focus) => set({ isCanvasFocus: focus }),
+
+  // === CANVAS THEME ===
+  canvasTheme: "dark", // 'dark' | 'light'
+  toggleCanvasTheme: () =>
+    set((state) => ({ canvasTheme: state.canvasTheme === "dark" ? "light" : "dark" })),
+  setCanvasTheme: (theme) => set({ canvasTheme: theme }),
 
   // === VIEW MODES ===
   viewMode: "document", // 'document' | 'corkboard' | 'outliner' | 'timeline'

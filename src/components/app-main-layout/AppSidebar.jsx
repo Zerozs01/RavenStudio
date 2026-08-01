@@ -20,14 +20,17 @@ import { useUIStore, useDocumentStore } from "../../stores";
 const AppSidebar = ({
   handleTabSwitch,
 }) => {
-  const { isSidebarOpen, setSidebarOpen, activeTab } = useUIStore(
+  const { isSidebarOpen, setSidebarOpen, activeTab, isCanvasFocus } = useUIStore(
     useShallow((state) => ({
       isSidebarOpen: state.isSidebarOpen,
       setSidebarOpen: state.setSidebarOpen,
       activeTab: state.activeTab,
+      isCanvasFocus: state.isCanvasFocus,
     }))
   );
   const currentDoc = useDocumentStore((state) => state.currentDoc);
+
+  if (isCanvasFocus) return null;
 
   return (
     <nav

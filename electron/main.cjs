@@ -88,6 +88,12 @@ function createWindow() {
     width: 1920,
     height: 1080,
     backgroundColor: "#050505",
+    titleBarStyle: "hidden",
+    titleBarOverlay: {
+      color: "#050505",
+      symbolColor: "#a1a1aa",
+      height: 36,
+    },
     icon: iconPath,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),

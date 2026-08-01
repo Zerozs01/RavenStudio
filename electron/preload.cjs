@@ -62,6 +62,10 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   "vault:clearCanvasAssetsFolder",
   "vault:startDragAsset",
   "window:focus",
+  "window:minimize",
+  "window:toggle-maximize",
+  "window:close",
+  "system:set-titlebar-theme",
 ]);
 
 const ALLOWED_SEND_CHANNELS = new Set(["app:flush-pending-saves:done"]);

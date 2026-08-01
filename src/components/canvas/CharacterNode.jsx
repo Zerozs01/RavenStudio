@@ -10,10 +10,10 @@ import CanvasDirectionalHandles from './CanvasDirectionalHandles';
  */
 const CharacterNode = memo(({ data, selected, id }) => {
   const statusColors = {
-    alive: 'text-green-400 bg-green-950/50',
-    dead: 'text-red-400 bg-red-950/50',
-    broken: 'text-purple-400 bg-purple-950/50',
-    corrupted: 'text-orange-400 bg-orange-950/50',
+    alive: 'text-[#74948C] bg-[#74948C]/15',
+    dead: 'text-[#864E3E] bg-[#864E3E]/20',
+    broken: 'text-[#CFB580] bg-[#CFB580]/15',
+    corrupted: 'text-[#CA7C4C] bg-[#CA7C4C]/20',
     unknown: 'text-gray-400 bg-gray-950/50'
   };
 
@@ -42,7 +42,7 @@ const CharacterNode = memo(({ data, selected, id }) => {
         bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
         transition-all duration-300 cursor-pointer
         ${selected 
-          ? 'border-indigo-500 shadow-[0_0_30px_rgba(99,102,241,0.3)]' 
+          ? 'border-[#578088] shadow-[0_0_30px_rgba(87,128,136,0.4)]' 
           : 'border-white/10 hover:border-white/30'
         }
       `}
@@ -52,12 +52,12 @@ const CharacterNode = memo(({ data, selected, id }) => {
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
-        targetClassName="!w-3 !h-3 !bg-indigo-500 !border-2 !border-[#0d0d0d]"
-        sourceClassName="!w-3 !h-3 !bg-pink-500 !border-2 !border-[#0d0d0d]"
+        targetClassName="!w-3 !h-3 !bg-[#578088] !border-2 !border-[#0d0d0d]"
+        sourceClassName="!w-3 !h-3 !bg-[#74948C] !border-2 !border-[#0d0d0d]"
       />
 
       {/* Avatar */}
-      <div className="w-full min-h-[96px] flex-1 bg-gradient-to-br from-indigo-900/30 to-black overflow-hidden relative group">
+      <div className="w-full min-h-[96px] flex-1 bg-gradient-to-br from-[#578088]/20 to-black overflow-hidden relative group">
         {data.avatar ? (
           <img 
             src={data.avatar} 
@@ -74,7 +74,7 @@ const CharacterNode = memo(({ data, selected, id }) => {
         {data.refId && (
           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
             <div className="text-center">
-              <Expand size={20} className="mx-auto text-indigo-400 mb-1" />
+              <Expand size={20} className="mx-auto text-[#578088] mb-1" />
               <span className="text-[8px] text-white/70">Double-click to edit</span>
             </div>
           </div>
@@ -97,7 +97,7 @@ const CharacterNode = memo(({ data, selected, id }) => {
 
       {/* Glow effect when selected */}
       {selected && (
-        <div className="absolute inset-0 pointer-events-none border-2 border-indigo-500/50 rounded-2xl animate-pulse" />
+        <div className="absolute inset-0 pointer-events-none border-2 border-[#578088]/50 rounded-2xl animate-pulse" />
       )}
     </div>
   );

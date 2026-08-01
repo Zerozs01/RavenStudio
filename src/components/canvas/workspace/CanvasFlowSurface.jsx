@@ -13,6 +13,8 @@ import DrawingSvgLayer from "./DrawingSvgLayer";
 import { EDGE_STYLES, getMiniMapNodeColor } from "./canvasConstants";
 import { CANVAS_NODE_TYPES, DEFAULT_EDGE_OPTIONS } from "./canvasFlowConfig";
 
+import { useUIStore } from "../../../stores";
+
 const CanvasFlowSurface = ({
   nodes,
   edges,
@@ -37,6 +39,8 @@ const CanvasFlowSurface = ({
   currentTool = "pan",
   strokes = [],
 }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+
   const connectionLineStyle = useMemo(
     () => ({
       stroke: EDGE_STYLES[selectedEdgeStyle].stroke,
@@ -46,6 +50,7 @@ const CanvasFlowSurface = ({
   );
 
   const isDrawing = currentTool !== "pan";
+  const isLight = canvasTheme === "light";
 
   return (
     <ReactFlow
@@ -69,24 +74,9 @@ const CanvasFlowSurface = ({
       fitView
       snapToGrid
       snapGrid={[15, 15]}
-      className="bg-[#0a0a0a]"
+      className={isLight ? "bg-[#e2e8f0] text-slate-900 transition-colors" : "bg-[#0a0a0a] text-white transition-colors"}
     >
       <DrawingSvgLayer strokes={strokes} />
-
-      <Panel position="top-right" className="flex gap-2">
-        <CanvasTopToolbar
-          onUndo={onUndo}
-          onRedo={onRedo}
-          onSave={onSave}
-          onClose={onClose}
-          saveStatus={saveStatus}
-          hasUnsavedChanges={hasUnsavedChanges}
-          onToggleMiniMap={onToggleMiniMap}
-          isMiniMapVisible={isMiniMapVisible}
-          hasRelationshipChanges={hasRelationshipChanges}
-          onExportRelationships={onExportRelationships}
-        />
-      </Panel>
 
       <Panel position="bottom-right">
         <CanvasViewControls
@@ -97,15 +87,15 @@ const CanvasFlowSurface = ({
         />
       </Panel>
 
-      <Background variant="dots" gap={20} size={1} color="#1a1a1a" />
+      <Background variant="dots" gap={24} size={2} color={isLight ? "#94a3b8" : "#262626"} />
 
       {isMiniMapVisible && (
         <MiniMap
-          nodeStrokeColor="#333"
+          nodeStrokeColor={isLight ? "#94a3b8" : "#333"}
           nodeColor={getMiniMapNodeColor}
           nodeBorderRadius={4}
-          maskColor="rgba(0, 0, 0, 0.8)"
-          className="!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"
+          maskColor={isLight ? "rgba(226, 232, 240, 0.75)" : "rgba(0, 0, 0, 0.8)"}
+          className={isLight ? "!bg-white !border !border-slate-300 !rounded-xl shadow-xl" : "!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"}
         />
       )}
 

@@ -1,7 +1,9 @@
 import React from 'react';
-import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network } from 'lucide-react';
+import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network, Sun, Moon } from 'lucide-react';
+import { useUIStore } from '../../../stores';
 
 const CanvasTopToolbar = ({
+  canvasName,
   onUndo,
   onRedo,
   onSave,
@@ -13,95 +15,151 @@ const CanvasTopToolbar = ({
   hasRelationshipChanges,
   onExportRelationships,
 }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const toggleCanvasTheme = useUIStore((state) => state.toggleCanvasTheme);
+  const isLight = canvasTheme === 'light';
+
   return (
-    <div className="flex gap-2">
-      <div className="flex bg-white/5 rounded-xl border border-white/10">
+    <header
+      className={`w-full h-10 shrink-0 flex items-center justify-between px-3 border-b select-none z-50 transition-colors ${
+        isLight
+          ? 'bg-[#dbe0e6] text-slate-800 border-slate-300 shadow-sm'
+          : 'bg-[#0e1114] text-white border-white/10'
+      }`}
+      style={{ WebkitAppRegion: 'drag' }}
+    >
+      {/* Left side: Logo, Tab & Document Tools */}
+      <div className="flex items-center gap-2.5" style={{ WebkitAppRegion: 'no-drag' }}>
+        {/* Brand Badge */}
+        <span className="font-black text-[10px] tracking-widest text-[#578088] uppercase italic pr-1">
+          RAVENSTUDIO
+        </span>
+
+        <div className="h-4 w-px bg-current opacity-20" />
+
+        {/* Canvas Name Badge */}
+        <div className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold ${
+          isLight ? 'bg-white/70 text-slate-800 border border-slate-300' : 'bg-white/10 text-white border border-white/10'
+        }`}>
+          <span className="truncate max-w-[180px]">{canvasName || 'Untitled Canvas'}</span>
+        </div>
+
+        <div className="h-4 w-px bg-current opacity-20" />
+
+        {/* Undo / Redo */}
+        <div className={`flex rounded-lg border transition-colors ${isLight ? 'bg-white/60 border-slate-300' : 'bg-white/5 border-white/10'}`}>
+          <button
+            onClick={onUndo}
+            className={`p-1 px-2 rounded-l-lg transition-colors ${isLight ? 'text-slate-700 hover:bg-slate-200' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
+            title="Undo (Ctrl+Z)"
+          >
+            <RotateCcw size={13} />
+          </button>
+          <button
+            onClick={onRedo}
+            className={`p-1 px-2 rounded-r-lg transition-colors border-l ${isLight ? 'text-slate-700 hover:bg-slate-200 border-slate-300' : 'text-gray-400 hover:text-white hover:bg-white/10 border-white/10'}`}
+            title="Redo (Ctrl+Y)"
+          >
+            <RotateCcw size={13} className="scale-x-[-1]" />
+          </button>
+        </div>
+
+        {/* Save Button */}
         <button
-          onClick={onUndo}
-          className="px-3 py-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-l-xl transition-colors"
-          title="Undo (Ctrl+Z)"
+          onClick={onSave}
+          disabled={saveStatus === 'saving'}
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold text-xs transition-all ${
+            saveStatus === 'saving'
+              ? 'bg-[#CFB580]/80 text-black cursor-wait animate-pulse'
+              : saveStatus === 'saved'
+                ? 'bg-[#CFB580]/20 text-[#CFB580] border border-[#CFB580]/40'
+                : hasUnsavedChanges
+                  ? 'bg-[#578088] hover:bg-[#578088]/80 text-white shadow-md'
+                  : 'bg-[#CFB580]/15 text-[#CFB580] border border-[#CFB580]/30'
+          }`}
         >
-          <RotateCcw size={14} />
+          {saveStatus === 'saving' ? (
+            <>
+              <Loader2 size={12} className="animate-spin" /> Saving...
+            </>
+          ) : saveStatus === 'saved' ? (
+            <>
+              <Check size={12} /> Saved!
+            </>
+          ) : (
+            <>
+              <Save size={12} /> {hasUnsavedChanges ? 'Save' : 'Saved'}
+            </>
+          )}
         </button>
-        <button
-          onClick={onRedo}
-          className="px-3 py-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-r-xl transition-colors border-l border-white/10"
-          title="Redo (Ctrl+Y)"
-        >
-          <RotateCcw size={14} className="scale-x-[-1]" />
-        </button>
+
+        {/* Relations Export */}
+        {onExportRelationships && (
+          <button
+            onClick={onExportRelationships}
+            disabled={!hasRelationshipChanges}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
+              hasRelationshipChanges
+                ? 'bg-[#CA7C4C] hover:bg-[#CA7C4C]/80 text-white shadow-md'
+                : isLight
+                  ? 'bg-black/5 text-slate-400 cursor-not-allowed border border-black/10 opacity-50'
+                  : 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/10 opacity-50'
+            }`}
+            title="Export Canvas Relationships to Character Profiles"
+          >
+            <Network size={12} />
+            Relations
+          </button>
+        )}
       </div>
 
-      <button
-        onClick={onSave}
-        disabled={saveStatus === 'saving'}
-        className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
-          saveStatus === 'saving'
-            ? 'bg-yellow-600 text-white cursor-wait animate-pulse'
-            : saveStatus === 'saved'
-              ? 'bg-green-600 text-white shadow-lg shadow-green-900/50'
-              : hasUnsavedChanges
-                ? 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-900/50'
-                : 'bg-green-900/30 text-green-500 border border-green-900/30'
-        }`}
-      >
-        {saveStatus === 'saving' ? (
-          <>
-            <Loader2 size={14} className="animate-spin" /> Saving...
-          </>
-        ) : saveStatus === 'saved' ? (
-          <>
-            <Check size={14} /> Saved!
-          </>
-        ) : (
-          <>
-            <Save size={14} /> {hasUnsavedChanges ? 'Save' : 'Saved'}
-          </>
+      {/* Right side: Theme, MiniMap, Close & Titlebar spacing */}
+      <div className="flex items-center gap-2 pr-32" style={{ WebkitAppRegion: 'no-drag' }}>
+        {/* Theme Switcher */}
+        <button
+          onClick={toggleCanvasTheme}
+          className={`flex items-center justify-center p-1.5 rounded-lg border transition-colors ${
+            isLight
+              ? 'bg-amber-500/15 text-amber-700 border-amber-500/40 hover:bg-amber-500/25'
+              : 'bg-white/5 text-amber-300 border-white/10 hover:bg-white/10'
+          }`}
+          title={canvasTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        >
+          {canvasTheme === 'dark' ? <Sun size={13} className="text-[#CFB580]" /> : <Moon size={13} className="text-[#578088]" />}
+        </button>
+
+        {/* MiniMap Toggle */}
+        {onToggleMiniMap && (
+          <button
+            onClick={onToggleMiniMap}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
+              isMiniMapVisible
+                ? 'bg-[#578088]/20 text-[#578088] border border-[#578088]/40'
+                : isLight
+                  ? 'bg-black/5 hover:bg-black/10 text-slate-700 border border-slate-300'
+                  : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
+            }`}
+            title={isMiniMapVisible ? 'Hide MiniMap' : 'Show MiniMap'}
+          >
+            <LayoutGrid size={13} />
+          </button>
         )}
-      </button>
 
-      
-
-      {onExportRelationships && (
-        <button
-          onClick={onExportRelationships}
-          disabled={!hasRelationshipChanges}
-          className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${
-            hasRelationshipChanges
-              ? 'bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/50'
-              : 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/10 opacity-50'
-          }`}
-          title="Export Canvas Relationships to Character Profiles"
-        >
-          <Network size={14} />
-          Relations
-        </button>
-      )}
-
-      {onToggleMiniMap && (
-        <button
-          onClick={onToggleMiniMap}
-          className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold text-xs transition-colors ${
-            isMiniMapVisible
-              ? 'bg-blue-500/15 text-blue-300 border border-blue-400/30 hover:bg-blue-500/25'
-              : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
-          }`}
-          title={isMiniMapVisible ? 'Hide MiniMap' : 'Show MiniMap'}
-        >
-          <LayoutGrid size={14} />
-          
-        </button>
-      )}
-
-      {onClose && (
-        <button
-          onClick={onClose}
-          className="px-4 py-2 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white rounded-xl font-bold text-xs transition-colors"
-        >
-          Close
-        </button>
-      )}
-    </div>
+        {/* Close Button */}
+        {onClose && (
+          <button
+            onClick={onClose}
+            className={`px-3 py-1 rounded-lg font-bold text-xs transition-colors ${
+              isLight
+                ? 'bg-slate-200 hover:bg-slate-300 text-slate-800'
+                : 'bg-white/10 hover:bg-white/20 text-gray-200'
+            }`}
+          >
+            Close
+          </button>
+        )}
+      </div>
+    </header>
   );
 };
 

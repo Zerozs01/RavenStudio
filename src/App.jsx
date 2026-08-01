@@ -654,8 +654,27 @@ const App = () => {
 
 
 
+  const isCanvasFocus = useUIStore((state) => state.isCanvasFocus);
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+
+  useEffect(() => {
+    if (ipcRenderer?.invoke) {
+      if (isCanvasFocus && canvasTheme === 'light') {
+        ipcRenderer.invoke('system:set-titlebar-theme', {
+          color: '#e2e8f0',
+          symbolColor: '#1e293b',
+        }).catch(() => {});
+      } else {
+        ipcRenderer.invoke('system:set-titlebar-theme', {
+          color: '#050505',
+          symbolColor: '#e4e4e7',
+        }).catch(() => {});
+      }
+    }
+  }, [isCanvasFocus, canvasTheme]);
+
   return (
-    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`} data-raw-mode={isRawMode ? 'true' : undefined}>
+    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : ''}`} data-raw-mode={isRawMode ? 'true' : undefined}>
       <AppMainLayout
         isRawMode={isRawMode}
         activeTab={activeTab}

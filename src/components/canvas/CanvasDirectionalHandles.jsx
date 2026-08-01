@@ -2,8 +2,8 @@ import React, { memo } from "react";
 import { Handle, Position } from "reactflow";
 
 const CanvasDirectionalHandles = ({
-  targetClassName = "",
-  sourceClassName = "",
+  targetClassName = "!w-2.5 !h-2.5 !bg-[#578088] !border-2 !border-[#0d0d0d] hover:scale-125 transition-transform shadow-md",
+  sourceClassName = "!w-2.5 !h-2.5 !bg-[#74948C] !border-2 !border-[#0d0d0d] hover:scale-125 transition-transform shadow-md",
   offset = 10,
 }) => {
   const topTargetStyle = { left: `calc(50% - ${offset}px)` };

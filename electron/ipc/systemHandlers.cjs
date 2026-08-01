@@ -91,6 +91,57 @@ function register(ipcMain, getMainWindow) {
     }
     return false;
   });
+
+  // Dynamic Titlebar Overlay Theme (Windows)
+  ipcMain.removeHandler("system:set-titlebar-theme");
+  ipcMain.handle("system:set-titlebar-theme", async (_, payload = {}) => {
+    const { color = "#0e1114", symbolColor = "#a1a1aa" } = payload;
+    const mainWindow = getMainWindow();
+    if (mainWindow && typeof mainWindow.setTitleBarOverlay === "function") {
+      try {
+        mainWindow.setTitleBarOverlay({ color, symbolColor, height: 40 });
+        return true;
+      } catch (err) {
+        console.warn("setTitleBarOverlay failed:", err);
+      }
+    }
+    return false;
+  });
+
+  // Window Controls (Minimize, Maximize, Close)
+  ipcMain.removeHandler("window:minimize");
+  ipcMain.handle("window:minimize", async () => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.minimize();
+      return true;
+    }
+    return false;
+  });
+
+  ipcMain.removeHandler("window:toggle-maximize");
+  ipcMain.handle("window:toggle-maximize", async () => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      if (win.isMaximized()) {
+        win.unmaximize();
+      } else {
+        win.maximize();
+      }
+      return win.isMaximized();
+    }
+    return false;
+  });
+
+  ipcMain.removeHandler("window:close");
+  ipcMain.handle("window:close", async () => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.close();
+      return true;
+    }
+    return false;
+  });
 }
 
 module.exports = { register, createFlushRequester };
