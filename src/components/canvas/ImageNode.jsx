@@ -197,7 +197,7 @@ const ImageNode = memo(({ data, selected, id }) => {
         className={`
           relative bg-[#0d0d0d] border-2 rounded-xl overflow-visible shadow-2xl
           ${selected 
-            ? 'border-pink-500 shadow-[0_0_30px_rgba(236,72,153,0.3)]' 
+            ? 'border-[#74948C] shadow-[0_0_30px_rgba(116,148,140,0.4)]' 
             : 'border-white/10 hover:border-white/30'
           }
         `}
@@ -214,8 +214,8 @@ const ImageNode = memo(({ data, selected, id }) => {
 
         {/* Connection Handles */}
         <CanvasDirectionalHandles
-          targetClassName="!w-2 !h-2 !bg-pink-500 !border-none"
-          sourceClassName="!w-2 !h-2 !bg-pink-400 !border-none"
+          targetClassName="!w-2.5 !h-2.5 !bg-[#74948C] !border-none"
+          sourceClassName="!w-2.5 !h-2.5 !bg-[#578088] !border-none"
         />
 
         {data.src ? (

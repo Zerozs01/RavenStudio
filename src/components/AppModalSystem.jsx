@@ -42,6 +42,7 @@ const AppModalSystem = ({
 
   const modalTitleMap = {
     customTemplate: "Custom Template Setup",
+    changeCover: "Change Cover",
     atlasManager: "Atlas Studio",
     knowledgeArchive: "Knowledge Archive",
     addWorldTemplate: "New World Template",
@@ -162,6 +163,7 @@ const AppModalSystem = ({
             modals.active === "newFolder" ||
             modals.active === "newDocument" ||
             modals.active === "homeBanner" ||
+            modals.active === "changeCover" ||
             modals.active === "addLibrary" ||
             modals.active === "renameItem" ||
             modals.active === "colorPicker" ||

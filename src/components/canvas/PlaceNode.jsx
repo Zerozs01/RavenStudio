@@ -9,10 +9,10 @@ import CanvasDirectionalHandles from './CanvasDirectionalHandles';
  */
 const PlaceNode = memo(({ data, selected, id }) => {
   const typeColors = {
-    'Public': 'text-emerald-400 bg-emerald-950/50',
-    'Private': 'text-blue-400 bg-blue-950/50',
-    'Secluded': 'text-purple-400 bg-purple-950/50',
-    'Forbidden': 'text-red-400 bg-red-950/50'
+    'Public': 'text-[#74948C] bg-[#74948C]/15',
+    'Private': 'text-[#578088] bg-[#578088]/15',
+    'Secluded': 'text-[#CFB580] bg-[#CFB580]/15',
+    'Forbidden': 'text-[#CA7C4C] bg-[#CA7C4C]/20'
   };
 
   const typeIcons = {
@@ -39,7 +39,7 @@ const PlaceNode = memo(({ data, selected, id }) => {
         bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
         transition-all duration-300 cursor-pointer
         ${selected 
-          ? 'border-emerald-500 shadow-[0_0_30px_rgba(16,185,129,0.3)]' 
+          ? 'border-[#864E3E] shadow-[0_0_30px_rgba(134,78,62,0.4)]' 
           : 'border-white/10 hover:border-white/30'
         }
       `}
@@ -49,12 +49,12 @@ const PlaceNode = memo(({ data, selected, id }) => {
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
-        targetClassName="!w-3 !h-3 !bg-emerald-500 !border-2 !border-[#0d0d0d]"
-        sourceClassName="!w-3 !h-3 !bg-emerald-400 !border-2 !border-[#0d0d0d]"
+        targetClassName="!w-3 !h-3 !bg-[#864E3E] !border-2 !border-[#0d0d0d]"
+        sourceClassName="!w-3 !h-3 !bg-[#CA7C4C] !border-2 !border-[#0d0d0d]"
       />
 
       {/* Cover Image */}
-      <div className="w-full min-h-[84px] flex-1 bg-gradient-to-br from-emerald-900/30 to-black overflow-hidden relative group">
+      <div className="w-full min-h-[84px] flex-1 bg-gradient-to-br from-[#864E3E]/25 to-black overflow-hidden relative group">
         {data.cover ? (
           <img 
             src={data.cover} 
@@ -72,7 +72,7 @@ const PlaceNode = memo(({ data, selected, id }) => {
         {data.refId && (
           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
             <div className="text-center">
-              <Expand size={16} className="mx-auto text-emerald-400 mb-1" />
+              <Expand size={16} className="mx-auto text-[#864E3E] mb-1" />
               <span className="text-[8px] text-white/70">Double-click to edit</span>
             </div>
           </div>
@@ -92,7 +92,7 @@ const PlaceNode = memo(({ data, selected, id }) => {
 
       {/* Glow effect when selected */}
       {selected && (
-        <div className="absolute inset-0 pointer-events-none border-2 border-emerald-500/50 rounded-2xl animate-pulse" />
+        <div className="absolute inset-0 pointer-events-none border-2 border-[#864E3E]/50 rounded-2xl animate-pulse" />
       )}
     </div>
   );

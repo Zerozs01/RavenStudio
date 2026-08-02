@@ -454,8 +454,8 @@ const WritingHeader = ({
 
   return (
     <>
-      <header className="relative z-40 h-10 border-b border-[#1a1a1a] bg-[#0d0d0d] flex items-center justify-between px-4">
-        <div className="flex items-center gap-3">
+      <header className="relative z-40 h-10 border-b border-[#1a1a1a] bg-[#0d0d0d] flex items-center justify-between px-4 select-none" style={{ WebkitAppRegion: 'drag' }}>
+        <div className="flex items-center gap-3" style={{ WebkitAppRegion: 'no-drag' }}>
           <div
             className={`w-2 h-2 rounded-full transition-all ${
               hasUnsavedChanges
@@ -507,7 +507,7 @@ const WritingHeader = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pr-36" style={{ WebkitAppRegion: 'no-drag' }}>
           <button
             onClick={() => toggleIncognito()}
             className={`p-1.5 rounded transition-all ${

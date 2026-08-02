@@ -38,12 +38,23 @@ const CanvasWorkspaceMode = ({
   onSavePlace,
 }) => {
   const setSidebarOpen = useUIStore((state) => state.setSidebarOpen);
+  const setCanvasFocus = useUIStore((state) => state.setCanvasFocus);
 
   useEffect(() => {
     if (activeCanvas) {
+      setCanvasFocus(true);
       setSidebarOpen(false);
     }
-  }, [activeCanvas, setSidebarOpen]);
+    return () => {
+      setCanvasFocus(false);
+    };
+  }, [activeCanvas, setCanvasFocus, setSidebarOpen]);
+
+  const handleCloseCanvas = () => {
+    setCanvasFocus(false);
+    setSidebarOpen(true);
+    onCloseCanvas();
+  };
 
   if (!activeCanvas) return null;
 
@@ -61,7 +72,7 @@ const CanvasWorkspaceMode = ({
         initialMeta={activeCanvas.meta || {}}
         initialViewport={activeCanvas.viewport || null}
         onSave={onSaveCanvas}
-        onClose={onCloseCanvas}
+        onClose={handleCloseCanvas}
         onCreateCharacter={onShowCreateCharacter}
         onCreatePlace={onShowCreatePlace}
         onOpenProfile={onOpenProfile}

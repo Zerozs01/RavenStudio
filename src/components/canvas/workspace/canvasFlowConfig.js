@@ -16,10 +16,10 @@ export const CANVAS_NODE_TYPES = {
 export const DEFAULT_EDGE_OPTIONS = {
   type: "smoothstep",
   animated: false,
-  style: { stroke: "#ef4444", strokeWidth: 2 },
+  style: { stroke: "#74948C", strokeWidth: 2 },
   markerEnd: {
     type: MarkerType.ArrowClosed,
-    color: "#ef4444",
+    color: "#74948C",
   },
 };
 

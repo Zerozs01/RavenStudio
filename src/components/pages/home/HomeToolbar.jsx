@@ -19,7 +19,7 @@ const HomeToolbar = ({
     currentPath.length > 0 ? currentPath[currentPath.length - 1].title : "All Documents";
 
   const controls = (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 pr-36">
      <div className="flex gap-1">
         <button
           onClick={() => setModals({ active: "newDocument", data: null })}

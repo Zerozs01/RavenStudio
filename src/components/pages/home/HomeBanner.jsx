@@ -30,7 +30,7 @@ const HomeBanner = ({ coverImage, maskOpacity, position, onChangeCover }) => {
       ></div>
       <button
         onClick={onChangeCover}
-        className="absolute top-4 right-4 px-4 py-2 bg-black/45 text-white/80 text-[10px] uppercase font-black rounded-full border border-white/15 opacity-0 group-hover:opacity-100 transition-all hover:bg-white hover:text-black"
+        className="absolute top-4 right-36 px-4 py-2 bg-black/60 text-white/90 text-[10px] uppercase font-black rounded-full border border-white/20 opacity-0 group-hover:opacity-100 transition-all hover:bg-white hover:text-black shadow-lg"
       >
         Cover Settings
       </button>

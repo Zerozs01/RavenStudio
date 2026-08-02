@@ -1,19 +1,29 @@
 import React from 'react';
 import { LayoutGrid, Maximize2, RotateCcw } from 'lucide-react';
+import { useUIStore } from '../../../stores';
 
 const CanvasViewControls = ({ onFitView, onResetView, onToggleMiniMap, isMiniMapVisible }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
+
   return (
-    <div className="flex flex-col gap-1 bg-[#0d0d0d] border border-white/10 rounded-xl p-1">
+    <div className={`flex flex-col gap-1 border rounded-xl p-1 shadow-lg transition-colors ${
+      isLight ? 'bg-white/90 border-slate-200 backdrop-blur-md' : 'bg-[#0d0d0d] border-white/10'
+    }`}>
       <button
         onClick={onFitView}
-        className="p-2 hover:bg-white/10 rounded-lg text-gray-500 hover:text-white transition-colors"
+        className={`p-2 rounded-lg transition-colors ${
+          isLight ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' : 'text-gray-500 hover:text-white hover:bg-white/10'
+        }`}
         title="Fit View"
       >
         <Maximize2 size={16} />
       </button>
       <button
         onClick={onResetView}
-        className="p-2 hover:bg-white/10 rounded-lg text-gray-500 hover:text-white transition-colors"
+        className={`p-2 rounded-lg transition-colors ${
+          isLight ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' : 'text-gray-500 hover:text-white hover:bg-white/10'
+        }`}
         title="Reset View"
       >
         <RotateCcw size={16} />
@@ -22,8 +32,8 @@ const CanvasViewControls = ({ onFitView, onResetView, onToggleMiniMap, isMiniMap
         onClick={onToggleMiniMap}
         className={`p-2 rounded-lg transition-colors ${
           isMiniMapVisible
-            ? 'text-blue-400 bg-blue-500/10 hover:bg-blue-500/20'
-            : 'text-gray-500 hover:text-white hover:bg-white/10'
+            ? 'text-[#578088] bg-[#578088]/15 hover:bg-[#578088]/25 font-bold'
+            : isLight ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' : 'text-gray-500 hover:text-white hover:bg-white/10'
         }`}
         title={isMiniMapVisible ? 'Hide MiniMap' : 'Show MiniMap'}
       >
