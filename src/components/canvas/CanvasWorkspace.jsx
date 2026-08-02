@@ -268,7 +268,7 @@ const CanvasWorkspace = ({
         {isPaletteCollapsed && (
           <button
             onClick={togglePaletteCollapsed}
-            className="absolute left-3 top-3 z-40 p-2 rounded-xl bg-[#0d0d0d]/90 border border-white/10 text-gray-300 hover:text-white hover:bg-[#151515] transition-colors shadow-lg animate-fade-in"
+            className="absolute left-3 top-3 z-40 p-2 rounded-xl bg-[#0e1017]/90 border border-[#21273a] text-gray-300 hover:text-white hover:bg-[#151824] transition-colors shadow-xl animate-fade-in"
             title="แสดง Entity Palette"
             aria-label="Show entity palette"
           >
@@ -277,7 +277,7 @@ const CanvasWorkspace = ({
         )}
 
         {/* Floating Drawing Toolbar */}
-        <div className="absolute bottom-3 left-3 z-40 bg-[#0d0d0d]/90 border border-white/10 p-1.5 rounded-xl shadow-2xl flex items-center gap-1.5 backdrop-blur-md">
+        <div className="absolute bottom-3 left-3 z-40 bg-[#0e1017]/90 border border-[#21273a] p-1.5 rounded-xl shadow-2xl flex items-center gap-1.5 backdrop-blur-md">
           <button
             onClick={() => setCurrentTool("pan")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${

@@ -30,7 +30,7 @@ const SidebarMainMenu = ({
   };
 
   return (
-    <div className="w-18 bg-[#09090a] border-r border-white/5 flex flex-col items-center py-4 justify-between select-none h-full transition-all duration-300">
+    <div className="w-18 bg-[#0a0c10] border-r border-[#1f2434] flex flex-col items-center py-4 justify-between select-none h-full transition-all duration-300">
       {/* Top Section with collapse button */}
       <div className="flex flex-col items-center gap-6 w-full">
         <button
