@@ -2,8 +2,10 @@ import { useCallback } from "react";
 
 export const shouldTrackNodeChange = (change) => {
   const type = change?.type;
+  if (type === "position") {
+    return change?.dragging !== true;
+  }
   return (
-    type === "position" ||
     type === "dimensions" ||
     type === "remove" ||
     type === "add" ||
