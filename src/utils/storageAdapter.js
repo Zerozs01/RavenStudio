@@ -122,6 +122,18 @@ let lastSettingsStr = null;
 let cachedSettings = null;
 let sqliteInitFailed = false;
 
+const invalidateSettingsCache = () => {
+  lastSettingsStr = null;
+  cachedSettings = null;
+};
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === "raven-settings") invalidateSettingsCache();
+  });
+  window.addEventListener("raven:settings-changed", invalidateSettingsCache);
+}
+
 const markSqliteFailed = () => {
   sqliteInitFailed = true;
   cachedSettings = null;
@@ -129,14 +141,13 @@ const markSqliteFailed = () => {
 
 const getStorageSettings = async () => {
   try {
-    // Read from localStorage (same key as Zustand persist)
-    const settingsStr = localStorage.getItem("raven-settings");
-    if (settingsStr === lastSettingsStr && cachedSettings) {
+    if (cachedSettings && lastSettingsStr !== null) {
       if (sqliteInitFailed && cachedSettings.sqliteEnabled) {
         cachedSettings = { sqliteEnabled: false, sqliteDocumentsEnabled: false };
       }
       return cachedSettings;
     }
+    const settingsStr = localStorage.getItem("raven-settings");
     lastSettingsStr = settingsStr;
     if (settingsStr) {
       const parsed = JSON.parse(settingsStr);
@@ -374,14 +385,12 @@ export const saveItem = async (category, id, data, { skipMirror = false } = {}) 
     }
 
     if (!skipMirror) {
-      try {
-        await writeVaultItem(normalizedCategory, id, payload);
-      } catch (vaultError) {
+      writeVaultItem(normalizedCategory, id, payload).catch((vaultError) => {
         console.warn(
           `Vault mirror save failed for "${normalizedCategory}:${id}" after SQLite success:`,
           vaultError,
         );
-      }
+      });
     }
 
     return dbResult;
@@ -569,17 +578,17 @@ export const bulkSave = async (category, items, options = {}) => {
 
       if (dbResult?.success) {
         if (!options.skipMirror) {
-          try {
-            await ipcRenderer.invoke("vault:bulkSave", {
+          ipcRenderer
+            .invoke("vault:bulkSave", {
               category: normalizedCategory,
               items: normalizedItems,
+            })
+            .catch((vaultError) => {
+              console.warn(
+                `Vault mirror bulkSave failed for "${normalizedCategory}" after SQLite success:`,
+                vaultError,
+              );
             });
-          } catch (vaultError) {
-            console.warn(
-              `Vault mirror bulkSave failed for "${normalizedCategory}" after SQLite success:`,
-              vaultError,
-            );
-          }
         }
         return dbResult;
       }

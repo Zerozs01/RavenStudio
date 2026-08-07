@@ -1006,7 +1006,9 @@ class DatabaseService {
    */
   list(category) {
     if (this.listCache[category]) {
-      return this.listCache[category];
+      return this.listCache[category].map((item) =>
+        item && typeof item === "object" ? { ...item } : item
+      );
     }
 
     const stmtKey = `list${this._capitalize(category)}`;

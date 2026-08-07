@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Trash2, X, Edit3 } from 'lucide-react';
 
-const EdgeEditorModal = ({
+const EdgeEditorModal = memo(({
   editingEdge,
   onClose,
   edgeLabelInput,
@@ -148,6 +148,8 @@ const EdgeEditorModal = ({
       </div>
     </>
   );
-};
+});
+
+EdgeEditorModal.displayName = 'EdgeEditorModal';
 
 export default EdgeEditorModal;

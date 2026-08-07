@@ -16,6 +16,13 @@ import CanvasDirectionalHandles from './CanvasDirectionalHandles';
  * - Ctrl+Double-click: Navigate to Editor (if linked)
  * - Visual indicator: Linked/Unlinked status
  */
+const SCENE_STATUS_CONFIG = {
+  'draft': { icon: <Circle size={10} />, color: 'text-gray-400 bg-gray-900/50', label: 'Draft' },
+  'writing': { icon: <Clock size={10} />, color: 'text-[#CFB580] bg-[#CFB580]/15', label: 'Writing' },
+  'revision': { icon: <AlertCircle size={10} />, color: 'text-[#CA7C4C] bg-[#CA7C4C]/20', label: 'Revision' },
+  'done': { icon: <CheckCircle2 size={10} />, color: 'text-[#74948C] bg-[#74948C]/15', label: 'Done' }
+};
+
 const SceneNode = memo(({ data, selected, id }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [localTitle, setLocalTitle] = useState(data.title || 'New Scene');
@@ -25,14 +32,7 @@ const SceneNode = memo(({ data, selected, id }) => {
 
   const isLinked = !!data.targetDocId;
 
-  const statusConfig = {
-    'draft': { icon: <Circle size={10} />, color: 'text-gray-400 bg-gray-900/50', label: 'Draft' },
-    'writing': { icon: <Clock size={10} />, color: 'text-[#CFB580] bg-[#CFB580]/15', label: 'Writing' },
-    'revision': { icon: <AlertCircle size={10} />, color: 'text-[#CA7C4C] bg-[#CA7C4C]/20', label: 'Revision' },
-    'done': { icon: <CheckCircle2 size={10} />, color: 'text-[#74948C] bg-[#74948C]/15', label: 'Done' }
-  };
-
-  const currentStatus = statusConfig[localStatus] || statusConfig.draft;
+  const currentStatus = SCENE_STATUS_CONFIG[localStatus] || SCENE_STATUS_CONFIG.draft;
 
   // Sync local state with data when not editing
   useEffect(() => {
@@ -287,7 +287,7 @@ const SceneNode = memo(({ data, selected, id }) => {
         <div>
           <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">Status</label>
           <div className="flex gap-1">
-            {Object.entries(statusConfig).map(([key, config]) => (
+            {Object.entries(SCENE_STATUS_CONFIG).map(([key, config]) => (
               <button
                 key={key}
                 onClick={() => setLocalStatus(key)}

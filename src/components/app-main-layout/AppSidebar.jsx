@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,7 +17,7 @@ import { NavItem } from "../ui";
 import { useShallow } from "zustand/react/shallow";
 import { useUIStore, useDocumentStore } from "../../stores";
 
-const AppSidebar = ({
+const AppSidebar = memo(({
   handleTabSwitch,
 }) => {
   const { isSidebarOpen, setSidebarOpen, activeTab, isCanvasFocus } = useUIStore(
@@ -176,6 +176,8 @@ const AppSidebar = ({
       </div>
     </nav>
   );
-};
+});
+
+AppSidebar.displayName = "AppSidebar";
 
 export default AppSidebar;

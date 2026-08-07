@@ -7,21 +7,21 @@ import CanvasDirectionalHandles from './CanvasDirectionalHandles';
  * PlaceNode - Custom node for displaying place/location cards on canvas
  * Double-click to open full profile modal
  */
+const PLACE_TYPE_COLORS = {
+  'Public': 'text-[#74948C] bg-[#74948C]/15',
+  'Private': 'text-[#578088] bg-[#578088]/15',
+  'Secluded': 'text-[#CFB580] bg-[#CFB580]/15',
+  'Forbidden': 'text-[#CA7C4C] bg-[#CA7C4C]/20'
+};
+
+const PLACE_TYPE_ICONS = {
+  'Public': <Unlock size={10} />,
+  'Private': <Lock size={10} />,
+  'Secluded': <Eye size={10} />,
+  'Forbidden': <Lock size={10} />
+};
+
 const PlaceNode = memo(({ data, selected, id }) => {
-  const typeColors = {
-    'Public': 'text-[#74948C] bg-[#74948C]/15',
-    'Private': 'text-[#578088] bg-[#578088]/15',
-    'Secluded': 'text-[#CFB580] bg-[#CFB580]/15',
-    'Forbidden': 'text-[#CA7C4C] bg-[#CA7C4C]/20'
-  };
-
-  const typeIcons = {
-    'Public': <Unlock size={10} />,
-    'Private': <Lock size={10} />,
-    'Secluded': <Eye size={10} />,
-    'Forbidden': <Lock size={10} />
-  };
-
   const type = data.type || 'Public';
 
   // Handle double-click to open full profile
@@ -84,8 +84,8 @@ const PlaceNode = memo(({ data, selected, id }) => {
         <h4 className="text-sm font-black text-white truncate">{data.label || 'Unknown Place'}</h4>
         
         {/* Type Badge */}
-        <div className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${typeColors[type]}`}>
-          {typeIcons[type]}
+        <div className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${PLACE_TYPE_COLORS[type] || PLACE_TYPE_COLORS['Public']}`}>
+          {PLACE_TYPE_ICONS[type]}
           <span>{type}</span>
         </div>
       </div>

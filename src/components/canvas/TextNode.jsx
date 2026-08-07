@@ -48,6 +48,23 @@ const ShapeBackground = ({ shape, color }) => {
   }
 };
 
+const TEXT_NODE_COLORS = [
+  { name: 'French Beige', value: '#CFB580', bg: 'bg-[#CFB580]/15', border: 'border-[#CFB580]/50' },
+  { name: 'Steel Teal', value: '#578088', bg: 'bg-[#578088]/15', border: 'border-[#578088]/50' },
+  { name: 'Dolphin Gray', value: '#74948C', bg: 'bg-[#74948C]/15', border: 'border-[#74948C]/50' },
+  { name: 'Milk Chocolate', value: '#864E3E', bg: 'bg-[#864E3E]/20', border: 'border-[#864E3E]/50' },
+  { name: 'Copper Red', value: '#CA7C4C', bg: 'bg-[#CA7C4C]/20', border: 'border-[#CA7C4C]/50' },
+  { name: 'Muted Gray', value: '#6b7280', bg: 'bg-gray-500/15', border: 'border-gray-500/40' },
+];
+
+const TEXT_NODE_FONT_SIZES = [
+  { label: 'XS', value: 'text-xs' },
+  { label: 'SM', value: 'text-sm' },
+  { label: 'MD', value: 'text-base' },
+  { label: 'LG', value: 'text-lg' },
+  { label: 'XL', value: 'text-xl' }
+];
+
 const TextNode = memo(({ data, selected, id }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
   const isLight = canvasTheme === 'light';
@@ -65,24 +82,7 @@ const TextNode = memo(({ data, selected, id }) => {
     }
   }, [data.text, isEditing]);
 
-  const colors = [
-    { name: 'French Beige', value: '#CFB580', bg: 'bg-[#CFB580]/15', border: 'border-[#CFB580]/50' },
-    { name: 'Steel Teal', value: '#578088', bg: 'bg-[#578088]/15', border: 'border-[#578088]/50' },
-    { name: 'Dolphin Gray', value: '#74948C', bg: 'bg-[#74948C]/15', border: 'border-[#74948C]/50' },
-    { name: 'Milk Chocolate', value: '#864E3E', bg: 'bg-[#864E3E]/20', border: 'border-[#864E3E]/50' },
-    { name: 'Copper Red', value: '#CA7C4C', bg: 'bg-[#CA7C4C]/20', border: 'border-[#CA7C4C]/50' },
-    { name: 'Muted Gray', value: '#6b7280', bg: 'bg-gray-500/15', border: 'border-gray-500/40' },
-  ];
-
-  const fontSizes = [
-    { label: 'XS', value: 'text-xs' },
-    { label: 'SM', value: 'text-sm' },
-    { label: 'MD', value: 'text-base' },
-    { label: 'LG', value: 'text-lg' },
-    { label: 'XL', value: 'text-xl' }
-  ];
-
-  const currentColor = colors.find(c => c.value === data.color) || colors[0];
+  const currentColor = TEXT_NODE_COLORS.find(c => c.value === data.color) || TEXT_NODE_COLORS[0];
   const currentFontSize = data.fontSize || 'text-sm';
   const shape = data.shape || 'square';
   const isCustomShape = shape !== 'square';
@@ -205,7 +205,7 @@ const TextNode = memo(({ data, selected, id }) => {
       {/* Color Picker Dropdown */}
       {showColorPicker && (
         <div className="absolute -top-10 left-0 z-50 bg-[#1a1a1a] border border-white/10 rounded-lg p-2 flex gap-1 shadow-xl nodrag">
-          {colors.map(color => (
+          {TEXT_NODE_COLORS.map(color => (
             <button
               key={color.value}
               onClick={(e) => {
@@ -223,7 +223,7 @@ const TextNode = memo(({ data, selected, id }) => {
       {/* Font Size Picker Dropdown */}
       {showSizePicker && (
         <div className="absolute -top-10 left-0 z-50 bg-[#1a1a1a] border border-white/10 rounded-lg p-1 flex gap-1 shadow-xl nodrag">
-          {fontSizes.map(size => (
+          {TEXT_NODE_FONT_SIZES.map(size => (
             <button
               key={size.value}
               onClick={(e) => {

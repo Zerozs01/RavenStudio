@@ -8,23 +8,23 @@ import CanvasDirectionalHandles from './CanvasDirectionalHandles';
  * Displays avatar, name, role, and status with connection handles
  * Double-click to open full profile modal
  */
+const STATUS_COLORS = {
+  alive: 'text-[#74948C] bg-[#74948C]/15',
+  dead: 'text-[#864E3E] bg-[#864E3E]/20',
+  broken: 'text-[#CFB580] bg-[#CFB580]/15',
+  corrupted: 'text-[#CA7C4C] bg-[#CA7C4C]/20',
+  unknown: 'text-gray-400 bg-gray-950/50'
+};
+
+const STATUS_ICONS = {
+  alive: <Sparkles size={10} />,
+  dead: <Skull size={10} />,
+  broken: <Heart size={10} />,
+  corrupted: <Crown size={10} />,
+  unknown: null
+};
+
 const CharacterNode = memo(({ data, selected, id }) => {
-  const statusColors = {
-    alive: 'text-[#74948C] bg-[#74948C]/15',
-    dead: 'text-[#864E3E] bg-[#864E3E]/20',
-    broken: 'text-[#CFB580] bg-[#CFB580]/15',
-    corrupted: 'text-[#CA7C4C] bg-[#CA7C4C]/20',
-    unknown: 'text-gray-400 bg-gray-950/50'
-  };
-
-  const statusIcons = {
-    alive: <Sparkles size={10} />,
-    dead: <Skull size={10} />,
-    broken: <Heart size={10} />,
-    corrupted: <Crown size={10} />,
-    unknown: null
-  };
-
   const status = data.status || 'alive';
 
   // Handle double-click to open full profile
@@ -89,8 +89,8 @@ const CharacterNode = memo(({ data, selected, id }) => {
         )}
         
         {/* Status Badge */}
-        <div className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${statusColors[status]}`}>
-          {statusIcons[status]}
+        <div className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${STATUS_COLORS[status] || STATUS_COLORS.alive}`}>
+          {STATUS_ICONS[status]}
           <span>{status}</span>
         </div>
       </div>
