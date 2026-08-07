@@ -122,6 +122,7 @@ let lastSettingsStr = null;
 let cachedSettings = null;
 let sqliteInitFailed = false;
 
+<<<<<<< HEAD
 const invalidateSettingsCache = () => {
   lastSettingsStr = null;
   cachedSettings = null;
@@ -134,11 +135,19 @@ if (typeof window !== "undefined") {
   window.addEventListener("raven:settings-changed", invalidateSettingsCache);
 }
 
+=======
+export const invalidateStorageSettingsCache = () => {
+  cachedSettings = null;
+  lastSettingsStr = null;
+};
+
+>>>>>>> aacfdd24db5e2b3f43cd350ea3e865c268a03d7c
 const markSqliteFailed = () => {
   sqliteInitFailed = true;
   cachedSettings = null;
 };
 
+<<<<<<< HEAD
 const getStorageSettings = async () => {
   try {
     if (cachedSettings && lastSettingsStr !== null) {
@@ -147,6 +156,22 @@ const getStorageSettings = async () => {
       }
       return cachedSettings;
     }
+=======
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === "raven-settings") {
+      invalidateStorageSettingsCache();
+    }
+  });
+}
+
+const getStorageSettings = async () => {
+  if (cachedSettings && !sqliteInitFailed) {
+    return cachedSettings;
+  }
+
+  try {
+>>>>>>> aacfdd24db5e2b3f43cd350ea3e865c268a03d7c
     const settingsStr = localStorage.getItem("raven-settings");
     lastSettingsStr = settingsStr;
     if (settingsStr) {
@@ -384,6 +409,7 @@ export const saveItem = async (category, id, data, { skipMirror = false } = {}) 
       };
     }
 
+    // Vault mirror write runs asynchronously (non-blocking) for speed
     if (!skipMirror) {
       writeVaultItem(normalizedCategory, id, payload).catch((vaultError) => {
         console.warn(
@@ -432,17 +458,15 @@ export const deleteItem = async (category, id) => {
       );
     }
 
-    let vaultDeleted = false;
-    try {
-      vaultDeleted = Boolean(await deleteVaultItem(normalizedCategory, id));
-    } catch (vaultError) {
+    // Vault mirror delete runs asynchronously (non-blocking) when SQLite succeeded
+    deleteVaultItem(normalizedCategory, id).catch((vaultError) => {
       console.warn(
         `Vault mirror delete failed for "${normalizedCategory}:${id}":`,
         vaultError,
       );
-    }
+    });
 
-    return sqliteDeleted || vaultDeleted;
+    return sqliteDeleted;
   }
 
   return await deleteVaultItem(normalizedCategory, id);

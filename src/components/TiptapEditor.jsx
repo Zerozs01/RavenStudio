@@ -315,6 +315,7 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     if (!editor || editor.isDestroyed) return;
 
     let active = true;
+    let debounceTimer = null;
 
     const syncSomaticPrompt = async () => {
       const context = getActiveParagraphContext(editor);
@@ -362,14 +363,22 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
       });
     };
 
+    const debouncedSyncSomaticPrompt = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (active) syncSomaticPrompt();
+      }, 250);
+    };
+
     syncSomaticPrompt();
-    editor.on('selectionUpdate', syncSomaticPrompt);
-    editor.on('update', syncSomaticPrompt);
+    editor.on('selectionUpdate', debouncedSyncSomaticPrompt);
+    editor.on('update', debouncedSyncSomaticPrompt);
 
     return () => {
       active = false;
-      editor.off('selectionUpdate', syncSomaticPrompt);
-      editor.off('update', syncSomaticPrompt);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      editor.off('selectionUpdate', debouncedSyncSomaticPrompt);
+      editor.off('update', debouncedSyncSomaticPrompt);
     };
   }, [
     dismissedPromptKey,

@@ -1402,8 +1402,13 @@ class DatabaseService {
     const fields = jsonFields[category] || [];
     for (const field of fields) {
       if (result[field] && typeof result[field] === "string") {
+        let rawJsonStr = result[field];
+        if (isList && (field === "manuscript" || field === "meta")) {
+          // Fast regex pre-strip of heavy content strings before JSON.parse
+          rawJsonStr = rawJsonStr.replace(/"content"\s*:\s*"(?:[^"\\]|\\.)*"/g, '"content":""');
+        }
         try {
-          result[field] = JSON.parse(result[field]);
+          result[field] = JSON.parse(rawJsonStr);
         } catch (e) {
           // Keep as string if not valid JSON
         }

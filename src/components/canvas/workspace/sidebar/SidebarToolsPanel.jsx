@@ -13,7 +13,6 @@ import {
   MessageSquare as SpeechBubbleIcon,
   ArrowRight
 } from 'lucide-react';
-
 import { useUIStore } from '../../../../stores';
 
 const SidebarToolsPanel = ({
@@ -69,11 +68,11 @@ const SidebarToolsPanel = ({
       </div>
 
       {/* Content */}
-      <div className="flex-1 p-4 space-y-4 overflow-y-auto minimal-scrollbar">
+      <div className="flex-1 p-4 space-y-5 overflow-y-auto custom-scrollbar">
         {/* Create Node */}
         <div>
-          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Create Node (สร้างการ์ด)</h4>
-          <div className="space-y-2">
+          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Create Node (สร้างการ์ด)</h4>
+          <div className="space-y-2.5">
             {/* Note Node Card */}
             <div
               draggable
@@ -150,7 +149,7 @@ const SidebarToolsPanel = ({
 
         {/* Vault Reference */}
         <div>
-          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Vault Reference (คลังข้อมูลโครงการ)</h4>
+          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2.5">Vault Reference (คลังข้อมูลโครงการ)</h4>
           <button
             onClick={onOpenResearchBrowser}
             className="w-full flex items-center gap-3.5 p-3.5 rounded-xl bg-[#578088]/10 hover:bg-[#578088]/20 border border-[#578088]/30 hover:border-[#578088]/60 text-[#578088] text-left transition-all cursor-pointer"
@@ -167,8 +166,8 @@ const SidebarToolsPanel = ({
         </div>
 
         {/* Basic Shapes */}
-        <div className="pt-2 border-t border-white/5">
-          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-3">Basic Shapes (รูปทรงพื้นฐาน)</h4>
+        <div className="pt-3 border-t border-[#1f2434]">
+          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Basic Shapes (รูปทรงพื้นฐาน)</h4>
           <div className="grid grid-cols-2 gap-2">
             {shapes.map((shape) => {
               const Icon = shape.icon;
@@ -177,17 +176,14 @@ const SidebarToolsPanel = ({
                   key={shape.label}
                   draggable
                   onDragStart={(e) => onDragStartShape(e, shape.text, shape.color, shape.shapeKey)}
-                  className={`
-                    group relative p-3 rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 cursor-grab transition-all duration-300
-                    ${shape.bg}
-                  `}
+                  className="group relative p-3 rounded-xl bg-[#131622] hover:bg-[#181d2c] border border-[#21273a] hover:border-indigo-500/40 flex flex-col items-center justify-center gap-2 cursor-grab transition-all shadow-sm text-gray-300 hover:text-white"
                 >
-                  <Icon size={22} className="stroke-[1.5]" />
-                  <span className="text-[9px] font-medium text-white/95">{shape.label}</span>
+                  <Icon size={20} className="stroke-[1.75] text-indigo-400" />
+                  <span className="text-[10px] font-medium">{shape.label}</span>
                   
                   <button
                     onClick={() => addTextNode(undefined, { text: shape.text, color: shape.color, shape: shape.shapeKey })}
-                    className="absolute top-1.5 right-1.5 p-0.5 rounded bg-white/10 opacity-0 group-hover:opacity-100 text-white hover:bg-white/20 transition-all duration-200"
+                    className="absolute top-1.5 right-1.5 p-1 rounded-md bg-[#1c2132] border border-[#2b334c] opacity-0 group-hover:opacity-100 text-gray-300 hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
                     title={`เพิ่ม ${shape.label}`}
                   >
                     <Plus size={10} />
@@ -200,7 +196,7 @@ const SidebarToolsPanel = ({
 
         {/* Callouts */}
         <div>
-          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Callouts (คำบรรยาย)</h4>
+          <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2.5">Callouts (คำบรรยาย)</h4>
           <div className="grid grid-cols-2 gap-2">
             {callouts.map((shape) => {
               const Icon = shape.icon;
@@ -209,17 +205,14 @@ const SidebarToolsPanel = ({
                   key={shape.label}
                   draggable
                   onDragStart={(e) => onDragStartShape(e, shape.text, shape.color, shape.shapeKey)}
-                  className={`
-                    group relative p-3 rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 cursor-grab transition-all duration-300
-                    ${shape.bg}
-                  `}
+                  className="group relative p-3 rounded-xl bg-[#131622] hover:bg-[#181d2c] border border-[#21273a] hover:border-indigo-500/40 flex flex-col items-center justify-center gap-2 cursor-grab transition-all shadow-sm text-gray-300 hover:text-white"
                 >
-                  <Icon size={22} className="stroke-[1.5]" />
-                  <span className="text-[9px] font-medium text-white/95">{shape.label}</span>
+                  <Icon size={20} className="stroke-[1.75] text-indigo-400" />
+                  <span className="text-[10px] font-medium">{shape.label}</span>
 
                   <button
                     onClick={() => addTextNode(undefined, { text: shape.text, color: shape.color, shape: shape.shapeKey })}
-                    className="absolute top-1.5 right-1.5 p-0.5 rounded bg-white/10 opacity-0 group-hover:opacity-100 text-white hover:bg-white/20 transition-all duration-200"
+                    className="absolute top-1.5 right-1.5 p-1 rounded-md bg-[#1c2132] border border-[#2b334c] opacity-0 group-hover:opacity-100 text-gray-300 hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
                     title={`เพิ่ม ${shape.label}`}
                   >
                     <Plus size={10} />
@@ -238,7 +231,7 @@ const SidebarToolsPanel = ({
               <ArrowRight size={14} />
               <span>โหมดวาดลูกศรเชื่อมโยง</span>
             </div>
-            <p className="text-[8px] text-gray-500">
+            <p className="text-[9px] text-gray-400">
               ลากเส้นจาก <span className="text-white font-medium">ดอท (Handle)</span> ด้านข้างของ Node หนึ่ง ไปยังอีก Node เพื่อต่อสายสัมพันธ์ได้โดยตรง
             </p>
           </div>
@@ -250,3 +243,4 @@ const SidebarToolsPanel = ({
 };
 
 export default React.memo(SidebarToolsPanel);
+

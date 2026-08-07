@@ -80,16 +80,21 @@ const SidebarScenePanel = ({
   }, [flatScenes, searchQuery]);
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#0c0c0e] text-gray-200">
+    <div className="w-full h-full flex flex-col bg-[#0c0e14] text-gray-200 border-r border-[#1f2434]">
       {/* Panel Header */}
-      <div className="p-4 border-b border-white/5 flex items-center justify-between">
-        <div>
-          <h3 className="text-xs font-black text-white uppercase tracking-widest">🎭 Story Scene</h3>
-          <p className="text-[9px] text-gray-500 mt-1">เอนทิตีเรื่องราวจากคลังข้อมูลนิยาย</p>
+      <div className="p-4 border-b border-[#1f2434] flex items-center justify-between bg-[#0e1017]">
+        <div className="flex items-center gap-2">
+          <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+            <Film size={14} />
+          </div>
+          <div>
+            <h3 className="text-xs font-black text-white uppercase tracking-wider">Story Entities</h3>
+            <p className="text-[9px] text-gray-400 mt-0.5">เอนทิตีเรื่องราวจากคลังข้อมูลนิยาย</p>
+          </div>
         </div>
         <button
           onClick={onClose}
-          className="p-1 rounded hover:bg-white/5 text-gray-500 hover:text-white transition-colors"
+          className="p-1.5 rounded-lg hover:bg-white/5 text-gray-400 hover:text-white transition-colors"
           title="ปิดหน้าต่างย่อย"
         >
           <X size={14} />
@@ -97,10 +102,10 @@ const SidebarScenePanel = ({
       </div>
 
       {/* Search and Filters */}
-      <div className="p-3 border-b border-white/5 space-y-2.5">
+      <div className="p-3 border-b border-[#1f2434] space-y-2.5 bg-[#0e1017]">
         {/* Search Input */}
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-2.5 text-gray-600" />
+          <Search size={14} className="absolute left-3 top-2.5 text-gray-400" />
           <input
             type="text"
             value={searchQuery}
@@ -111,7 +116,7 @@ const SidebarScenePanel = ({
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-2.5 text-gray-600 hover:text-white"
+              className="absolute right-3 top-2.5 text-gray-400 hover:text-white"
             >
               <X size={14} />
             </button>
@@ -119,7 +124,7 @@ const SidebarScenePanel = ({
         </div>
 
         {/* Filters Tabs */}
-        <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex gap-1 overflow-x-auto pb-1 custom-scrollbar">
           {[
             { id: 'all', label: 'All' },
             { id: 'characters', label: 'Characters', icon: Users },
@@ -133,7 +138,7 @@ const SidebarScenePanel = ({
                 key={tab.id}
                 onClick={() => setActiveFilter(tab.id)}
                 className={`
-                  flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all whitespace-nowrap cursor-pointer
+                  flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all whitespace-nowrap cursor-pointer
                   ${isTabActive
                     ? 'bg-[#578088] text-white shadow-lg shadow-[#578088]/20'
                     : 'bg-white/[0.02] border border-white/5 text-gray-400 hover:text-white hover:bg-white/5'

@@ -80,14 +80,14 @@ const getSceneSymbolStageCounts = (scene) => {
   }));
 };
 
-const CHAPTER_PULSE_WIDTH = 172;
-const CHAPTER_PULSE_HEIGHT = 78;
-const CHAPTER_PULSE_PADDING_X = 10;
-const CHAPTER_PULSE_PADDING_Y = 8;
+const CHAPTER_PULSE_WIDTH = 150;
+const CHAPTER_PULSE_HEIGHT = 65;
+const CHAPTER_PULSE_PADDING_X = 8;
+const CHAPTER_PULSE_PADDING_Y = 6;
 const OUTLINE_GRID_CLASS =
-  "grid grid-cols-[minmax(0,5.8fr)_minmax(0,1.8fr)_minmax(0,3.1fr)_minmax(0,1.7fr)_minmax(0,2.35fr)] gap-4";
+  "grid grid-cols-[minmax(160px,2.8fr)_minmax(100px,1.2fr)_minmax(160px,2fr)_minmax(100px,1fr)_minmax(120px,1.4fr)] gap-3 items-center";
 const OUTLINE_CHAPTER_GRID_CLASS =
-  "grid grid-cols-[minmax(0,5.9fr)_minmax(0,5.9fr)_minmax(0,2.15fr)] gap-3";
+  "grid grid-cols-[minmax(160px,2.8fr)_minmax(100px,1.2fr)_minmax(160px,2fr)_minmax(100px,1fr)_minmax(120px,1.4fr)] gap-3 items-center";
 
 const formatChapterAverageRating = (value) => {
   const numeric = Number(value);
@@ -392,28 +392,34 @@ const OutlinerView = ({
                   )}
                 </div>
 
-                <div className="flex min-w-0 items-center justify-start gap-3">
+                {/* Column 2: Spacer */}
+                <div />
+
+                {/* Column 3: Pulse Chart */}
+                <div className="flex items-center justify-center min-w-0">
                   {shouldShowChapterChart ? (
-                    <div className="-ml-10 shrink-0">
-                      <ChapterMetricMiniRibbon
-                        chapter={chapter}
-                        chapterIdx={chapterIdx}
-                      />
-                    </div>
+                    <ChapterMetricMiniRibbon
+                      chapter={chapter}
+                      chapterIdx={chapterIdx}
+                    />
                   ) : null}
+                </div>
+
+                {/* Column 4: Avg Rating */}
+                <div className="flex items-center justify-center">
                   <div
-                    className={`ml-10 w-full max-w-[6.8rem] shrink-0 rounded-2xl border px-2.5 py-2 shadow-[0_14px_30px_rgba(0,0,0,0.16)] ${
+                    className={`w-full max-w-[6.8rem] rounded-xl border px-2.5 py-1.5 text-center shadow-md ${
                       isActiveChapter
                         ? "border-[#2a2f39] bg-[linear-gradient(180deg,rgba(24,25,30,0.98),rgba(13,14,17,0.98))]"
                         : "border-[#242831] bg-[linear-gradient(180deg,rgba(19,19,22,0.96),rgba(11,11,13,0.98))]"
                     }`}
                   >
                     <div className="mb-1 flex items-center justify-between">
-                      <span className="text-[8px] font-black uppercase tracking-[0.16em] text-gray-500">
+                      <span className="text-[7.5px] font-black uppercase tracking-[0.14em] text-gray-500">
                         Avg Rating
                       </span>
                       <span
-                        className="rounded-full border px-1.5 py-0.5 text-[10px] font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+                        className="rounded-full border px-1.5 py-0.5 text-[9px] font-black shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
                         style={{
                           color: "#ffffff",
                           borderColor: `${chapterRatingAccent}55`,
@@ -424,7 +430,7 @@ const OutlinerView = ({
                         {formatChapterAverageRating(chapterAverageRating)}/10
                       </span>
                     </div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#2a2d34]">
+                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#2a2d34]">
                       <div
                         className="h-full rounded-full transition-all"
                         style={{
