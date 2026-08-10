@@ -49,8 +49,6 @@ const isImageItem = (item) => {
 };
 
 const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
-  if (!item) return null;
-
   const fileType = getFileType(item);
   const isImage = isImageItem(item);
   const imageSrc = getImageSrc(item);
@@ -107,6 +105,8 @@ const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
     if (isImage) updateTransform();
   }, [scale, flip, isImage]);
 
+  if (!item) return null;
+
   const handlePointerDown = (e) => {
     if (!isImage) return;
     e.preventDefault();
@@ -145,6 +145,19 @@ const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
     if (isDragging.current) e.preventDefault();
   };
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose]);
+
   const handleReset = () => {
     setScale(1);
     setFlip({ h: false, v: false });
@@ -160,11 +173,22 @@ const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[200] bg-black/95 backdrop-blur-md flex flex-col animate-in fade-in duration-200">
-      <div className="h-12 flex items-center justify-between px-4 border-b border-white/10 bg-black/50 z-50">
+    <div className="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-md flex flex-col animate-in fade-in duration-200">
+      {/* Top Navigation & Controls Header */}
+      <div className="h-14 flex items-center justify-between px-4 border-b border-white/15 bg-neutral-900/95 backdrop-blur-lg z-[10000] shrink-0 shadow-lg">
         <div className="flex items-center gap-3 overflow-hidden">
-          <span className="text-sm font-medium text-gray-300 truncate max-w-[300px]">{getDisplayName(item)}</span>
-          {isImage && <span className="text-xs text-gray-500 font-mono">{(scale * 100).toFixed(0)}%</span>}
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 bg-red-600/90 hover:bg-red-500 text-white rounded-lg flex items-center gap-1.5 text-xs font-bold transition-all shadow-md hover:shadow-red-500/20 active:scale-95"
+            title="Close Preview (ESC)"
+          >
+            <X size={16} />
+            <span>ปิด / Close (ESC)</span>
+          </button>
+          <span className="text-sm font-semibold text-gray-200 truncate max-w-[350px] pl-2 border-l border-white/10">
+            {getDisplayName(item)}
+          </span>
+          {isImage && <span className="text-xs text-gray-400 font-mono">{(scale * 100).toFixed(0)}%</span>}
         </div>
 
         <div className="flex items-center gap-1">
@@ -237,15 +261,17 @@ const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
           <button
             onClick={onClose}
             className="p-1.5 hover:bg-red-500/20 hover:text-red-400 rounded text-gray-400 transition-colors ml-1"
+            title="Close Preview (ESC)"
           >
             <X size={20} />
           </button>
         </div>
       </div>
 
+      {/* Media Viewport Container */}
       <div
         ref={containerRef}
-        className="flex-1 flex items-center justify-center overflow-hidden bg-black/20 select-none relative cursor-grab active:cursor-grabbing"
+        className="flex-1 flex items-center justify-center overflow-hidden bg-black/40 select-none relative cursor-grab active:cursor-grabbing"
         style={{ touchAction: 'none' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -255,6 +281,8 @@ const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
         onContextMenu={handleContextMenu}
         onDragStart={(e) => e.preventDefault()}
       >
+
+
         {isImage ? (
           <>
             {!imageLoaded && (
@@ -279,7 +307,7 @@ const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
             />
           </>
         ) : isPdf && previewSrc ? (
-          <iframe src={previewSrc} className="w-full h-full bg-white" />
+          <iframe src={previewSrc} className="w-full h-full bg-white border-0" title={getDisplayName(item)} />
         ) : isVideo && previewSrc ? (
           <video src={previewSrc} controls autoPlay className="max-w-full max-h-full shadow-2xl" />
         ) : (

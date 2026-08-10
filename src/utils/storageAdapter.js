@@ -122,32 +122,23 @@ let lastSettingsStr = null;
 let cachedSettings = null;
 let sqliteInitFailed = false;
 
-<<<<<<< HEAD
-const invalidateSettingsCache = () => {
+export const invalidateStorageSettingsCache = () => {
   lastSettingsStr = null;
   cachedSettings = null;
 };
 
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key === "raven-settings") invalidateSettingsCache();
+    if (e.key === "raven-settings") invalidateStorageSettingsCache();
   });
-  window.addEventListener("raven:settings-changed", invalidateSettingsCache);
+  window.addEventListener("raven:settings-changed", invalidateStorageSettingsCache);
 }
 
-=======
-export const invalidateStorageSettingsCache = () => {
-  cachedSettings = null;
-  lastSettingsStr = null;
-};
-
->>>>>>> aacfdd24db5e2b3f43cd350ea3e865c268a03d7c
 const markSqliteFailed = () => {
   sqliteInitFailed = true;
   cachedSettings = null;
 };
 
-<<<<<<< HEAD
 const getStorageSettings = async () => {
   try {
     if (cachedSettings && lastSettingsStr !== null) {
@@ -156,22 +147,6 @@ const getStorageSettings = async () => {
       }
       return cachedSettings;
     }
-=======
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (e) => {
-    if (e.key === "raven-settings") {
-      invalidateStorageSettingsCache();
-    }
-  });
-}
-
-const getStorageSettings = async () => {
-  if (cachedSettings && !sqliteInitFailed) {
-    return cachedSettings;
-  }
-
-  try {
->>>>>>> aacfdd24db5e2b3f43cd350ea3e865c268a03d7c
     const settingsStr = localStorage.getItem("raven-settings");
     lastSettingsStr = settingsStr;
     if (settingsStr) {

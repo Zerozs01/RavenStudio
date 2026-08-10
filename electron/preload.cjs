@@ -2,6 +2,8 @@
 
 const { contextBridge, ipcRenderer } = require("electron");
 
+ipcRenderer.setMaxListeners(30);
+
 const ALLOWED_INVOKE_CHANNELS = new Set([
   "db:backup",
   "db:bulkSave",

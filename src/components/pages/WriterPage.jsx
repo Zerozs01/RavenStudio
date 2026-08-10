@@ -215,13 +215,8 @@ const WriterPage = ({
   } = useWriterPanelLayout();
   const [researchPreviewItem, setResearchPreviewItem] = useState(null);
 
-  // Show "Select Project" if no currentDoc
-  if (!currentDoc) {
-    return <WriterEmptyState />;
-  }
-
   // Auto-collapse / auto-expand BinderSidebar on window resize
-  const prevWidthRef = React.useRef(window.innerWidth);
+  const prevWidthRef = React.useRef(typeof window !== "undefined" ? window.innerWidth : 1200);
   const isInitialMount = React.useRef(true);
 
   useEffect(() => {
@@ -254,6 +249,11 @@ const WriterPage = ({
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [setBinderOpen]);
+
+  // Show "Select Project" if no currentDoc
+  if (!currentDoc) {
+    return <WriterEmptyState />;
+  }
 
   return (
     <div className="flex w-full h-full overflow-hidden">

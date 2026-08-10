@@ -1,7 +1,13 @@
 /** @format */
 
-import { defineConfig } from "vite";
+import { defineConfig, searchForWorkspaceRoot } from "vite";
 import react from "@vitejs/plugin-react";
+
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const manualChunks = (id) => {
   const normalizedId = id.replace(/\\/g, "/");
@@ -42,6 +48,11 @@ const manualChunks = (id) => {
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
   base: "./",
   build: {
     rollupOptions: {
@@ -54,5 +65,18 @@ export default defineConfig({
     port: 5190,
     strictPort: true,
     host: "127.0.0.1",
+    fs: {
+      strict: false,
+      allow: [searchForWorkspaceRoot(process.cwd())],
+    },
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    server: {
+      deps: {
+        inline: true,
+      },
+    },
   },
 });

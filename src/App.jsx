@@ -301,11 +301,18 @@ const App = () => {
     ipcRenderer,
   });
 
+  const flushPendingSaveRef = useRef(flushPendingSave);
+  useEffect(() => {
+    flushPendingSaveRef.current = flushPendingSave;
+  }, [flushPendingSave]);
+
   useEffect(() => {
     const handleFlushBeforeQuit = async (_, payload = {}) => {
       const requestId = payload?.requestId;
       try {
-        await flushPendingSave();
+        if (typeof flushPendingSaveRef.current === "function") {
+          await flushPendingSaveRef.current();
+        }
 
         const pendingFlushes = [];
         window.dispatchEvent(
@@ -342,7 +349,7 @@ const App = () => {
     return () => {
       ipcRenderer.removeListener("app:flush-pending-saves", handleFlushBeforeQuit);
     };
-  }, [flushPendingSave]);
+  }, [ipcRenderer]);
 
   // NOTE: Settings localStorage persistence is now handled by Zustand persist middleware
 

@@ -27,7 +27,7 @@ const FilePreviewPane = ({
 
   const containerRef = useRef(null);
 
-  // จัดการการซูมรูปภาพด้วย Wheel เมาส์แบบ non-passive เพื่อเลี่ยงข้อผิดพลาดใน Console
+  // Handle wheel zoom
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -103,7 +103,7 @@ const FilePreviewPane = ({
         </div>
       </div>
 
-      {/* 2. Image Body */}
+      {/* 2. Content Body */}
       <div 
         ref={containerRef}
         className="flex-1 overflow-hidden relative bg-[#050505] cursor-grab active:cursor-grabbing flex items-center justify-center"
@@ -120,7 +120,7 @@ const FilePreviewPane = ({
            <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-violet-300 ml-1 uppercase">R</button>
         </div>
 
-        {/* Image Preview - supports both local files and remote image URLs (links) */}
+        {/* Content Preview - supports images, remote links, PDFs, and general files */}
         {(() => {
           // Check if item is an image file
           const isImageFile = item.fileType && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(item.fileType.toLowerCase());
@@ -174,6 +174,14 @@ const FilePreviewPane = ({
                 <span className="text-[10px] text-gray-600 mt-4 break-all max-w-sm">{item.url}</span>
               </div>
             );
+          } else if (item.fileType?.toLowerCase() === 'pdf' || item.path?.toLowerCase().endsWith('.pdf')) {
+            return (
+              <iframe 
+                src={`vault://research/${item.id}`} 
+                className="w-full h-full bg-white border-0" 
+                title={item.name} 
+              />
+            );
           } else {
             // Other file types
             return (
@@ -222,7 +230,5 @@ const FilePreviewPane = ({
     </div>
   );
 };
-
-
 
 export default FilePreviewPane;
