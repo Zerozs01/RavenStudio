@@ -294,7 +294,7 @@ const ResearchPage = () => {
 
   return (
     <div 
-      className="h-full flex flex-col bg-[#050505] text-white relative"
+      className="w-full h-full flex flex-col bg-[#050505] text-white relative font-sans animate-in fade-in duration-300"
       onDragEnter={handleExternalDragEnter}
       onDragLeave={handleExternalDragLeave}
       onDragOver={handleExternalDragOver}

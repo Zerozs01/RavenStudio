@@ -26,7 +26,7 @@ const PlacesPage = ({ setModals }) => {
   return (
     <div className="w-full h-full flex flex-col overflow-y-auto custom-scrollbar font-sans pb-40 animate-in fade-in duration-300">
       {/* Top Page Header (Full Width Edge-to-Edge) */}
-      <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md">
+      <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md electron-drag">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full">
           {/* Title & Subtitle */}
           <div className="flex items-center gap-3">

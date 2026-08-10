@@ -37,7 +37,7 @@ const AppSidebar = memo(({
       className={`${isSidebarOpen ? "w-48" : "w-16"} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}
     >
       <div
-        className={`p-4 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? "justify-between" : "justify-center"} transition-all`}
+        className={`p-4 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? "justify-between" : "justify-center"} transition-all electron-drag`}
       >
         {isSidebarOpen ? (
           <>

@@ -34,52 +34,70 @@ const CanvasListMode = ({
   }, [dbTags]);
 
   return (
-    <div className="min-h-screen bg-[#080808] p-8 animate-in fade-in">
-      <div className="max-w-6xl mx-auto mb-8">
-        <div className="flex items-center justify-between">
-          <div className="border-l-4 border-[#FF8705] pl-6">
-            <h1 className="text-4xl font-black text-white uppercase tracking-wider flex items-center gap-4">
-              <Network className="text-[#FF8705]" size={36} />
-             Canvas
-            </h1>
-            
+    <div className="w-full h-full flex flex-col overflow-y-auto custom-scrollbar font-sans pb-40 animate-in fade-in duration-300">
+      {/* Top Page Header (Full Width Edge-to-Edge) */}
+      <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md electron-drag">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full">
+          {/* Title & Subtitle */}
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
+              <Network size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-3">
+                <h3 className="text-xl font-black italic uppercase tracking-wider bg-gradient-to-r from-white via-amber-100 to-amber-300 bg-clip-text text-transparent">
+                  Canvas Directory
+                </h3>
+                <span className="text-[10px] font-mono font-bold bg-[#141824] px-2.5 py-0.5 rounded-full text-amber-300 border border-[#232a3d]">
+                  {filteredCanvases.length} Canvases
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-400 font-medium">
+                ผืนผ้าใบและแผนผังความสัมพันธ์ของเนื้อหาในโปรเจกต์
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Right Controls: Search & Action Button */}
+          <div className="flex items-center gap-3 w-full md:w-auto pr-36">
+            {/* Search Input */}
+            <div className="relative flex-1 md:w-72">
+              <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="ค้นหา Canvas..."
+                className="w-full bg-[#0d1017] border border-[#252b3c] rounded-2xl pl-10 pr-4 py-1.5 text-xs text-white placeholder-gray-500 outline-none focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/30 transition-all shadow-inner"
+              />
+            </div>
+
             {canCreateBenchmark && (
               <button
                 onClick={onCreateBenchmarkCanvas}
-                className="flex items-center gap-2 px-4 py-3 bg-[#1a1a1a] hover:bg-[#222] text-amber-300 font-black rounded-xl border border-amber-500/30 transition-all"
+                className="inline-flex items-center gap-2 bg-[#1a1a1a] hover:bg-[#222] text-amber-300 font-bold text-xs px-4 py-2 rounded-2xl border border-amber-500/30 transition-all shrink-0"
                 title="Create benchmark canvas (320 nodes / 480 edges)"
               >
-                <Gauge size={16} /> Benchmark 320/480
+                <Gauge size={14} /> Benchmark 320/480
               </button>
             )}
+
             <button
               onClick={onOpenNewCanvas}
-              className="flex items-center gap-2 px-6 py-3 bg-[#FF8705] hover:brightness-110 text-white font-black rounded-xl shadow-lg shadow-[#FF8705]/20 transition-all hover:scale-105"
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 px-5 py-2 rounded-2xl text-gray-950 font-bold text-xs shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all shrink-0 border border-amber-300/30"
             >
-              <Plus size={18} /> New Canvas
+              <Plus size={15} strokeWidth={2.5} />
+              <span>NEW CANVAS</span>
             </button>
           </div>
         </div>
-
-        <div className="mt-6 relative">
-          <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="ค้นหา Canvas..."
-            className="w-full bg-[#0d0d0d] border border-white/10 rounded-xl pl-12 pr-4 py-3 text-white placeholder-gray-600 outline-none focus:border-[#FF8705] transition-colors"
-          />
-        </div>
       </div>
 
-      <div className="max-w-6xl mx-auto">
+      {/* Main Content Container */}
+      <div className="w-full px-6 py-6 flex-1">
         {isLoading ? (
           <div className="text-center py-20">
-            <div className="w-8 h-8 border-2 border-red-600 border-t-transparent rounded-full animate-spin mx-auto" />
+            <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-gray-600 mt-4">Loading canvases...</p>
           </div>
         ) : filteredCanvases.length === 0 ? (
@@ -96,7 +114,7 @@ const CanvasListMode = ({
                 {canCreateBenchmark && (
                   <button
                     onClick={onCreateBenchmarkCanvas}
-                    className="px-4 py-3 bg-[#1a1a1a] hover:bg-[#222] text-amber-300 font-bold rounded-xl border border-amber-500/30 transition-colors"
+                    className="px-4 py-2 bg-[#1a1a1a] hover:bg-[#222] text-amber-300 font-bold text-xs rounded-2xl border border-amber-500/30 transition-colors"
                   >
                     <Gauge size={14} className="inline mr-2" />
                     Benchmark 320/480
@@ -104,9 +122,9 @@ const CanvasListMode = ({
                 )}
                 <button
                   onClick={onOpenNewCanvas}
-                  className="px-6 py-3 bg-[#FF8705] hover:brightness-110 text-white font-bold rounded-xl transition-colors"
+                  className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 px-5 py-2 rounded-2xl text-gray-950 font-bold text-xs shadow-lg shadow-amber-500/25 hover:brightness-110 active:scale-95 transition-all border border-amber-300/30"
                 >
-                  <Plus size={16} className="inline mr-2" /> สร้าง Canvas แรก
+                  <Plus size={15} strokeWidth={2.5} /> สร้าง Canvas แรก
                 </button>
               </div>
             )}

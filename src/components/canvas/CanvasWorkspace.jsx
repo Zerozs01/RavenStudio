@@ -11,6 +11,8 @@ import CanvasWorkspaceModals from './workspace/CanvasWorkspaceModals';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS } from './workspace/canvasConstants';
 import useCanvasWorkspaceController from './workspace/useCanvasWorkspaceController';
 
+import { useUIStore } from '../../stores';
+
 const CanvasWorkspace = ({ 
   canvasId, 
   projectId,
@@ -31,6 +33,8 @@ const CanvasWorkspace = ({
   onSaveCharacter,       // Callback to save character (required for relationship sync)
 }) => {
   const reactFlowWrapper = useRef(null);
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
   const {
     addCharacterNode,
     addImageNode,
@@ -294,11 +298,19 @@ const CanvasWorkspace = ({
         )}
 
         {/* Floating Drawing Toolbar */}
-        <div className="absolute bottom-3 left-3 z-40 bg-[#0e1017]/90 border border-[#21273a] p-1.5 rounded-xl shadow-2xl flex items-center gap-1.5 backdrop-blur-md">
+        <div className={`absolute bottom-3 left-3 z-40 p-1.5 rounded-xl flex items-center gap-1.5 backdrop-blur-md transition-colors ${
+          isLight
+            ? "bg-white/95 border border-slate-200 text-slate-800 shadow-xl ring-1 ring-black/5"
+            : "bg-[#0e1017]/90 border border-[#21273a] text-gray-200 shadow-2xl"
+        }`}>
           <button
             onClick={() => setCurrentTool("pan")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "pan" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "pan"
+                ? "bg-[#578088] text-white shadow-md"
+                : isLight
+                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Pan & Edit Tool"
           >
@@ -307,7 +319,11 @@ const CanvasWorkspace = ({
           <button
             onClick={() => setCurrentTool("pencil")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "pencil" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "pencil"
+                ? "bg-[#578088] text-white shadow-md"
+                : isLight
+                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Pencil Drawing Tool"
           >
@@ -316,7 +332,11 @@ const CanvasWorkspace = ({
           <button
             onClick={() => setCurrentTool("highlighter")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "highlighter" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "highlighter"
+                ? "bg-[#578088] text-white shadow-md"
+                : isLight
+                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Highlighter Tool"
           >
@@ -325,7 +345,11 @@ const CanvasWorkspace = ({
           <button
             onClick={() => setCurrentTool("eraser")}
             className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "eraser" ? "bg-[#578088] text-white" : "text-gray-400 hover:text-white hover:bg-white/5"
+              currentTool === "eraser"
+                ? "bg-[#578088] text-white shadow-md"
+                : isLight
+                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}
             title="Eraser Tool"
           >
@@ -334,36 +358,41 @@ const CanvasWorkspace = ({
 
           {(currentTool === "pencil" || currentTool === "highlighter") && (
             <>
-              <div className="w-px h-5 bg-white/10 mx-1"></div>
+              <div className={`w-px h-5 mx-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`}></div>
               
               {/* Color Selector */}
               <div className="flex gap-1.5 px-1.5">
-                {["#578088", "#74948C", "#CFB580", "#864E3E", "#CA7C4C", "#ffffff"].map((color) => (
+                {(isLight 
+                  ? ["#334155", "#578088", "#2563eb", "#d97706", "#dc2626", "#059669"]
+                  : ["#578088", "#74948C", "#CFB580", "#864E3E", "#CA7C4C", "#ffffff"]
+                ).map((color) => (
                   <button
                     key={color}
                     onClick={() => setSelectedDrawColor(color)}
                     className={`w-4 h-4 rounded-full border transition-transform cursor-pointer hover:scale-110 ${
-                      selectedDrawColor === color ? "border-white scale-110" : "border-transparent"
+                      selectedDrawColor === color 
+                        ? (isLight ? "border-slate-800 scale-110 shadow-sm" : "border-white scale-110") 
+                        : (isLight ? "border-slate-200" : "border-transparent")
                     }`}
                     style={{ backgroundColor: color }}
                   />
                 ))}
               </div>
 
-              <div className="w-px h-5 bg-white/10 mx-1"></div>
+              <div className={`w-px h-5 mx-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`}></div>
 
               {/* Thickness Selector */}
               <div className="flex items-center gap-1.5 px-1.5">
-                <span className="text-[10px] text-gray-500 font-bold uppercase">Size</span>
+                <span className={`text-[10px] font-bold uppercase ${isLight ? "text-slate-500" : "text-gray-500"}`}>Size</span>
                 <input
                   type="range"
                   min="1"
                   max="20"
                   value={selectedDrawThickness}
                   onChange={(e) => setSelectedDrawThickness(parseInt(e.target.value))}
-                  className="w-16 h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-[#578088]"
+                  className={`w-16 h-1 rounded-lg appearance-none cursor-pointer accent-[#578088] ${isLight ? "bg-slate-200" : "bg-white/10"}`}
                 />
-                <span className="text-[10px] text-white font-mono w-4 text-right">
+                <span className={`text-[10px] font-mono w-4 text-right ${isLight ? "text-slate-700" : "text-white"}`}>
                   {selectedDrawThickness}
                 </span>
               </div>

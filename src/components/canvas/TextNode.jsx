@@ -10,39 +10,39 @@ import { useUIStore } from '../../stores';
  * Uses updateNodeData callback from CanvasWorkspace
  */
 const ShapeBackground = ({ shape, color }) => {
-  const fill = `${color}20`; // ~12% opacity
-  const stroke = color;
+  const fill = color; // 100% solid opacity fill by default (Canva style)
+  const stroke = 'rgba(0, 0, 0, 0.25)';
 
   switch (shape) {
     case 'circle':
       return (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <ellipse cx="50" cy="50" rx="45" ry="45" fill={fill} stroke={stroke} strokeWidth="2.5" />
+        <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <ellipse cx="50" cy="50" rx="46" ry="46" fill={fill} stroke={stroke} strokeWidth="2" />
         </svg>
       );
     case 'triangle':
       return (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <polygon points="50,6 94,92 6,92" fill={fill} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+        <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polygon points="50,4 96,94 4,94" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
         </svg>
       );
     case 'hexagon':
       return (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <polygon points="50,6 92,30 92,70 50,94 8,70 8,30" fill={fill} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+        <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polygon points="50,4 94,28 94,72 50,96 6,72 6,28" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
         </svg>
       );
     case 'callout':
       return (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path d="M 6,6 H 94 V 76 H 45 L 30,92 L 30,76 H 6 Z" fill={fill} stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" />
+        <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d="M 4,4 H 96 V 74 H 45 L 30,94 L 30,74 H 4 Z" fill={fill} stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
         </svg>
       );
     case 'square':
     default:
       return (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <rect x="3" y="3" width="94" height="94" rx="10" ry="10" fill={fill} stroke={stroke} strokeWidth="2.5" />
+        <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-md" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <rect x="2" y="2" width="96" height="96" rx="10" ry="10" fill={fill} stroke={stroke} strokeWidth="2" />
         </svg>
       );
   }
@@ -254,12 +254,12 @@ const TextNode = memo(({ data, selected, id }) => {
             onChange={(e) => setLocalText(e.target.value)}
             onBlur={handleBlur}
             onKeyDown={handleKeyDown}
-            className={`w-full h-full bg-transparent resize-none outline-none text-center flex items-center justify-center min-h-[40px] nodrag ${isLight ? 'text-slate-900 placeholder:text-slate-500' : 'text-white placeholder:text-gray-400'} ${currentFontSize}`}
+            className={`w-full h-full bg-transparent resize-none outline-none text-center flex items-center justify-center min-h-[40px] nodrag ${isCustomShape ? 'text-white font-bold placeholder:text-white/80 drop-shadow' : (isLight ? 'text-slate-900 placeholder:text-slate-500' : 'text-white placeholder:text-gray-400')} ${currentFontSize}`}
             placeholder="พิมพ์โน้ตที่นี่..."
           />
         ) : (
           <p 
-            className={`whitespace-pre-wrap cursor-text text-center w-full break-words select-text ${isLight ? 'text-slate-900 font-medium' : 'text-white/90'} ${currentFontSize}`}
+            className={`whitespace-pre-wrap cursor-text text-center w-full break-words select-text ${isCustomShape ? 'text-white font-bold drop-shadow' : (isLight ? 'text-slate-900 font-medium' : 'text-white/90')} ${currentFontSize}`}
             onClick={handleDoubleClick}
           >
             {data.text || (isCustomShape ? `Double-click เพื่อพิมพ์ข้อความ...` : 'Double-click เพื่อแก้ไข...')}

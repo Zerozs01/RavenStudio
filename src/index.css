@@ -30,6 +30,21 @@ body {
   overflow: hidden; /* App handles scrolling */
 }
 
+/* Electron Custom Titlebar Window Dragging */
+.electron-drag {
+  -webkit-app-region: drag;
+}
+
+.electron-no-drag,
+button,
+input,
+select,
+textarea,
+a,
+[role="button"] {
+  -webkit-app-region: no-drag;
+}
+
 /* Hide scrollbar for Timeline View (Chrome/Safari/Edge) */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;

@@ -208,6 +208,15 @@ export const useCanvasWorkspaceController = ({
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
 
+    const canvas = drawingCanvasRef.current;
+    if (canvas) {
+      const rect = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
+        canvas.width = Math.round(rect.width);
+        canvas.height = Math.round(rect.height);
+      }
+    }
+
     const coords = getCanvasCoords(e.clientX, e.clientY);
 
     if (currentTool === "eraser") {

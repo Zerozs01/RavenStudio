@@ -74,7 +74,7 @@ const CanvasFlowSurface = ({
       fitView
       snapToGrid
       snapGrid={[15, 15]}
-      className={isLight ? "bg-[#e2e8f0] text-slate-900 transition-colors" : "bg-[#0a0a0a] text-white transition-colors"}
+      className={isLight ? "bg-[#cbd5e1] text-slate-900 transition-colors" : "bg-[#0a0a0a] text-white transition-colors"}
     >
       <DrawingSvgLayer strokes={strokes} />
 
@@ -87,15 +87,15 @@ const CanvasFlowSurface = ({
         />
       </Panel>
 
-      <Background variant="dots" gap={24} size={2} color={isLight ? "#94a3b8" : "#262626"} />
+      <Background variant="dots" gap={24} size={2} color={isLight ? "#64748b" : "#262626"} />
 
       {isMiniMapVisible && (
         <MiniMap
-          nodeStrokeColor={isLight ? "#94a3b8" : "#333"}
+          nodeStrokeColor={isLight ? "#64748b" : "#333"}
           nodeColor={getMiniMapNodeColor}
           nodeBorderRadius={4}
-          maskColor={isLight ? "rgba(226, 232, 240, 0.75)" : "rgba(0, 0, 0, 0.8)"}
-          className={isLight ? "!bg-white !border !border-slate-300 !rounded-xl shadow-xl" : "!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"}
+          maskColor={isLight ? "rgba(203, 213, 225, 0.75)" : "rgba(0, 0, 0, 0.8)"}
+          className={isLight ? "!bg-white/90 !border !border-slate-200 !rounded-xl shadow-xl backdrop-blur-md" : "!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"}
         />
       )}
 

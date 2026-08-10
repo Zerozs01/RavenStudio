@@ -10,6 +10,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 
+import { useUIStore } from '../../../../stores';
+
 const SidebarScenePanel = ({
   characters = [],
   places = [],
@@ -21,6 +23,8 @@ const SidebarScenePanel = ({
   onCreatePlace,
   onClose,
 }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'characters', 'places', 'scenes'
 
@@ -80,21 +84,21 @@ const SidebarScenePanel = ({
   }, [flatScenes, searchQuery]);
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#0c0e14] text-gray-200 border-r border-[#1f2434]">
+    <div className={`w-full h-full flex flex-col transition-colors ${isLight ? 'bg-gradient-to-b from-[#f8fafc] via-[#f1f5f9] to-[#e2e8f0] text-slate-800 border-r border-slate-300 shadow-2xl' : 'bg-[#0c0e14] text-gray-200 border-r border-[#1f2434]'}`}>
       {/* Panel Header */}
-      <div className="p-4 border-b border-[#1f2434] flex items-center justify-between bg-[#0e1017]">
+      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200/80 bg-white/40' : 'border-[#1f2434] bg-[#0e1017]'}`}>
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+          <div className={`p-1.5 rounded-lg border ${isLight ? 'bg-indigo-500/15 border-indigo-500/30 text-indigo-600' : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'}`}>
             <Film size={14} />
           </div>
           <div>
-            <h3 className="text-xs font-black text-white uppercase tracking-wider">Story Entities</h3>
-            <p className="text-[9px] text-gray-400 mt-0.5">เอนทิตีเรื่องราวจากคลังข้อมูลนิยาย</p>
+            <h3 className={`text-xs font-black uppercase tracking-wider ${isLight ? 'text-slate-900' : 'text-white'}`}>Story Entities</h3>
+            
           </div>
         </div>
         <button
           onClick={onClose}
-          className="p-1.5 rounded-lg hover:bg-white/5 text-gray-400 hover:text-white transition-colors"
+          className={`p-1.5 rounded-lg transition-colors ${isLight ? 'hover:bg-slate-200 text-slate-500 hover:text-slate-900' : 'hover:bg-white/5 text-gray-400 hover:text-white'}`}
           title="ปิดหน้าต่างย่อย"
         >
           <X size={14} />
@@ -102,21 +106,25 @@ const SidebarScenePanel = ({
       </div>
 
       {/* Search and Filters */}
-      <div className="p-3 border-b border-[#1f2434] space-y-2.5 bg-[#0e1017]">
+      <div className={`p-3 border-b space-y-2.5 ${isLight ? 'border-slate-200/80 bg-white/30' : 'border-[#1f2434] bg-[#0e1017]'}`}>
         {/* Search Input */}
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-2.5 text-gray-400" />
+          <Search size={14} className={`absolute left-3 top-2.5 ${isLight ? 'text-slate-400' : 'text-gray-400'}`} />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="ค้นหา ตัวละคร, สถานที่, ฉาก..."
-            className="w-full bg-black/50 border border-white/5 focus:border-[#578088]/50 rounded-xl pl-9 pr-4 py-2 text-xs text-white outline-none transition-all placeholder-gray-600"
+            className={`w-full rounded-xl pl-9 pr-4 py-2 text-xs outline-none transition-all ${
+              isLight 
+                ? 'bg-white border border-slate-300 text-slate-900 placeholder-slate-400 focus:border-indigo-500 shadow-sm' 
+                : 'bg-black/50 border border-white/5 text-white placeholder-gray-600 focus:border-[#578088]/50'
+            }`}
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-2.5 text-gray-400 hover:text-white"
+              className={`absolute right-3 top-2.5 ${isLight ? 'text-slate-400 hover:text-slate-700' : 'text-gray-400 hover:text-white'}`}
             >
               <X size={14} />
             </button>
@@ -124,12 +132,12 @@ const SidebarScenePanel = ({
         </div>
 
         {/* Filters Tabs */}
-        <div className="flex gap-1 overflow-x-auto pb-1 custom-scrollbar">
+        <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-hide">
           {[
-            { id: 'all', label: 'All' },
-            { id: 'characters', label: 'Characters', icon: Users },
-            { id: 'places', label: 'Places', icon: MapPin },
-            { id: 'scenes', label: 'Scenes', icon: Film },
+            { id: 'all', label: 'All', lightActive: 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm' },
+            { id: 'characters', label: 'Characters', icon: Users, lightActive: 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white shadow-sm' },
+            { id: 'places', label: 'Places', icon: MapPin, lightActive: 'bg-gradient-to-r from-teal-500 via-emerald-500 to-cyan-500 text-white shadow-sm' },
+            { id: 'scenes', label: 'Scenes', icon: Film, lightActive: 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-sm' },
           ].map((tab) => {
             const Icon = tab.icon;
             const isTabActive = activeFilter === tab.id;
@@ -140,8 +148,8 @@ const SidebarScenePanel = ({
                 className={`
                   flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all whitespace-nowrap cursor-pointer
                   ${isTabActive
-                    ? 'bg-[#578088] text-white shadow-lg shadow-[#578088]/20'
-                    : 'bg-white/[0.02] border border-white/5 text-gray-400 hover:text-white hover:bg-white/5'
+                    ? (isLight ? tab.lightActive : 'bg-[#578088] text-white shadow-lg shadow-[#578088]/20')
+                    : (isLight ? 'bg-white/80 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-white' : 'bg-white/[0.02] border border-white/5 text-gray-400 hover:text-white hover:bg-white/5')
                   }
                 `}
               >
@@ -184,7 +192,11 @@ const SidebarScenePanel = ({
                     draggable
                     onDragStart={(e) => onDragStart(e, 'characterNode', char)}
                     onClick={() => addCharacterNode(char)}
-                    className="group w-full flex items-center justify-between p-2 rounded-xl bg-white/[0.01] hover:bg-indigo-950/20 border border-transparent hover:border-indigo-900/20 transition-all text-left cursor-grab"
+                    className={`group w-full flex items-center justify-between p-2 rounded-xl transition-all text-left cursor-grab ${
+                      isLight 
+                        ? 'bg-slate-100/90 hover:bg-indigo-50 border border-slate-200/90 hover:border-indigo-300' 
+                        : 'bg-white/[0.01] hover:bg-indigo-950/20 border border-transparent hover:border-indigo-900/20'
+                    }`}
                   >
                     <div className="flex items-center gap-2.5 truncate">
                       {char.avatar ? (
@@ -195,7 +207,7 @@ const SidebarScenePanel = ({
                         </div>
                       )}
                       <div className="truncate">
-                        <div className="text-xs text-white/90 truncate font-semibold">{char.name}</div>
+                        <div className={`text-xs truncate font-semibold ${isLight ? 'text-slate-800' : 'text-white/90'}`}>{char.name}</div>
                         {char.role && <div className="text-[8px] text-gray-500 truncate">{char.role}</div>}
                       </div>
                     </div>
@@ -222,7 +234,7 @@ const SidebarScenePanel = ({
                   className="p-1 rounded hover:bg-emerald-900/20 text-emerald-500 hover:text-emerald-400 transition-colors"
                   title="สร้างสถานที่ใหม่"
                 >
-                  <Plus size={12} />
+                  <MapPin size={12} />
                 </button>
               )}
             </div>
@@ -237,7 +249,11 @@ const SidebarScenePanel = ({
                     draggable
                     onDragStart={(e) => onDragStart(e, 'placeNode', place)}
                     onClick={() => addPlaceNode(place)}
-                    className="group w-full flex items-center justify-between p-2 rounded-xl bg-white/[0.01] hover:bg-emerald-950/20 border border-transparent hover:border-emerald-900/20 transition-all text-left cursor-grab"
+                    className={`group w-full flex items-center justify-between p-2 rounded-xl transition-all text-left cursor-grab ${
+                      isLight 
+                        ? 'bg-slate-100/90 hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-300' 
+                        : 'bg-white/[0.01] hover:bg-emerald-950/20 border border-transparent hover:border-emerald-900/20'
+                    }`}
                   >
                     <div className="flex items-center gap-2.5 truncate">
                       {place.cover ? (
@@ -248,7 +264,7 @@ const SidebarScenePanel = ({
                         </div>
                       )}
                       <div className="truncate">
-                        <div className="text-xs text-white/90 truncate font-semibold">{place.name}</div>
+                        <div className={`text-xs truncate font-semibold ${isLight ? 'text-slate-800' : 'text-white/90'}`}>{place.name}</div>
                         <div className="text-[8px] text-gray-500 truncate">{place.type || 'Public'}</div>
                       </div>
                     </div>
@@ -281,7 +297,11 @@ const SidebarScenePanel = ({
                     draggable
                     onDragStart={(e) => onDragStart(e, 'sceneNode', scene)}
                     onClick={() => addSceneNode(undefined, scene)}
-                    className="group w-full flex items-center justify-between p-2.5 rounded-xl bg-white/[0.01] hover:bg-amber-950/20 border border-transparent hover:border-amber-900/20 transition-all text-left cursor-grab"
+                    className={`group w-full flex items-center justify-between p-2.5 rounded-xl transition-all text-left cursor-grab ${
+                      isLight 
+                        ? 'bg-slate-100/90 hover:bg-amber-50 border border-slate-200/90 hover:border-amber-300' 
+                        : 'bg-white/[0.01] hover:bg-amber-950/20 border border-transparent hover:border-amber-900/20'
+                    }`}
                   >
                     <div className="flex-1 truncate pr-2">
                       <div className="flex items-center gap-1.5">
@@ -290,7 +310,7 @@ const SidebarScenePanel = ({
                         </span>
                         <span className="text-[8px] text-gray-500 uppercase tracking-wider">{scene.status}</span>
                       </div>
-                      <div className="text-xs text-white/90 truncate font-semibold mt-1">{scene.title}</div>
+                      <div className={`text-xs truncate font-semibold mt-1 ${isLight ? 'text-slate-800' : 'text-white/90'}`}>{scene.title}</div>
                       {scene.summary && <div className="text-[8px] text-gray-500 truncate mt-0.5">{scene.summary}</div>}
                     </div>
                     <button className="p-1 rounded bg-white/5 opacity-0 group-hover:opacity-100 hover:bg-amber-600 hover:text-white text-gray-400 transition-all">
@@ -306,7 +326,7 @@ const SidebarScenePanel = ({
       </div>
 
       {/* Drag Hint at Bottom */}
-      <div className="p-3 bg-white/[0.01] border-t border-white/5 text-[9px] text-gray-500 text-center">
+      <div className={`p-3 border-t text-[9px] text-center font-medium ${isLight ? 'bg-white/40 border-slate-200/80 text-slate-600' : 'bg-white/[0.01] border-white/5 text-gray-500'}`}>
         💡 ลากเอนทิตีไปวางบนกระดาน หรือคลิกเพื่อเพิ่มทันที
       </div>
     </div>
