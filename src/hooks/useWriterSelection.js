@@ -3,7 +3,7 @@ import { useDocumentStore } from "../stores";
 
 export const useWriterSelection = ({
   selectedScene,
-  content,
+  content: propContent,
   getManuscript,
   contentRef,
   lastSavedContentRef,
@@ -81,10 +81,11 @@ export const useWriterSelection = ({
 
   const saveSceneContent = useCallback(async () => {
     if (!selectedScene || !currentDoc) return;
+    const currentContent = propContent ?? contentRef?.current ?? useDocumentStore.getState().content;
     await updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, {
-      content,
+      content: currentContent,
     });
-  }, [content, currentDoc, selectedScene, updateSceneMetadata]);
+  }, [propContent, contentRef, currentDoc, selectedScene, updateSceneMetadata]);
 
   return {
     selectChapter,

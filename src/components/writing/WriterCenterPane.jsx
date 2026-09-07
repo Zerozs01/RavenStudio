@@ -110,10 +110,10 @@ const WriterCenterPane = ({
       />
 
       {viewMode === "document" && (
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden bg-[#1e1e1e]">
           <EditorToolbar editor={editorRef?.current} />
 
-          <div className="flex-1 overflow-y-auto custom-scrollbar">
+          <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#1e1e1e]">
             <Suspense fallback={<WriterEditorLoadingFallback />}>
               <TiptapEditor
                 content={content}

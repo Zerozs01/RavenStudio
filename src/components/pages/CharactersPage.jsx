@@ -5,18 +5,28 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { useCharacterStore } from '../../stores';
+import { useCharacterStore, useUIStore } from '../../stores';
 import { Users, User, UserPlus, Edit3, Trash2, Search, Sparkles, Folder, Wind, Volume2, Heart, Shield } from 'lucide-react';
 
-const CharactersPage = ({ setModals }) => {
+const CharactersPage = (props) => {
+  const storeSetModals = useUIStore((state) => state.setModals);
+  const setModals = props.setModals ?? storeSetModals;
   const { dbCharacters, setDeleteGlobalCharConfirm } = useCharacterStore();
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const activeCharacters = useMemo(() => {
     return dbCharacters.filter(c => {
       if (c.isTrashed) return false;
-      if (!searchTerm) return true;
-      const lowerSearch = searchTerm.toLowerCase();
+      if (!debouncedSearch) return true;
+      const lowerSearch = debouncedSearch.toLowerCase();
       return (
         (c.name && c.name.toLowerCase().includes(lowerSearch)) ||
         (c.aliases && c.aliases.toLowerCase().includes(lowerSearch)) ||
@@ -24,7 +34,7 @@ const CharactersPage = ({ setModals }) => {
         (c.folder && c.folder.toLowerCase().includes(lowerSearch))
       );
     });
-  }, [dbCharacters, searchTerm]);
+  }, [dbCharacters, debouncedSearch]);
 
   const folderGroups = useMemo(() => {
     return Object.entries(

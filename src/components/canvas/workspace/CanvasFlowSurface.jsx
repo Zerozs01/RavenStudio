@@ -15,6 +15,8 @@ import { CANVAS_NODE_TYPES, DEFAULT_EDGE_OPTIONS } from "./canvasFlowConfig";
 
 import { useUIStore } from "../../../stores";
 
+const SNAP_GRID = [15, 15];
+
 const CanvasFlowSurface = ({
   nodes,
   edges,
@@ -72,9 +74,10 @@ const CanvasFlowSurface = ({
       elementsSelectable={!isDrawing}
       panActivationKeyCode="Space"
       fitView
+      onlyRenderVisibleElements
       snapToGrid
-      snapGrid={[15, 15]}
-      className={isLight ? "bg-[#cbd5e1] text-slate-900 transition-colors" : "bg-[#0a0a0a] text-white transition-colors"}
+      snapGrid={SNAP_GRID}
+      className={isLight ? "bg-[#cbd5e1] text-slate-900" : "bg-[#0a0a0a] text-white"}
     >
       <DrawingSvgLayer strokes={strokes} />
 

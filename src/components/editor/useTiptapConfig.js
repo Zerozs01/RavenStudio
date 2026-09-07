@@ -38,6 +38,10 @@ import Mention from "@tiptap/extension-mention";
 import SearchAndReplace from "@sereneinserenade/tiptap-search-and-replace";
 import tippy from "tippy.js";
 import { SomaticCuePrompt } from "../../extensions/SomaticCuePrompt";
+import { Table } from "@tiptap/extension-table";
+import { TableRow } from "@tiptap/extension-table-row";
+import { TableHeader } from "@tiptap/extension-table-header";
+import { TableCell } from "@tiptap/extension-table-cell";
 
 /**
  * Returns the slash command suggestion config object for Tiptap.
@@ -233,8 +237,17 @@ export function buildEditorExtensions({
       dragHandleWidth: 20,
       scrollTreshold: 100,
       nested: true, // Crucial for nested block dragging
-      customNodes: ["paragraph", "callout", "info", "warning", "success", "error"],
+      customNodes: ["paragraph", "callout", "info", "warning", "success", "error", "table"],
     }),
+    Table.configure({
+      resizable: true,
+      HTMLAttributes: {
+        class: "raven-table",
+      },
+    }),
+    TableRow,
+    TableHeader,
+    TableCell,
     Placeholder.configure({
       placeholder: ({ node }) => {
         if (node.type.name === "toggleSummary") {

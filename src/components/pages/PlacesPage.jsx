@@ -4,24 +4,39 @@
  * High-end executive design for RavenStudio
  */
 
-import React, { useState } from 'react';
-import { usePlaceStore } from '../../stores';
+import React, { useState, useMemo } from 'react';
+import { usePlaceStore, useUIStore } from '../../stores';
 import { Plus, Edit3, Trash2, MapPin, Compass, Search } from 'lucide-react';
 
-const PlacesPage = ({ setModals }) => {
-  const { getActivePlaces, setDeleteGlobalPlaceConfirm } = usePlaceStore();
-  const activePlaces = getActivePlaces();
+const PlacesPage = (props) => {
+  const storeSetModals = useUIStore((state) => state.setModals);
+  const setModals = props.setModals ?? storeSetModals;
+  const { dbPlaces, getActivePlaces, setDeleteGlobalPlaceConfirm } = usePlaceStore();
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  const filteredPlaces = activePlaces.filter(p => {
-    if (!searchTerm) return true;
-    const q = searchTerm.toLowerCase();
-    return (
-      (p.name && p.name.toLowerCase().includes(q)) ||
-      (p.type && p.type.toLowerCase().includes(q)) ||
-      (p.desc && p.desc.toLowerCase().includes(q))
-    );
-  });
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const activePlaces = useMemo(() => {
+    return getActivePlaces();
+  }, [dbPlaces, getActivePlaces]);
+
+  const filteredPlaces = useMemo(() => {
+    return activePlaces.filter(p => {
+      if (!debouncedSearch) return true;
+      const q = debouncedSearch.toLowerCase();
+      return (
+        (p.name && p.name.toLowerCase().includes(q)) ||
+        (p.type && p.type.toLowerCase().includes(q)) ||
+        (p.desc && p.desc.toLowerCase().includes(q))
+      );
+    });
+  }, [activePlaces, debouncedSearch]);
 
   return (
     <div className="w-full h-full flex flex-col overflow-y-auto custom-scrollbar font-sans pb-40 animate-in fade-in duration-300">

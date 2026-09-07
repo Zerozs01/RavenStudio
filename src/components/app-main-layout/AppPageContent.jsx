@@ -24,20 +24,10 @@ const AppPageContent = ({
   activeTab,
   openDocument,
   updateDocumentById,
-  dbTags,
-  setDbTags,
-  dbDocuments,
-  tagPath,
-  setTagPath,
-  settings,
   saveToVault,
   loadVault,
   setModals,
   setActiveTab,
-  setCurrentPath,
-  showContextMenu,
-  dbIdeas,
-  dbCanvases,
   saveVaultItem,
   deleteVaultItem,
   getFullVaultItem,
@@ -122,20 +112,9 @@ const AppPageContent = ({
 
           {activeTab === "tags" && (
             <TagsPage
-              dbTags={dbTags}
-              setDbTags={setDbTags}
-              dbDocuments={dbDocuments}
-              dbCanvases={dbCanvases}
-              tagPath={tagPath}
-              setTagPath={setTagPath}
-              settings={settings}
               saveToVault={saveToVault}
               loadVault={loadVault}
-              setModals={setModals}
-              setActiveTab={setActiveTab}
-              setCurrentPath={setCurrentPath}
               openDocument={openDocument}
-              showContextMenu={showContextMenu}
             />
           )}
 
@@ -143,10 +122,6 @@ const AppPageContent = ({
 
           {activeTab === "trash" && (
             <TrashPage
-              dbDocuments={dbDocuments}
-              dbIdeas={dbIdeas}
-              dbTags={dbTags}
-              dbCanvases={dbCanvases}
               loadVault={loadVault}
               saveVaultItem={saveVaultItem}
               deleteVaultItem={deleteVaultItem}
@@ -197,9 +172,9 @@ const AppPageContent = ({
             </div>
           )}
 
-          {activeTab === "characters" && <CharactersPage setModals={setModals} />}
+          {activeTab === "characters" && <CharactersPage />}
 
-          {activeTab === "places" && <PlacesPage setModals={setModals} />}
+          {activeTab === "places" && <PlacesPage />}
 
           {activeTab === "research" && <ResearchPage />}
 
@@ -210,7 +185,6 @@ const AppPageContent = ({
                 loadVault={loadVault}
                 navigateToSceneFromCanvas={navigateToSceneFromCanvas}
                 notifyVaultChange={notifyVaultChange}
-                dbTags={dbTags}
               />
             </div>
           )}

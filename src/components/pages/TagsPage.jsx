@@ -9,6 +9,8 @@
 
 import React from 'react';
 import { Hash, ChevronRight, Plus, Network } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
+import { useVaultStore, useDocumentStore, useUIStore, useSettingsStore } from '../../stores';
 import { requireIpcRenderer } from '../../utils/electronBridge';
 import TagCard from './tags/TagCard';
 import MediaPreviewModal from '../MediaPreviewModal';
@@ -47,12 +49,48 @@ const flattenResearchItems = (items = [], parentPath = []) => {
     return flattened;
 };
 
-const TagsPage = ({
-    dbTags, setDbTags, dbDocuments, dbCanvases,
-    tagPath, setTagPath, settings, saveToVault,
-    loadVault, setModals, setActiveTab, setCurrentPath,
-    openDocument, showContextMenu
-}) => {
+const TagsPage = (props) => {
+    const storeVault = useVaultStore(
+        useShallow((state) => ({
+            dbTags: state.dbTags,
+            setDbTags: state.setDbTags,
+            dbDocuments: state.dbDocuments,
+            dbCanvases: state.dbCanvases,
+        }))
+    );
+    const storeDoc = useDocumentStore(
+        useShallow((state) => ({
+            tagPath: state.tagPath,
+            setTagPath: state.setTagPath,
+            setCurrentPath: state.setCurrentPath,
+        }))
+    );
+    const storeUI = useUIStore(
+        useShallow((state) => ({
+            setModals: state.setModals,
+            setActiveTab: state.setActiveTab,
+            showContextMenu: state.showContextMenu,
+        }))
+    );
+    const storeSettings = useSettingsStore(
+        useShallow((state) => ({
+            singleClickNav: state.singleClickNav,
+        }))
+    );
+
+    const dbTags = props.dbTags ?? storeVault.dbTags;
+    const setDbTags = props.setDbTags ?? storeVault.setDbTags;
+    const dbDocuments = props.dbDocuments ?? storeVault.dbDocuments;
+    const dbCanvases = props.dbCanvases ?? storeVault.dbCanvases;
+    const tagPath = props.tagPath ?? storeDoc.tagPath ?? [];
+    const setTagPath = props.setTagPath ?? storeDoc.setTagPath;
+    const setCurrentPath = props.setCurrentPath ?? storeDoc.setCurrentPath;
+    const setModals = props.setModals ?? storeUI.setModals;
+    const setActiveTab = props.setActiveTab ?? storeUI.setActiveTab;
+    const showContextMenu = props.showContextMenu ?? storeUI.showContextMenu;
+    const settings = props.settings ?? storeSettings;
+    const { saveToVault, loadVault, openDocument } = props;
+
     const [researchItems, setResearchItems] = React.useState([]);
     const [previewItem, setPreviewItem] = React.useState(null);
     const activeTagId = tagPath[tagPath.length - 1]?.id;

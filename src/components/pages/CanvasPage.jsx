@@ -1,5 +1,5 @@
 import React from "react";
-import { useCharacterStore, usePlaceStore } from "../../stores";
+import { useCharacterStore, usePlaceStore, useVaultStore } from "../../stores";
 import { useCanvasPageController } from "../../hooks";
 import CanvasListMode from "./canvas/CanvasListMode";
 import CanvasListOverlays from "./canvas/CanvasListOverlays";
@@ -16,8 +16,10 @@ const CanvasPage = ({
   loadVault,
   navigateToSceneFromCanvas,
   notifyVaultChange,
-  dbTags = [],
+  dbTags: propDbTags,
 }) => {
+  const storeDbTags = useVaultStore((state) => state.dbTags);
+  const dbTags = propDbTags ?? storeDbTags ?? [];
   const { dbCharacters } = useCharacterStore();
   const { dbPlaces } = usePlaceStore();
 

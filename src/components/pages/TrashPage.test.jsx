@@ -21,6 +21,15 @@ vi.mock('../../utils/electronBridge', () => ({
 // Mock the Zustand store
 vi.mock('../../stores', () => ({
   useDocumentStore: vi.fn(),
+  useVaultStore: vi.fn((selector) => {
+    const state = {
+      dbDocuments: [],
+      trashGlobalItem: vi.fn(),
+      emptyGlobalTrash: vi.fn(),
+      destroyGlobalItem: vi.fn(),
+    };
+    return typeof selector === 'function' ? selector(state) : state;
+  }),
 }));
 
 describe('TrashPage End-to-End Destroy', () => {

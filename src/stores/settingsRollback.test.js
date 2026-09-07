@@ -135,4 +135,13 @@ describe("SQLite Rollback Safety", () => {
     next = setSqliteDocumentsEnabled(next, true);
     expect(next.sqliteDocumentsEnabled).toBe(false);
   });
+
+  it("dispatches raven:settings-changed event on window", async () => {
+    const { notifySettingsChanged } = await import("./useSettingsStore");
+    const listener = vi.fn();
+    window.addEventListener("raven:settings-changed", listener);
+    notifySettingsChanged();
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener("raven:settings-changed", listener);
+  });
 });

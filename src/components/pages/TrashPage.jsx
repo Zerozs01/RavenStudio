@@ -12,7 +12,8 @@
 
 import React from 'react';
 import { Trash2, Book, RefreshCw, FileText, Lightbulb, Hash } from 'lucide-react';
-import { useDocumentStore } from '../../stores';
+import { useDocumentStore, useVaultStore } from '../../stores';
+import { useShallow } from 'zustand/react/shallow';
 import { requireIpcRenderer } from '../../utils/electronBridge';
 import { confirmTrashAction } from './trash/trashDeleteActions';
 import { performEmptyTrash } from './trash/emptyTrashActions';
@@ -21,20 +22,31 @@ import TrashItemSection from './trash/TrashItemSection';
 
 const ipcRenderer = requireIpcRenderer();
 
-const TrashPage = ({
-    dbDocuments,
-    dbIdeas,
-    dbTags,
-    loadVault,
-    saveVaultItem,
-    deleteVaultItem,
-    getFullVaultItem,
-    getAllProjectsTrash,
-    restoreFromMainTrash,
-    restoreAllFromProject,
-    deleteFromMainTrash,
-    deleteAllFromProject
-}) => {
+const TrashPage = (props) => {
+    const storeVault = useVaultStore(
+        useShallow((state) => ({
+            dbDocuments: state.dbDocuments,
+            dbIdeas: state.dbIdeas,
+            dbTags: state.dbTags,
+            dbCanvases: state.dbCanvases,
+        }))
+    );
+
+    const dbDocuments = props.dbDocuments ?? storeVault.dbDocuments ?? [];
+    const dbIdeas = props.dbIdeas ?? storeVault.dbIdeas ?? [];
+    const dbTags = props.dbTags ?? storeVault.dbTags ?? [];
+    const dbCanvases = props.dbCanvases ?? storeVault.dbCanvases ?? [];
+    const {
+        loadVault,
+        saveVaultItem,
+        deleteVaultItem,
+        getFullVaultItem,
+        getAllProjectsTrash,
+        restoreFromMainTrash,
+        restoreAllFromProject,
+        deleteFromMainTrash,
+        deleteAllFromProject,
+    } = props;
     const currentDoc = useDocumentStore((state) => state.currentDoc);
     const setCurrentDoc = useDocumentStore((state) => state.setCurrentDoc);
 

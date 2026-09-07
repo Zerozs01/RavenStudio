@@ -40,10 +40,11 @@ class DatabaseService {
     this.db.pragma("journal_mode = WAL"); // Write-Ahead Logging
     this.db.pragma("synchronous = NORMAL"); // Balanced durability/speed
     this.db.pragma("cache_size = -64000"); // 64MB cache
+    this.db.pragma("mmap_size = 268435456"); // 256MB memory-mapped I/O
     this.db.pragma("foreign_keys = ON"); // Referential integrity
     this.db.pragma("temp_store = MEMORY"); // Temp tables in RAM
 
-    console.log("⚡ SQLite: WAL mode enabled, 64MB cache");
+    console.log("⚡ SQLite: WAL mode enabled, 64MB cache, 256MB mmap");
 
     // Create schema if needed
     this._createSchema();
@@ -1006,9 +1007,7 @@ class DatabaseService {
    */
   list(category) {
     if (this.listCache[category]) {
-      return this.listCache[category].map((item) =>
-        item && typeof item === "object" ? { ...item } : item
-      );
+      return structuredClone(this.listCache[category]);
     }
 
     const stmtKey = `list${this._capitalize(category)}`;
@@ -1024,7 +1023,7 @@ class DatabaseService {
     // Parse JSON fields
     const parsed = rows.map((row) => this._parseJsonFields(category, row, true));
     this.listCache[category] = parsed;
-    return parsed;
+    return structuredClone(parsed);
   }
 
   /**
@@ -1220,6 +1219,10 @@ class DatabaseService {
    * @returns {Object} Result with count
    */
   bulkInsert(category, items) {
+    delete this.listCache[category];
+    if (category === "archive") delete this.listCache["library"];
+    if (category === "library") delete this.listCache["archive"];
+
     const insert = this.db.transaction((items) => {
       let count = 0;
       for (const item of items) {

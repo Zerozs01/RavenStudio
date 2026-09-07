@@ -27,6 +27,7 @@ import {
   analyzeSomaticCueText,
   loadSomaticCueSuggestions,
 } from '../utils/somaticCuePrompt';
+import { tryConvertMarkdownTable } from '../utils/markdownTableParser';
 import './editor/TiptapEditor.css';
 import 'tippy.js/dist/tippy.css';
 
@@ -78,11 +79,26 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
         class: getEditorProseClass(isIncognito, isRawMode),
         spellcheck: 'false',
       },
-      // Handle pasted HTML from external apps like Notion
+      // Handle plain text paste (e.g. Markdown tables copied as plain text)
+      transformPastedText(text) {
+        if (!text) return text;
+        const htmlTable = tryConvertMarkdownTable(text);
+        if (htmlTable) {
+          return htmlTable;
+        }
+        return text;
+      },
+      // Handle pasted HTML from external apps like Notion, VS Code, ChatGPT
       transformPastedHTML(html) {
         if (!html) return html;
 
         console.log("Raven Intercepted Paste HTML length:", html.length);
+
+        // Check if pasted HTML contains a Markdown table format
+        const markdownTableHtml = tryConvertMarkdownTable(html);
+        if (markdownTableHtml) {
+          return markdownTableHtml;
+        }
 
         // 0. Pre-process literal '&lt;aside&gt;' text into true HTML tags before DOM is parsed
         html = html.replace(/&lt;aside&gt;/gi, '<aside>').replace(/&lt;\/aside&gt;/gi, '</aside>');
@@ -259,12 +275,16 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
             aside.parentNode.replaceChild(div, aside);
           });
 
-          // Convert inline Notion colors (<span class="notion-amber"> etc to inline colors)
-          // Just as a fallback
-          const coloredSpans = doc.querySelectorAll('span[style*="color"]');
-          coloredSpans.forEach(span => {
-            // Tiptap's TextStyle handles inline style colors, so this should just work
-            // But we can clean it up if needed
+          // Strip inline text colors inside table cells when pasting HTML to prevent dark-on-dark text
+          const tableElements = doc.querySelectorAll('table td, table th');
+          tableElements.forEach(el => {
+            const childrenWithColor = el.querySelectorAll('[style*="color"]');
+            childrenWithColor.forEach(child => {
+              child.style.color = '';
+              if (!child.getAttribute('style')) {
+                child.removeAttribute('style');
+              }
+            });
           });
 
           const parserResult = doc.body.innerHTML;
@@ -461,13 +481,13 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
   );
 
   return (
-    <div className="tiptap-container h-full flex flex-col relative">
+    <div className="tiptap-container h-full flex flex-col relative bg-[#1e1e1e]">
       <EditorSearchWidget editor={editor} />
       {/* Fixed Header Toolbar - Google Docs Style */}
       <EditorToolbar editor={editor} fontSize={fontSize} setFontSize={setFontSize} />
       
       {/* Editor Content */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar">
+      <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#1e1e1e]">
         <div className="max-w-4xl mx-auto px-8 py-6" style={{ fontSize: `${fontSize}px` }}>
           {visibleSomaticPrompt && (
             <SomaticCuePromptPanel

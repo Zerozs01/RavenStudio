@@ -192,7 +192,6 @@ const App = () => {
     setCurrentPath,
     tagPath,
     setTagPath,
-    content,
     setContentSilent,
     hasUnsavedChanges,
     setHasUnsavedChanges,
@@ -204,7 +203,6 @@ const App = () => {
       setCurrentPath: state.setCurrentPath,
       tagPath: state.tagPath,
       setTagPath: state.setTagPath,
-      content: state.content,
       setContentSilent: state.setContentSilent,
       hasUnsavedChanges: state.hasUnsavedChanges,
       setHasUnsavedChanges: state.setHasUnsavedChanges,
@@ -293,7 +291,6 @@ const App = () => {
     setLastSavedContent,
     flushPendingSave,
   } = useAutoSave({
-    content,
     selectedScene,
     getManuscript,
     setHasUnsavedChanges,
@@ -400,17 +397,18 @@ const App = () => {
         key: 's',
         ctrl: true,
         handler: async () => {
+          const currentContent = useDocumentStore.getState().content;
           if (selectedScene && currentDoc) {
             await saveSceneContent();
-            setLastSavedContent(contentRef.current);
+            setLastSavedContent(contentRef?.current || currentContent);
             setHasUnsavedChanges(false);
           } else if (currentDoc) {
             await updateDocumentById(currentDoc.id, (fullDoc) => ({
               ...fullDoc,
-              content,
+              content: currentContent,
               updatedAt: new Date().toISOString(),
             }));
-            setLastSavedContent(content);
+            setLastSavedContent(currentContent);
             setHasUnsavedChanges(false);
           }
         },
@@ -457,7 +455,6 @@ const App = () => {
       selectedScene,
       selectedChapter,
       currentDoc,
-      content,
       getManuscript,
       updateDocumentById,
     ]
@@ -562,7 +559,6 @@ const App = () => {
     saveSceneContent,
   } = useWriterSelection({
     selectedScene,
-    content,
     getManuscript,
     contentRef,
     lastSavedContentRef,
@@ -618,7 +614,6 @@ const App = () => {
   
   const { executeExport, exportToGoogleDoc, handleExport } = useExportDossier({
     selectedScene,
-    content,
     getManuscript,
     dbCanvases,
     dbLibrary,
@@ -631,7 +626,6 @@ const App = () => {
 
   const { saveStatus, saveCurrentDoc } = useManualDocumentSave({
     selectedScene,
-    content,
     updateDocumentById,
     setLastSavedContent,
     setHasUnsavedChanges,
@@ -694,19 +688,10 @@ const App = () => {
         exportToGoogleDoc={exportToGoogleDoc}
         saveCurrentDoc={saveCurrentDoc}
         saveStatus={saveStatus}
-        dbTags={dbTags}
-        dbDocuments={dbDocuments}
-        tagPath={tagPath}
-        setTagPath={setTagPath}
-        settings={settings}
         saveToVault={saveToVault}
         loadVault={loadVault}
         setActiveTab={setActiveTab}
-        setCurrentPath={setCurrentPath}
         openDocument={openDocument}
-        showContextMenu={showContextMenu}
-        dbIdeas={dbIdeas}
-        dbCanvases={dbCanvases}
         saveVaultItem={saveVaultItem}
         deleteVaultItem={deleteVaultItem}
         getFullVaultItem={getFullVaultItem}

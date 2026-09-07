@@ -2,6 +2,102 @@ import React, { useMemo } from "react";
 import { Calendar, Gauge, Network, Plus, Search, Settings, Trash2 } from "lucide-react";
 import CanvasThumbnailPreview from "./CanvasThumbnailPreview";
 
+/**
+ * CanvasCard - Memoized individual canvas card
+ * Prevents redundant re-renders when scrolling the directory grid
+ */
+const CanvasCard = React.memo(({
+  canvas,
+  tagById,
+  onOpenCanvas,
+  onOpenContextMenu,
+  onOpenSettings,
+  onDeleteCanvas,
+}) => {
+  return (
+    <div
+      className="group bg-[#0d0d0d] border border-white/10 rounded-2xl overflow-hidden hover:border-[#FF8705]/50 transition-all hover:shadow-xl hover:shadow-[#FF8705]/10 cursor-pointer"
+      onClick={() => onOpenCanvas(canvas)}
+      onContextMenu={(e) => onOpenContextMenu(e, canvas)}
+    >
+      <div className="h-40 bg-[#050505] relative overflow-hidden">
+        {canvas.cover ? (
+          <img
+            src={canvas.cover}
+            className="w-full h-full object-cover opacity-60 group-hover:opacity-40 transition-all duration-500 group-hover:scale-105"
+            alt="Cover"
+          />
+        ) : (
+          <CanvasThumbnailPreview nodes={canvas.nodes} edges={canvas.edges} />
+        )}
+
+        <div className="absolute top-3 left-3 flex gap-2 z-10">
+          <span className="text-[9px] bg-black/50 backdrop-blur px-2 py-1 rounded-full text-gray-400 font-mono">
+            {canvas.nodes?.length || 0} nodes
+          </span>
+          <span className="text-[9px] bg-black/50 backdrop-blur px-2 py-1 rounded-full text-gray-400 font-mono">
+            {canvas.edges?.length || 0} edges
+          </span>
+        </div>
+
+        <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 z-10">
+          <button
+            onClick={(e) => onOpenSettings(e, canvas)}
+            className="p-2 bg-black/60 hover:bg-indigo-600 rounded-lg text-white transition-colors backdrop-blur-sm"
+            title="Settings"
+          >
+            <Settings size={14} />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeleteCanvas(canvas.id);
+            }}
+            className="p-2 bg-black/60 hover:bg-red-500 rounded-lg text-white transition-colors backdrop-blur-sm"
+            title="Delete"
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className="p-4">
+        <h3 className="font-bold text-white truncate mb-1">{canvas.name}</h3>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[10px] text-gray-600">
+            <Calendar size={10} />
+            <span>
+              {canvas.updatedAt
+                ? new Date(canvas.updatedAt).toLocaleDateString("th-TH")
+                : "Unknown date"}
+            </span>
+          </div>
+          {canvas.tags && canvas.tags.length > 0 && (
+            <div className="flex gap-1 flex-wrap">
+              {canvas.tags.slice(0, 3).map((tagId, index) => {
+                const tagObj = tagById.get(tagId);
+                const color = tagObj ? tagObj.color : "#6b7280";
+                return (
+                  <div
+                    key={`${tagId}-${index}`}
+                    className="w-2 h-2 rounded-full ring-1 ring-white/10"
+                    style={{ backgroundColor: color }}
+                  />
+                );
+              })}
+              {canvas.tags.length > 3 && (
+                <div className="text-[8px] text-gray-500">
+                  +{canvas.tags.length - 3}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
+
 const CanvasListMode = ({
   isLoading,
   filteredCanvases,
@@ -132,87 +228,15 @@ const CanvasListMode = ({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCanvases.map((canvas) => (
-              <div
+              <CanvasCard
                 key={canvas.id}
-                className="group bg-[#0d0d0d] border border-white/10 rounded-2xl overflow-hidden hover:border-[#FF8705]/50 transition-all hover:shadow-xl hover:shadow-[#FF8705]/10 cursor-pointer"
-                onClick={() => onOpenCanvas(canvas)}
-                onContextMenu={(e) => onOpenContextMenu(e, canvas)}
-              >
-                <div className="h-40 bg-[#050505] relative overflow-hidden">
-                  {canvas.cover ? (
-                    <img
-                      src={canvas.cover}
-                      className="w-full h-full object-cover opacity-60 group-hover:opacity-40 transition-all duration-500 group-hover:scale-105"
-                      alt="Cover"
-                    />
-                  ) : (
-                    <CanvasThumbnailPreview nodes={canvas.nodes} edges={canvas.edges} />
-                  )}
-
-                  <div className="absolute top-3 left-3 flex gap-2 z-10">
-                    <span className="text-[9px] bg-black/50 backdrop-blur px-2 py-1 rounded-full text-gray-400 font-mono">
-                      {canvas.nodes?.length || 0} nodes
-                    </span>
-                    <span className="text-[9px] bg-black/50 backdrop-blur px-2 py-1 rounded-full text-gray-400 font-mono">
-                      {canvas.edges?.length || 0} edges
-                    </span>
-                  </div>
-
-                  <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 z-10">
-                    <button
-                      onClick={(e) => onOpenSettings(e, canvas)}
-                      className="p-2 bg-black/60 hover:bg-indigo-600 rounded-lg text-white transition-colors backdrop-blur-sm"
-                      title="Settings"
-                    >
-                      <Settings size={14} />
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteCanvas(canvas.id);
-                      }}
-                      className="p-2 bg-black/60 hover:bg-red-500 rounded-lg text-white transition-colors backdrop-blur-sm"
-                      title="Delete"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="p-4">
-                  <h3 className="font-bold text-white truncate mb-1">{canvas.name}</h3>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-[10px] text-gray-600">
-                      <Calendar size={10} />
-                      <span>
-                        {canvas.updatedAt
-                          ? new Date(canvas.updatedAt).toLocaleDateString("th-TH")
-                          : "Unknown date"}
-                      </span>
-                    </div>
-                    {canvas.tags && canvas.tags.length > 0 && (
-                      <div className="flex gap-1 flex-wrap">
-                        {canvas.tags.slice(0, 3).map((tagId, index) => {
-                          const tagObj = tagById.get(tagId);
-                          const color = tagObj ? tagObj.color : "#6b7280";
-                          return (
-                            <div
-                              key={`${tagId}-${index}`}
-                              className="w-2 h-2 rounded-full ring-1 ring-white/10"
-                              style={{ backgroundColor: color }}
-                            />
-                          );
-                        })}
-                        {canvas.tags.length > 3 && (
-                          <div className="text-[8px] text-gray-500">
-                            +{canvas.tags.length - 3}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
+                canvas={canvas}
+                tagById={tagById}
+                onOpenCanvas={onOpenCanvas}
+                onOpenContextMenu={onOpenContextMenu}
+                onOpenSettings={onOpenSettings}
+                onDeleteCanvas={onDeleteCanvas}
+              />
             ))}
           </div>
         )}

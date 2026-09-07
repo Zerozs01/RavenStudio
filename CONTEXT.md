@@ -26,9 +26,9 @@ graph TD
 
 ### 2. งานจัดการข้อมูล (CRUD), SQLite และ JSON Storage
 - **Zustand State Management (Frontend):** แก้ไขที่ไฟล์ใน `[src/stores/](src/stores/)`
-- **Frontend Storage Logic:** ดูการทำงานที่ประสานงานการเขียนอ่านผ่าน SQLite/JSON ที่ `[storageAdapter.js](src/utils/storageAdapter.js)` และระบบหลีกเลี่ยงการ parse JSON ซ้ำซ้อนของ `localStorage`
+- **Frontend Storage Logic:** ดูการทำงานที่ประสานงานการเขียนอ่านผ่าน SQLite/JSON ที่ `[storageAdapter.js](src/utils/storageAdapter.js)` และระบบหลีกเลี่ยงการ parse JSON ซ้ำซ้อนของ `localStorage` พร้อมการ Invalidate ผ่าน Event `raven:settings-changed`
 - **Electron IPC (Backend):** การดึง Query SQL หรือการจัดการ Vault บนเครื่อง ให้ดูใน `[electron/ipc/](electron/ipc/)` โดยเฉพาะ `[sqliteHandlers.cjs](electron/ipc/sqliteHandlers.cjs)`
-- **Database & Schema Service:** ดู logic การสร้าง/แก้ไขโครงสร้างตาราง SQLite และระบบ **List Cache** (อินเมโมรีแคชข้อมูลคิวรี) ได้ที่ `[database.cjs](electron/services/database.cjs)`
+- **Database & Schema Service:** ดู logic การสร้าง/แก้ไขโครงสร้างตาราง SQLite และระบบ **List Cache** (อินเมโมรีแคชข้อมูลคิวรีแบบ deep clone ป้องกัน mutation) ได้ที่ `[database.cjs](electron/services/database.cjs)`
 - **Performance Optimizations:** มีการตั้งค่าพอร์ตพัฒนาเลี่ยงชนกันที่พอร์ต `5190`, ทำ Lazy/Background Migration ข้อมูล Base64 ใน `[vault.cjs](electron/services/vault.cjs)` และมีระบบ Background Preload ข้อมูลหมวดหมู่รองใน `[App.jsx](src/App.jsx)` เพื่อรีดความเร็วตอนสลับหน้าจอ
 - **Robust Modal I/O & Entity Cleanup:** มีการปรับปรุงให้ฟังก์ชันการบันทึกข้อมูลของ Modals หลักทั้งหมดปิดตัวลงผ่าน `closeModals()` และครอบด้วย `try-catch-finally` ใน `saveToVault` รวมถึงมีระบบ Cascading Entity Cleanup สำหรับ Character/Place ใน `[projectEntityCleanup.js](src/utils/projectEntityCleanup.js)` และ `[currentDocMutations.js](src/utils/currentDocMutations.js)`
 
@@ -75,13 +75,13 @@ graph TD
   - `[useVaultStore.js](src/stores/useVaultStore.js)` — จัดการ meta การเชื่อมต่อและสถานะ Vault ปัจจุบัน
   - `[useUIStore.js](src/stores/useUIStore.js)` — หน้าต่างย่อย sidebar, active tabs และ overlays
 - **Custom Hooks (`[src/hooks/](src/hooks/)`):**
-  - **Core Hooks:** `useAutoSave.js`, `useExportDossier.js`, `useKeyboardShortcuts.js`, `useVaultIO.js`, `useWriterBinderActions.js`, `useWriterTimelineLayout.js`, `useWriterPanelLayout.js`, `usePinRelationship.js`, `useManualDocumentSave.js`
+  - **Core Hooks:** `useAutoSave.js`, `useExportDossier.js`, `useKeyboardShortcuts.js`, `useVaultIO.js`, `useWriterBinderActions.js`, `useWriterTimelineLayout.js`, `useWriterPanelLayout.js`, `usePinRelationship.js`, `useManualDocumentSave.js`, `useVaultBootstrap.js`, `useDeleteHandler.js`, `useEditorCommands.js`, `useMaintenance.js`, `useCanvasNavigation.js`, `useCreateSubpageCommand.js`
   - **Modular Hook Directories:**
     - `[src/hooks/vault-io/](src/hooks/vault-io/)` — `useVaultDocumentOps.js`, `useVaultGlobalDeleteCleanup.js`, `useVaultTrashOps.js`, `useVaultLoaders.js`, `trashUtils.js`
-    - `[src/hooks/canvas-page/](src/hooks/canvas-page/)` — `useCanvasCrudActions.js`, `useCanvasData.js`, `useCanvasEntityActions.js`, `useCanvasPageSections.js`, `canvasCrudUtils.js`, `canvasProjectUtils.js`
+    - `[src/hooks/canvas-page/](src/hooks/canvas-page/)` — `useCanvasCrudActions.js`, `useCanvasData.js`, `useCanvasEntityActions.js`, `useCanvasPageSections.js`, `useCanvasPageController.js`, `canvasCrudUtils.js`, `canvasProjectUtils.js`
     - `[src/hooks/home-file-manager/](src/hooks/home-file-manager/)` — `deleteHotkeyActions.js`, `homeDocumentActions.js`, `useHomeFileManagerHotkeys.js`
-    - `[src/hooks/research-context/](src/hooks/research-context/)` — `useResearchContextActions.js`, `contextActionUtils.js`
-    - `[src/hooks/research-import/](src/hooks/research-import/)` — `useResearchImportWorkflow.js`
+    - `[src/hooks/research-context/](src/hooks/research-context/)` — `useResearchContextActions.js`, `contextActionUtils.js`, `useResearchPreviewState.js`, `useResearchSelectionDnD.js`, `useResearchStructureActions.js`
+    - `[src/hooks/research-import/](src/hooks/research-import/)` — `useResearchImportWorkflow.js`, `externalDropHandlers.js`, `importWorkflowUtils.js`
 - **Pages / Views (`[src/components/pages/](src/components/pages/)`):**
   - `[HomePage.jsx](src/components/pages/HomePage.jsx)` — หน้าต้อนรับและการเปิด/จัดการ Vault (`home/`)
   - `[WriterPage.jsx](src/components/pages/WriterPage.jsx)` — โหมดเขียนงาน, Binder tree, Inspector และ Timeline view
@@ -103,6 +103,7 @@ graph TD
   - **Modals & Managers:** `CharacterProfileModal.jsx`, `PlaceProfileModal.jsx`, `SceneAlchemyModal.jsx`, `ResearchBrowserModal.jsx`, `MediaPreviewModal.jsx`, `ExportOptionsModal.jsx`, `VocabularyManager.jsx`
 - **Rich Text Editor & Extensions (`[src/components/editor/](src/components/editor/)` & `[src/extensions/](src/extensions/)`):**
   - `[TiptapEditor.jsx](src/components/TiptapEditor.jsx)` — Tiptap text editor core (`editor/TiptapEditor.css`)
+  - `[useTiptapConfig.js](src/components/editor/useTiptapConfig.js)` — Hook รวมการตั้งค่า Tiptap extensions & table options
   - `[EditorToolbar.jsx](src/components/EditorToolbar.jsx)` — แถบคำสั่ง ฟอนต์ และการจัดรูปแบบ
   - `[SlashCommands.js](src/extensions/SlashCommands.js)` — เมนู / commands ย่อยเมื่อพิมพ์ `/`
   - `[GlobalDragHandle.js](src/extensions/GlobalDragHandle.js)` — ดึงลากย้ายย่อหน้า/บล็อก
@@ -125,6 +126,7 @@ graph TD
   - `[chapterMetrics.js](src/utils/chapterMetrics.js)` — ฟังก์ชันคำนวณสถิติคำและความยาวรายบท
   - `[timelineMetrics.js](src/utils/timelineMetrics.js)` — ฟังก์ชันคำนวณลำดับเวลาและ Timeline pulse
   - `[markdownConverter.js](src/utils/markdownConverter.js)` — ตัวแปลงรูปแบบระหว่าง HTML, Tiptap JSON และ Markdown
+  - `[markdownTableParser.js](src/utils/markdownTableParser.js)` — ตัวแยกวิเคราะห์และแปลงตาราง Markdown เป็น HTML/ProseMirror
   - `[exportDossier.js](src/utils/exportDossier.js)` — ฟังก์ชันรวบรวมข้อมูล dossier ส่งออกพร้อม scene metrics & symbols
 - **Creative Writing & Intelligence:**
   - `[somaticCuePrompt.js](src/utils/somaticCuePrompt.js)` — Somatic Cue Prompt pass ไฮไลต์คำบอกอารมณ์และเสนอภาษากาย
@@ -140,7 +142,7 @@ graph TD
   - `[researchUtils.js](src/utils/researchUtils.js)` & `[researchModalDefaults.js](src/utils/researchModalDefaults.js)` — Helper สำหรับ Research item preview & defaults
 
 ### 🧪 Test Suite & Quality Assurance
-- **Vitest Unit Test Runner:** มี unit tests รวม 42 Test Suites สำหรับทดสอบ Business Logic, Entity Cleanups, Mutation Flow, Storage Adapter, Rollback state, Scene Metadata, Somatic Cues และ Persistence แบบอัตโนมัติ สามารถรันผ่าน `npx vitest run --dir "..."` หรือ `pnpm test`
+- **Vitest Unit Test Runner:** มี unit tests รวม 43 Test Suites สำหรับทดสอบ Business Logic, Entity Cleanups, Mutation Flow, Storage Adapter, Rollback state, Scene Metadata, Somatic Cues และ Persistence แบบอัตโนมัติ สามารถรันผ่าน `npx vitest run --dir "..."` หรือ `pnpm test`
 
 ### 📜 Helper Scripts (`[scripts/](scripts/)`)
 - `[check_db.cjs](scripts/check_db.cjs)` — สคริปต์ตรวจสอบสถานะ SQLite Database และจำนวน Row ในตารางต่างๆ

@@ -26,19 +26,9 @@ const AppMainLayout = ({
   exportToGoogleDoc,
   saveCurrentDoc,
   saveStatus,
-  dbTags,
-  setDbTags,
-  dbDocuments,
-  tagPath,
-  setTagPath,
-  settings,
   saveToVault,
   setActiveTab,
-  setCurrentPath,
   openDocument,
-  showContextMenu,
-  dbIdeas,
-  dbCanvases,
   saveVaultItem,
   deleteVaultItem,
   getFullVaultItem,
@@ -99,20 +89,10 @@ const AppMainLayout = ({
             activeTab={activeTab}
             openDocument={openDocument}
             updateDocumentById={updateDocumentById}
-            dbTags={dbTags}
-            setDbTags={setDbTags}
-            dbDocuments={dbDocuments}
-            tagPath={tagPath}
-            setTagPath={setTagPath}
-            settings={settings}
             saveToVault={saveToVault}
             loadVault={loadVault}
             setModals={setModals}
             setActiveTab={setActiveTab}
-            setCurrentPath={setCurrentPath}
-            showContextMenu={showContextMenu}
-            dbIdeas={dbIdeas}
-            dbCanvases={dbCanvases}
             saveVaultItem={saveVaultItem}
             deleteVaultItem={deleteVaultItem}
             getFullVaultItem={getFullVaultItem}

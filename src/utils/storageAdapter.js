@@ -59,60 +59,6 @@ const isSyntheticTagName = (value) => {
   return /^tag_\d+/i.test(text) || /^raven_\d+/i.test(text);
 };
 
-const SQLITE_PARTIAL_ROW_CATEGORIES = new Set([]);
-
-const mergeRowsWithVaultMirror = async (category, rows, force = false) => {
-  if (
-    !SQLITE_PARTIAL_ROW_CATEGORIES.has(category) ||
-    !Array.isArray(rows) ||
-    rows.length === 0
-  ) {
-    return rows;
-  }
-
-  let vaultRows = [];
-  try {
-    vaultRows = await readVaultList(category, force);
-  } catch (error) {
-    console.warn(`Vault mirror list failed for "${category}" merge:`, error);
-    return rows;
-  }
-
-  if (!Array.isArray(vaultRows) || vaultRows.length === 0) {
-    return rows;
-  }
-
-  const vaultById = new Map(
-    vaultRows.map((item) => [item?.id, item]).filter(([id]) => Boolean(id)),
-  );
-
-  if (category === "canvases") {
-    // Keep Canvas list aligned to vault mirror flags (isTrashed/trashedAt) and full metadata.
-    // This prevents SQLite-only stale rows from lingering in Canvas page listings.
-    const merged = [];
-    const seenIds = new Set();
-
-    rows.forEach((row) => {
-      const rowId = row?.id;
-      const mirror = vaultById.get(rowId);
-      if (!rowId || !mirror) return;
-      merged.push({ ...mirror, ...row });
-      seenIds.add(rowId);
-    });
-
-    vaultRows.forEach((mirror) => {
-      if (!mirror?.id || seenIds.has(mirror.id)) return;
-      merged.push(mirror);
-    });
-
-    return merged;
-  }
-
-  return rows.map((row) => {
-    const mirror = vaultById.get(row?.id);
-    return mirror ? { ...mirror, ...row } : row;
-  });
-};
 
 /**
  * Get current storage backend preference
@@ -220,13 +166,7 @@ export const listItems = async (category, { force = false } = {}) => {
       );
     }
 
-    const mergedRows = await mergeRowsWithVaultMirror(
-      normalizedCategory,
-      rows,
-      force,
-    );
-
-    if (force && (!mergedRows || mergedRows.length === 0)) {
+    if (force && (!rows || rows.length === 0)) {
       const fallbackRows = await readVaultList(normalizedCategory, force);
       if (Array.isArray(fallbackRows) && fallbackRows.length > 0) {
         console.warn(
@@ -236,7 +176,7 @@ export const listItems = async (category, { force = false } = {}) => {
       }
     }
 
-    return sanitizeList(mergedRows);
+    return sanitizeList(rows);
   }
 
   result = await readVaultList(normalizedCategory, force);
@@ -293,20 +233,6 @@ export const getItem = async (category, id) => {
         return fallback;
       }
       return null;
-    }
-
-    if (SQLITE_PARTIAL_ROW_CATEGORIES.has(normalizedCategory)) {
-      try {
-        const mirror = await readVaultItem(normalizedCategory, id);
-        if (mirror && typeof mirror === "object") {
-          return { ...mirror, ...row };
-        }
-      } catch (error) {
-        console.warn(
-          `Vault mirror get failed for "${normalizedCategory}:${id}" merge:`,
-          error,
-        );
-      }
     }
 
     if (normalizedCategory !== "tags" || !row) {

@@ -14,7 +14,7 @@ import { showAlert } from "../utils/dialogs";
 
 export const useExportDossier = ({
   selectedScene,
-  content,
+  content: propContent,
   getManuscript,
   dbCanvases,
   dbLibrary,
@@ -48,6 +48,7 @@ export const useExportDossier = ({
 
   const executeExport = useCallback(
     async (request) => {
+      const content = propContent ?? useDocumentStore.getState().content ?? "";
       const mode = typeof request === "string" ? request : request?.mode || "project";
       const format = typeof request === "object" ? request?.format || "md" : "md";
       const archiveIds = Array.isArray(request?.archiveIds) ? request.archiveIds : [];
@@ -288,7 +289,7 @@ export const useExportDossier = ({
     },
     [
       closeModals,
-      content,
+      propContent,
       currentDoc,
       dbCanvases,
       dbLibrary,
@@ -301,6 +302,7 @@ export const useExportDossier = ({
 
   const exportToGoogleDoc = useCallback(
     async (request) => {
+      const content = propContent ?? useDocumentStore.getState().content ?? "";
       const mode = typeof request === "string" ? request : request?.mode || "project";
       const archiveIds = Array.isArray(request?.archiveIds) ? request.archiveIds : [];
       const selectedKnowledge = Array.isArray(dbLibrary)
@@ -439,7 +441,7 @@ export const useExportDossier = ({
     },
     [
       closeModals,
-      content,
+      propContent,
       currentDoc,
       dbCanvases,
       dbLibrary,

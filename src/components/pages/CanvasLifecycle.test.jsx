@@ -10,6 +10,14 @@ import CanvasPage from './CanvasPage';
 vi.mock('../../stores', () => ({
   useCharacterStore: vi.fn(() => ({ dbCharacters: [] })),
   usePlaceStore: vi.fn(() => ({ dbPlaces: [] })),
+  useVaultStore: vi.fn((selector) => {
+    const state = { dbTags: [] };
+    return typeof selector === 'function' ? selector(state) : state;
+  }),
+  useUIStore: vi.fn((selector) => {
+    const state = { setSidebarOpen: vi.fn(), setCanvasFocus: vi.fn() };
+    return typeof selector === 'function' ? selector(state) : state;
+  }),
 }));
 
 // Mock the storage adapter functions
