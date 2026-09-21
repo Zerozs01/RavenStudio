@@ -221,7 +221,6 @@ export function buildEditorExtensions({
     }),
     TextStyle,
     FontSize,
-    FontFamily,
     Color,
     Highlight.configure({ multicolor: true }),
     Callout,

@@ -30,9 +30,9 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   };
 
   const colors = [
-    '#f8fafc', '#94a3b8', '#ef4444', '#fb923c', '#fbbf24',
-    '#22c55e', '#22d3ee', '#3b82f6', '#8b5cf6', '#d946ef',
-    '#b45309'
+    '#c08457', '#ff7369', '#ff9b57', '#ffd043',
+    '#52c48e', '#38d9a9', '#63b3ed', '#4299e1',
+    '#b794f4', '#f687b3', '#94a3b8', '#f8fafc'
   ];
 
   const fonts = [
@@ -45,8 +45,18 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   ];
 
   const highlightColors = [
-    '#e2e8f0', '#fca5a5', '#fdba74', '#fde68a', '#bbf7d0',
-    '#a5f3fc', '#bfdbfe', '#ddd6fe', '#f5d0fe', '#d9c3b0'
+    '#d9c3b0', // น้ำตาล (Brown light)
+    '#fca5a5', // แดง (Red light)
+    '#fdba74', // ส้ม (Orange light)
+    '#fde68a', // เหลือง (Yellow light)
+    '#bbf7d0', // เขียว (Green light)
+    '#99f6e4', // เขียวออกฟ้า (Teal light)
+    '#bae6fd', // ฟ้า (Sky light)
+    '#bfdbfe', // น้ำเงิน (Blue light)
+    '#ddd6fe', // ม่วง (Purple light)
+    '#f5d0fe', // ชมพู (Pink light)
+    '#3c3c3c', // เทา Antigravity
+    '#f8fafc', // ขาว (White light)
   ];
 
   const ToolButton = ({ onClick, isActive, children, title, disabled }) => (

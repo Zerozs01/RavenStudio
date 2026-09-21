@@ -11,31 +11,39 @@ const FloatingMenu = ({ editor }) => {
   const menuRef = useRef(null);
 
   const textColors = [
-    { name: 'Default', color: '#f8fafc' },
-    { name: 'Slate', color: '#94a3b8' },
-    { name: 'Red', color: '#ef4444' },
-    { name: 'Orange', color: '#fb923c' },
-    { name: 'Amber', color: '#fbbf24' },
-    { name: 'Green', color: '#22c55e' },
-    { name: 'Cyan', color: '#22d3ee' },
-    { name: 'Blue', color: '#3b82f6' },
-    { name: 'Violet', color: '#8b5cf6' },
-    { name: 'Magenta', color: '#d946ef' },
-    { name: 'Brown', color: '#b45309' },
+    // แถว 1: น้ำตาล, แดง, ส้ม, เหลือง
+    { name: 'Brown', color: '#c08457' },
+    { name: 'Red', color: '#ff7369' },
+    { name: 'Orange', color: '#ff9b57' },
+    { name: 'Yellow', color: '#ffd043' },
+    // แถว 2: เขียว, เขียวออกฟ้า, ฟ้า, น้ำเงิน
+    { name: 'Green', color: '#52c48e' },
+    { name: 'Teal', color: '#38d9a9' },
+    { name: 'Sky', color: '#63b3ed' },
+    { name: 'Blue', color: '#4299e1' },
+    // แถว 3: ม่วง, ชมพู, เทา, ขาว
+    { name: 'Purple', color: '#b794f4' },
+    { name: 'Pink', color: '#f687b3' },
+    { name: 'Gray', color: '#94a3b8' },
+    { name: 'White', color: '#f8fafc' },
   ];
 
   const bgColors = [
-    { name: 'None', color: 'transparent' },
-    { name: 'Slate', color: 'rgba(148, 163, 184, 0.28)' },
-    { name: 'Red', color: 'rgba(239, 68, 68, 0.24)' },
-    { name: 'Orange', color: 'rgba(251, 146, 60, 0.28)' },
-    { name: 'Amber', color: 'rgba(251, 191, 36, 0.28)' },
-    { name: 'Green', color: 'rgba(34, 197, 94, 0.24)' },
-    { name: 'Cyan', color: 'rgba(34, 211, 238, 0.24)' },
-    { name: 'Blue', color: 'rgba(59, 130, 246, 0.24)' },
-    { name: 'Violet', color: 'rgba(139, 92, 246, 0.24)' },
-    { name: 'Magenta', color: 'rgba(217, 70, 239, 0.22)' },
-    { name: 'Brown', color: 'rgba(180, 83, 9, 0.28)' },
+    // แถว 1: น้ำตาล, แดง, ส้ม, เหลือง
+    { name: 'Brown', color: 'rgba(180, 83, 9, 0.4)' },
+    { name: 'Red', color: 'rgba(239, 68, 68, 0.35)' },
+    { name: 'Orange', color: 'rgba(251, 146, 60, 0.35)' },
+    { name: 'Yellow', color: 'rgba(234, 179, 8, 0.35)' },
+    // แถว 2: เขียว, เขียวออกฟ้า, ฟ้า, น้ำเงิน
+    { name: 'Green', color: 'rgba(34, 197, 94, 0.35)' },
+    { name: 'Teal', color: 'rgba(20, 184, 166, 0.35)' },
+    { name: 'Sky', color: 'rgba(56, 189, 248, 0.35)' },
+    { name: 'Blue', color: 'rgba(59, 130, 246, 0.35)' },
+    // แถว 3: ม่วง, ชมพู, เทา Antigravity (#3c3c3c), เทาเข้ม Antigravity (#2d2d2d)
+    { name: 'Purple', color: 'rgba(139, 92, 246, 0.35)' },
+    { name: 'Pink', color: 'rgba(217, 70, 239, 0.32)' },
+    { name: 'Gray', color: '#3c3c3c' },
+    { name: 'Dark Gray', color: '#2d2d2d' },
   ];
 
   useEffect(() => {
@@ -192,19 +200,21 @@ const FloatingMenu = ({ editor }) => {
           <span className="font-bold text-sm" style={{ color: editor.getAttributes('textStyle').color || '#fff' }}>A</span>
         </ToolBtn>
         {showColors && (
-          <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 bg-[#1f1f1f] border border-white/10 rounded-lg shadow-xl p-2 grid grid-cols-4 gap-1.5 z-[1001] min-w-[130px]">
-            {textColors.map((c) => (
-              <button
-                key={c.name}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { editor.chain().focus().setColor(c.color).run(); setShowColors(false); }}
-                title={c.name}
-                className="w-7 h-7 rounded-md hover:scale-110 transition-transform flex items-center justify-center border border-white/10"
-                style={{ color: c.color }}
-              >
-                <span className="font-bold text-sm">A</span>
-              </button>
-            ))}
+          <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 bg-[#2d2d2d] border border-white/10 rounded-xl shadow-2xl p-2 z-[1001] min-w-[136px] animate-in zoom-in-95">
+            <div className="grid grid-cols-4 gap-1.5">
+              {textColors.map((c) => (
+                <button
+                  key={c.name}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { editor.chain().focus().setColor(c.color).run(); setShowColors(false); }}
+                  title={c.name}
+                  className="w-7 h-7 rounded-md hover:scale-110 hover:bg-[#3c3c3c] transition-all flex items-center justify-center border border-white/10"
+                  style={{ color: c.color }}
+                >
+                  <span className="font-bold text-sm">A</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -219,24 +229,34 @@ const FloatingMenu = ({ editor }) => {
           <Highlighter size={16} />
         </ToolBtn>
         {showBgColors && (
-          <div className="absolute top-full right-0 mt-2 bg-[#1f1f1f] border border-white/10 rounded-lg shadow-xl p-2 grid grid-cols-4 gap-1.5 z-[1001] min-w-[130px]">
-            {bgColors.map((c) => (
-              <button
-                key={c.name}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { 
-                  if (c.color === 'transparent') {
-                    editor.chain().focus().unsetHighlight().run();
-                  } else {
+          <div className="absolute top-full right-0 mt-2 bg-[#2d2d2d] border border-white/10 rounded-xl shadow-2xl p-2 z-[1001] min-w-[136px] flex flex-col gap-1.5 animate-in zoom-in-95">
+            <button
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                editor.chain().focus().unsetHighlight().run();
+                setShowBgColors(false);
+              }}
+              className="w-full py-1 px-2 rounded-md hover:bg-[#3c3c3c] transition-colors flex items-center justify-center gap-1.5 text-xs text-zinc-300 hover:text-white border border-white/10"
+              title="Remove Highlight"
+            >
+              <span className="text-[10px] text-zinc-400 font-bold">✕</span>
+              <span className="text-[11px] font-medium">ล้างไฮไลท์</span>
+            </button>
+            <div className="grid grid-cols-4 gap-1.5">
+              {bgColors.map((c) => (
+                <button
+                  key={c.name}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { 
                     editor.chain().focus().setHighlight({ color: c.color }).run();
-                  }
-                  setShowBgColors(false); 
-                }}
-                title={c.name}
-                className="w-7 h-7 rounded-md hover:scale-110 transition-transform border border-white/10"
-                style={{ backgroundColor: c.color === 'transparent' ? '#333' : c.color }}
-              />
-            ))}
+                    setShowBgColors(false); 
+                  }}
+                  title={c.name}
+                  className="w-7 h-7 rounded-md hover:scale-110 hover:border-white/40 transition-all border border-white/10"
+                  style={{ backgroundColor: c.color }}
+                />
+              ))}
+            </div>
           </div>
         )}
       </div>

@@ -1,9 +1,10 @@
 /** @format */
 
-// สีสำหรับ Block Background (Notion-style)
+// สีสำหรับ Block Background (Notion-style & Antigravity grays)
 export const BLOCK_BG_COLORS = [
   { name: 'Default', bg: 'transparent', border: 'rgba(99, 102, 241, 0.2)', text: '#a5b4fc' },
-  { name: 'Slate', bg: 'rgba(49, 58, 72, 0.82)', border: 'rgba(120, 138, 164, 0.28)', text: '#cbd5e1' },
+  { name: 'Gray', bg: '#3c3c3c', border: 'rgba(255, 255, 255, 0.16)', text: '#f1f5f9' },
+  { name: 'Dark Gray', bg: '#2d2d2d', border: 'rgba(255, 255, 255, 0.12)', text: '#e2e8f0' },
   { name: 'Red', bg: 'rgba(90, 24, 24, 0.82)', border: 'rgba(239, 68, 68, 0.34)', text: '#fca5a5' },
   { name: 'Orange', bg: 'rgba(94, 50, 18, 0.82)', border: 'rgba(215, 118, 52, 0.34)', text: '#fdba74' },
   { name: 'Amber', bg: 'rgba(88, 58, 16, 0.82)', border: 'rgba(214, 158, 46, 0.34)', text: '#fde68a' },
@@ -17,14 +18,16 @@ export const BLOCK_BG_COLORS = [
 
 export const TEXT_COLORS = [
   { name: 'Default', color: '#f8fafc' },
-  { name: 'Slate', color: '#94a3b8' },
-  { name: 'Red', color: '#ef4444' },
-  { name: 'Orange', color: '#fb923c' },
-  { name: 'Amber', color: '#fbbf24' },
-  { name: 'Green', color: '#22c55e' },
-  { name: 'Cyan', color: '#22d3ee' },
-  { name: 'Blue', color: '#3b82f6' },
-  { name: 'Violet', color: '#8b5cf6' },
-  { name: 'Magenta', color: '#d946ef' },
-  { name: 'Brown', color: '#b45309' },
+  { name: 'Brown', color: '#c08457' },
+  { name: 'Red', color: '#ff7369' },
+  { name: 'Orange', color: '#ff9b57' },
+  { name: 'Yellow', color: '#ffd043' },
+  { name: 'Green', color: '#52c48e' },
+  { name: 'Teal', color: '#38d9a9' },
+  { name: 'Blue', color: '#4299e1' },
+  { name: 'Purple', color: '#b794f4' },
+  { name: 'Pink', color: '#f687b3' },
+  { name: 'Gray', color: '#94a3b8' },
+  { name: 'Dark Gray', color: '#64748b' },
 ];
+

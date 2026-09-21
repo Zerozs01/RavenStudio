@@ -45,12 +45,14 @@ function absoluteRect(node) {
       top: data.top - modalRect.top,
       left: data.left - modalRect.left,
       width: data.width,
+      height: data.height,
     };
   }
   return {
     top: data.top,
     left: data.left,
     width: data.width,
+    height: data.height,
   };
 }
 
@@ -75,6 +77,7 @@ function nodeDOMAtCoords(coords, options) {
     "pre",
     "blockquote",
     "h1", "h2", "h3", "h4", "h5", "h6",
+    "hr",
     ...options.customNodes.map((node) => `[data-type=${node}]`),
   ].join(", ");
 
@@ -105,7 +108,7 @@ function nodePosAtDOM(node, view, options) {
   const boundingRect = node.getBoundingClientRect();
   return view.posAtCoords({
     left: boundingRect.left + 50 + options.dragHandleWidth,
-    top: boundingRect.top + 1,
+    top: boundingRect.top + (boundingRect.height ? boundingRect.height / 2 : 1),
   })?.inside;
 }
 
@@ -329,6 +332,33 @@ function DragHandlePlugin(options) {
       dragHandleElement.addEventListener("drag", onDragHandleDrag);
       hideDragHandle();
 
+      function onDragHandleClick(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        view.focus();
+        let node = nodeDOMAtCoords(
+          {
+            x: e.clientX + 50 + options.dragHandleWidth,
+            y: e.clientY,
+          },
+          options
+        );
+        if (!(node instanceof Element)) {
+          node = nodeDOMAtCoords({ x: e.clientX, y: e.clientY }, options);
+        }
+        if (!(node instanceof Element)) return;
+        let targetPos = nodePosAtDOM(node, view, options);
+        if (targetPos == null || targetPos < 0) return;
+        targetPos = calcNodePos(targetPos, view);
+        try {
+          const selection = NodeSelection.create(view.state.doc, targetPos);
+          view.dispatch(view.state.tr.setSelection(selection));
+        } catch {
+          // fallback
+        }
+      }
+      dragHandleElement.addEventListener("click", onDragHandleClick);
+
       if (!handleBySelector) {
         view?.dom?.parentElement?.appendChild(dragHandleElement);
       }
@@ -347,6 +377,7 @@ function DragHandlePlugin(options) {
             "dragstart",
             onDragHandleDragStart
           );
+          dragHandleElement?.removeEventListener("click", onDragHandleClick);
           dragHandleElement = null;
           view?.dom?.parentElement?.removeEventListener(
             "mouseout",
@@ -361,13 +392,23 @@ function DragHandlePlugin(options) {
           if (!view.editable) {
             return;
           }
-          const node = nodeDOMAtCoords(
+          // Test directly under cursor first, fallback to offset for gutter hovering
+          let node = nodeDOMAtCoords(
             {
-              x: event.clientX + 50 + options.dragHandleWidth,
+              x: event.clientX,
               y: event.clientY,
             },
             options
           );
+          if (!node) {
+            node = nodeDOMAtCoords(
+              {
+                x: event.clientX + 50 + options.dragHandleWidth,
+                y: event.clientY,
+              },
+              options
+            );
+          }
           const notDragging = node?.closest(".not-draggable");
           const excludedTagList = options.excludedTags
             .concat(["ol", "ul"])
@@ -399,7 +440,15 @@ function DragHandlePlugin(options) {
           
           const rect = absoluteRect(node);
           const alignRect = absoluteRect(alignTarget);
-          rect.top = alignRect.top + (lineHeight - 24) / 2 + (isNaN(paddingTop) ? 0 : paddingTop);
+          const handleHeight = dragHandleElement?.offsetHeight || 16;
+
+          if (node.matches?.("hr") || node.tagName === "HR") {
+            const hrBorderTop = parseFloat(compStyle.borderTopWidth) || 1;
+            const hrHeight = (alignRect.height && alignRect.height > 1) ? alignRect.height : hrBorderTop;
+            rect.top = alignRect.top + (hrHeight / 2) - (handleHeight / 2);
+          } else {
+            rect.top = alignRect.top + (lineHeight - handleHeight) / 2 + (isNaN(paddingTop) ? 0 : paddingTop);
+          }
 
           if (node.matches("ul:not([data-type=taskList]) li, ol li")) {
             rect.left -= options.dragHandleWidth;
@@ -411,8 +460,19 @@ function DragHandlePlugin(options) {
           dragHandleElement.style.top = `${rect.top}px`;
           showDragHandle();
         },
-        keydown: () => {
+        keydown: (view, event) => {
           hideDragHandle();
+          if (event.key === "Escape" && view.state.selection instanceof NodeSelection) {
+            const { to } = view.state.selection;
+            try {
+              const tr = view.state.tr.setSelection(
+                TextSelection.near(view.state.doc.resolve(to))
+              );
+              view.dispatch(tr);
+            } catch {
+              // ignore
+            }
+          }
         },
         mousewheel: () => {
           hideDragHandle();
@@ -428,7 +488,19 @@ function DragHandlePlugin(options) {
           // Defer removal so ProseMirror processes the drop first.
           setTimeout(() => {
             view.dom.classList.remove("dragging");
-          }, 0);
+            // After drop completes and node has moved to destination, clear node selection
+            if (view.state.selection instanceof NodeSelection) {
+              const { to } = view.state.selection;
+              try {
+                const tr = view.state.tr.setSelection(
+                  TextSelection.near(view.state.doc.resolve(to))
+                );
+                view.dispatch(tr);
+              } catch {
+                // ignore
+              }
+            }
+          }, 50);
           hideDragHandle();
           let droppedNode = null;
           const dropPos = view.posAtCoords({
@@ -464,6 +536,24 @@ function DragHandlePlugin(options) {
         dragend: (view) => {
           view.dom.classList.remove("dragging");
         },
+      },
+      handleClick: (view, pos, event) => {
+        const target = event.target;
+        if (target && (target.tagName === "HR" || target.matches?.("hr"))) {
+          let hrPos = nodePosAtDOM(target, view, options);
+          if (hrPos != null && hrPos >= 0) {
+            hrPos = calcNodePos(hrPos, view);
+            try {
+              const selection = NodeSelection.create(view.state.doc, hrPos);
+              view.dispatch(view.state.tr.setSelection(selection));
+              view.focus();
+              return true;
+            } catch {
+              // let default proceed
+            }
+          }
+        }
+        return false;
       },
     },
   });
