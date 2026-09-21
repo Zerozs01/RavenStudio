@@ -17,6 +17,8 @@ import EditorSearchWidget from './editor/EditorSearchWidget';
 import SomaticCuePromptPanel from './editor/SomaticCuePromptPanel';
 import { debugLog } from '../utils/debug';
 import { useSettingsStore } from '../stores';
+import { getIpcRenderer } from '../utils/electronBridge';
+import { extractImageFilesFromEvent, savePastedImageToVault } from '../utils/clipboardImageHelper';
 import {
   useSlashCommandSuggestion,
   useCharacterMentionSuggestion,
@@ -294,7 +296,45 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
           return html;
         }
       },
-      // Handle drop from Research Page
+      // Handle paste (e.g. Snipping tool / clipboard images)
+      handlePaste: (view, event) => {
+        const imageFiles = extractImageFilesFromEvent(event);
+        if (imageFiles.length > 0) {
+          event.preventDefault();
+
+          (async () => {
+            const ipc = getIpcRenderer();
+            if (!ipc) return;
+
+            for (const file of imageFiles) {
+              try {
+                const res = await savePastedImageToVault(ipc, {
+                  file,
+                  targetFolder: 'assets',
+                });
+                if (res?.success && res.url) {
+                  const { schema } = view.state;
+                  const node =
+                    schema.nodes.resizableImage?.create({ src: res.url }) ||
+                    schema.nodes.image?.create({ src: res.url });
+                  if (node) {
+                    const transaction = view.state.tr.replaceSelectionWith(node);
+                    view.dispatch(transaction);
+                    debugLog('📸 Inserted pasted image:', res.url);
+                  }
+                }
+              } catch (err) {
+                console.error('Failed to insert pasted image in Tiptap:', err);
+              }
+            }
+          })();
+
+          return true;
+        }
+
+        return false;
+      },
+      // Handle drop from Research Page or external files
       handleDrop: (view, event, slice, moved) => {
         const imageUrl = event.dataTransfer?.getData('application/raven-image-url');
         
@@ -302,7 +342,9 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
           const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (coordinates) {
             const { schema } = view.state;
-            const node = schema.nodes.image?.create({ src: imageUrl });
+            const node =
+              schema.nodes.resizableImage?.create({ src: imageUrl }) ||
+              schema.nodes.image?.create({ src: imageUrl });
             if (node) {
               const transaction = view.state.tr.insert(coordinates.pos, node);
               view.dispatch(transaction);
@@ -310,6 +352,43 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
               return true;
             }
           }
+        }
+
+        // Handle external dropped image files (e.g. from desktop or Snipping Tool)
+        const imageFiles = extractImageFilesFromEvent(event);
+        if (imageFiles.length > 0) {
+          event.preventDefault();
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          const insertPos = coordinates ? coordinates.pos : view.state.selection.from;
+
+          (async () => {
+            const ipc = getIpcRenderer();
+            if (!ipc) return;
+
+            for (const file of imageFiles) {
+              try {
+                const res = await savePastedImageToVault(ipc, {
+                  file,
+                  targetFolder: 'assets',
+                });
+                if (res?.success && res.url) {
+                  const { schema } = view.state;
+                  const node =
+                    schema.nodes.resizableImage?.create({ src: res.url }) ||
+                    schema.nodes.image?.create({ src: res.url });
+                  if (node) {
+                    const transaction = view.state.tr.insert(insertPos, node);
+                    view.dispatch(transaction);
+                    debugLog('📸 Inserted dropped image:', res.url);
+                  }
+                }
+              } catch (err) {
+                console.error('Failed to insert dropped image in Tiptap:', err);
+              }
+            }
+          })();
+
+          return true;
         }
         
         return false;

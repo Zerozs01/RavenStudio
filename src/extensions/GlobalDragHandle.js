@@ -55,6 +55,20 @@ function absoluteRect(node) {
 }
 
 function nodeDOMAtCoords(coords, options) {
+  const elements = document.elementsFromPoint(coords.x, coords.y);
+
+  // 1. Check if hovered element is inside a callout container.
+  // A callout is an atomic/grouped container block — dragging within or on its handle
+  // should target the callout itself so it drags as an entire wrapped group.
+  for (const elem of elements) {
+    const callout = elem.closest?.(
+      '.callout-block, [data-callout], [data-node-type="callout"]'
+    );
+    if (callout && callout.closest?.(".ProseMirror")) {
+      return callout;
+    }
+  }
+
   const selectors = [
     "li",
     'p:not(:first-child)',
@@ -64,12 +78,10 @@ function nodeDOMAtCoords(coords, options) {
     ...options.customNodes.map((node) => `[data-type=${node}]`),
   ].join(", ");
 
-  return document
-    .elementsFromPoint(coords.x, coords.y)
-    .find(
-      (elem) =>
-        elem.parentElement?.matches?.(".ProseMirror") || elem.matches(selectors)
-    );
+  return elements.find(
+    (elem) =>
+      elem.parentElement?.matches?.(".ProseMirror") || elem.matches(selectors)
+  );
 }
 
 /**
@@ -107,7 +119,18 @@ function nodePosAtDOM(node, view, options) {
 function calcNodePos(pos, view) {
   const $pos = view.state.doc.resolve(pos);
 
-  if ($pos.depth > 1) {
+  if ($pos.depth > 0) {
+    // 1. If inside a callout, always resolve to the start of the callout node
+    // so the entire callout node with all nested blocks is selected as a group.
+    for (let d = $pos.depth; d > 0; d--) {
+      const node = $pos.node(d);
+      if (node.type.name === "callout") {
+        return $pos.before(d);
+      }
+    }
+
+    // 2. When inside a toggleContent node, returns the position of the direct child
+    // block (e.g. paragraph) instead of climbing up to toggleItem.
     for (let d = $pos.depth; d > 0; d--) {
       const node = $pos.node(d);
       if (node.type.name === "toggleContent") {
@@ -125,7 +148,7 @@ function calcNodePos(pos, view) {
         return $pos.start(d);
       }
     }
-    // Default behavior for non-toggle nodes
+    // Default behavior for other block nodes
     return $pos.before($pos.depth);
   }
   return pos;
@@ -189,7 +212,10 @@ function DragHandlePlugin(options) {
     }
 
     let selection = view.state.selection;
+    const isCallout = draggedNode && draggedNode.type.name === "callout";
+
     if (
+      !isCallout &&
       !differentNodeSelected &&
       diff !== 0 &&
       !(view.state.selection instanceof NodeSelection)
@@ -356,15 +382,24 @@ function DragHandlePlugin(options) {
             return;
           }
 
-          const compStyle = window.getComputedStyle(node);
+          let alignTarget = node;
+          if (node.matches?.('.callout-block, [data-callout], [data-node-type="callout"]')) {
+            const firstChild = node.querySelector("p, h1, h2, h3, h4, h5, h6, li");
+            if (firstChild) {
+              alignTarget = firstChild;
+            }
+          }
+
+          const compStyle = window.getComputedStyle(alignTarget);
           const parsedLineHeight = parseInt(compStyle.lineHeight, 10);
           const lineHeight = isNaN(parsedLineHeight)
             ? parseInt(compStyle.fontSize) * 1.2
             : parsedLineHeight;
           const paddingTop = parseInt(compStyle.paddingTop, 10);
+          
           const rect = absoluteRect(node);
-          rect.top += (lineHeight - 24) / 2;
-          rect.top += paddingTop;
+          const alignRect = absoluteRect(alignTarget);
+          rect.top = alignRect.top + (lineHeight - 24) / 2 + (isNaN(paddingTop) ? 0 : paddingTop);
 
           if (node.matches("ul:not([data-type=taskList]) li, ol li")) {
             rect.left -= options.dragHandleWidth;

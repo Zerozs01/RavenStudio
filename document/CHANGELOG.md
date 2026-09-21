@@ -8,6 +8,17 @@ All notable changes to this project will be documented in this file.
 
 ## [2026-03-22] - Phase 4 Rescope Kickoff
 
+### 🛡️ Security & Performance Hardening
+
+- Hardened `exportDossier.js` with O(1) memory metadata extraction (`indexOf('\n')` + `slice`) replacing expensive multi-megabyte `.split('\n')` memory bursts.
+- Added Buffer Chunks pattern (`chunks.push(...)` + `.join('')`) across all dossier generators to eliminate GC string concatenation overhead.
+- Fixed character dossier field dropping for numeric values (e.g. `age`, `libido`) by accepting all valid non-null primitive representations.
+- Added type-safe guards for `place.props` handling (supporting array, string, and null) to prevent runtime `TypeError`.
+- Fixed alchemy intensity bug where `0` intensity was erroneously overridden by default `3` due to falsy evaluation (`??` nullish check).
+- Added contextual truncation notices for Canvas graphs when nodes exceed 120 or edges exceed 180.
+- Sanitized multiline notes in scene metrics to prevent Markdown blockquote formatting leakage.
+- Added explicit `.js` extension to `sceneMetadata.js` import for native Node.js ESM compatibility.
+
 ### ✨ Added
 
 - Timeline single-click now inspects a scene in place while keeping timeline view open, and double-click remains the explicit open-in-editor action.

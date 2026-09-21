@@ -7,6 +7,7 @@ import {
   isLikelyImageUrlForQuickSave,
 } from "./research-import/importWorkflowUtils";
 import createResearchExternalDropHandlers from "./research-import/externalDropHandlers";
+import { savePastedImageToVault } from "../utils/clipboardImageHelper";
 
 export const useResearchImportWorkflow = ({
   ipcRenderer,
@@ -222,21 +223,41 @@ export const useResearchImportWorkflow = ({
 
     try {
       const sourcePaths = files.map((f) => f.path).filter((p) => p);
+      const filesWithoutPath = files.filter((f) => !f.path);
 
-      if (sourcePaths.length === 0) {
+      if (sourcePaths.length === 0 && filesWithoutPath.length === 0) {
         resetImportProgress();
         return;
       }
 
-      const result = await importFromSourcePaths(sourcePaths, targetFolder);
+      let importedItems = [];
 
-      if (result.success || result.imported?.length > 0) {
-        const tagMapping = await syncExtractedTags(result.imported || []);
+      if (sourcePaths.length > 0) {
+        const result = await importFromSourcePaths(sourcePaths, targetFolder);
+        if (result.success || result.imported?.length > 0) {
+          importedItems = result.imported || [];
+        }
+      }
+
+      if (filesWithoutPath.length > 0) {
+        for (const file of filesWithoutPath) {
+          const res = await savePastedImageToVault(ipcRenderer, {
+            file,
+            targetFolder,
+          });
+          if (res && res.success) {
+            importedItems.push({ id: res.id, name: res.filename });
+          }
+        }
+      }
+
+      if (importedItems.length > 0) {
+        const tagMapping = await syncExtractedTags(importedItems);
         if (tagMapping.length > 0) {
-          await saveImportedTagMetadata(result.imported || [], tagMapping);
+          await saveImportedTagMetadata(importedItems, tagMapping);
           await refreshResearchData({ includeVault: true });
         } else {
-          await refreshResearchData();
+          await refreshResearchData({ includeVault: true });
         }
       }
     } catch (err) {
@@ -244,6 +265,23 @@ export const useResearchImportWorkflow = ({
     } finally {
       resetImportProgress();
     }
+  };
+
+  const handlePasteImage = async (file, targetFolder) => {
+    const effectiveFolder = targetFolder ?? buildResearchTargetFolder(currentPath);
+    try {
+      const res = await savePastedImageToVault(ipcRenderer, {
+        file,
+        targetFolder: effectiveFolder,
+      });
+      if (res && res.success) {
+        await refreshResearchData({ includeVault: true });
+        return res;
+      }
+    } catch (err) {
+      console.error("Failed to paste image:", err);
+    }
+    return null;
   };
 
   const {
@@ -283,6 +321,7 @@ export const useResearchImportWorkflow = ({
     handleQuickSaveLink,
     handleImportClick,
     handleFileChange,
+    handlePasteImage,
     handleExternalDragEnter,
     handleExternalDragLeave,
     handleExternalDragOver,

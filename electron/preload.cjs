@@ -55,6 +55,7 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   "vault:restoreFromTrash",
   "vault:save",
   "vault:saveLink",
+  "vault:savePastedImage",
   "vault:saveResearchMeta",
   "vault:syncTags",
   "vault:updateLink",

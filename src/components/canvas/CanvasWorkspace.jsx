@@ -3,6 +3,7 @@ import { ChevronRight, MousePointer, Pencil, Highlighter, Eraser } from 'lucide-
 import 'reactflow/dist/style.css';
 import '@reactflow/node-resizer/dist/style.css';
 import { requireIpcRenderer } from '../../utils/electronBridge';
+import { extractImageFilesFromEvent, savePastedImageToVault } from '../../utils/clipboardImageHelper';
 
 import CanvasEntityPalette from './workspace/CanvasEntityPalette';
 import CanvasFlowSurface from './workspace/CanvasFlowSurface';
@@ -140,14 +141,24 @@ const CanvasWorkspace = ({
         if (imageFiles.length > 0) {
           for (const file of imageFiles) {
             try {
-              const res = await ipcRenderer.invoke("vault:cacheCanvasAsset", {
-                canvasId,
-                sourcePath: file.path,
-                isWebImage: false,
-                filename: file.name
-              });
-              if (res && res.success) {
-                addImageNodeFromResearch(res.path, file.name, position);
+              if (file.path) {
+                const res = await ipcRenderer.invoke("vault:cacheCanvasAsset", {
+                  canvasId,
+                  sourcePath: file.path,
+                  isWebImage: false,
+                  filename: file.name
+                });
+                if (res && res.success) {
+                  addImageNodeFromResearch(res.path, file.name, position);
+                }
+              } else {
+                const res = await savePastedImageToVault(ipcRenderer, {
+                  file,
+                  targetFolder: `canvases/${canvasId}`,
+                });
+                if (res && res.success && res.url) {
+                  addImageNodeFromResearch(res.url, res.filename || file.name, position);
+                }
               }
             } catch (err) {
               console.error("Failed to cache dropped local file:", err);
@@ -237,6 +248,56 @@ const CanvasWorkspace = ({
       canvas.height = rect.height;
     }
   }, [currentTool, drawingCanvasRef]);
+
+  // === 📋 CLIPBOARD PASTE HANDLER (SNIPPING TOOL / SCREENSHOTS) ===
+  useEffect(() => {
+    const handlePaste = async (e) => {
+      const activeEl = document.activeElement;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.isContentEditable)
+      ) {
+        return;
+      }
+
+      const imageFiles = extractImageFilesFromEvent(e);
+      if (imageFiles.length === 0) return;
+
+      e.preventDefault();
+      const ipcRenderer = requireIpcRenderer();
+
+      let position = { x: 250, y: 200 };
+      if (reactFlowInstance) {
+        const bounds = reactFlowWrapper.current?.getBoundingClientRect();
+        if (bounds) {
+          position = reactFlowInstance.screenToFlowPosition({
+            x: bounds.left + bounds.width / 2,
+            y: bounds.top + bounds.height / 2,
+          });
+        }
+      }
+
+      for (const file of imageFiles) {
+        try {
+          const res = await savePastedImageToVault(ipcRenderer, {
+            file,
+            targetFolder: `canvases/${canvasId}`,
+          });
+          if (res?.success && res.url) {
+            addImageNodeFromResearch(res.url, res.filename || file.name, position);
+            position = { x: position.x + 40, y: position.y + 40 };
+          }
+        } catch (err) {
+          console.error('Failed to paste image in canvas:', err);
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [canvasId, reactFlowInstance, addImageNodeFromResearch]);
 
   return (
     <div className="w-full h-full flex flex-col bg-[#0a0a0a] overflow-hidden">

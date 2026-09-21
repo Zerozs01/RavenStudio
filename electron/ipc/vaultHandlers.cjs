@@ -11,7 +11,7 @@
 const vault = require("../services/vault.cjs");
 const importService = require("../services/importService.cjs");
 const linkService = require("../services/linkService.cjs");
-const { shell } = require("electron");
+const { shell, clipboard } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -224,6 +224,92 @@ function register(ipcMain) {
   ipcMain.handle("vault:downloadImage", async (_, { url, targetFolder }) => {
     return await linkService.downloadImage(url, targetFolder);
   });
+
+  // === SAVE PASTED IMAGE (CLIPBOARD / SNIPPING TOOL) ===
+  ipcMain.handle(
+    "vault:savePastedImage",
+    async (_, { dataUrl, targetFolder = "", filename = null, originalName = null } = {}) => {
+      try {
+        let base64Data = "";
+        let ext = "png";
+
+        if (dataUrl && typeof dataUrl === "string" && dataUrl.startsWith("data:image/")) {
+          const match = dataUrl.match(/^data:image\/(\w+);base64,(.+)$/);
+          if (match) {
+            ext = match[1] === "jpeg" ? "jpg" : match[1];
+            base64Data = match[2];
+          }
+        } else if (clipboard) {
+          const img = clipboard.readImage();
+          if (!img.isEmpty()) {
+            const pngBuffer = img.toPNG();
+            base64Data = pngBuffer.toString("base64");
+            ext = "png";
+          }
+        }
+
+        if (!base64Data) {
+          return { success: false, error: "No image data found in clipboard or request" };
+        }
+
+        const researchPath = path.join(vault.vaultPath, "research");
+        const targetDir = targetFolder
+          ? path.join(researchPath, targetFolder)
+          : researchPath;
+
+        if (!fs.existsSync(targetDir)) {
+          fs.mkdirSync(targetDir, { recursive: true });
+        }
+
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        const dateStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+        const timeStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        const defaultName = `Screenshot_${dateStr}_${timeStr}.${ext}`;
+
+        let finalFilename = filename || defaultName;
+        let destPath = path.join(targetDir, finalFilename);
+
+        let counter = 1;
+        const nameWithoutExt = path.basename(finalFilename, `.${ext}`);
+        while (fs.existsSync(destPath)) {
+          finalFilename = `${nameWithoutExt}_${counter}.${ext}`;
+          destPath = path.join(targetDir, finalFilename);
+          counter++;
+        }
+
+        fs.writeFileSync(destPath, base64Data, "base64");
+
+        const relativeId = path
+          .relative(researchPath, destPath)
+          .replace(/\\/g, "/");
+
+        const metaPath = destPath + ".meta.json";
+        const meta = {
+          originalName: originalName || finalFilename,
+          importedAt: now.toISOString(),
+          birthtime: now.toISOString(),
+          mtime: now.toISOString(),
+          tags: [],
+          rating: 0,
+        };
+        fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2), "utf-8");
+
+        vault.invalidateCache("research");
+
+        return {
+          success: true,
+          id: relativeId,
+          filename: finalFilename,
+          destPath,
+          url: `vault://research/${relativeId}`,
+        };
+      } catch (err) {
+        console.error("Failed to save pasted image:", err);
+        return { success: false, error: err.message };
+      }
+    },
+  );
 
   // === THE BIOLOGICAL VAULT PROTOCOL IPC HANDLERS ===
 

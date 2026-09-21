@@ -394,8 +394,17 @@ export const ToggleItem = Node.create({
               for (let d = resolvedPos.depth; d > 0; d--) {
                 if (resolvedPos.node(d).type.name === "toggleContent") {
                   if (d < resolvedPos.depth) {
-                    // Insert AFTER the block that contains drop point
-                    insertPos = resolvedPos.after(d + 1);
+                    const targetBlockPos = resolvedPos.before(d + 1);
+                    let isTopHalf = false;
+                    let targetDOM = view.nodeDOM(targetBlockPos);
+                    if (!(targetDOM instanceof HTMLElement)) {
+                      targetDOM = event.target?.closest?.('.ProseMirror > *, [data-type="toggle-content"] > *');
+                    }
+                    if (targetDOM instanceof HTMLElement) {
+                      const rect = targetDOM.getBoundingClientRect();
+                      isTopHalf = event.clientY < rect.top + rect.height / 2;
+                    }
+                    insertPos = isTopHalf ? targetBlockPos : resolvedPos.after(d + 1);
                   } else {
                     // We're directly inside toggleContent — use the position as-is
                     // (between child blocks)
@@ -415,8 +424,13 @@ export const ToggleItem = Node.create({
                 ? Fragment.from(unwrapToggleContent(slice.content, view.state.schema))
                 : slice.content;
 
-              const mappedInsertPos = tr.mapping.map(insertPos);
-              tr.insert(mappedInsertPos, contentToInsert);
+              if (isEmptyPara) {
+                const mappedInsertPos = tr.mapping.map(toggleContentStart + 1);
+                tr.replaceWith(mappedInsertPos, mappedInsertPos + 2, contentToInsert);
+              } else {
+                const mappedInsertPos = tr.mapping.map(insertPos);
+                tr.insert(mappedInsertPos, contentToInsert);
+              }
               view.dispatch(tr);
               return true;
             }

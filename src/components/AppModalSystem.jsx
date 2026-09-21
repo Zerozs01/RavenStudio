@@ -51,18 +51,24 @@ const AppModalSystem = ({
     editPose: "Edit Pose",
   };
   const title = modalTitleMap[modals.active] || String(modals.active).replace(/([A-Z])/g, " $1").trim();
+  const isPlaceModal =
+    modals.active === "addPlace" ||
+    modals.active === "editPlace" ||
+    modals.active === "placeProfile";
   const isWideManagerModal =
     modals.active === "atlasManager" || modals.active === "knowledgeArchive";
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(5,6,10,0.92)] backdrop-blur-md p-4 md:p-6 animate-in fade-in duration-300">
-      <div className={`relative w-full overflow-hidden shadow-[0_25px_90px_rgba(0,0,0,0.9)] ${
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(5,6,10,0.92)] backdrop-blur-md p-3 md:p-6 animate-in fade-in duration-300">
+      <div className={`relative w-full overflow-hidden shadow-[0_25px_90px_rgba(0,0,0,0.9)] flex flex-col ${
         isWideManagerModal
-          ? "max-w-6xl rounded-3xl p-6 bg-gradient-to-b from-[#141824] via-[#0f121d] to-[#0a0c13] border border-[#212638]"
+          ? "max-w-6xl h-[88vh] rounded-3xl p-6 bg-gradient-to-b from-[#141824] via-[#0f121d] to-[#0a0c13] border border-[#212638]"
+          : isPlaceModal
+          ? "max-w-5xl h-[88vh] rounded-3xl p-6 bg-gradient-to-b from-[#141824] via-[#0f121d] to-[#0a0c13] border border-[#212638]"
           : "max-w-2xl rounded-3xl p-6 md:p-8 bg-gradient-to-b from-[#141824] via-[#0f121d] to-[#0a0c13] border border-[#212638]"
       }`}>
         <div className={`pointer-events-none absolute -right-32 -top-32 h-72 w-72 blur-[120px] ${
-          isWideManagerModal ? "bg-purple-600/10" : "bg-indigo-600/10"
+          isWideManagerModal ? "bg-purple-600/10" : isPlaceModal ? "bg-cyan-500/10" : "bg-indigo-600/10"
         }`}></div>
         
         <button

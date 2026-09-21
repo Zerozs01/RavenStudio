@@ -91,7 +91,7 @@ const PlaceItem = ({
           setModals({ active: "editPlace", data: { ...place, projectId: currentDoc?.id } });
         }}
       >
-        <span className="text-xs">📍</span>
+        <span className="text-xs"></span>
         <span className="text-[10px] truncate flex-1">{place.name}</span>
 
         {(() => {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { requireIpcRenderer } from '../../utils/electronBridge';
+import { extractImageFilesFromEvent } from '../../utils/clipboardImageHelper';
 import { useSettingsStore } from '../../stores';
 import { useVaultStore } from '../../stores';
 import useResearchContextActions from '../../hooks/useResearchContextActions';
@@ -202,6 +203,7 @@ const ResearchPage = () => {
     handleQuickSaveLink,
     handleImportClick,
     handleFileChange,
+    handlePasteImage,
     handleExternalDragEnter,
     handleExternalDragLeave,
     handleExternalDragOver,
@@ -216,6 +218,45 @@ const ResearchPage = () => {
     loadVault,
     notifyVaultChange,
   });
+
+  // === 📋 CLIPBOARD PASTE HANDLER (SNIPPING TOOL / SCREENSHOTS) ===
+  useEffect(() => {
+    const handlePaste = async (e) => {
+      const activeEl = document.activeElement;
+      const isInput = activeEl && (
+        activeEl.tagName === 'INPUT' ||
+        activeEl.tagName === 'TEXTAREA' ||
+        activeEl.isContentEditable
+      );
+
+      // Check if clipboard has image data (e.g. from Snipping Tool)
+      const imageFiles = extractImageFilesFromEvent(e);
+
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        for (const file of imageFiles) {
+          await handlePasteImage(file);
+        }
+        return;
+      }
+
+      // If user pasted a URL outside of an active text input, save it as a link
+      if (!isInput) {
+        const text = e.clipboardData?.getData('text/plain')?.trim();
+        if (text && (text.startsWith('http://') || text.startsWith('https://'))) {
+          e.preventDefault();
+          await handleQuickSaveLink(text);
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => {
+      window.removeEventListener('paste', handlePaste);
+    };
+  }, [handlePasteImage, handleQuickSaveLink]);
 
   // === 🌐 OPEN LINK IN BROWSER ===
   const handleOpenLink = async (url) => {

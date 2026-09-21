@@ -88,7 +88,7 @@ export const createResearchExternalDropHandlers = ({
 
     if (isExternalFileDrag(e)) {
       const files = Array.from(e.dataTransfer.files);
-      if (files.length > 0 && files.some((f) => f.path)) {
+      if (files.length > 0) {
         await processExternalImport(files, targetPath);
         return;
       }

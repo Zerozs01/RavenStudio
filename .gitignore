@@ -109,3 +109,11 @@ test_fts.cjs
 # ===========================================
 storybook-static/
 *storybook.log
+
+# ===========================================
+# AI AGENTS & SKILLS
+# ===========================================
+.claude/
+.agents/
+.aider-desk/
+skills/
