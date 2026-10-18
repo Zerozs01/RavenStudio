@@ -8,7 +8,7 @@
  * making it easy to migrate between them without changing application code.
  */
 
-import { requireIpcRenderer } from "./electronBridge";
+import { requireIpcRenderer, isTauri } from "./electronBridge";
 import { measureTime, logMetric } from "./debug";
 
 const ipcRenderer = requireIpcRenderer();
@@ -603,3 +603,4 @@ export default {
 };
 
 export { normalizeCategory };
+

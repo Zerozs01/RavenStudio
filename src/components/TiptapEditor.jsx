@@ -72,8 +72,13 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
 
   const lastSyncedContentRef = React.useRef(content);
 
+  const editorExtensions = useMemo(
+    () => buildEditorExtensions({ getSuggestionConfig, getCharacterMentionConfig }),
+    [getSuggestionConfig, getCharacterMentionConfig]
+  );
+
   const editor = useEditor({
-    extensions: buildEditorExtensions({ getSuggestionConfig, getCharacterMentionConfig }),
+    extensions: editorExtensions,
     content: content,
     autofocus: 'end',
     editorProps: {

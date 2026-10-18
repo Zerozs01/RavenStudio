@@ -18,7 +18,10 @@
     "build-storybook": "storybook build",
     "rebuild-deps": "node build-helper.cjs install-app-deps",
     "rebuild-sqlite": "prebuild-install --platform=win32 --arch=x64 --target=28.0.0 --runtime=electron --path=node_modules/better-sqlite3",
-    "postinstall": "node build-helper.cjs install-app-deps"
+    "postinstall": "node build-helper.cjs install-app-deps",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@reactflow/node-resizer": "^2.2.14",
@@ -49,6 +52,7 @@
     "clsx": "^2.1.1",
     "exiftool-vendored": "^35.0.0",
     "file-uri-to-path": "^1.0.0",
+    "html-to-image": "^1.11.13",
     "lucide-react": "^0.292.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -68,6 +72,8 @@
     "@storybook/addon-onboarding": "^10.2.4",
     "@storybook/addon-vitest": "^10.2.4",
     "@storybook/react-vite": "^10.2.4",
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/cli": "^2.12.3",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "^16.3.2",

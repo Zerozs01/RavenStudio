@@ -113,6 +113,8 @@ describe('Canvas Lifecycle End-to-End', () => {
 
     // Creating a canvas automatically opens it in workspace mode.
     // Workspace mode renders an 'Entity Palette' with Tools panel by default.
+    const toolsBtn = await screen.findByTitle('Cards');
+    fireEvent.click(toolsBtn);
     await waitFor(() => {
       expect(screen.getByText('Note Card')).toBeTruthy();
     });

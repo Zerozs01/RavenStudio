@@ -1,0 +1,455 @@
+pub mod schema;
+
+use rusqlite::{params, Connection, OptionalExtension};
+use serde_json::{json, Map, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub struct DatabaseService {
+    conn: Connection,
+    pub db_path: PathBuf,
+}
+
+impl DatabaseService {
+    pub fn init(vault_path: &Path) -> Result<Self, String> {
+        let db_path = vault_path.join("raven.db");
+        let conn = Connection::open(&db_path).map_err(|e| format!("Failed to open DB: {e}"))?;
+
+        // Performance Pragmas (matching Crow Value architecture)
+        let _ = conn.pragma_update(None, "journal_mode", "WAL");
+        let _ = conn.pragma_update(None, "synchronous", "NORMAL");
+        let _ = conn.pragma_update(None, "cache_size", -64000);
+        let _ = conn.pragma_update(None, "mmap_size", 268435456);
+        let _ = conn.pragma_update(None, "foreign_keys", "ON");
+        let _ = conn.pragma_update(None, "temp_store", "MEMORY");
+
+        // Initialize schema (creates tables if missing)
+        let _ = conn.execute_batch(schema::INITIAL_SCHEMA);
+
+        Ok(Self { conn, db_path })
+    }
+
+    pub fn list(&self, category: &str) -> Result<Vec<Value>, String> {
+        let table = normalize_category(category);
+        let query_str = match table {
+            "tags" => "SELECT * FROM tags WHERE id IS NOT NULL ORDER BY name ASC".to_string(),
+            "ideas" => "SELECT * FROM ideas WHERE id IS NOT NULL ORDER BY heat DESC, updated_at DESC".to_string(),
+            "documents" => "SELECT * FROM documents WHERE id IS NOT NULL ORDER BY pinned DESC, updated_at DESC".to_string(),
+            _ => format!("SELECT * FROM {table} WHERE id IS NOT NULL ORDER BY updated_at DESC"),
+        };
+
+        let mut stmt = match self.conn.prepare(&query_str) {
+            Ok(s) => s,
+            Err(_) => self.conn.prepare(&format!("SELECT * FROM {table} WHERE id IS NOT NULL")).map_err(|e| e.to_string())?,
+        };
+
+        let column_names: Vec<String> = stmt
+            .column_names()
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect();
+
+        let rows = stmt
+            .query_map([], |row| {
+                let mut map = Map::new();
+                for (i, name) in column_names.iter().enumerate() {
+                    let val: rusqlite::types::Value = row.get(i)?;
+                    let json_val = match val {
+                        rusqlite::types::Value::Null => Value::Null,
+                        rusqlite::types::Value::Integer(n) => json!(n),
+                        rusqlite::types::Value::Real(f) => json!(f),
+                        rusqlite::types::Value::Text(s) => {
+                            if (s.starts_with('{') && s.ends_with('}'))
+                                || (s.starts_with('[') && s.ends_with(']'))
+                            {
+                                serde_json::from_str(&s).unwrap_or(Value::String(s))
+                            } else {
+                                Value::String(s)
+                            }
+                        }
+                        rusqlite::types::Value::Blob(b) => json!(b),
+                    };
+                    map.insert(name.clone(), json_val);
+                }
+                Ok(map)
+            })
+            .map_err(|e| e.to_string())?;
+
+        let mut results = Vec::new();
+        for r in rows {
+            if let Ok(map) = r {
+                if let Some(processed) = post_process_row(table, map) {
+                    results.push(processed);
+                }
+            }
+        }
+        Ok(results)
+    }
+
+    pub fn get(&self, category: &str, id: &str) -> Result<Option<Value>, String> {
+        let table = normalize_category(category);
+        let query = format!("SELECT * FROM {table} WHERE id = ? LIMIT 1");
+        let mut stmt = self.conn.prepare(&query).map_err(|e| e.to_string())?;
+
+        let column_names: Vec<String> = stmt
+            .column_names()
+            .into_iter()
+            .map(|s| s.to_string())
+            .collect();
+
+        let result = stmt
+            .query_row(params![id], |row| {
+                let mut map = Map::new();
+                for (i, name) in column_names.iter().enumerate() {
+                    let val: rusqlite::types::Value = row.get(i)?;
+                    let json_val = match val {
+                        rusqlite::types::Value::Null => Value::Null,
+                        rusqlite::types::Value::Integer(n) => json!(n),
+                        rusqlite::types::Value::Real(f) => json!(f),
+                        rusqlite::types::Value::Text(s) => {
+                            if (s.starts_with('{') && s.ends_with('}'))
+                                || (s.starts_with('[') && s.ends_with(']'))
+                            {
+                                serde_json::from_str(&s).unwrap_or(Value::String(s))
+                            } else {
+                                Value::String(s)
+                            }
+                        }
+                        rusqlite::types::Value::Blob(b) => json!(b),
+                    };
+                    map.insert(name.clone(), json_val);
+                }
+                Ok(map)
+            })
+            .optional()
+            .map_err(|e| e.to_string())?;
+
+        Ok(result.and_then(|map| post_process_row(table, map)))
+    }
+
+    pub fn save(&self, category: &str, id: &str, data: &Value) -> Result<bool, String> {
+        let table = normalize_category(category);
+        match table {
+            "canvases" => {
+                let name = data.get("name").and_then(|v| v.as_str()).unwrap_or("Untitled Canvas");
+                let nodes_str = data.get("nodes").map(|v| v.to_string()).unwrap_or_else(|| "[]".into());
+                let edges_str = data.get("edges").map(|v| v.to_string()).unwrap_or_else(|| "[]".into());
+                let viewport_str = data.get("viewport").map(|v| v.to_string()).unwrap_or_else(|| "{}".into());
+                let meta_str = data.get("meta").map(|v| v.to_string()).unwrap_or_else(|| "{}".into());
+
+                let query = "INSERT OR REPLACE INTO canvases (id, name, nodes, edges, viewport, meta, updated_at) VALUES (?, ?, ?, ?, ?, ?, datetime('now'))";
+                self.conn
+                    .execute(query, params![id, name, nodes_str, edges_str, viewport_str, meta_str])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            "documents" => {
+                let title = data.get("title").and_then(|v| v.as_str()).unwrap_or("Untitled");
+                let content = data.get("content").and_then(|v| v.as_str()).unwrap_or("");
+                let doc_type = data.get("type").and_then(|v| v.as_str()).unwrap_or("document");
+                let icon = data.get("icon").and_then(|v| v.as_str());
+                let pinned = data.get("pinned").and_then(|v| v.as_i64()).unwrap_or(0);
+                let manuscript_str = data.get("manuscript").map(|v| v.to_string());
+                let meta_str = data.get("meta").map(|v| v.to_string()).unwrap_or_else(|| {
+                    serde_json::to_string(data).unwrap_or_else(|_| "{}".into())
+                });
+
+                let query = "INSERT OR REPLACE INTO documents (id, title, content, type, icon, pinned, manuscript, meta, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))";
+                self.conn
+                    .execute(query, params![id, title, content, doc_type, icon, pinned, manuscript_str, meta_str])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            "characters" => {
+                let name = data.get("name").and_then(|v| v.as_str()).unwrap_or("Unnamed");
+                let role = data.get("role").and_then(|v| v.as_str());
+                let desc = data.get("desc").and_then(|v| v.as_str());
+                let stamina = data.get("stamina").and_then(|v| v.as_i64()).unwrap_or(100);
+                let kinks = data.get("kinks").map(|v| v.to_string());
+                let relationship = data.get("relationship").map(|v| v.to_string());
+                let avatar = data.get("avatar").and_then(|v| v.as_str());
+                let meta_str = data.get("meta").map(|v| v.to_string());
+
+                let query = "INSERT OR REPLACE INTO characters (id, name, role, desc, stamina, kinks, relationship, avatar, meta, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))";
+                self.conn
+                    .execute(query, params![id, name, role, desc, stamina, kinks, relationship, avatar, meta_str])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            "atlas" => {
+                let name = data.get("name").and_then(|v| v.as_str()).unwrap_or("Untitled");
+                let item_type = data.get("type").and_then(|v| v.as_str());
+                let desc = data.get("desc").and_then(|v| v.as_str());
+                let tags = data.get("tags").map(|v| v.to_string());
+                let linked_to = data.get("linked_to").or_else(|| data.get("linkedTo")).map(|v| v.to_string());
+                let meta_str = data.get("meta").map(|v| v.to_string()).unwrap_or_else(|| serde_json::to_string(data).unwrap_or_else(|_| "{}".into()));
+
+                let query = "INSERT OR REPLACE INTO atlas (id, name, type, desc, tags, linked_to, meta, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))";
+                self.conn
+                    .execute(query, params![id, name, item_type, desc, tags, linked_to, meta_str])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            "places" => {
+                let name = data.get("name").and_then(|v| v.as_str()).unwrap_or("Unnamed Place");
+                let item_type = data.get("type").and_then(|v| v.as_str());
+                let cover = data.get("cover").and_then(|v| v.as_str());
+                let sensory = data.get("sensory").map(|v| v.to_string());
+                let hidden_features = data.get("hidden_features").or_else(|| data.get("hiddenFeatures")).map(|v| v.to_string());
+                let project_id = data.get("project_id").or_else(|| data.get("projectId")).and_then(|v| v.as_str());
+                let meta_str = data.get("meta").map(|v| v.to_string()).unwrap_or_else(|| serde_json::to_string(data).unwrap_or_else(|_| "{}".into()));
+
+                let query = "INSERT OR REPLACE INTO places (id, name, type, cover, sensory, hidden_features, project_id, meta, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))";
+                self.conn
+                    .execute(query, params![id, name, item_type, cover, sensory, hidden_features, project_id, meta_str])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            "archive" => {
+                let title = data.get("title").or_else(|| data.get("name")).and_then(|v| v.as_str()).unwrap_or("Untitled Entry");
+                let author = data.get("author").and_then(|v| v.as_str());
+                let link = data.get("link").and_then(|v| v.as_str());
+                let item_type = data.get("type").and_then(|v| v.as_str());
+                let notes = data.get("notes").and_then(|v| v.as_str());
+                let rating = data.get("rating").and_then(|v| v.as_i64()).unwrap_or(0);
+
+                let query = "INSERT OR REPLACE INTO archive (id, title, author, link, type, notes, rating, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))";
+                self.conn
+                    .execute(query, params![id, title, author, link, item_type, notes, rating])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            "ideas" => {
+                let title = data.get("title").or_else(|| data.get("name")).and_then(|v| v.as_str()).unwrap_or("Untitled Idea");
+                let desc = data.get("desc").and_then(|v| v.as_str());
+                let heat = data.get("heat").and_then(|v| v.as_i64()).unwrap_or(50);
+                let tags = data.get("tags").map(|v| v.to_string());
+
+                let query = "INSERT OR REPLACE INTO ideas (id, title, desc, heat, tags, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'))";
+                self.conn
+                    .execute(query, params![id, title, desc, heat, tags])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            "tags" => {
+                let name = data.get("name").or_else(|| data.get("title")).and_then(|v| v.as_str()).unwrap_or("tag");
+                let color = data.get("color").and_then(|v| v.as_str());
+                let parent_id = data.get("parent_id").or_else(|| data.get("parentId")).and_then(|v| v.as_str());
+                let meta_str = data.get("meta").map(|v| v.to_string());
+
+                let query = "INSERT OR REPLACE INTO tags (id, name, color, parent_id, meta) VALUES (?, ?, ?, ?, ?)";
+                self.conn
+                    .execute(query, params![id, name, color, parent_id, meta_str])
+                    .map_err(|e| e.to_string())?;
+                Ok(true)
+            }
+            _ => {
+                let meta_str = serde_json::to_string(data).unwrap_or_else(|_| "{}".into());
+                let name = data.get("name").or_else(|| data.get("title")).and_then(|v| v.as_str()).unwrap_or("Item");
+                let query = format!("INSERT OR REPLACE INTO {table} (id, name, meta, updated_at) VALUES (?, ?, ?, datetime('now'))");
+                if let Err(_) = self.conn.execute(&query, params![id, name, meta_str]) {
+                    let fallback = format!("INSERT OR REPLACE INTO {table} (id, meta, updated_at) VALUES (?, ?, datetime('now'))");
+                    self.conn.execute(&fallback, params![id, meta_str]).map_err(|e| e.to_string())?;
+                }
+                Ok(true)
+            }
+        }
+    }
+
+    pub fn delete(&self, category: &str, id: &str) -> Result<bool, String> {
+        let table = normalize_category(category);
+        let query = format!("DELETE FROM {table} WHERE id = ?");
+        let count = self.conn.execute(&query, params![id]).map_err(|e| e.to_string())?;
+        Ok(count > 0)
+    }
+
+    pub fn search(&self, query: &str) -> Result<Vec<Value>, String> {
+        let clean_query = query.replace(['\'', '"', '*'], "").trim().to_string();
+        if clean_query.is_empty() {
+            return Ok(vec![]);
+        }
+
+        let fts_pattern = format!("\"{}\"*", clean_query);
+        let mut results = Vec::new();
+
+        // 1. Search documents FTS
+        let doc_query = "SELECT d.id, d.title, d.type, d.updated_at, f.rank as search_rank FROM documents d JOIN documents_fts f ON d.rowid = f.rowid WHERE documents_fts MATCH ? ORDER BY rank LIMIT 30";
+        if let Ok(mut stmt) = self.conn.prepare(doc_query) {
+            let rows = stmt.query_map(params![fts_pattern], |row| {
+                Ok(json!({
+                    "id": row.get::<_, String>(0)?,
+                    "title": row.get::<_, String>(1)?,
+                    "type": row.get::<_, Option<String>>(2)?,
+                    "updated_at": row.get::<_, Option<String>>(3)?,
+                    "_category": "documents",
+                    "search_rank": row.get::<_, f64>(4)?,
+                }))
+            });
+            if let Ok(iter) = rows {
+                for r in iter.flatten() {
+                    results.push(r);
+                }
+            }
+        }
+
+        // 2. Search characters FTS
+        let char_query = "SELECT c.id, c.name, c.role, c.updated_at, f.rank as search_rank FROM characters c JOIN characters_fts f ON c.rowid = f.rowid WHERE characters_fts MATCH ? ORDER BY rank LIMIT 30";
+        if let Ok(mut stmt) = self.conn.prepare(char_query) {
+            let rows = stmt.query_map(params![fts_pattern], |row| {
+                Ok(json!({
+                    "id": row.get::<_, String>(0)?,
+                    "name": row.get::<_, String>(1)?,
+                    "role": row.get::<_, Option<String>>(2)?,
+                    "updated_at": row.get::<_, Option<String>>(3)?,
+                    "_category": "characters",
+                    "search_rank": row.get::<_, f64>(4)?,
+                }))
+            });
+            if let Ok(iter) = rows {
+                for r in iter.flatten() {
+                    results.push(r);
+                }
+            }
+        }
+
+        // 3. Fallback LIKE search across Canvases
+        let canvas_query = "SELECT id, name, updated_at FROM canvases WHERE name LIKE ? LIMIT 10";
+        if let Ok(mut stmt) = self.conn.prepare(canvas_query) {
+            let like_pattern = format!("%{}%", clean_query);
+            let rows = stmt.query_map(params![like_pattern], |row| {
+                Ok(json!({
+                    "id": row.get::<_, String>(0)?,
+                    "name": row.get::<_, String>(1)?,
+                    "updated_at": row.get::<_, Option<String>>(2)?,
+                    "_category": "canvases",
+                }))
+            });
+            if let Ok(iter) = rows {
+                for r in iter.flatten() {
+                    results.push(r);
+                }
+            }
+        }
+
+        Ok(results)
+    }
+
+    pub fn backup(&self, vault_path: &Path) -> Result<String, String> {
+        let backup_dir = vault_path.join(".backup");
+        if !backup_dir.exists() {
+            fs::create_dir_all(&backup_dir).map_err(|e| e.to_string())?;
+        }
+
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let dest = backup_dir.join(format!("raven_{timestamp}.db"));
+
+        let vacuum_sql = format!("VACUUM INTO '{}'", dest.to_string_lossy().replace('\\', "/"));
+        self.conn.execute(&vacuum_sql, []).map_err(|e| e.to_string())?;
+
+        Ok(dest.to_string_lossy().to_string())
+    }
+
+    pub fn get_stats(&self) -> Result<Value, String> {
+        let tables = ["documents", "characters", "atlas", "places", "archive", "ideas", "canvases", "tags"];
+        let mut map = Map::new();
+        for t in &tables {
+            let count: i64 = self
+                .conn
+                .query_row(&format!("SELECT COUNT(*) FROM {t} WHERE id IS NOT NULL"), [], |r| r.get(0))
+                .unwrap_or(0);
+            map.insert(t.to_string(), json!(count));
+        }
+        Ok(Value::Object(map))
+    }
+}
+
+pub struct DbState(pub Mutex<DatabaseService>);
+
+fn normalize_category(category: &str) -> &'static str {
+    match category.trim().to_lowercase().as_str() {
+        "documents" | "doc" => "documents",
+        "characters" | "character" => "characters",
+        "atlas" => "atlas",
+        "places" | "place" => "places",
+        "archive" | "library" => "archive",
+        "ideas" | "idea" => "ideas",
+        "tags" | "tag" => "tags",
+        "canvases" | "canvas" => "canvases",
+        "research_files" => "research_files",
+        _ => "documents",
+    }
+}
+
+/**
+ * Post-processes a row map from SQLite:
+ * 1. Filters out ghost rows without valid ID.
+ * 2. Unpacks and merges the `meta` column into the root object (critical for parentId, tags, status, etc.).
+ * 3. Injects camelCase aliases (parentId, createdAt, updatedAt, title) for 100% frontend compatibility.
+ */
+fn post_process_row(table: &str, mut map: Map<String, Value>) -> Option<Value> {
+    // 1. Sanitize: filter out ghost rows without valid ID
+    let id_valid = match map.get("id") {
+        Some(Value::String(s)) => !s.trim().is_empty(),
+        _ => false,
+    };
+    if !id_valid {
+        return None;
+    }
+
+    // 2. Unpack `meta` if present (mirrors database.cjs _parseJsonFields)
+    if let Some(meta_val) = map.remove("meta") {
+        let meta_obj = match meta_val {
+            Value::Object(o) => Some(o),
+            Value::String(ref s) if s.starts_with('{') && s.ends_with('}') => {
+                serde_json::from_str::<Map<String, Value>>(s).ok()
+            }
+            _ => None,
+        };
+
+        if let Some(meta_map) = meta_obj {
+            for (k, v) in meta_map {
+                // Don't overwrite explicit non-null DB columns
+                let should_insert = match map.get(&k) {
+                    None => true,
+                    Some(Value::Null) => true,
+                    Some(Value::String(s)) => s.is_empty(),
+                    _ => false,
+                };
+                if should_insert {
+                    map.insert(k, v);
+                }
+            }
+        }
+    }
+
+    // 3. Compatibility aliases
+    if let Some(pid) = map.get("parent_id").cloned() {
+        if !map.contains_key("parentId") {
+            map.insert("parentId".to_string(), pid);
+        }
+    }
+    if let Some(ca) = map.get("created_at").cloned() {
+        if !map.contains_key("createdAt") {
+            map.insert("createdAt".to_string(), ca);
+        }
+    }
+    if let Some(ua) = map.get("updated_at").cloned() {
+        if !map.contains_key("updatedAt") {
+            map.insert("updatedAt".to_string(), ua);
+        }
+    }
+    if table == "tags" {
+        if let Some(name_val) = map.get("name").cloned() {
+            if !map.contains_key("title") {
+                map.insert("title".to_string(), name_val);
+            }
+        }
+    }
+
+    Some(Value::Object(map))
+}

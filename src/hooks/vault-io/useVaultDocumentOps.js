@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { unstable_batchedUpdates } from "react-dom";
 
 const findFirstScene = (manuscript = []) => {
   if (!Array.isArray(manuscript)) return null;
@@ -42,7 +43,8 @@ export const useVaultDocumentOps = ({
       const fullDoc = await getFullVaultItem("documents", doc.id);
 
       if (fullDoc) {
-        setCurrentDoc(fullDoc);
+        unstable_batchedUpdates(() => {
+          setCurrentDoc(fullDoc);
         const hasManuscript = Array.isArray(fullDoc.manuscript) && fullDoc.manuscript.length > 0;
         if (hasManuscript) {
           const firstScene = findFirstScene(fullDoc.manuscript);
@@ -74,6 +76,7 @@ export const useVaultDocumentOps = ({
           setSidebarOpen(false);
         }
         setActiveTab("writing");
+        });
         return fullDoc;
       }
 

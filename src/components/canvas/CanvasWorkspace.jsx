@@ -14,6 +14,7 @@ import CanvasDesignInspector from './workspace/CanvasDesignInspector';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS } from './workspace/canvasConstants';
 
 import useCanvasWorkspaceController from './workspace/useCanvasWorkspaceController';
+import { exportCanvasAsImage } from './workspace/canvasExportUtils';
 
 import { useUIStore } from '../../stores';
 
@@ -64,6 +65,7 @@ const CanvasWorkspace = ({
     toggleCanvasMode,
     closeEdgeEditor,
     closeResearchBrowser,
+    showResearchBrowser,
     closeScenePicker,
     deleteEdge,
     edgeDashedInput,
@@ -85,7 +87,10 @@ const CanvasWorkspace = ({
     hasUnsavedChanges,
     isEdgeColorChartVisible,
     isMiniMapVisible,
+toggleMiniMapVisible,
     isPaletteCollapsed,
+    togglePaletteCollapsed,
+    toggleEdgeColorChartVisible,
     nodes,
     onConnect,
     onEdgeClick,
@@ -94,6 +99,7 @@ const CanvasWorkspace = ({
     saveStatus,
     scenePicker,
     selectedEdgeStyle,
+    setSelectedEdgeStyle,
     setEdgeDashedInput,
     setEdgeNoteInput,
     setEdgeLabelInput,
@@ -575,4 +581,5 @@ const CanvasWorkspace = ({
 };
 
 export default CanvasWorkspace;
+
 

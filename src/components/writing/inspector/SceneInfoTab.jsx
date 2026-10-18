@@ -259,7 +259,7 @@ const SceneInfoTab = ({
 
           <div className="flex justify-between">
             <span className="text-gray-600">Word Count</span>
-            <span className="text-white font-mono">{content.split(/\s+/).filter(Boolean).length}</span>
+            <span className="text-white font-mono">{typeof content === "string" ? content.split(/\s+/).filter(Boolean).length : 0}</span>
           </div>
 
           <div className="flex justify-between">

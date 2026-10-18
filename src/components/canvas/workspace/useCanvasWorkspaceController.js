@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useEdgesState, useNodesState } from "reactflow";
 import { EDGE_STYLES } from "./canvasConstants";
 import useCanvasHistory from "./useCanvasHistory";
@@ -107,6 +107,25 @@ export const useCanvasWorkspaceController = ({
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
+  // Drawing states
+  const [currentTool, setCurrentToolState] = useState("pan");
+  const [selectedDrawColor, setSelectedDrawColor] = useState("#ef4444");
+  const [selectedDrawThickness, setSelectedDrawThickness] = useState(4);
+  const [strokes, setStrokes] = useState(() => {
+    try {
+      if (Array.isArray(initialMeta?.strokes)) {
+        return initialMeta.strokes;
+      }
+      if (Array.isArray(initialMeta?.meta?.strokes)) {
+        return initialMeta.meta.strokes;
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  });
+
+
   const isInitialLoadRef = useCanvasInitialLoadGuard();
 
   // Multi-Page Switching: Snapshots current page and restores target page state
@@ -162,23 +181,6 @@ export const useCanvasWorkspaceController = ({
     }
   }, [reactFlowInstance, initialViewport]);
 
-  // Drawing states
-  const [currentTool, setCurrentToolState] = useState("pan");
-  const [selectedDrawColor, setSelectedDrawColor] = useState("#ef4444");
-  const [selectedDrawThickness, setSelectedDrawThickness] = useState(4);
-  const [strokes, setStrokes] = useState(() => {
-    try {
-      if (Array.isArray(initialMeta?.strokes)) {
-        return initialMeta.strokes;
-      }
-      if (Array.isArray(initialMeta?.meta?.strokes)) {
-        return initialMeta.meta.strokes;
-      }
-      return [];
-    } catch {
-      return [];
-    }
-  });
 
   const setCurrentTool = useCallback((tool) => {
     setCurrentToolState(tool);

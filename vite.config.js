@@ -69,6 +69,9 @@ export default defineConfig({
       strict: false,
       allow: [searchForWorkspaceRoot(process.cwd())],
     },
+    watch: {
+      ignored: ["**/src-tauri/**"],
+    },
   },
   test: {
     environment: "jsdom",

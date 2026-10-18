@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network, Sun, Moon, Sliders } from 'lucide-react';
+import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network, Sun, Moon, Sliders, Download, X } from 'lucide-react';
 import { useUIStore } from '../../../stores';
 
 const CanvasTopToolbar = ({
@@ -16,6 +16,7 @@ const CanvasTopToolbar = ({
   onToggleInspector,
   hasRelationshipChanges,
   onExportRelationships,
+  onExportImage,
 }) => {
 
   const canvasTheme = useUIStore((state) => state.canvasTheme);
@@ -31,54 +32,64 @@ const CanvasTopToolbar = ({
       }`}
       style={{ WebkitAppRegion: 'drag' }}
     >
-      {/* Left side: Logo, Tab & Document Tools */}
-      <div className="flex items-center gap-2.5" style={{ WebkitAppRegion: 'no-drag' }}>
-        {/* Brand Badge */}
-        <span className="font-black text-[10px] tracking-widest text-[#578088] uppercase italic pr-1">
-          RAVENSTUDIO
-        </span>
-
-        <div className="h-4 w-px bg-current opacity-20" />
-
-        {/* Canvas Name Badge */}
-        <div className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold ${
-          isLight ? 'bg-white/70 text-slate-800 border border-slate-300' : 'bg-white/10 text-white border border-white/10'
-        }`}>
-          <span className="truncate max-w-[180px]">{canvasName || 'Untitled Canvas'}</span>
+      {/* Left side: Canvas Title & Status */}
+      <div className="flex items-center gap-3" style={{ WebkitAppRegion: 'no-drag' }}>
+        <div className="flex items-center gap-2">
+          <LayoutGrid size={15} className="text-[#578088]" />
+          <h1 className="font-semibold text-xs tracking-wide truncate max-w-[200px]" title={canvasName || 'Untitled Canvas'}>
+            {canvasName || 'Untitled Canvas'}
+          </h1>
         </div>
 
-        <div className="h-4 w-px bg-current opacity-20" />
+        {/* Unsaved Badge */}
+        {hasUnsavedChanges && (
+          <span className="flex items-center gap-1 text-[10px] text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/20 font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+            Unsaved
+          </span>
+        )}
+      </div>
 
-        {/* Undo / Redo */}
-        <div className={`flex rounded-lg border transition-colors ${isLight ? 'bg-white/60 border-slate-300' : 'bg-white/5 border-white/10'}`}>
-          <button
-            onClick={onUndo}
-            className={`p-1 px-2 rounded-l-lg transition-colors ${isLight ? 'text-slate-700 hover:bg-slate-200' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
-            title="Undo (Ctrl+Z)"
-          >
-            <RotateCcw size={13} />
-          </button>
-          <button
-            onClick={onRedo}
-            className={`p-1 px-2 rounded-r-lg transition-colors border-l ${isLight ? 'text-slate-700 hover:bg-slate-200 border-slate-300' : 'text-gray-400 hover:text-white hover:bg-white/10 border-white/10'}`}
-            title="Redo (Ctrl+Y)"
-          >
-            <RotateCcw size={13} className="scale-x-[-1]" />
-          </button>
-        </div>
+      {/* Middle: History & Actions */}
+      <div className="flex items-center gap-1.5" style={{ WebkitAppRegion: 'no-drag' }}>
+        {/* Undo */}
+        <button
+          onClick={onUndo}
+          className={`p-1.5 rounded-lg border transition-colors ${
+            isLight
+              ? 'bg-black/5 text-slate-700 border-black/10 hover:bg-black/10'
+              : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
+          }`}
+          title="Undo (Ctrl+Z)"
+        >
+          <RotateCcw size={12} />
+        </button>
+
+        {/* Redo */}
+        <button
+          onClick={onRedo}
+          className={`p-1.5 rounded-lg border transition-colors ${
+            isLight
+              ? 'bg-black/5 text-slate-700 border-black/10 hover:bg-black/10'
+              : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
+          }`}
+          title="Redo (Ctrl+Y)"
+        >
+          <RotateCcw size={12} className="-scale-x-100" />
+        </button>
+
+        <div className={`w-[1px] h-4 mx-1 ${isLight ? 'bg-black/10' : 'bg-white/10'}`} />
 
         {/* Save Button */}
         <button
           onClick={onSave}
           disabled={saveStatus === 'saving'}
-          className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold text-xs transition-all ${
+          className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold text-xs transition-colors shadow-sm ${
             saveStatus === 'saving'
-              ? 'bg-[#CFB580]/80 text-black cursor-wait animate-pulse'
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
               : saveStatus === 'saved'
-                ? 'bg-[#CFB580]/20 text-[#CFB580] border border-[#CFB580]/40'
-                : hasUnsavedChanges
-                  ? 'bg-[#578088] hover:bg-[#578088]/80 text-white shadow-md'
-                  : 'bg-[#CFB580]/15 text-[#CFB580] border border-[#CFB580]/30'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                : 'bg-[#578088] hover:bg-[#578088]/80 text-white'
           }`}
         >
           {saveStatus === 'saving' ? (
@@ -114,6 +125,22 @@ const CanvasTopToolbar = ({
             Relations
           </button>
         )}
+
+        {/* Canvas Image Export */}
+        {onExportImage && (
+          <button
+            onClick={() => onExportImage('png')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-xs transition-colors border ${
+              isLight
+                ? 'bg-black/5 hover:bg-black/10 text-slate-800 border-slate-300'
+                : 'bg-white/5 hover:bg-white/10 text-white/90 border-white/10'
+            }`}
+            title="Export Canvas as High-Resolution PNG"
+          >
+            <Download size={12} className="text-[#578088]" />
+            Export PNG
+          </button>
+        )}
       </div>
 
       {/* Right side: Theme, MiniMap, Close & Titlebar spacing */}
@@ -135,12 +162,12 @@ const CanvasTopToolbar = ({
         {onToggleMiniMap && (
           <button
             onClick={onToggleMiniMap}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
+            className={`flex items-center justify-center p-1.5 rounded-lg border transition-colors ${
               isMiniMapVisible
-                ? 'bg-[#578088]/20 text-[#578088] border border-[#578088]/40'
+                ? 'bg-[#578088]/20 text-[#578088] border-[#578088]/40'
                 : isLight
-                  ? 'bg-black/5 hover:bg-black/10 text-slate-700 border border-slate-300'
-                  : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
+                  ? 'bg-black/5 text-slate-400 border-black/10 hover:bg-black/10'
+                  : 'bg-white/5 text-gray-500 border-white/10 hover:bg-white/10'
             }`}
             title={isMiniMapVisible ? 'Hide MiniMap' : 'Show MiniMap'}
           >
@@ -148,35 +175,36 @@ const CanvasTopToolbar = ({
           </button>
         )}
 
-        {/* Design Inspector Toggle */}
-        {onToggleInspector && (
-          <button
-            onClick={onToggleInspector}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
-              isInspectorOpen
-                ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
-                : isLight
-                  ? 'bg-black/5 hover:bg-black/10 text-slate-700 border border-slate-300'
-                  : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
-            }`}
-            title={isInspectorOpen ? 'Hide Design Inspector' : 'Show Design Inspector'}
-          >
-            <Sliders size={13} />
-          </button>
-        )}
-
-
         {/* Close Button */}
         {onClose && (
           <button
             onClick={onClose}
-            className={`px-3 py-1 rounded-lg font-bold text-xs transition-colors ${
+            className={`flex items-center justify-center p-1.5 rounded-lg border transition-colors ${
               isLight
-                ? 'bg-slate-200 hover:bg-slate-300 text-slate-800'
-                : 'bg-white/10 hover:bg-white/20 text-gray-200'
+                ? "bg-black/5 text-slate-500 border-black/10 hover:bg-rose-500/10 hover:text-rose-600"
+                : "bg-white/5 text-gray-400 border-white/10 hover:bg-rose-500/20 hover:text-rose-400"
             }`}
+            title="Close Canvas"
           >
-            Close
+            <X size={13} />
+            <span className="text-[10px] ml-1 font-bold">Close</span>
+          </button>
+        )}
+
+        {/* Right Design Inspector Toggle */}
+        {onToggleInspector && (
+          <button
+            onClick={onToggleInspector}
+            className={`flex items-center justify-center p-1.5 rounded-lg border transition-colors ${
+              isInspectorOpen
+                ? 'bg-[#578088]/20 text-[#578088] border-[#578088]/40 shadow-sm'
+                : isLight
+                  ? 'bg-black/5 text-slate-500 border-black/10 hover:bg-black/10'
+                  : 'bg-white/5 text-gray-400 border-white/10 hover:bg-white/10'
+            }`}
+            title={isInspectorOpen ? 'Close Design Inspector' : 'Open Design Inspector'}
+          >
+            <Sliders size={13} />
           </button>
         )}
       </div>
