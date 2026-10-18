@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network, Sun, Moon } from 'lucide-react';
+import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network, Sun, Moon, Sliders } from 'lucide-react';
 import { useUIStore } from '../../../stores';
 
 const CanvasTopToolbar = ({
@@ -12,9 +12,12 @@ const CanvasTopToolbar = ({
   hasUnsavedChanges,
   onToggleMiniMap,
   isMiniMapVisible,
+  isInspectorOpen,
+  onToggleInspector,
   hasRelationshipChanges,
   onExportRelationships,
 }) => {
+
   const canvasTheme = useUIStore((state) => state.canvasTheme);
   const toggleCanvasTheme = useUIStore((state) => state.toggleCanvasTheme);
   const isLight = canvasTheme === 'light';
@@ -144,6 +147,24 @@ const CanvasTopToolbar = ({
             <LayoutGrid size={13} />
           </button>
         )}
+
+        {/* Design Inspector Toggle */}
+        {onToggleInspector && (
+          <button
+            onClick={onToggleInspector}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-xs transition-colors ${
+              isInspectorOpen
+                ? 'bg-sky-500/20 text-sky-400 border border-sky-500/40'
+                : isLight
+                  ? 'bg-black/5 hover:bg-black/10 text-slate-700 border border-slate-300'
+                  : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10'
+            }`}
+            title={isInspectorOpen ? 'Hide Design Inspector' : 'Show Design Inspector'}
+          >
+            <Sliders size={13} />
+          </button>
+        )}
+
 
         {/* Close Button */}
         {onClose && (

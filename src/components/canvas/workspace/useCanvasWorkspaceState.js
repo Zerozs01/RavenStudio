@@ -1,10 +1,27 @@
 import { useCallback, useState } from "react";
+import { createDefaultPage, createCanvasNodeId } from "./canvasSerialization";
 
-const useCanvasWorkspaceState = () => {
+const useCanvasWorkspaceState = (initialProps = {}) => {
   const [reactFlowInstance, setReactFlowInstance] = useState(null);
   const [selectedEdgeStyle, setSelectedEdgeStyle] = useState("red");
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saveStatus, setSaveStatus] = useState("idle");
+
+  // Multi-Page & Tools State
+  const [pages, setPages] = useState(() => {
+    if (Array.isArray(initialProps.initialPages) && initialProps.initialPages.length > 0) {
+      return initialProps.initialPages;
+    }
+    return [createDefaultPage("page_main", "Page 1: Overview")];
+  });
+
+  const [activePageId, setActivePageId] = useState(() => {
+    return initialProps.initialActivePageId || "page_main";
+  });
+
+  const [activeTool, setActiveTool] = useState("select");
+  const [canvasMode, setCanvasMode] = useState("design"); // 'design' | 'relations'
+  const [layerSearchQuery, setLayerSearchQuery] = useState("");
 
   const [editingEdge, setEditingEdge] = useState(null);
   const [edgeLabelInput, setEdgeLabelInput] = useState("");
@@ -17,7 +34,59 @@ const useCanvasWorkspaceState = () => {
   const [isPaletteCollapsed, setIsPaletteCollapsed] = useState(false);
   const [isEdgeColorChartVisible, setIsEdgeColorChartVisible] = useState(true);
   const [isMiniMapVisible, setIsMiniMapVisible] = useState(false);
-  const [activeSidebarMenu, setActiveSidebarMenu] = useState('tools');
+  const [activeSidebarMenu, setActiveSidebarMenu] = useState("layers"); // 'layers' | 'assets' | 'vault'
+
+  // Page CRUD Operations
+  const addPage = useCallback((customName) => {
+    const pageIndex = pages.length + 1;
+    const newPage = createDefaultPage(
+      createCanvasNodeId("page"),
+      customName || `Page ${pageIndex}`
+    );
+    setPages((prev) => [...prev, newPage]);
+    setHasUnsavedChanges(true);
+    return newPage;
+  }, [pages.length]);
+
+  const removePage = useCallback((pageId) => {
+    setPages((prev) => {
+      if (prev.length <= 1) return prev; // Don't delete the last remaining page
+      const nextPages = prev.filter((p) => p.id !== pageId);
+      if (activePageId === pageId) {
+        setActivePageId(nextPages[0]?.id || "page_main");
+      }
+      return nextPages;
+    });
+    setHasUnsavedChanges(true);
+  }, [activePageId]);
+
+  const renamePage = useCallback((pageId, nextName) => {
+    if (!nextName?.trim()) return;
+    setPages((prev) =>
+      prev.map((page) =>
+        page.id === pageId ? { ...page, name: nextName.trim() } : page
+      )
+    );
+    setHasUnsavedChanges(true);
+  }, []);
+
+  const duplicatePage = useCallback((pageId) => {
+    setPages((prev) => {
+      const source = prev.find((p) => p.id === pageId);
+      if (!source) return prev;
+      const duplicated = {
+        ...JSON.parse(JSON.stringify(source)),
+        id: createCanvasNodeId("page"),
+        name: `${source.name} (Copy)`,
+      };
+      return [...prev, duplicated];
+    });
+    setHasUnsavedChanges(true);
+  }, []);
+
+  const toggleCanvasMode = useCallback(() => {
+    setCanvasMode((prev) => (prev === "design" ? "relations" : "design"));
+  }, []);
 
   const handleFitView = useCallback(() => {
     if (reactFlowInstance) {
@@ -56,6 +125,21 @@ const useCanvasWorkspaceState = () => {
     setHasUnsavedChanges,
     saveStatus,
     setSaveStatus,
+    pages,
+    setPages,
+    activePageId,
+    setActivePageId,
+    activeTool,
+    setActiveTool,
+    canvasMode,
+    setCanvasMode,
+    toggleCanvasMode,
+    layerSearchQuery,
+    setLayerSearchQuery,
+    addPage,
+    removePage,
+    renamePage,
+    duplicatePage,
     editingEdge,
     setEditingEdge,
     edgeLabelInput,

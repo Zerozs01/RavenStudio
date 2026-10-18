@@ -9,7 +9,10 @@ import CanvasEntityPalette from './workspace/CanvasEntityPalette';
 import CanvasFlowSurface from './workspace/CanvasFlowSurface';
 import CanvasTopToolbar from './workspace/CanvasTopToolbar';
 import CanvasWorkspaceModals from './workspace/CanvasWorkspaceModals';
+import CanvasBottomDock from './workspace/CanvasBottomDock';
+import CanvasDesignInspector from './workspace/CanvasDesignInspector';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS } from './workspace/canvasConstants';
+
 import useCanvasWorkspaceController from './workspace/useCanvasWorkspaceController';
 
 import { useUIStore } from '../../stores';
@@ -43,6 +46,22 @@ const CanvasWorkspace = ({
     addPlaceNode,
     addSceneNode,
     addTextNode,
+    addFrameNode,
+    toggleNodeVisibility,
+    toggleNodeLock,
+    selectNode,
+    reorderNodeZIndex,
+    pages,
+    activePageId,
+    switchPage,
+    addPage,
+    removePage,
+    renamePage,
+    duplicatePage,
+    activeTool,
+    setActiveTool,
+    canvasMode,
+    toggleCanvasMode,
     closeEdgeEditor,
     closeResearchBrowser,
     closeScenePicker,
@@ -58,6 +77,7 @@ const CanvasWorkspace = ({
     handleRedo,
     handleResetView,
     handleSave,
+
     handleSceneSelect,
     handleUndo,
     hasRelationshipChanges,
@@ -79,12 +99,19 @@ const CanvasWorkspace = ({
     setEdgeLabelInput,
     setEdgeStyleInput,
     setReactFlowInstance,
-    setSelectedEdgeStyle,
-    showResearchBrowser,
-    togglePaletteCollapsed,
-    toggleEdgeColorChartVisible,
-    toggleMiniMapVisible,
     updateEdge,
+    updateNodeData,
+    updateNodePosition,
+    updateNodeAttributes,
+    selectedNode,
+    selectedEdge,
+    activePage,
+    isInspectorOpen,
+    toggleInspector,
+    templates,
+    applyTemplate,
+    saveAsTemplate,
+    deleteCustomTemplate,
     reactFlowInstance,
     activeSidebarMenu,
     setActiveSidebarMenu,
@@ -95,6 +122,7 @@ const CanvasWorkspace = ({
     selectedDrawThickness,
     setSelectedDrawThickness,
     strokes,
+
     drawingCanvasRef,
     handleDrawingPointerDown,
     handleDrawingPointerMove,
@@ -312,6 +340,8 @@ const CanvasWorkspace = ({
         hasUnsavedChanges={hasUnsavedChanges}
         onToggleMiniMap={toggleMiniMapVisible}
         isMiniMapVisible={isMiniMapVisible}
+        isInspectorOpen={isInspectorOpen}
+        onToggleInspector={toggleInspector}
         hasRelationshipChanges={hasRelationshipChanges}
         onExportRelationships={handleExportRelationships}
       />
@@ -319,6 +349,21 @@ const CanvasWorkspace = ({
       <div className="flex-1 w-full flex relative overflow-hidden">
         {!isPaletteCollapsed && (
           <CanvasEntityPalette
+            pages={pages}
+            activePageId={activePageId}
+            onSwitchPage={switchPage}
+            onAddPage={addPage}
+            onRenamePage={renamePage}
+            onRemovePage={removePage}
+            onDuplicatePage={duplicatePage}
+            nodes={nodes}
+            onSelectNode={selectNode}
+            onToggleNodeVisibility={toggleNodeVisibility}
+            onToggleNodeLock={toggleNodeLock}
+            onReorderZIndex={reorderNodeZIndex}
+            templates={templates}
+            onApplyTemplate={applyTemplate}
+            onDeleteCustomTemplate={deleteCustomTemplate}
             addTextNode={addTextNode}
             addSceneNode={addSceneNode}
             addImageNode={addImageNode}
@@ -341,6 +386,7 @@ const CanvasWorkspace = ({
           />
         )}
 
+
         <div
           className="flex-1 relative h-full"
           ref={reactFlowWrapper}
@@ -351,115 +397,95 @@ const CanvasWorkspace = ({
           <button
             onClick={togglePaletteCollapsed}
             className="absolute left-3 top-3 z-40 p-2 rounded-xl bg-[#0e1017]/90 border border-[#21273a] text-gray-300 hover:text-white hover:bg-[#151824] transition-colors shadow-xl animate-fade-in"
-            title="แสดง Entity Palette"
+            title="แสดงแถบเครื่องมือและเลเยอร์"
             aria-label="Show entity palette"
           >
             <ChevronRight size={16} />
           </button>
         )}
 
-        {/* Floating Drawing Toolbar */}
-        <div className={`absolute bottom-3 left-3 z-40 p-1.5 rounded-xl flex items-center gap-1.5 backdrop-blur-md transition-colors ${
-          isLight
-            ? "bg-white/95 border border-slate-200 text-slate-800 shadow-xl ring-1 ring-black/5"
-            : "bg-[#0e1017]/90 border border-[#21273a] text-gray-200 shadow-2xl"
-        }`}>
-          <button
-            onClick={() => setCurrentTool("pan")}
-            className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "pan"
-                ? "bg-[#578088] text-white shadow-md"
-                : isLight
-                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
-            }`}
-            title="Pan & Edit Tool"
-          >
-            <MousePointer size={14} />
-          </button>
-          <button
-            onClick={() => setCurrentTool("pencil")}
-            className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "pencil"
-                ? "bg-[#578088] text-white shadow-md"
-                : isLight
-                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
-            }`}
-            title="Pencil Drawing Tool"
-          >
-            <Pencil size={14} />
-          </button>
-          <button
-            onClick={() => setCurrentTool("highlighter")}
-            className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "highlighter"
-                ? "bg-[#578088] text-white shadow-md"
-                : isLight
-                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
-            }`}
-            title="Highlighter Tool"
-          >
-            <Highlighter size={14} />
-          </button>
-          <button
-            onClick={() => setCurrentTool("eraser")}
-            className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              currentTool === "eraser"
-                ? "bg-[#578088] text-white shadow-md"
-                : isLight
-                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
-            }`}
-            title="Eraser Tool"
-          >
-            <Eraser size={14} />
-          </button>
+        {/* Figma-Style Bottom Floating Command Center */}
+        <CanvasBottomDock
+          activeTool={activeTool}
+          onSelectTool={(toolId) => {
+            setActiveTool(toolId);
+            if (toolId === "frame") {
+              addFrameNode();
+            } else if (toolId === "text") {
+              addTextNode();
+            } else if (toolId === "note") {
+              addTextNode(null, { color: "#fbbf24", text: "Sticky Note" });
+            } else if (toolId === "draw") {
+              setCurrentTool("pencil");
+            } else if (toolId === "select") {
+              setCurrentTool("pan");
+            } else if (toolId === "entity") {
+              setActiveSidebarMenu("scene");
+              if (isPaletteCollapsed) togglePaletteCollapsed();
+            } else if (toolId === "template") {
+              setActiveSidebarMenu("templates");
+              if (isPaletteCollapsed) togglePaletteCollapsed();
+            }
+          }}
+          canvasMode={canvasMode}
+          onToggleCanvasMode={toggleCanvasMode}
+          isLight={isLight}
+        />
 
-          {(currentTool === "pencil" || currentTool === "highlighter") && (
-            <>
-              <div className={`w-px h-5 mx-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`}></div>
-              
-              {/* Color Selector */}
-              <div className="flex gap-1.5 px-1.5">
-                {(isLight 
-                  ? ["#334155", "#578088", "#2563eb", "#d97706", "#dc2626", "#059669"]
-                  : ["#578088", "#74948C", "#CFB580", "#864E3E", "#CA7C4C", "#ffffff"]
-                ).map((color) => (
-                  <button
-                    key={color}
-                    onClick={() => setSelectedDrawColor(color)}
-                    className={`w-4 h-4 rounded-full border transition-transform cursor-pointer hover:scale-110 ${
-                      selectedDrawColor === color 
-                        ? (isLight ? "border-slate-800 scale-110 shadow-sm" : "border-white scale-110") 
-                        : (isLight ? "border-slate-200" : "border-transparent")
-                    }`}
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-              </div>
-
-              <div className={`w-px h-5 mx-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`}></div>
-
-              {/* Thickness Selector */}
-              <div className="flex items-center gap-1.5 px-1.5">
-                <span className={`text-[10px] font-bold uppercase ${isLight ? "text-slate-500" : "text-gray-500"}`}>Size</span>
-                <input
-                  type="range"
-                  min="1"
-                  max="20"
-                  value={selectedDrawThickness}
-                  onChange={(e) => setSelectedDrawThickness(parseInt(e.target.value))}
-                  className={`w-16 h-1 rounded-lg appearance-none cursor-pointer accent-[#578088] ${isLight ? "bg-slate-200" : "bg-white/10"}`}
+        {/* Floating Drawing Options (Shown when activeTool is draw/pencil/highlighter) */}
+        {(currentTool === "pencil" || currentTool === "highlighter" || activeTool === "draw") && (
+          <div
+            className={`absolute bottom-20 left-1/2 -translate-x-1/2 z-40 p-1.5 rounded-xl flex items-center gap-1.5 backdrop-blur-md transition-all shadow-xl ${
+              isLight
+                ? "bg-white/95 border border-slate-200 text-slate-800 ring-1 ring-black/5"
+                : "bg-[#0e1017]/90 border border-[#21273a] text-gray-200"
+            }`}
+          >
+            <div className="flex gap-1.5 px-1.5">
+              {(isLight
+                ? ["#334155", "#578088", "#2563eb", "#d97706", "#dc2626", "#059669"]
+                : ["#578088", "#74948C", "#CFB580", "#864E3E", "#CA7C4C", "#ffffff"]
+              ).map((color) => (
+                <button
+                  key={color}
+                  onClick={() => setSelectedDrawColor(color)}
+                  className={`w-4 h-4 rounded-full border transition-transform cursor-pointer hover:scale-110 ${
+                    selectedDrawColor === color
+                      ? isLight
+                        ? "border-slate-800 scale-110 shadow-sm"
+                        : "border-white scale-110"
+                      : isLight
+                      ? "border-slate-200"
+                      : "border-transparent"
+                  }`}
+                  style={{ backgroundColor: color }}
                 />
-                <span className={`text-[10px] font-mono w-4 text-right ${isLight ? "text-slate-700" : "text-white"}`}>
-                  {selectedDrawThickness}
-                </span>
-              </div>
-            </>
-          )}
-        </div>
+              ))}
+            </div>
+
+            <div className={`w-px h-5 mx-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`} />
+
+            <div className="flex items-center gap-1.5 px-1.5">
+              <span className={`text-[10px] font-bold uppercase ${isLight ? "text-slate-500" : "text-gray-500"}`}>
+                Size
+              </span>
+              <input
+                type="range"
+                min="1"
+                max="20"
+                value={selectedDrawThickness}
+                onChange={(e) => setSelectedDrawThickness(parseInt(e.target.value))}
+                className={`w-16 h-1 rounded-lg appearance-none cursor-pointer accent-[#578088] ${
+                  isLight ? "bg-slate-200" : "bg-white/10"
+                }`}
+              />
+              <span className={`text-[10px] font-mono w-4 text-right ${isLight ? "text-slate-700" : "text-white"}`}>
+                {selectedDrawThickness}
+              </span>
+            </div>
+          </div>
+        )}
+
 
         {currentTool !== "pan" && (
           <canvas
@@ -520,9 +546,32 @@ const CanvasWorkspace = ({
           onSelectResearchImage={addImageNodeFromResearch}
         />
       </div>
+
+      {/* Right-Side Figma Design Inspector */}
+      {isInspectorOpen && (
+        <CanvasDesignInspector
+          selectedNode={selectedNode}
+          selectedEdge={selectedEdge}
+          onUpdateNode={updateNodeAttributes}
+          onUpdateNodeData={updateNodeData}
+          onUpdateEdge={updateEdge}
+          onDeleteEdge={deleteEdge}
+          onSaveAsTemplate={saveAsTemplate}
+          activePage={activePage}
+          onRenamePage={renamePage}
+          onFitView={handleFitView}
+          onResetView={handleResetView}
+          totalNodesCount={nodes.length}
+          totalEdgesCount={edges.length}
+          isOpen={isInspectorOpen}
+          onClose={toggleInspector}
+          isLight={isLight}
+        />
+      )}
     </div>
   </div>
 );
+
 };
 
 export default CanvasWorkspace;

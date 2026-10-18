@@ -194,6 +194,74 @@ const useCanvasNodeActions = ({
     [setNodes, onOpenProfile, updateNodeData, markAsChanged]
   );
 
+  const addFrameNode = useCallback((position, customData) => {
+    const newNode = {
+      id: createCanvasNodeId('frame'),
+      type: 'frameNode',
+      position: position || { x: 180, y: 140 },
+      zIndex: 0,
+      locked: false,
+      visible: true,
+      data: {
+        label: customData?.label || 'New Frame',
+        width: customData?.width || 680,
+        height: customData?.height || 440,
+        fillColor: customData?.fillColor || 'rgba(18, 20, 26, 0.45)',
+        updateNodeData,
+        ...customData,
+      },
+    };
+    setNodes((currentNodes) => [...currentNodes, newNode]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
+
+  const toggleNodeVisibility = useCallback((nodeId) => {
+    setNodes((currentNodes) =>
+      currentNodes.map((n) =>
+        n.id === nodeId ? { ...n, visible: n.visible === false ? true : false } : n
+      )
+    );
+    markAsChanged();
+  }, [setNodes, markAsChanged]);
+
+  const toggleNodeLock = useCallback((nodeId) => {
+    setNodes((currentNodes) =>
+      currentNodes.map((n) =>
+        n.id === nodeId
+          ? {
+              ...n,
+              locked: !n.locked,
+              draggable: Boolean(n.locked),
+              data: { ...n.data, locked: !n.locked },
+            }
+          : n
+      )
+    );
+    markAsChanged();
+  }, [setNodes, markAsChanged]);
+
+  const selectNode = useCallback((nodeId) => {
+    setNodes((currentNodes) =>
+      currentNodes.map((n) => ({
+        ...n,
+        selected: n.id === nodeId,
+      }))
+    );
+  }, [setNodes]);
+
+  const reorderNodeZIndex = useCallback((nodeId, delta) => {
+    setNodes((currentNodes) => {
+      return currentNodes.map((n) => {
+        if (n.id === nodeId) {
+          const newZ = Math.max(0, (n.zIndex || 1) + delta);
+          return { ...n, zIndex: newZ };
+        }
+        return n;
+      });
+    });
+    markAsChanged();
+  }, [setNodes, markAsChanged]);
+
   const deleteSelectedNodes = useCallback(() => {
     setNodes((currentNodes) => {
       const selectedImageNodes = currentNodes.filter((node) => node.selected && node.type === 'imageNode');
@@ -225,8 +293,14 @@ const useCanvasNodeActions = ({
     addImageNodeFromResearch,
     addCharacterNode,
     addPlaceNode,
+    addFrameNode,
+    toggleNodeVisibility,
+    toggleNodeLock,
+    selectNode,
+    reorderNodeZIndex,
     deleteSelectedNodes,
   };
 };
 
 export default useCanvasNodeActions;
+

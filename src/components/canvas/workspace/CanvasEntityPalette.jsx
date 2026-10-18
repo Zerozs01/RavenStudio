@@ -1,5 +1,7 @@
 import React, { useCallback } from 'react';
 import SidebarMainMenu from './sidebar/SidebarMainMenu';
+import SidebarLayersPanel from './sidebar/SidebarLayersPanel';
+import SidebarTemplatesPanel from './sidebar/SidebarTemplatesPanel';
 import SidebarToolsPanel from './sidebar/SidebarToolsPanel';
 import SidebarScenePanel from './sidebar/SidebarScenePanel';
 import SidebarSettingsPanel from './sidebar/SidebarSettingsPanel';
@@ -22,6 +24,21 @@ const CanvasEntityPalette = ({
   onTogglePalette,
   activeSidebarMenu,
   setActiveSidebarMenu,
+  pages = [],
+  activePageId,
+  onSwitchPage,
+  onAddPage,
+  onRenamePage,
+  onRemovePage,
+  onDuplicatePage,
+  nodes = [],
+  onSelectNode,
+  onToggleNodeVisibility,
+  onToggleNodeLock,
+  onReorderZIndex,
+  templates = [],
+  onApplyTemplate,
+  onDeleteCustomTemplate,
 }) => {
   const handleClose = useCallback(() => {
     setActiveSidebarMenu(null);
@@ -30,6 +47,33 @@ const CanvasEntityPalette = ({
   // Render the appropriate detail panel based on active tab
   const renderDetailPanel = useCallback(() => {
     switch (activeSidebarMenu) {
+      case 'layers':
+        return (
+          <SidebarLayersPanel
+            pages={pages}
+            activePageId={activePageId}
+            onSwitchPage={onSwitchPage}
+            onAddPage={onAddPage}
+            onRenamePage={onRenamePage}
+            onRemovePage={onRemovePage}
+            onDuplicatePage={onDuplicatePage}
+            nodes={nodes}
+            onSelectNode={onSelectNode}
+            onToggleNodeVisibility={onToggleNodeVisibility}
+            onToggleNodeLock={onToggleNodeLock}
+            onReorderZIndex={onReorderZIndex}
+            onClose={handleClose}
+          />
+        );
+      case 'templates':
+        return (
+          <SidebarTemplatesPanel
+            templates={templates}
+            onApplyTemplate={onApplyTemplate}
+            onDeleteCustomTemplate={onDeleteCustomTemplate}
+            onClose={handleClose}
+          />
+        );
       case 'tools':
         return (
           <SidebarToolsPanel
@@ -69,6 +113,22 @@ const CanvasEntityPalette = ({
     }
   }, [
     activeSidebarMenu,
+    pages,
+    activePageId,
+    onSwitchPage,
+    onAddPage,
+    onRenamePage,
+    onRemovePage,
+    onDuplicatePage,
+    nodes,
+    onSelectNode,
+    onToggleNodeVisibility,
+    onToggleNodeLock,
+    onReorderZIndex,
+    templates,
+    onApplyTemplate,
+    onDeleteCustomTemplate,
+    handleClose,
     addTextNode,
     addSceneNode,
     addImageNode,
@@ -83,8 +143,9 @@ const CanvasEntityPalette = ({
     selectedEdgeStyle,
     onSelectEdgeStyle,
     edgeStyles,
-    setActiveSidebarMenu,
   ]);
+
+
 
   return (
     <div className="flex h-full bg-[#0a0a0b] select-none z-30 relative shrink-0">

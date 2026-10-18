@@ -12,6 +12,8 @@ import useCanvasWorkspaceState from "./useCanvasWorkspaceState";
 import useCanvasChangeTracking from "./useCanvasChangeTracking";
 import useCanvasModalHandlers from "./useCanvasModalHandlers";
 import useCanvasRelationshipSync from "./useCanvasRelationshipSync";
+import useCanvasTemplates from "./useCanvasTemplates";
+
 
 export const useCanvasWorkspaceController = ({
   canvasId,
@@ -29,8 +31,21 @@ export const useCanvasWorkspaceController = ({
   onNavigateToScene,
   onSaveCharacter,
 }) => {
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  const initialPagesResolved = useMemo(() => {
+    if (Array.isArray(initialMeta?.pages) && initialMeta.pages.length > 0) {
+      return initialMeta.pages;
+    }
+    return [
+      {
+        id: "page_main",
+        name: "Page 1: Overview",
+        viewport: initialViewport || { x: 0, y: 0, zoom: 1 },
+        nodes: initialNodes || [],
+        edges: initialEdges || [],
+        strokes: initialMeta?.strokes || [],
+      },
+    ];
+  }, [initialMeta, initialViewport, initialNodes, initialEdges]);
 
   const {
     reactFlowInstance,
@@ -41,6 +56,21 @@ export const useCanvasWorkspaceController = ({
     setHasUnsavedChanges,
     saveStatus,
     setSaveStatus,
+    pages,
+    setPages,
+    activePageId,
+    setActivePageId,
+    activeTool,
+    setActiveTool,
+    canvasMode,
+    setCanvasMode,
+    toggleCanvasMode,
+    layerSearchQuery,
+    setLayerSearchQuery,
+    addPage,
+    removePage,
+    renamePage,
+    duplicatePage,
     editingEdge,
     setEditingEdge,
     edgeLabelInput,
@@ -69,9 +99,54 @@ export const useCanvasWorkspaceController = ({
     togglePaletteCollapsed,
     toggleEdgeColorChartVisible,
     toggleMiniMapVisible,
-  } = useCanvasWorkspaceState();
+  } = useCanvasWorkspaceState({
+    initialPages: initialPagesResolved,
+    initialActivePageId: initialMeta?.activePageId || "page_main",
+  });
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
   const isInitialLoadRef = useCanvasInitialLoadGuard();
+
+  // Multi-Page Switching: Snapshots current page and restores target page state
+  const switchPage = useCallback(
+    (targetPageId) => {
+      if (targetPageId === activePageId) return;
+
+      const currentViewport = reactFlowInstance?.getViewport() || { x: 0, y: 0, zoom: 1 };
+      
+      // Save current page state
+      setPages((prevPages) =>
+        prevPages.map((p) =>
+          p.id === activePageId
+            ? {
+                ...p,
+                nodes,
+                edges,
+                strokes,
+                viewport: currentViewport,
+              }
+            : p
+        )
+      );
+
+      // Restore target page
+      const target = pages.find((p) => p.id === targetPageId);
+      if (target) {
+        setNodes(target.nodes || []);
+        setEdges(target.edges || []);
+        setStrokes(target.strokes || []);
+        setActivePageId(targetPageId);
+
+        if (reactFlowInstance && target.viewport) {
+          reactFlowInstance.setViewport(target.viewport);
+        }
+      }
+    },
+    [activePageId, reactFlowInstance, nodes, edges, strokes, pages, setNodes, setEdges, setActivePageId, setPages]
+  );
+
 
   // Viewport restore effect
   useEffect(() => {
@@ -358,6 +433,11 @@ export const useCanvasWorkspaceController = ({
     addImageNodeFromResearch,
     addCharacterNode,
     addPlaceNode,
+    addFrameNode,
+    toggleNodeVisibility,
+    toggleNodeLock,
+    selectNode,
+    reorderNodeZIndex,
     deleteSelectedNodes,
   } = useCanvasNodeActions({
     nodes,
@@ -387,6 +467,8 @@ export const useCanvasWorkspaceController = ({
     saveStatus,
     setSaveStatus,
     isInitialLoadRef,
+    pages,
+    activePageId,
   });
 
   const {
@@ -406,7 +488,47 @@ export const useCanvasWorkspaceController = ({
     handleRedo,
     editingEdge,
     clearEditingEdge: closeEdgeEditor,
+    activeTool,
+    setActiveTool,
+    toggleCanvasMode,
   });
+
+  const {
+    allTemplates,
+    saveAsTemplate,
+    deleteCustomTemplate,
+    applyTemplate,
+  } = useCanvasTemplates({
+    setNodes,
+    setEdges,
+    markAsChanged,
+  });
+
+  const [isInspectorOpen, setIsInspectorOpen] = useState(true);
+  const toggleInspector = useCallback(() => {
+    setIsInspectorOpen((prev) => !prev);
+  }, []);
+
+  const updateNodePosition = useCallback((nodeId, { position }) => {
+    setNodes((prev) =>
+      prev.map((n) => (n.id === nodeId ? { ...n, position } : n))
+    );
+    markAsChanged();
+  }, [setNodes, markAsChanged]);
+
+  const updateNodeAttributes = useCallback((nodeId, patch) => {
+    setNodes((prev) =>
+      prev.map((n) => (n.id === nodeId ? { ...n, ...patch } : n))
+    );
+    markAsChanged();
+  }, [setNodes, markAsChanged]);
+
+  const selectedNode = useMemo(() => nodes.find((n) => n.selected) || null, [nodes]);
+  const selectedEdge = useMemo(() => edges.find((e) => e.selected) || null, [edges]);
+  const activePage = useMemo(
+    () => pages.find((p) => p.id === activePageId) || pages[0],
+    [pages, activePageId]
+  );
 
   return {
     addCharacterNode,
@@ -415,6 +537,25 @@ export const useCanvasWorkspaceController = ({
     addPlaceNode,
     addSceneNode,
     addTextNode,
+    addFrameNode,
+    toggleNodeVisibility,
+    toggleNodeLock,
+    selectNode,
+    reorderNodeZIndex,
+    pages,
+    setPages,
+    activePageId,
+    setActivePageId,
+    switchPage,
+    addPage,
+    removePage,
+    renamePage,
+    duplicatePage,
+    activeTool,
+    setActiveTool,
+    canvasMode,
+    setCanvasMode,
+    toggleCanvasMode,
     closeEdgeEditor,
     closeResearchBrowser,
     closeScenePicker,
@@ -458,6 +599,19 @@ export const useCanvasWorkspaceController = ({
     toggleMiniMapVisible,
     togglePaletteCollapsed,
     updateEdge,
+    updateNodeData,
+    updateNodePosition,
+    updateNodeAttributes,
+    selectedNode,
+    selectedEdge,
+    activePage,
+    isInspectorOpen,
+    setIsInspectorOpen,
+    toggleInspector,
+    templates: allTemplates,
+    applyTemplate,
+    saveAsTemplate,
+    deleteCustomTemplate,
     activeSidebarMenu,
     setActiveSidebarMenu,
     currentTool,
@@ -474,5 +628,7 @@ export const useCanvasWorkspaceController = ({
     handleDrawingPointerUp,
   };
 };
+
+
 
 export default useCanvasWorkspaceController;

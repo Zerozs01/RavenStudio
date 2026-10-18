@@ -7,35 +7,102 @@ const useCanvasKeyboardShortcuts = ({
   handleRedo,
   editingEdge,
   clearEditingEdge,
+  activeTool = "select",
+  setActiveTool,
+  toggleCanvasMode,
 }) => {
   useEffect(() => {
     const handleKeyDown = (e) => {
+      // 1) Guard: Don't trigger single-key tool switching if user is typing in any text editor
+      const activeTag = document.activeElement?.tagName?.toLowerCase();
+      const isInputFocused =
+        activeTag === "input" ||
+        activeTag === "textarea" ||
+        document.activeElement?.isContentEditable ||
+        Boolean(document.activeElement?.closest(".tiptap"));
+
+      if (isInputFocused) {
+        // Only allow standard save inside input
+        if (e.ctrlKey && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          handleSave();
+        }
+        return;
+      }
+
+      // 2) Single-Key Tool Switching (Figma style)
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const key = e.key.toLowerCase();
+        switch (key) {
+          case "v":
+            setActiveTool?.("select");
+            break;
+          case "f":
+            setActiveTool?.("frame");
+            break;
+          case "r":
+            setActiveTool?.("shape_rect");
+            break;
+          case "o":
+            setActiveTool?.("shape_circle");
+            break;
+          case "c":
+            setActiveTool?.("pen");
+            break;
+          case "p":
+            setActiveTool?.("draw");
+            break;
+          case "t":
+            if (!e.shiftKey) setActiveTool?.("text");
+            break;
+          case "e":
+            setActiveTool?.("entity");
+            break;
+          case "n":
+            setActiveTool?.("note");
+            break;
+          case "tab":
+            e.preventDefault();
+            toggleCanvasMode?.();
+            break;
+          default:
+            break;
+        }
+      }
+
+      // 3) Combined Shortcuts
+      if (e.shiftKey && e.key.toLowerCase() === "t") {
+        e.preventDefault();
+        setActiveTool?.("template");
+      }
+
       if (e.key === "Delete" || e.key === "Backspace") {
         if (!editingEdge) deleteSelectedNodes();
       }
 
-      if (e.ctrlKey && e.key === "s") {
+      if (e.ctrlKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         handleSave();
       }
 
-      if (e.ctrlKey && e.key === "z" && !e.shiftKey) {
+      if (e.ctrlKey && e.key.toLowerCase() === "z" && !e.shiftKey) {
         e.preventDefault();
         handleUndo();
       }
 
-      if ((e.ctrlKey && e.key === "y") || (e.ctrlKey && e.shiftKey && e.key === "z")) {
+      if ((e.ctrlKey && e.key.toLowerCase() === "y") || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "z")) {
         e.preventDefault();
         handleRedo();
       }
 
       if (e.key === "Escape") {
-        clearEditingEdge();
+        clearEditingEdge?.();
+        setActiveTool?.("select");
       }
     };
 
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     clearEditingEdge,
     deleteSelectedNodes,
@@ -43,7 +110,10 @@ const useCanvasKeyboardShortcuts = ({
     handleRedo,
     handleSave,
     handleUndo,
+    setActiveTool,
+    toggleCanvasMode,
   ]);
 };
 
 export default useCanvasKeyboardShortcuts;
+

@@ -1,9 +1,8 @@
 import React from 'react';
 import {
+  Layers,
   Wrench,
-  Shapes,
   Film,
-  Search,
   LayoutTemplate,
   Settings,
   ChevronLeft,
@@ -20,10 +19,12 @@ const SidebarMainMenu = ({
   const isLight = canvasTheme === 'light';
 
   const menuItems = [
-    { id: 'tools', label: 'Tools', icon: Wrench, description: 'เครื่องมือผืนผ้าใบ' },
-    { id: 'scene', label: 'Scene', icon: Film, description: 'เอนทิตีเรื่องราว' },
-    { id: 'templates', label: 'Templates', icon: LayoutTemplate, description: 'เทมเพลต (Coming Soon)', disabled: true },
+    { id: 'layers', label: 'Layers', icon: Layers, description: 'Pages & Figma Layer Tree' },
+    { id: 'scene', label: 'Entities', icon: Film, description: 'ตัวละคร, สถานที่, ฉาก' },
+    { id: 'tools', label: 'Cards', icon: Wrench, description: 'การ์ดโน้ต, ข้อความ, รูปภาพ' },
+    { id: 'templates', label: 'Templates', icon: LayoutTemplate, description: 'คลังเทมเพลต Worldbuilding' },
   ];
+
 
   const handleItemClick = (id, disabled) => {
     if (disabled) return;

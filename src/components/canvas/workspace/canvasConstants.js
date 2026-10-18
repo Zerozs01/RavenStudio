@@ -103,7 +103,10 @@ export const getMiniMapNodeColor = (node) => {
       return '#CFB580'; // Light French Beige
     case 'imageNode':
       return '#74948C'; // Dolphin Gray
+    case 'frameNode':
+      return '#38bdf8'; // Sky Blue
     default:
       return '#578088';
   }
 };
+

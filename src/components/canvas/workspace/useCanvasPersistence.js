@@ -20,6 +20,8 @@ const useCanvasPersistence = ({
   saveStatus,
   setSaveStatus,
   isInitialLoadRef,
+  pages = null,
+  activePageId = null,
 }) => {
   const hasUnsavedRef = useRef(hasUnsavedChanges);
   const nodesRef = useRef(nodes);
@@ -28,6 +30,8 @@ const useCanvasPersistence = ({
   const initialMetaRef = useRef(initialMeta);
   const reactFlowInstanceRef = useRef(reactFlowInstance);
   const onSaveRef = useRef(onSave);
+  const pagesRef = useRef(pages);
+  const activePageIdRef = useRef(activePageId);
   const autoSaveTimerRef = useRef(null);
   const saveStatusTimerRef = useRef(null);
   const inFlightSaveRef = useRef(null);
@@ -41,7 +45,9 @@ const useCanvasPersistence = ({
     initialMetaRef.current = initialMeta;
     reactFlowInstanceRef.current = reactFlowInstance;
     onSaveRef.current = onSave;
-  }, [hasUnsavedChanges, nodes, edges, strokes, initialMeta, reactFlowInstance, onSave]);
+    pagesRef.current = pages;
+    activePageIdRef.current = activePageId;
+  }, [hasUnsavedChanges, nodes, edges, strokes, initialMeta, reactFlowInstance, onSave, pages, activePageId]);
 
   const buildCanvasData = useCallback(
     (
@@ -65,10 +71,13 @@ const useCanvasPersistence = ({
         edges: targetEdges,
         meta: { ...cleanMeta, strokes: targetStrokes },
         reactFlowInstance: reactFlowInstanceRef.current,
+        pages: pagesRef.current,
+        activePageId: activePageIdRef.current,
       });
     },
     [canvasId, canvasName, projectId]
   );
+
 
   const persistCanvas = useCallback(async ({ targetNodes, targetEdges, targetStrokes, reason = 'manual' } = {}) => {
     if (!reactFlowInstanceRef.current || typeof onSaveRef.current !== 'function') {
