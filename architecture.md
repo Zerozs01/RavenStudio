@@ -1,16 +1,17 @@
 # System Architecture (HLD)
 
 ## 1. System Overview & Tech Reality
-- **System Type:** Desktop Application (Electron Desktop App) ออกแบบตามสถาปัตยกรรมแบบ Local-first Architecture สำหรับงานเขียน วางพล็อต และค้นคว้าข้อมูล
+- **System Type:** Desktop Application (Dual-Engine: Electron 28 & Tauri v2 Desktop App) ออกแบบตามสถาปัตยกรรมแบบ Local-first Architecture สำหรับงานเขียน วางพล็อต และค้นคว้าข้อมูล
 - **Runtime & Constraints:**
   - Electron 28 (Chromium / Node.js 18.x / CommonJS backend & ESM frontend)
+  - Tauri v2 (Rust 2021 / Webview2 on Windows / native IPC via `@tauri-apps/api/core`)
   - Single-user Local Environment ทำงานแบบ Offline-first 100% ไม่พึ่งพา Remote Server
   - สภาพแวดล้อมความปลอดภัยและเรนเดอร์ปัจจุบัน: ปิด GPU Sandbox (`--disable-gpu-sandbox`, `--no-sandbox`), ผ่อนปรน WebSecurity ใน BrowserWindow (`webSecurity: false`) เพื่อความสะดวกในการโหลดไฟล์โลคอล, เปิด Content Protection ใน Production
-- **Core Architecture Style:** Pragmatic Hybrid Modular Desktop Architecture:
+- **Core Architecture Style:** Pragmatic Dual-Engine Hybrid Modular Desktop Architecture:
   1. *Presentation & State:* Component-centric React 18 ร่วมกับ Zustand Stores และ Focused Hook Orchestrators
-  2. *Process Boundary:* IPC Pipeline ผ่าน Electron Context Isolation (`contextBridge` whitelist)
-  3. *Dual-Backend Persistence:* Storage Adapter ไกล่เกลี่ยระหว่าง SQLite Engine (`better-sqlite3` WAL mode) กับ Local File System JSON Vault
-- **Implementation Status:** `Implemented` (ระบบหลักทำงานได้จริงผ่านการทดสอบ Vitest และ Refactor Phase B1/B2) ควบคู่กับบางฟังก์ชันที่เป็น `Partial` (เช่น SQLite สำหรับเอกสาร Manuscript ที่ยังเป็น Toggle ให้เลือกใช้ และ Google Doc export ที่เป็น Clipboard Injection)
+  2. *Process Boundary:* IPC Pipeline แบบ Polyfill รองรับทั้ง Electron Context Isolation (`contextBridge`) และ Tauri Command Invoke (`tauri::command`)
+  3. *Dual-Backend Persistence:* Storage Adapter ไกล่เกลี่ยระหว่าง SQLite Engine (`better-sqlite3` ใน Node.js / `rusqlite` ใน Rust WAL mode) กับ Local File System JSON Vault (AES-256-CBC)
+- **Implementation Status:** `Implemented` (ระบบหลักทั้ง Electron และ Tauri ผ่านการทดสอบ Vitest 48 ชุด 239/239 ข้อ และ Cargo test 2/2 ข้อ พร้อม Preflight Parity ตรวจสอบครบ 8 หมวดหมู่)
 
 ## 2. High-Level Architecture Diagram
 ```mermaid

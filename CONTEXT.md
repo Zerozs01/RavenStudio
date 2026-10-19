@@ -4,15 +4,18 @@
 - Summary: Local-first desktop studio สำหรับงานเขียนขนาดยาว (Long-form writing), การวางพล็อตเนื้อเรื่องเชิงโครงสร้าง, และการจัดการคลังข้อมูลงานวิจัยแบบออฟไลน์
 - Core Stack:
   - Frontend: React 18, Vite 5, Tailwind CSS 3
-  - Backend (Desktop): Electron 28 (Node.js runtime, CommonJS)
-  - DB / Storage: SQLite (`better-sqlite3` 11.3) + Local Vault Directory (JSON/media)
+  - Backend (Desktop): Dual Runtime:
+    - Electron 28 (Node.js runtime, CommonJS)
+    - Tauri v2 (Rust runtime, `src-tauri/`)
+  - DB / Storage: SQLite (`better-sqlite3` 11.3 in Electron / `rusqlite` with WAL mode in Tauri) + Local Vault Directory (encrypted JSON/media, AES-256-CBC)
   - State: Zustand 5
   - Auth: None (Local-first single-user desktop environment)
-  - IPC: Typed Electron `contextBridge` (`electron/preload.cjs` <-> `electron/ipc/`)
+  - IPC: Unified IPC Adapter supporting both Electron (`contextBridge`) and Tauri (`@tauri-apps/api/core`)
 - Key Entry Points:
   - Client / UI: `src/main.jsx` (Mounts `src/App.jsx`)
-  - Server / Main Process: `electron/main.cjs` (App lifecycle & window creation)
-  - Models / Schemas: `electron/services/database.cjs` (SQLite table schemas, indexes & migrations)
+  - Electron Server / Main Process: `electron/main.cjs` (App lifecycle & window creation)
+  - Tauri Server / Rust Process: `src-tauri/src/main.rs`, `src-tauri/src/lib.rs` (Tauri app builder & plugin initialization)
+  - Models / Schemas: `electron/services/database.cjs` & `src-tauri/src/db/mod.rs` (SQLite schemas, FTS5 indexes & migrations)
 
 ## 2. Architecture & Data Flow
 User Action -> React UI View (`src/components/pages/`) -> Custom Hook (`src/hooks/`) / Zustand Store (`src/stores/`) -> `storageAdapter.js` -> `window.electronAPI` (`preload.cjs`) -> IPC Main Handlers (`electron/ipc/`) -> Services (`database.cjs`, `vault.cjs`) -> Local SQLite DB / Vault Files
@@ -23,6 +26,10 @@ User Action -> React UI View (`src/components/pages/`) -> Custom Hook (`src/hook
 - `electron/` -> Electron main process, IPC routing, SQLite engine, and native services
   - `electron/ipc/` -> IPC main handlers for SQLite queries, vault I/O, dialogs, export, and system
   - `electron/services/` -> Core backend services (database schema, vault filesystem, protocol streaming)
+- `src-tauri/` -> Tauri v2 Rust backend process, native IPC commands, and database engine
+  - `src-tauri/src/db/` -> Rust SQLite implementation (`rusqlite`), FTS5 search, table migrations, and row post-processing
+  - `src-tauri/src/vault/` -> Rust Vault filesystem service with AES-256-CBC encryption/decryption, asset caching, and directory-based entity traversal
+  - `src-tauri/src/ipc/` -> Rust IPC command router handling `db:*` and `vault:*` invocations with preflight verification
 - `src/` -> React 18 renderer frontend codebase
   - `src/components/` -> UI components, layout shell, modals, and overlay managers
     - `src/components/pages/` -> Primary tab pages (Home, Writer, Canvas, Characters, Places, Research, Tags, Trash, Settings)

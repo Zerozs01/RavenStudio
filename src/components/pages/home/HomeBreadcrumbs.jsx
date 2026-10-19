@@ -12,8 +12,16 @@ const HomeBreadcrumbs = ({
   return (
     <div className={`flex items-center gap-2 text-sm min-w-0 ${className}`}>
       <div
+        onDragEnter={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = "move";
+          e.currentTarget.classList.add("text-indigo-400");
+        }}
         onDragOver={(e) => {
           e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = "move";
           e.currentTarget.classList.add("text-indigo-400");
         }}
         onDragLeave={(e) => {
@@ -32,19 +40,28 @@ const HomeBreadcrumbs = ({
             setCurrentPath([]);
             setSelection([]);
           }}
-          className={`flex items-center gap-1 font-black uppercase tracking-wider transition-colors ${
+          className={`flex items-center gap-1 font-black uppercase tracking-wider transition-colors select-none ${
             currentPath.length === 0 ? "text-white" : "text-gray-500 hover:text-white"
           }`}
         >
-          <Home size={14} /> Home
+          <Home size={14} className="pointer-events-none" />
+          <span className="pointer-events-none">Home</span>
         </button>
       </div>
       {currentPath.map((folder, index) => (
         <React.Fragment key={folder.id}>
-          <ChevronRight size={12} className="text-gray-700" />
+          <ChevronRight size={12} className="text-gray-700 pointer-events-none" />
           <div
+            onDragEnter={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = "move";
+              e.currentTarget.classList.add("text-indigo-400");
+            }}
             onDragOver={(e) => {
               e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = "move";
               e.currentTarget.classList.add("text-indigo-400");
             }}
             onDragLeave={(e) => {
@@ -63,11 +80,11 @@ const HomeBreadcrumbs = ({
                 setCurrentPath(currentPath.slice(0, index + 1));
                 setSelection([]);
               }}
-              className={`font-black uppercase tracking-wider transition-colors ${
+              className={`font-black uppercase tracking-wider transition-colors select-none ${
                 index === currentPath.length - 1 ? "text-white" : "text-gray-500 hover:text-white"
               }`}
             >
-              {folder.title}
+              <span className="pointer-events-none">{folder.title}</span>
             </button>
           </div>
         </React.Fragment>

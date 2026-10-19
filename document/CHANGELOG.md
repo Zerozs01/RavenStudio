@@ -6,6 +6,24 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2026-10-19] - Tauri SQLite & Preflight Hardening, Manuscript Restoration
+
+### 🛡️ Security & Data Integrity
+- Restored complete 22,504-character manuscript for `zombz` (`doc_1768453312792`) with full formatting (2 chapters, 5 scenes, green `blockquote.quote-block` callout boxes, 8-character MBTI table, and toggle items) across SQLite, encrypted `.raven`, encrypted `.json`, and `.metadata_cache.json`.
+- Executed `PRAGMA wal_checkpoint(TRUNCATE)` to guarantee clean synchronization between WAL log and persistent SQLite storage.
+- Documented in-memory Auto-Save lifecycle race conditions and established strict guidelines against out-of-band persistent storage patching while documents are active in client memory.
+
+### ✨ Added
+- Added directory-based entity traversal (`places/<id>/data.json`) to Rust `VaultService` in `src-tauri/src/vault/mod.rs` (`load_item`, `delete_item`, and `list_items`), matching legacy Electron directory structures.
+- Added `place_1766682232316` (THAILAND) to SQLite `places` table, achieving 100% Preflight parity across all 8 categories (`documents`, `characters`, `atlas`, `places`, `archive`, `ideas`, `tags`, `canvases`).
+- Added Rust Tauri IPC handlers for `db:preflight` and `db:migrate` with active-record scope and soft-delete filtering.
+- Created canonical engineering post-mortem: `document/POSTMORTEM_2026-10-19_SQLITE_AUTOSAVE_AND_PREFLIGHT.md`.
+
+### 🏗️ Refactored
+- Updated `storageAdapter.js` to seamlessly bridge between Electron `window.electronAPI` and Tauri `window.__TAURI__.core.invoke`.
+- Synchronized SQLite `documents` and `places` schemas across both Node.js (`better-sqlite3`) and Rust (`rusqlite`) engines.
+- Validated test suite: 48/48 Vitest test files passing (239/239 tests) and Cargo unit tests passing (2/2 tests).
+
 ## [2026-03-22] - Phase 4 Rescope Kickoff
 
 ### 🛡️ Security & Performance Hardening

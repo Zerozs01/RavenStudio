@@ -247,7 +247,24 @@ export const getItem = async (category, id) => {
     };
   }
 
-  return await readVaultItem(normalizedCategory, id);
+  const vaultItem = await readVaultItem(normalizedCategory, id);
+  if (vaultItem) {
+    return vaultItem;
+  }
+
+  try {
+    const dbRow = await ipcRenderer.invoke("db:get", {
+      category: normalizedCategory,
+      id,
+    });
+    if (dbRow) {
+      return dbRow;
+    }
+  } catch {
+    // ignore
+  }
+
+  return null;
 };
 
 /**
@@ -321,6 +338,16 @@ export const saveItem = async (category, id, data, { skipMirror = false } = {}) 
     }
 
     return dbResult;
+  }
+
+  if (SQLITE_SUPPORTED_CATEGORIES.has(normalizedCategory)) {
+    ipcRenderer
+      .invoke("db:save", {
+        category: normalizedCategory,
+        id,
+        data,
+      })
+      .catch(() => {});
   }
 
   await writeVaultItem(normalizedCategory, id, data);

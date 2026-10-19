@@ -157,7 +157,7 @@ export const useVaultDocumentOps = ({
 
       setDbDocuments((prev) =>
         prev.map((doc) =>
-          doc.id === docId
+          String(doc.id) === String(docId)
             ? {
                 ...doc,
                 ...normalized,

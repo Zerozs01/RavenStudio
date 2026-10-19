@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FileText } from "lucide-react";
 
 const HomeDocumentViews = ({
@@ -14,6 +14,7 @@ const HomeDocumentViews = ({
   getDraggedDocumentIds,
   moveDocumentsToParent,
   setDocumentDragPayload,
+  clearDocumentDragPayload,
   toggleDocumentSelection,
   openFolder,
   openDocument,
@@ -22,6 +23,9 @@ const HomeDocumentViews = ({
   tagById,
 }) => {
   const gridContainerRef = useRef(null);
+  const [dragOverFolderId, setDragOverFolderId] = useState(null);
+  const isDraggingRef = useRef(false);
+  const dragEndTimeRef = useRef(0);
 
   // จัดการการซูม Grid Scale ด้วย Wheel เมาส์ร่วมกับ Ctrl แบบ non-passive เพื่อเลี่ยงข้อผิดพลาดใน Console
   useEffect(() => {
@@ -78,39 +82,64 @@ const HomeDocumentViews = ({
       >
         {visibleDocs.map((doc, index) => {
           const isCut = clipboard.op === "cut" && clipboard.items.includes(doc.id);
+          const isFolder = doc.type === "folder";
+          const isDragOver = dragOverFolderId === doc.id;
           return (
             <div
               key={doc.id || `doc-${index}`}
               draggable
               onDragStart={(e) => {
+                isDraggingRef.current = true;
                 setDocumentDragPayload(e, doc.id);
               }}
-              onDragOver={(e) => {
-                if (doc.type === "folder") {
+              onDragEnd={() => {
+                isDraggingRef.current = false;
+                dragEndTimeRef.current = Date.now();
+                setDragOverFolderId(null);
+                clearDocumentDragPayload?.();
+              }}
+              onDragEnter={(e) => {
+                if (isFolder) {
                   e.preventDefault();
-                  e.currentTarget.classList.add("border-indigo-500", "bg-indigo-900/20");
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  setDragOverFolderId(doc.id);
+                }
+              }}
+              onDragOver={(e) => {
+                if (isFolder) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverFolderId !== doc.id) {
+                    setDragOverFolderId(doc.id);
+                  }
                 }
               }}
               onDragLeave={(e) => {
-                if (doc.type === "folder") {
-                  e.currentTarget.classList.remove("border-indigo-500", "bg-indigo-900/20");
+                if (isFolder && !e.currentTarget.contains(e.relatedTarget)) {
+                  setDragOverFolderId((prev) => (prev === doc.id ? null : prev));
                 }
               }}
               onDrop={async (e) => {
                 e.preventDefault();
-                e.currentTarget.classList.remove("border-indigo-500", "bg-indigo-900/20");
+                e.stopPropagation();
+                dragEndTimeRef.current = Date.now();
+                setDragOverFolderId(null);
                 const draggedIds = getDraggedDocumentIds(e);
                 if (draggedIds.length === 0) return;
 
-                if (doc.type === "folder") {
+                if (isFolder) {
                   await moveDocumentsToParent(draggedIds, doc.id, { excludeId: doc.id });
                 }
+                clearDocumentDragPayload?.();
               }}
               onClick={(e) => {
+                if (isDraggingRef.current || Date.now() - dragEndTimeRef.current < 250) return;
                 if (e.ctrlKey) {
                   toggleDocumentSelection(doc.id);
                 } else if (settings.singleClickNav) {
-                  if (doc.type === "folder") {
+                  if (isFolder) {
                     openFolder(doc, { clearSelectionAfter: true });
                   } else {
                     openDocument(doc);
@@ -121,7 +150,7 @@ const HomeDocumentViews = ({
               }}
               onDoubleClick={() => {
                 if (!settings.singleClickNav) {
-                  if (doc.type === "folder") {
+                  if (isFolder) {
                     openFolder(doc, { clearSelectionAfter: true });
                   } else {
                     openDocument(doc);
@@ -133,13 +162,19 @@ const HomeDocumentViews = ({
                 e.stopPropagation();
                 showContextMenu(e.clientX, e.clientY, doc);
               }}
-              className={`bg-[#0d0d0d] border rounded-2xl relative group cursor-pointer transition-all shadow-lg hover:shadow-indigo-900/10 flex flex-col h-auto min-h-[120px] overflow-hidden
-                ${selection.includes(doc.id) ? "border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]" : "border-[#1a1a1a] hover:border-indigo-500/50"}
+              className={`select-none rounded-2xl relative group cursor-pointer transition-all shadow-lg flex flex-col h-auto min-h-[120px] overflow-hidden
+                ${
+                  isDragOver
+                    ? "border-2 border-indigo-400 bg-indigo-950/80 ring-4 ring-indigo-500/50 scale-[1.03] shadow-indigo-500/30 shadow-2xl z-10"
+                    : selection.includes(doc.id)
+                      ? "border border-indigo-500 ring-1 ring-indigo-500/50 bg-[#15151b]"
+                      : "bg-[#0d0d0d] border border-[#1a1a1a] hover:border-indigo-500/50 hover:shadow-indigo-900/10"
+                }
                 ${isCut ? "opacity-40 grayscale border-dashed border-gray-600" : ""}
               `}
             >
               <div
-                className={`h-1 w-full ${
+                className={`h-1 w-full pointer-events-none ${
                   doc.label === "red"
                     ? "bg-red-500"
                     : doc.label === "yellow"
@@ -154,7 +189,7 @@ const HomeDocumentViews = ({
                 }`}
               ></div>
 
-              <div className="flex-1 flex flex-col items-center justify-center p-4">
+              <div className="flex-1 flex flex-col items-center justify-center p-4 pointer-events-none">
                 <span
                   className="text-3xl mb-2 drop-shadow-lg"
                   style={
@@ -172,9 +207,15 @@ const HomeDocumentViews = ({
                   </span>
                 )}
 
-                {doc.status && (
+                {isDragOver && (
+                  <span className="mt-2 px-2.5 py-0.5 rounded-full bg-indigo-500 text-white text-[8px] font-black uppercase tracking-wider shadow-lg animate-pulse pointer-events-none">
+                    📥 Drop to move
+                  </span>
+                )}
+
+                {!isDragOver && doc.status && (
                   <span
-                    className={`mt-2 px-2 py-0.5 rounded text-[8px] font-bold uppercase ${
+                    className={`mt-2 px-2 py-0.5 rounded text-[8px] font-bold uppercase pointer-events-none ${
                       doc.status === "done"
                         ? "bg-green-900/30 text-green-400"
                         : doc.status === "first_draft"
@@ -232,17 +273,60 @@ const HomeDocumentViews = ({
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {visibleDocs.map((doc, index) => {
           const isCut = clipboard.op === "cut" && clipboard.items.includes(doc.id);
+          const isFolder = doc.type === "folder";
+          const isDragOver = dragOverFolderId === doc.id;
           const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
           return (
             <div
               key={doc.id || `doc-cork-${index}`}
               draggable
               onDragStart={(e) => {
+                isDraggingRef.current = true;
                 setDocumentDragPayload(e, doc.id);
               }}
+              onDragEnd={() => {
+                isDraggingRef.current = false;
+                dragEndTimeRef.current = Date.now();
+                setDragOverFolderId(null);
+                clearDocumentDragPayload?.();
+              }}
+              onDragEnter={(e) => {
+                if (isFolder) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  setDragOverFolderId(doc.id);
+                }
+              }}
+              onDragOver={(e) => {
+                if (isFolder) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverFolderId !== doc.id) setDragOverFolderId(doc.id);
+                }
+              }}
+              onDragLeave={(e) => {
+                if (isFolder && !e.currentTarget.contains(e.relatedTarget)) {
+                  setDragOverFolderId((prev) => (prev === doc.id ? null : prev));
+                }
+              }}
+              onDrop={async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dragEndTimeRef.current = Date.now();
+                setDragOverFolderId(null);
+                const draggedIds = getDraggedDocumentIds(e);
+                if (draggedIds.length === 0) return;
+                if (isFolder) {
+                  await moveDocumentsToParent(draggedIds, doc.id, { excludeId: doc.id });
+                }
+                clearDocumentDragPayload?.();
+              }}
               onClick={(e) => {
+                if (isDraggingRef.current || Date.now() - dragEndTimeRef.current < 250) return;
                 if (settings.singleClickNav && !e.ctrlKey) {
-                  if (doc.type === "folder") {
+                  if (isFolder) {
                     openFolder(doc);
                   } else {
                     openDocument(doc);
@@ -255,7 +339,7 @@ const HomeDocumentViews = ({
               }}
               onDoubleClick={() => {
                 if (!settings.singleClickNav) {
-                  if (doc.type === "folder") {
+                  if (isFolder) {
                     openFolder(doc);
                   } else {
                     openDocument(doc);
@@ -266,13 +350,19 @@ const HomeDocumentViews = ({
                 e.preventDefault();
                 showContextMenu(e.clientX, e.clientY, doc);
               }}
-              className={`bg-[#1a1a1a] border rounded-xl overflow-hidden cursor-pointer group transition-all hover:shadow-lg hover:shadow-indigo-900/10
-                ${selection.includes(doc.id) ? "border-indigo-500 ring-1 ring-indigo-500/50" : "border-white/5 hover:border-indigo-500/50"}
+              className={`select-none border rounded-xl overflow-hidden cursor-pointer group transition-all
+                ${
+                  isDragOver
+                    ? "border-2 border-indigo-400 bg-indigo-950/80 ring-4 ring-indigo-500/50 scale-[1.02] shadow-xl shadow-indigo-500/30"
+                    : selection.includes(doc.id)
+                      ? "bg-[#1a1a1a] border-indigo-500 ring-1 ring-indigo-500/50"
+                      : "bg-[#1a1a1a] border-white/5 hover:border-indigo-500/50 hover:shadow-lg hover:shadow-indigo-900/10"
+                }
                 ${isCut ? "opacity-40 grayscale" : ""}
               `}
             >
               <div
-                className={`h-1.5 w-full ${
+                className={`h-1.5 w-full pointer-events-none ${
                   doc.label === "red"
                     ? "bg-red-500"
                     : doc.label === "yellow"
@@ -287,11 +377,17 @@ const HomeDocumentViews = ({
                 }`}
               ></div>
 
-              <div className="p-4">
+              <div className="p-4 pointer-events-none">
                 <h4 className="text-sm font-bold text-white mb-2 group-hover:text-indigo-300 transition-colors line-clamp-1 flex items-center gap-2">
                   <span className="text-lg">{doc.icon || (doc.type === "folder" ? "📁" : "📄")}</span>
                   {doc.title}
                 </h4>
+
+                {isDragOver && (
+                  <div className="mb-2 px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[8px] font-black uppercase tracking-wider shadow-lg animate-pulse inline-block">
+                    📥 Drop into folder
+                  </div>
+                )}
 
                 <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-4 mb-3 min-h-[3.5em]">
                   {doc.synopsis ||
@@ -339,6 +435,8 @@ const HomeDocumentViews = ({
       <div className="divide-y divide-[#1a1a1a]">
         {visibleDocs.map((doc, index) => {
           const isCut = clipboard.op === "cut" && clipboard.items.includes(doc.id);
+          const isFolder = doc.type === "folder";
+          const isDragOver = dragOverFolderId === doc.id;
           const wordCount = doc.content?.split(/\s+/).filter(Boolean).length || 0;
           const targetWords = doc.targetWords || 1000;
           const progress = Math.min(100, Math.round((wordCount / targetWords) * 100));
@@ -348,31 +446,52 @@ const HomeDocumentViews = ({
               key={doc.id || `doc-list-${index}`}
               draggable
               onDragStart={(e) => {
+                isDraggingRef.current = true;
                 setDocumentDragPayload(e, doc.id);
               }}
-              onDragOver={(e) => {
-                if (doc.type === "folder") {
+              onDragEnd={() => {
+                isDraggingRef.current = false;
+                dragEndTimeRef.current = Date.now();
+                setDragOverFolderId(null);
+                clearDocumentDragPayload?.();
+              }}
+              onDragEnter={(e) => {
+                if (isFolder) {
                   e.preventDefault();
-                  e.currentTarget.classList.add("bg-indigo-900/20");
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  setDragOverFolderId(doc.id);
+                }
+              }}
+              onDragOver={(e) => {
+                if (isFolder) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverFolderId !== doc.id) setDragOverFolderId(doc.id);
                 }
               }}
               onDragLeave={(e) => {
-                if (doc.type === "folder") {
-                  e.currentTarget.classList.remove("bg-indigo-900/20");
+                if (isFolder && !e.currentTarget.contains(e.relatedTarget)) {
+                  setDragOverFolderId((prev) => (prev === doc.id ? null : prev));
                 }
               }}
               onDrop={async (e) => {
-                if (doc.type === "folder") {
-                  e.preventDefault();
-                  e.currentTarget.classList.remove("bg-indigo-900/20");
-                  const draggedIds = getDraggedDocumentIds(e);
-                  if (draggedIds.length === 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+                dragEndTimeRef.current = Date.now();
+                setDragOverFolderId(null);
+                const draggedIds = getDraggedDocumentIds(e);
+                if (draggedIds.length === 0) return;
+                if (isFolder) {
                   await moveDocumentsToParent(draggedIds, doc.id, { excludeId: doc.id });
                 }
+                clearDocumentDragPayload?.();
               }}
               onClick={(e) => {
+                if (isDraggingRef.current || Date.now() - dragEndTimeRef.current < 250) return;
                 if (settings.singleClickNav && !e.ctrlKey && !e.shiftKey) {
-                  if (doc.type === "folder") {
+                  if (isFolder) {
                     openFolder(doc, { clearSelectionAfter: true });
                   } else {
                     openDocument(doc);
@@ -387,7 +506,7 @@ const HomeDocumentViews = ({
               }}
               onDoubleClick={() => {
                 if (!settings.singleClickNav) {
-                  if (doc.type === "folder") {
+                  if (isFolder) {
                     openFolder(doc, { clearSelectionAfter: true });
                   } else {
                     openDocument(doc);
@@ -399,9 +518,15 @@ const HomeDocumentViews = ({
                 e.stopPropagation();
                 showContextMenu(e.clientX, e.clientY, doc);
               }}
-              className={`grid grid-cols-12 gap-2 px-4 py-3 cursor-pointer transition-colors
-                ${selection.includes(doc.id) ? "bg-indigo-900/20" : "hover:bg-white/5"}
-                ${doc.type === "folder" ? "bg-amber-950/5" : ""}
+              className={`select-none grid grid-cols-12 gap-2 px-4 py-3 cursor-pointer transition-colors
+                ${
+                  isDragOver
+                    ? "bg-indigo-900/50 ring-2 ring-indigo-500 scale-[1.01]"
+                    : selection.includes(doc.id)
+                      ? "bg-indigo-900/20"
+                      : "hover:bg-white/5"
+                }
+                ${isFolder ? "bg-amber-950/5" : ""}
                 ${isCut ? "opacity-40 grayscale" : ""}
               `}
             >

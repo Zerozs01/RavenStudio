@@ -15,6 +15,8 @@ import {
     moveDocumentsToParent as moveHomeDocumentsToParent,
     parseDraggedDocumentIds,
     toggleSelectionById,
+    setActiveDragDocIds,
+    clearActiveDragDocIds,
 } from "../../hooks/home-file-manager/homeDocumentActions";
 import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from "../../stores";
 import HomeBanner from "./home/HomeBanner";
@@ -100,14 +102,23 @@ const HomePage = ({
     }, [dbTags]);
 
     const moveDocumentsToParent = useCallback(
-        async (draggedIds, targetParentId, { excludeId } = {}) =>
-            moveHomeDocumentsToParent({
+        async (draggedIds, targetParentId, { excludeId } = {}) => {
+            const count = await moveHomeDocumentsToParent({
                 draggedIds,
                 targetParentId,
                 excludeId,
                 dbDocuments,
                 updateDocumentById,
-            }),
+            });
+            if (count > 0) {
+                try {
+                    await useVaultStore.getState().reloadCategory("documents");
+                } catch {
+                    // ignore if store reload fails
+                }
+            }
+            return count;
+        },
         [dbDocuments, updateDocumentById]
     );
 
@@ -116,14 +127,20 @@ const HomePage = ({
     const setDocumentDragPayload = useCallback((e, draggedId) => {
         const uniqueIds = buildDragDocumentIds({ selection, draggedId });
 
-        e.dataTransfer.setData("application/raven-doc", draggedId);
-        e.dataTransfer.setData(DRAG_MULTI_DOC_MIME, JSON.stringify(uniqueIds));
-        e.dataTransfer.effectAllowed = "move";
-
-        if (!selection.includes(draggedId)) {
-            setSelection([draggedId]);
+        try {
+            e.dataTransfer.setData("application/raven-doc", draggedId);
+            e.dataTransfer.setData(DRAG_MULTI_DOC_MIME, JSON.stringify(uniqueIds));
+            e.dataTransfer.setData("text/plain", JSON.stringify({ type: "raven-doc", ids: uniqueIds, singleId: draggedId }));
+        } catch {
+            // ignore if dataTransfer.setData fails
         }
-    }, [selection, setSelection]);
+        e.dataTransfer.effectAllowed = "copyMove";
+        setActiveDragDocIds(uniqueIds);
+    }, [selection]);
+
+    const clearDocumentDragPayload = useCallback(() => {
+        clearActiveDragDocIds();
+    }, []);
 
     const toggleDocumentSelection = useCallback((docId) => {
         setSelection((prev) =>
@@ -198,6 +215,7 @@ const HomePage = ({
                       getDraggedDocumentIds={getDraggedDocumentIds}
                       moveDocumentsToParent={moveDocumentsToParent}
                       setDocumentDragPayload={setDocumentDragPayload}
+                      clearDocumentDragPayload={clearDocumentDragPayload}
                       toggleDocumentSelection={toggleDocumentSelection}
                       openFolder={openFolder}
                       openDocument={openDocument}

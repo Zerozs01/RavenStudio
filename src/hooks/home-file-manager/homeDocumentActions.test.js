@@ -6,6 +6,8 @@ import {
   moveDocumentsToParent,
   parseDraggedDocumentIds,
   toggleSelectionById,
+  setActiveDragDocIds,
+  clearActiveDragDocIds,
 } from "./homeDocumentActions";
 
 describe("homeDocumentActions", () => {
@@ -29,6 +31,26 @@ describe("homeDocumentActions", () => {
     };
 
     expect(parseDraggedDocumentIds(dataTransfer)).toEqual(["doc-single"]);
+  });
+
+  it("falls back to text/plain or activeDragDocIds when custom mime types are unavailable", () => {
+    const dataTransfer = {
+      getData: vi.fn((mime) => {
+        if (mime === "text/plain") {
+          return JSON.stringify({ type: "raven-doc", ids: ["doc-plain-1"] });
+        }
+        return "";
+      }),
+    };
+
+    expect(parseDraggedDocumentIds(dataTransfer)).toEqual(["doc-plain-1"]);
+
+    // Test in-memory fallback
+    const emptyDataTransfer = { getData: vi.fn(() => "") };
+    setActiveDragDocIds(["doc-active-1", "doc-active-2"]);
+    expect(parseDraggedDocumentIds(emptyDataTransfer)).toEqual(["doc-active-1", "doc-active-2"]);
+    clearActiveDragDocIds({ immediate: true });
+    expect(parseDraggedDocumentIds(emptyDataTransfer)).toEqual([]);
   });
 
   it("builds unique drag document ids from current selection", () => {
