@@ -6,8 +6,7 @@ export const useDeleteHandler = ({
   setDeleteConfirm,
 }) => {
   const requestDelete = async (type, chapterIdx, sceneIdx = null) => {
-    setDeleteConfirm({ show: false, type, chapterIdx, sceneIdx });
-    await requestDeleteAction(type, chapterIdx, sceneIdx);
+    setDeleteConfirm({ show: true, type, chapterIdx, sceneIdx });
   };
 
   const confirmDelete = async () => {

@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useCharacterStore, useUIStore } from '../../stores';
+import { resolveVaultUrl } from '../../utils/electronBridge';
 import { Users, User, UserPlus, Edit3, Trash2, Search, Sparkles, Folder, Wind, Volume2, Heart, Shield } from 'lucide-react';
 
 const CharactersPage = (props) => {
@@ -54,7 +55,7 @@ const CharactersPage = (props) => {
   return (
     <div className="w-full h-full flex flex-col overflow-y-auto custom-scrollbar font-sans pb-40 animate-in fade-in duration-300">
       {/* Top Page Header (Full Width Edge-to-Edge) */}
-      <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md electron-drag">
+      <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full">
           {/* Title & Subtitle */}
           <div className="flex items-center gap-3">
@@ -73,9 +74,7 @@ const CharactersPage = (props) => {
                   {folderGroups.length} Folders
                 </span>
               </div>
-              <p className="text-[11px] text-gray-400 font-medium">
-                คลังแฟ้มข้อมูลตัวละคร บุคลิกภาพ และความสัมพันธ์เชิงลึก
-              </p>
+             
             </div>
           </div>
 
@@ -245,7 +244,7 @@ const CharacterCard = ({ char, onEdit, onDelete }) => {
         <div className="sm:w-2/5 aspect-[3/4] sm:aspect-auto bg-[#080a10] relative flex-shrink-0 overflow-hidden border-b sm:border-b-0 sm:border-r border-[#1a1f2e]">
           {char.avatar ? (
             <img 
-              src={char.avatar} 
+              src={resolveVaultUrl(char.avatar)} 
               alt={char.name} 
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />

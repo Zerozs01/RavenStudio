@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { resolveVaultUrl } from '../../utils/electronBridge';
 import { ExternalLink, File, Hash, Link, PanelRightClose, Pin, Plus, ZoomIn, ZoomOut } from 'lucide-react';
 
 const FilePreviewPane = ({ 
@@ -132,7 +133,7 @@ const FilePreviewPane = ({
           
           // Get image source - local vault:// or remote URL
           const imageSrc = isImageFile 
-            ? `vault://research/${item.id}` 
+            ? resolveVaultUrl(`vault://research/${item.id}`) 
             : isLinkWithImageUrl 
               ? item.url 
               : null;
@@ -177,7 +178,7 @@ const FilePreviewPane = ({
           } else if (item.fileType?.toLowerCase() === 'pdf' || item.path?.toLowerCase().endsWith('.pdf')) {
             return (
               <iframe 
-                src={`vault://research/${item.id}`} 
+                src={resolveVaultUrl(`vault://research/${item.id}`)} 
                 className="w-full h-full bg-white border-0" 
                 title={item.name} 
               />

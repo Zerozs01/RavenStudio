@@ -104,7 +104,7 @@ const ResearchContentArea = ({
 
             return (
               <ResearchGridItem
-                key={item.id}
+                key={item.id ?? `${item.type || "item"}-${item.path || item.name || index}-${index}`}
                 item={item}
                 index={index}
                 isCut={isCut}
@@ -135,7 +135,7 @@ const ResearchContentArea = ({
             const itemIsSelected = selectedIds.has(item.id);
             return (
               <ResearchListItem
-                key={item.id}
+                key={item.id ?? `${item.type || "item"}-${item.path || item.name || index}-${index}`}
                 item={item}
                 index={index}
                 itemIsSelected={itemIsSelected}

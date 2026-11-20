@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight, FileText, FolderOpen, RotateCcw, Trash, Trash2 } from "lucide-react";
+import DeleteConfirmModal from "../ui/DeleteConfirmModal";
 
 const BinderTrashSection = ({ defaultOpen = false, trashItems, restoreFromProjectTrash, deleteFromProjectTrash }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
+  const [pendingDelete, setPendingDelete] = useState({ item: null, inputValue: "" });
 
   return (
     <div className="px-2 mb-3">
@@ -41,7 +43,9 @@ const BinderTrashSection = ({ defaultOpen = false, trashItems, restoreFromProjec
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (deleteFromProjectTrash) deleteFromProjectTrash(item);
+                    if (deleteFromProjectTrash) {
+                      setPendingDelete({ item, inputValue: "" });
+                    }
                   }}
                   className="p-0.5 text-gray-700 hover:text-fuchsia-300 opacity-0 group-hover/trash:opacity-100"
                   title="Delete permanently"
@@ -52,6 +56,28 @@ const BinderTrashSection = ({ defaultOpen = false, trashItems, restoreFromProjec
             ))
           )}
         </div>
+      )}
+
+      {pendingDelete.item && (
+        <DeleteConfirmModal
+          type="document"
+          item={{
+            title: pendingDelete.item.data?.title || "Deleted",
+            subtitle: pendingDelete.item.type === "chapter" ? "Chapter (Trash)" : "Scene (Trash)",
+          }}
+          nameField="title"
+          subtitleField="subtitle"
+          inputValue={pendingDelete.inputValue}
+          onInputChange={(val) => setPendingDelete((prev) => ({ ...prev, inputValue: val }))}
+          onConfirm={async () => {
+            const target = pendingDelete.item;
+            setPendingDelete({ item: null, inputValue: "" });
+            if (target && deleteFromProjectTrash) {
+              await deleteFromProjectTrash(target);
+            }
+          }}
+          onCancel={() => setPendingDelete({ item: null, inputValue: "" })}
+        />
       )}
     </div>
   );

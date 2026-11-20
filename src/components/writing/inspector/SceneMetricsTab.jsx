@@ -3,7 +3,43 @@ import { Activity, Layers } from "lucide-react";
 import {
   SCENE_METRIC_DEFINITIONS,
   normalizeSceneMetrics,
+  normalizeSceneRating,
 } from "../../../utils/sceneMetadata";
+
+const CHAPTER_RATING_COLORS = [
+  "#f3f4f6",
+  "#9ca3af",
+  "#fbbf24",
+  "#fb923c",
+  "#22d3ee",
+  "#3b82f6",
+  "#4f46e5",
+  "#8b5cf6",
+  "#7c3aed",
+  "#ec4899",
+  "#be185d",
+];
+
+const getSceneRatingAccent = (rating) => {
+  return CHAPTER_RATING_COLORS[
+    Math.min(Math.max(Number(rating) || 0, 0), CHAPTER_RATING_COLORS.length - 1)
+  ];
+};
+
+const buildRatingSegments = (rating, accentColor) =>
+  Array.from({ length: 10 }, (_, index) => {
+    const active = index < rating;
+    return {
+      value: index + 1,
+      style: active
+        ? {
+            background: accentColor,
+            boxShadow: `0 0 14px ${accentColor}20`,
+          }
+        : undefined,
+      className: active ? "border-transparent" : "border-[#3a3d45] bg-[#23252c]",
+    };
+  });
 
 const METRIC_FIELD_STYLES = {
   tension: {
@@ -48,6 +84,7 @@ const SceneMetricsTab = ({
   getSelectedSceneObj,
   getManuscript,
   updateSceneMetadata,
+  content = "",
 }) => {
   if (!selectedScene) {
     return (
@@ -60,6 +97,10 @@ const SceneMetricsTab = ({
 
   const scene = getSelectedSceneObj();
   const sceneMetrics = normalizeSceneMetrics(scene?.metrics);
+  const wordCount = typeof content === "string" ? content.split(/\s+/).filter(Boolean).length : 0;
+  const sceneRating = normalizeSceneRating(scene?.rating);
+  const sceneRatingAccent = getSceneRatingAccent(sceneRating);
+  const ratingSegments = buildRatingSegments(sceneRating, sceneRatingAccent);
 
   const patchScene = (patch) => {
     updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, patch);
@@ -76,6 +117,53 @@ const SceneMetricsTab = ({
 
   return (
     <div className="space-y-4">
+      {/* Target Words & Word Count */}
+      <div className="rounded-xl border border-white/5 bg-[#0f0f0f] p-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400">Word Count</span>
+          <span className="text-white font-mono text-[11px] font-bold">{wordCount}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400">Target</span>
+          <input
+            type="number"
+            value={scene?.targetWords || 1000}
+            onChange={(e) => {
+              patchScene({
+                targetWords: parseInt(e.target.value, 10) || 1000,
+              });
+            }}
+            className="w-20 bg-[#111] text-[10px] text-white border border-white/10 rounded px-2 py-0.5 outline-none text-right font-mono focus:border-indigo-500 transition-colors"
+          />
+        </div>
+      </div>
+
+      {/* Scene Score / Rating */}
+      <div className="rounded-xl border border-white/5 bg-[#0f0f0f] p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+            Rating
+          </span>
+          <span className="text-[10px] font-black text-white font-mono">
+            {sceneRating}/10
+          </span>
+        </div>
+        <div className="grid grid-cols-10 gap-1">
+          {ratingSegments.map((segment) => (
+            <button
+              key={`rating-${segment.value}`}
+              type="button"
+              onClick={() => {
+                patchScene({ rating: segment.value });
+              }}
+              className={`h-4 rounded-[4px] border transition-all ${segment.className}`}
+              style={segment.style}
+              aria-label={`Set scene score ${segment.value}/10`}
+            />
+          ))}
+        </div>
+      </div>
+
       <div>
         <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 flex items-center gap-2">
           <Activity size={10} />

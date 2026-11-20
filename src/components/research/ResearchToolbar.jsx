@@ -28,7 +28,7 @@ const ResearchToolbar = ({
   onTogglePreviewPanel,
 }) => {
   return (
-    <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md shrink-0 electron-drag">
+    <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md shrink-0">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 w-full">
         {/* Title & Subtitle */}
         <div className="flex items-center gap-3">
@@ -44,9 +44,7 @@ const ResearchToolbar = ({
                 {filesCount} Items
               </span>
             </div>
-            <p className="text-[11px] text-gray-400 font-medium">
-              คลังข้อมูลอ้างอิง เอกสารการวิจัย และสื่อมวลชนประจำเรื่อง (The Alchemist&apos;s Library)
-            </p>
+          
           </div>
         </div>
 

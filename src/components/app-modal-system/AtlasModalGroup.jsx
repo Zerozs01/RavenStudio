@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { GitGraph, RefreshCw } from "lucide-react";
+import { resolveVaultUrl } from "../../utils/electronBridge";
 import {
   WORLD_BUILDER_LAYER_DEFINITIONS,
   WORLD_TEMPLATE_CATEGORY,
@@ -190,7 +191,7 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
           <div className="h-28 w-full rounded-2xl overflow-hidden border border-white/10 bg-[#080808] flex items-center justify-center">
             {thumbnailPreview ? (
               <img
-                src={thumbnailPreview}
+                src={resolveVaultUrl(thumbnailPreview)}
                 alt="Pose thumbnail preview"
                 className="h-full w-full object-cover"
               />

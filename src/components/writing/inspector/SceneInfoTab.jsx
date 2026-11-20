@@ -74,21 +74,6 @@ const getSceneRatingAccent = (rating) => {
   ];
 };
 
-const buildRatingSegments = (rating, accentColor) =>
-  Array.from({ length: 10 }, (_, index) => {
-    const active = index < rating;
-    return {
-      value: index + 1,
-      style: active
-        ? {
-            background: accentColor,
-            boxShadow: `0 0 14px ${accentColor}20`,
-          }
-        : undefined,
-      className: active ? "border-transparent" : "border-[#3a3d45] bg-[#23252c]",
-    };
-  });
-
 const SceneInfoTab = ({
   selectedScene,
   getSelectedSceneObj,
@@ -112,10 +97,6 @@ const SceneInfoTab = ({
   const chapter = selectedScene ? manuscript?.[selectedScene.chapterIdx] : null;
   const sceneRating = normalizeSceneRating(scene?.rating);
   const sceneRatingAccent = getSceneRatingAccent(sceneRating);
-  const ratingSegments = buildRatingSegments(
-    sceneRating,
-    sceneRatingAccent,
-  );
 
   if (!selectedScene || !scene) {
     return (
@@ -179,13 +160,13 @@ const SceneInfoTab = ({
               }
             }}
             placeholder="Write a brief summary of this scene... (Supports **bold**, *italic*, # header, - list)"
-            className="w-full h-44 bg-[#111] border border-indigo-500/50 rounded-lg p-2.5 text-[11px] text-gray-300 outline-none resize-none placeholder:text-gray-700 transition-colors minimal-scrollbar font-sans"
+            className="w-full h-72 bg-[#111] border border-indigo-500/50 rounded-lg p-2.5 text-[11px] text-gray-300 outline-none resize-none placeholder:text-gray-700 transition-colors minimal-scrollbar font-sans"
           />
         ) : (
           <div
             onClick={() => setIsEditingSynopsis(true)}
             title="Click to edit synopsis"
-            className="group relative w-full h-44 overflow-y-auto minimal-scrollbar bg-[#111] border border-white/5 hover:border-white/10 rounded-lg p-2.5 text-[11px] text-gray-300 cursor-text transition-colors select-text"
+            className="group relative w-full h-72 overflow-y-auto minimal-scrollbar bg-[#111] border border-white/5 hover:border-white/10 rounded-lg p-2.5 text-[11px] text-gray-300 cursor-text transition-colors select-text"
           >
             {scene?.synopsis?.trim() ? (
               <ReactMarkdown
@@ -204,97 +185,6 @@ const SceneInfoTab = ({
             )}
           </div>
         )}
-      </div>
-
-      <div>
-        <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2">
-          Scene Info
-        </h4>
-        <div className="space-y-2 text-[10px]">
-          <div className="flex justify-between">
-            <span className="text-gray-600">Status</span>
-            <select
-              value={scene?.status || "todo"}
-              onChange={(e) => {
-                patchScene({ status: e.target.value });
-              }}
-              className="bg-[#111] text-[9px] text-indigo-400 border border-white/10 rounded px-1 py-0.5 outline-none font-bold"
-            >
-              <option value="todo">TODO</option>
-              <option value="in_progress">IN PROGRESS</option>
-              <option value="first_draft">FIRST DRAFT</option>
-              <option value="revised_draft">REVISED DRAFT</option>
-              <option value="final_draft">FINAL DRAFT</option>
-              <option value="done">DONE</option>
-            </select>
-          </div>
-
-          <div className="flex justify-between">
-            <span className="text-gray-600">Label</span>
-            <div className="flex gap-1">
-              {SCENE_LABEL_OPTIONS.map((option) => (
-                <button
-                  type="button"
-                  key={option.key}
-                  onClick={() => {
-                    patchScene({ label: option.value });
-                  }}
-                  className={`w-4 h-4 rounded-full transition-all ${
-                    scene?.label === option.value ? "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]" : "hover:scale-110"
-                  }`}
-                  style={{ backgroundColor: getSceneLabelStyle(option.value).fill }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div className="flex justify-between">
-            <span className="text-gray-600">Word Count</span>
-            <span className="text-white font-mono">{typeof content === "string" ? content.split(/\s+/).filter(Boolean).length : 0}</span>
-          </div>
-
-          <div className="flex justify-between">
-            <span className="text-gray-600">Target</span>
-            <input
-              type="number"
-              value={scene?.targetWords || 1000}
-              onChange={(e) => {
-                patchScene({
-                  targetWords: parseInt(e.target.value, 10) || 1000,
-                });
-              }}
-              className="w-16 bg-[#111] text-[9px] text-white border border-white/10 rounded px-1 py-0.5 outline-none text-right font-mono"
-            />
-          </div>
-
-          <div className="flex items-start justify-between gap-3 pt-1">
-            <span className="pt-1 text-gray-600">Rating</span>
-            <div className="w-[10.75rem]">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-[8px] font-black uppercase tracking-[0.16em] text-gray-500">
-                  Scene Score
-                </span>
-                <span className="text-[10px] font-black text-white">
-                  {sceneRating}/10
-                </span>
-              </div>
-              <div className="grid grid-cols-10 gap-1">
-                {ratingSegments.map((segment) => (
-                  <button
-                    key={`rating-${segment.value}`}
-                    type="button"
-                    onClick={() => {
-                      patchScene({ rating: segment.value });
-                    }}
-                    className={`h-4 rounded-[4px] border transition-all ${segment.className}`}
-                    style={segment.style}
-                    aria-label={`Set scene score ${segment.value}/10`}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
       <div className="border-t border-[#1a1c23] pt-2">
@@ -394,6 +284,47 @@ const SceneInfoTab = ({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Footer: Scene Status & Label */}
+      <div className="border-t border-[#1a1c23] pt-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Status</span>
+          <select
+            value={scene?.status || "todo"}
+            onChange={(e) => {
+              patchScene({ status: e.target.value });
+            }}
+            className="bg-[#111] text-[9px] text-indigo-400 border border-white/10 rounded px-2 py-1 outline-none font-bold cursor-pointer hover:border-white/20 transition-colors"
+          >
+            <option value="todo">TODO</option>
+            <option value="in_progress">IN PROGRESS</option>
+            <option value="first_draft">FIRST DRAFT</option>
+            <option value="revised_draft">REVISED DRAFT</option>
+            <option value="final_draft">FINAL DRAFT</option>
+            <option value="done">DONE</option>
+          </select>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Label</span>
+          <div className="flex gap-1.5">
+            {SCENE_LABEL_OPTIONS.map((option) => (
+              <button
+                type="button"
+                key={option.key}
+                onClick={() => {
+                  patchScene({ label: option.value });
+                }}
+                className={`w-4 h-4 rounded-full transition-all ${
+                  scene?.label === option.value ? "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]" : "hover:scale-110 opacity-70 hover:opacity-100"
+                }`}
+                style={{ backgroundColor: getSceneLabelStyle(option.value).fill }}
+                title={option.label || option.key}
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

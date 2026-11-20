@@ -113,6 +113,7 @@ const RightInspector = ({
             getSelectedSceneObj={getSelectedSceneObj}
             getManuscript={getManuscript}
             updateSceneMetadata={updateSceneMetadata}
+            content={content}
           />
         )}
 

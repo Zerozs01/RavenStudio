@@ -313,11 +313,7 @@ const TimelineView = ({
       </div>
 
       {/* Instructions */}
-      <div className="px-4 py-2 bg-[#111] border-t border-[#222] text-center">
-        <span className="text-[9px] text-gray-600">
-          💡 Scroll wheel to pan left/right • Single-click to inspect • Double-click to open scene • Drag cards to move • Click lane name to edit
-        </span>
-      </div>
+      
 
       {/* Lane Editor Modal */}
       {editingLane && (

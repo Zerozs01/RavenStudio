@@ -189,9 +189,7 @@ const TagsPage = (props) => {
                   {dbTags.length} Tags
                 </span>
               </div>
-              <p className="text-[11px] text-gray-400 font-medium">
-                ระบบป้ายกำกับข้อมูลและโครงสร้างหมวดหมู่แบบเครือข่าย
-              </p>
+              
             </div>
           </div>
         </div>
