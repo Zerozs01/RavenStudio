@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   buildResearchTargetFolder,
   collectUniqueExtractedTags,
@@ -25,8 +25,8 @@ export const useResearchImportWorkflow = ({
 
   const fileInputRef = useRef(null);
   const dragCounter = useRef(0);
-  const resetGhostPreview = () => setGhostPreview(createEmptyGhostPreview());
-  const resetImportProgress = () => setImportProgress(createEmptyImportProgress());
+  const resetGhostPreview = useCallback(() => setGhostPreview(createEmptyGhostPreview()), []);
+  const resetImportProgress = useCallback(() => setImportProgress(createEmptyImportProgress()), []);
 
   const refreshResearchData = async ({ includeVault = false } = {}) => {
     if (includeVault) {
@@ -284,6 +284,21 @@ export const useResearchImportWorkflow = ({
     return null;
   };
 
+  const currentPathRef = useRef(currentPath);
+  currentPathRef.current = currentPath;
+
+  const ghostPreviewActiveRef = useRef(ghostPreview.active);
+  ghostPreviewActiveRef.current = ghostPreview.active;
+
+  const processExternalImportRef = useRef(processExternalImport);
+  processExternalImportRef.current = processExternalImport;
+
+  const saveUrlToResearchRef = useRef(saveUrlToResearch);
+  saveUrlToResearchRef.current = saveUrlToResearch;
+
+  const refreshResearchDataRef = useRef(refreshResearchData);
+  refreshResearchDataRef.current = refreshResearchData;
+
   const {
     handleExternalDragEnter,
     handleExternalDragLeave,
@@ -292,24 +307,34 @@ export const useResearchImportWorkflow = ({
     handleExternalDropOnPage,
     handleFolderDragEnterForGhost,
     handleFolderDragLeaveForGhost,
-  } = createResearchExternalDropHandlers({
-    ipcRenderer,
-    currentPath,
-    dragCounter,
-    ghostPreview,
-    setGhostPreview,
-    resetGhostPreview,
-    isExternalFileDrag,
-    isExternalUrlDrag,
-    processExternalImport,
-    saveUrlWithoutRefresh: (url, targetFolder) =>
-      saveUrlToResearch(url, {
-        targetFolder,
-        clearInput: false,
-        refreshOnSuccess: false,
+  } = useMemo(
+    () =>
+      createResearchExternalDropHandlers({
+        ipcRenderer,
+        get currentPath() {
+          return currentPathRef.current;
+        },
+        dragCounter,
+        ghostPreview: {
+          get active() {
+            return ghostPreviewActiveRef.current;
+          },
+        },
+        setGhostPreview,
+        resetGhostPreview,
+        isExternalFileDrag,
+        isExternalUrlDrag,
+        processExternalImport: (...args) => processExternalImportRef.current(...args),
+        saveUrlWithoutRefresh: (url, targetFolder) =>
+          saveUrlToResearchRef.current(url, {
+            targetFolder,
+            clearInput: false,
+            refreshOnSuccess: false,
+          }),
+        refreshResearchData: (...args) => refreshResearchDataRef.current(...args),
       }),
-    refreshResearchData,
-  });
+    [ipcRenderer, resetGhostPreview]
+  );
 
   return {
     quickLinkInput,

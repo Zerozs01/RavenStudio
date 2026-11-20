@@ -266,10 +266,15 @@
 }
 
 /* Show drag handle when hovering over editor content */
-.ProseMirror:hover ~ .drag-handle,
+.ProseMirror:hover ~ .drag-handle:not(.hide),
 .drag-handle:hover,
 .drag-handle.show {
   opacity: 0.5;
+}
+
+.drag-handle.hide {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .drag-handle:hover {

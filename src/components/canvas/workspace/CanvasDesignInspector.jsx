@@ -119,12 +119,12 @@ const CanvasDesignInspector = ({
     <aside
       className={`w-72 shrink-0 border-l select-none flex flex-col h-full z-40 transition-colors ${
         isLight
-          ? "bg-slate-50 border-slate-200 text-slate-800 shadow-xl"
-          : "bg-[#0c0e14] border-white/10 text-gray-200 shadow-2xl"
+          ? "bg-white border-slate-200 text-slate-800 shadow-xl"
+          : "bg-[#1e1e1e] border-[#333333] text-gray-200 shadow-2xl"
       }`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10">
+      <div className={`flex items-center justify-between px-3.5 py-2.5 border-b ${isLight ? "border-slate-200" : "border-[#333333]"}`}>
         <div className="flex items-center gap-2">
           <Sliders size={14} className="text-sky-400" />
           <span className="text-xs font-bold uppercase tracking-wider">
@@ -135,7 +135,7 @@ const CanvasDesignInspector = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+            className={`p-1 rounded transition-colors ${isLight ? "text-slate-400 hover:text-slate-800 hover:bg-slate-100" : "text-gray-400 hover:text-white hover:bg-white/10"}`}
           >
             <X size={14} />
           </button>
@@ -147,14 +147,17 @@ const CanvasDesignInspector = ({
         {selectedNode && (
           <>
             {/* Identity Bar */}
-            <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between">
+            {/* Identity Bar */}
+            <div className={`p-2.5 rounded-xl border flex items-center justify-between ${
+              isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+            }`}>
               <div className="flex items-center gap-2 min-w-0">
-                <Hash size={15} className="text-sky-400 shrink-0" />
+                <Hash size={15} className="text-sky-500 shrink-0" />
                 <div className="min-w-0">
-                  <p className="font-semibold text-gray-100 truncate">
+                  <p className={`font-semibold truncate ${isLight ? "text-slate-800" : "text-gray-100"}`}>
                     {selectedNode.data?.label || selectedNode.data?.title || selectedNode.type}
                   </p>
-                  <p className="text-[10px] font-mono text-gray-400 uppercase">
+                  <p className={`text-[10px] font-mono uppercase ${isLight ? "text-slate-500" : "text-gray-400"}`}>
                     {selectedNode.type}
                   </p>
                 </div>
@@ -167,9 +170,11 @@ const CanvasDesignInspector = ({
                   onClick={() =>
                     onUpdateNode(selectedNode.id, { locked: !selectedNode.locked })
                   }
-                  className={`p-1.5 rounded-lg border transition-colors ${
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                     selectedNode.locked
-                      ? "bg-amber-500/20 text-amber-400 border-amber-500/40"
+                      ? "bg-amber-500/20 text-amber-500 border-amber-500/40"
+                      : isLight
+                      ? "text-slate-400 hover:text-slate-700 hover:bg-slate-200/50 border-transparent"
                       : "text-gray-400 hover:text-white border-transparent"
                   }`}
                   title={selectedNode.locked ? "Unlock layer" : "Lock position"}
@@ -184,10 +189,12 @@ const CanvasDesignInspector = ({
                       visible: selectedNode.visible === false ? true : false,
                     })
                   }
-                  className={`p-1.5 rounded-lg border transition-colors ${
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                     selectedNode.visible !== false
-                      ? "text-gray-400 hover:text-white border-transparent"
-                      : "bg-rose-500/20 text-rose-400 border-rose-500/40"
+                      ? isLight
+                        ? "text-slate-400 hover:text-slate-700 hover:bg-slate-200/50 border-transparent"
+                        : "text-gray-400 hover:text-white border-transparent"
+                      : "bg-rose-500/20 text-rose-500 border-rose-500/40"
                   }`}
                   title={selectedNode.visible !== false ? "Hide layer" : "Show layer"}
                 >
@@ -198,55 +205,73 @@ const CanvasDesignInspector = ({
 
             {/* Transform (X, Y, W, H) */}
             <div className="space-y-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                isLight ? "text-slate-500" : "text-gray-400"
+              }`}>
                 Transform & Bounds
               </span>
               <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-1.5 px-2 py-1 bg-white/5 rounded-lg border border-white/5">
-                  <span className="font-mono text-[10px] text-gray-500">X</span>
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`}>
+                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>X</span>
                   <input
                     type="number"
                     value={posX}
                     onChange={(e) => setPosX(e.target.value)}
                     onBlur={handlePositionBlur}
-                    className="w-full bg-transparent text-white font-mono text-xs outline-none"
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
                   />
                 </div>
-                <div className="flex items-center gap-1.5 px-2 py-1 bg-white/5 rounded-lg border border-white/5">
-                  <span className="font-mono text-[10px] text-gray-500">Y</span>
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`}>
+                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>Y</span>
                   <input
                     type="number"
                     value={posY}
                     onChange={(e) => setPosY(e.target.value)}
                     onBlur={handlePositionBlur}
-                    className="w-full bg-transparent text-white font-mono text-xs outline-none"
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
                   />
                 </div>
-                <div className="flex items-center gap-1.5 px-2 py-1 bg-white/5 rounded-lg border border-white/5">
-                  <span className="font-mono text-[10px] text-gray-500">W</span>
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`}>
+                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>W</span>
                   <input
                     type="number"
                     value={width}
                     onChange={(e) => setWidth(e.target.value)}
                     onBlur={handleDimensionBlur}
-                    className="w-full bg-transparent text-white font-mono text-xs outline-none"
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
                   />
                 </div>
-                <div className="flex items-center gap-1.5 px-2 py-1 bg-white/5 rounded-lg border border-white/5">
-                  <span className="font-mono text-[10px] text-gray-500">H</span>
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`}>
+                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>H</span>
                   <input
                     type="number"
                     value={height}
                     onChange={(e) => setHeight(e.target.value)}
                     onBlur={handleDimensionBlur}
-                    className="w-full bg-transparent text-white font-mono text-xs outline-none"
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
                   />
                 </div>
               </div>
             </div>
 
             {/* Appearance (Fill Color & Opacity) */}
-            <div className="space-y-2 border-t border-white/10 pt-3">
+            <div className={`space-y-2 border-t pt-3 ${isLight ? "border-slate-200" : "border-white/10"}`}>
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
                   Fill & Background
@@ -406,8 +431,12 @@ const CanvasDesignInspector = ({
         {!selectedNode && !selectedEdge && (
           <div className="space-y-4">
             {/* Page Overview */}
-            <div className="p-3 rounded-xl bg-white/5 border border-white/5 space-y-2">
-              <span className="text-[10px] font-bold uppercase text-gray-400 tracking-wider">
+            <div className={`p-3 rounded-xl border space-y-2 ${
+              isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+            }`}>
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                isLight ? "text-slate-500" : "text-gray-400"
+              }`}>
                 Current Page
               </span>
               <input
@@ -415,36 +444,56 @@ const CanvasDesignInspector = ({
                 value={activePage?.name || ""}
                 onChange={(e) => onRenamePage?.(activePage?.id, e.target.value)}
                 placeholder="ชื่อหน้ากระดาน..."
-                className="w-full font-semibold text-gray-100 bg-white/5 px-2.5 py-1 rounded-lg border border-white/10 outline-none focus:border-sky-400"
+                className={`w-full font-semibold px-2.5 py-1.5 rounded-lg border outline-none transition-colors ${
+                  isLight
+                    ? "bg-white text-slate-800 border-slate-300 focus:border-sky-500 shadow-xs"
+                    : "bg-white/5 text-gray-100 border-white/10 focus:border-sky-400"
+                }`}
               />
             </div>
 
             {/* Statistics */}
             <div className="grid grid-cols-2 gap-2">
-              <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 text-center">
-                <span className="text-lg font-black text-sky-400 font-mono">
+              <div className={`p-2.5 rounded-xl border text-center ${
+                isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+              }`}>
+                <span className="text-lg font-black text-sky-500 font-mono">
                   {totalNodesCount}
                 </span>
-                <p className="text-[10px] text-gray-400 mt-0.5">Layers & Nodes</p>
+                <p className={`text-[10px] mt-0.5 font-medium ${
+                  isLight ? "text-slate-600" : "text-gray-400"
+                }`}>Layers & Nodes</p>
               </div>
-              <div className="p-2.5 rounded-xl bg-white/5 border border-white/5 text-center">
-                <span className="text-lg font-black text-amber-400 font-mono">
+              <div className={`p-2.5 rounded-xl border text-center ${
+                isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+              }`}>
+                <span className="text-lg font-black text-amber-500 font-mono">
                   {totalEdgesCount}
                 </span>
-                <p className="text-[10px] text-gray-400 mt-0.5">Connections</p>
+                <p className={`text-[10px] mt-0.5 font-medium ${
+                  isLight ? "text-slate-600" : "text-gray-400"
+                }`}>Connections</p>
               </div>
             </div>
 
             {/* Quick Canvas View Controls */}
-            <div className="space-y-1.5 border-t border-white/10 pt-3">
-              <span className="text-[10px] font-bold uppercase text-gray-400">
+            <div className={`space-y-1.5 border-t pt-3 ${
+              isLight ? "border-slate-200" : "border-white/10"
+            }`}>
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                isLight ? "text-slate-500" : "text-gray-400"
+              }`}>
                 View Navigation
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={onFitView}
-                  className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-gray-200 transition-colors"
+                  className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border font-medium transition-colors cursor-pointer ${
+                    isLight
+                      ? "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700 shadow-xs"
+                      : "bg-white/5 hover:bg-white/10 border-white/5 text-gray-200"
+                  }`}
                 >
                   <Maximize2 size={12} />
                   <span>Fit View</span>
@@ -452,7 +501,11 @@ const CanvasDesignInspector = ({
                 <button
                   type="button"
                   onClick={onResetView}
-                  className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-gray-200 transition-colors"
+                  className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border font-medium transition-colors cursor-pointer ${
+                    isLight
+                      ? "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700 shadow-xs"
+                      : "bg-white/5 hover:bg-white/10 border-white/5 text-gray-200"
+                  }`}
                 >
                   <RotateCcw size={12} />
                   <span>Reset 100%</span>

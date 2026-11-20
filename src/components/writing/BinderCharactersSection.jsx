@@ -1,7 +1,8 @@
-import React from "react";
-import { ArrowLeft, Download, Plus, Trash2, Users } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronRight, Download, Plus, Trash2, Users } from "lucide-react";
 
 const BinderCharactersSection = ({
+  defaultOpen = false,
   characters,
   setEditingProjectChar,
   setShowImportCharModal,
@@ -11,12 +12,20 @@ const BinderCharactersSection = ({
   ipcRenderer,
   insertText,
 }) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
   return (
     <div className="px-2 mb-3">
-      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#92AEFF] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
+      <div
+        className="flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-black text-[#92AEFF] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group select-none"
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        <span className="text-[#92AEFF]/70">
+          {isOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+        </span>
         <Users size={14} />
         <span className="flex-1">Character</span>
-        <div className="hidden group-hover:flex items-center gap-1">
+        <div className="hidden group-hover:flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -39,33 +48,35 @@ const BinderCharactersSection = ({
           </button>
         </div>
       </div>
-      <div className="ml-4 border-l border-[#1a1a1a]/50">
-        {(characters || []).length === 0 ? (
-          <div className="text-[9px] text-gray-700 px-2 py-1 italic flex items-center gap-2">
-            <span>ยังไม่มีตัวละคร</span>
-            <button
-              onClick={() => setEditingProjectChar({ isNew: true })}
-              className="text-blue-500 hover:underline"
-            >
-              เพิ่ม
-            </button>
-          </div>
-        ) : (
-          (characters || []).map((char, idx) => (
-            <CharacterItem
-              key={char.id || `char_${idx}`}
-              char={char}
-              idx={idx}
-              setEditingProjectChar={setEditingProjectChar}
-              hasGlobalBackup={hasGlobalBackup}
-              removeFromProject={removeFromProject}
-              setDeleteCharConfirm={setDeleteCharConfirm}
-              ipcRenderer={ipcRenderer}
-              insertText={insertText}
-            />
-          ))
-        )}
-      </div>
+      {isOpen && (
+        <div className="ml-4 border-l border-[#1a1a1a]/50">
+          {(characters || []).length === 0 ? (
+            <div className="text-[9px] text-gray-700 px-2 py-1 italic flex items-center gap-2">
+              <span>ยังไม่มีตัวละคร</span>
+              <button
+                onClick={() => setEditingProjectChar({ isNew: true })}
+                className="text-blue-500 hover:underline"
+              >
+                เพิ่ม
+              </button>
+            </div>
+          ) : (
+            (characters || []).map((char, idx) => (
+              <CharacterItem
+                key={char.id || `char_${idx}`}
+                char={char}
+                idx={idx}
+                setEditingProjectChar={setEditingProjectChar}
+                hasGlobalBackup={hasGlobalBackup}
+                removeFromProject={removeFromProject}
+                setDeleteCharConfirm={setDeleteCharConfirm}
+                ipcRenderer={ipcRenderer}
+                insertText={insertText}
+              />
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 };

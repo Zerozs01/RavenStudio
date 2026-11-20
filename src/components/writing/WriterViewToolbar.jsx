@@ -17,15 +17,15 @@ const WriterViewToolbar = ({
   return (
     <div className="h-9 flex items-center justify-between px-3 border-b border-[#1a1a1a] bg-[#0a0a0a]">
       <div className="flex items-center gap-2">
-        {!isBinderOpen && (
-          <button
-            onClick={() => setBinderOpen(true)}
-            className="p-1.5 text-gray-600 hover:text-white rounded hover:bg-white/10 transition-colors"
-            title="Show Binder"
-          >
-            <PanelLeft size={14} />
-          </button>
-        )}
+        <button
+          onClick={() => setBinderOpen(!isBinderOpen)}
+          className={`p-1.5 rounded hover:bg-white/10 transition-colors ${
+            isBinderOpen ? "text-indigo-400" : "text-gray-600 hover:text-white"
+          }`}
+          title={isBinderOpen ? "Hide Binder" : "Show Binder"}
+        >
+          <PanelLeft size={14} />
+        </button>
         <span className="text-[9px] text-gray-600 font-mono uppercase">
           {selectedScene
             ? `${getManuscript()[selectedScene.chapterIdx]?.title} -> ${getSelectedSceneObj()?.title}`
@@ -47,6 +47,18 @@ const WriterViewToolbar = ({
         >
           <FileText size={13} />
           <span>Editor</span>
+        </button>
+         <button
+          onClick={() => setViewMode("timeline")}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
+            viewMode === "timeline"
+              ? "bg-indigo-600 text-white shadow-md"
+              : "text-gray-500 hover:text-white"
+          }`}
+          title="Pulse Timeline View"
+        >
+          <GitCommit size={13} />
+          <span>Timeline</span>
         </button>
 
         <button
@@ -75,18 +87,7 @@ const WriterViewToolbar = ({
           <span>Corkboard</span>
         </button>
 
-        <button
-          onClick={() => setViewMode("timeline")}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
-            viewMode === "timeline"
-              ? "bg-indigo-600 text-white shadow-md"
-              : "text-gray-500 hover:text-white"
-          }`}
-          title="Pulse Timeline View"
-        >
-          <GitCommit size={13} />
-          <span>Timeline</span>
-        </button>
+       
       </div>
 
       <div className="flex items-center gap-2">

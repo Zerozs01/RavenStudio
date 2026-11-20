@@ -9,6 +9,7 @@ import ResearchSubFolderModal from "./modals/ResearchSubFolderModal";
 import ResearchTagEditorModal from "./modals/ResearchTagEditorModal";
 import ResearchFolderColorModal from "./modals/ResearchFolderColorModal";
 import ResearchNewFolderModal from "./modals/ResearchNewFolderModal";
+import ResearchDeleteFolderModal from "./modals/ResearchDeleteFolderModal";
 import {
   createEmptyColorPickerModal,
   createEmptyExportModal,
@@ -54,6 +55,10 @@ const ResearchModals = ({
   newFolderName,
   setNewFolderName,
   confirmNewFolder,
+  deleteFolderTarget,
+  isDeletingFolder,
+  confirmDeleteFolder,
+  cancelDeleteFolder,
 }) => {
   return (
     <>
@@ -123,6 +128,13 @@ const ResearchModals = ({
         newFolderName={newFolderName}
         setNewFolderName={setNewFolderName}
         onCreate={confirmNewFolder}
+      />
+
+      <ResearchDeleteFolderModal
+        folder={deleteFolderTarget}
+        isDeleting={isDeletingFolder}
+        onConfirm={confirmDeleteFolder}
+        onCancel={cancelDeleteFolder}
       />
     </>
   );

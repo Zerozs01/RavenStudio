@@ -236,7 +236,7 @@ export function buildEditorExtensions({
       dragHandleWidth: 20,
       scrollTreshold: 100,
       nested: true, // Crucial for nested block dragging
-      customNodes: ["paragraph", "callout", "info", "warning", "success", "error", "table"],
+      customNodes: ["paragraph", "callout", "info", "warning", "success", "error", "table", "toggle-item"],
     }),
     Table.configure({
       resizable: true,

@@ -63,6 +63,7 @@ const ResearchAndSearchOverlays = ({
         highlightId: itemId,
         timestamp: Date.now()
     }));
+    window.dispatchEvent(new CustomEvent('raven:research-navigate'));
   };
 
   return (

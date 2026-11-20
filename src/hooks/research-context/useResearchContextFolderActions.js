@@ -20,6 +20,7 @@ const useResearchContextFolderActions = ({
   resetColorPickerModal,
   closeContextMenu,
   refreshResearchState,
+  onRequestDeleteFolder,
 }) => {
   const openRenameModal = useCallback(() => {
     if (contextMenu.target) {
@@ -90,6 +91,12 @@ const useResearchContextFolderActions = ({
   const handleDeleteFolder = useCallback(async () => {
     if (!contextMenu.target) return;
 
+    if (onRequestDeleteFolder) {
+      onRequestDeleteFolder(contextMenu.target);
+      closeContextMenu();
+      return;
+    }
+
     const confirmed = await ipcRenderer.invoke("dialog:confirm", {
       message: `Move folder "${contextMenu.target.name}" to Trash?\n\n(All contents will be moved. You can restore it later.)`,
     });
@@ -105,7 +112,13 @@ const useResearchContextFolderActions = ({
       }
     }
     closeContextMenu();
-  }, [closeContextMenu, contextMenu.target, ipcRenderer, refreshResearchState]);
+  }, [
+    closeContextMenu,
+    contextMenu.target,
+    ipcRenderer,
+    onRequestDeleteFolder,
+    refreshResearchState,
+  ]);
 
   const openColorPicker = useCallback(() => {
     if (!contextMenu.target || contextMenu.targetType !== "folder") {

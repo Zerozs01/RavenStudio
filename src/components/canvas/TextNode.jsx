@@ -85,7 +85,7 @@ const TextNode = memo(({ data, selected, id }) => {
   const currentColor = TEXT_NODE_COLORS.find(c => c.value === data.color) || TEXT_NODE_COLORS[0];
   const currentFontSize = data.fontSize || 'text-sm';
   const shape = data.shape || 'square';
-  const isCustomShape = shape !== 'square';
+  const isCustomShape = Boolean(data.shape && data.shape !== 'note');
 
   useEffect(() => {
     if (isEditing && textRef.current) {

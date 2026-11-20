@@ -2,7 +2,6 @@ import React from "react";
 import { ChevronDown, ChevronRight, Layers, StickyNote, Maximize2, X, Eye, Edit3 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import SceneInspectorHeader from "./SceneInspectorHeader";
 import { normalizeSceneRating } from "../../../utils/sceneMetadata";
 import { SCENE_LABEL_OPTIONS, getSceneLabelStyle } from "../../../utils/sceneLabelPalette";
 
@@ -133,20 +132,12 @@ const SceneInfoTab = ({
 
   return (
     <div className="space-y-4">
-      <SceneInspectorHeader
-        chapterTitle={chapter?.title}
-        sceneTitle={scene?.title}
-      />
-
       <div>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
             <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest">
               Synopsis
             </h4>
-            <span className="text-[8px] font-bold text-gray-500 uppercase px-1 py-0.5 bg-white/5 rounded border border-white/5 leading-none">
-              Markdown
-            </span>
           </div>
 
           <div className="flex items-center gap-1">

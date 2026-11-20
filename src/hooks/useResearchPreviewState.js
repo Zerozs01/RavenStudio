@@ -18,44 +18,41 @@ export const useResearchPreviewState = ({
     createEmptyPropertiesPopup()
   );
 
-  const selectedItem = useMemo(() => {
-    if (!selectedId) return null;
-
-    const findItem = (items) => {
+  const itemById = useMemo(() => {
+    const map = new Map();
+    const indexItems = (items) => {
       for (const item of items) {
-        if (item.id === selectedId) return item;
+        map.set(item.id, item);
         if (item.type === "folder" && item.children) {
-          const found = findItem(item.children);
-          if (found) return found;
+          indexItems(item.children);
         }
       }
-      return null;
     };
+    indexItems(files);
+    return map;
+  }, [files]);
 
-    return findItem(files) || filteredContent.find((item) => item.id === selectedId);
-  }, [selectedId, files, filteredContent]);
+  const selectedItem = useMemo(() => {
+    if (!selectedId) return null;
+    return itemById.get(selectedId) || filteredContent.find((item) => item.id === selectedId);
+  }, [selectedId, itemById, filteredContent]);
 
   useEffect(() => {
     if (pinnedItems.length === 0) return;
 
-    const findInArray = (arr, id) => {
-      for (const item of arr) {
-        if (item.id === id) return item;
-        if (item.children) {
-          const found = findInArray(item.children, id);
-          if (found) return found;
+    setPinnedItems((prev) => {
+      let hasChanged = false;
+      const next = prev.map((pinned) => {
+        const found = itemById.get(pinned.id);
+        if (found && found !== pinned) {
+          hasChanged = true;
+          return found;
         }
-      }
-      return null;
-    };
-
-    setPinnedItems((prev) =>
-      prev.map((pinned) => {
-        const found = findInArray(files, pinned.id);
-        return found || pinned;
-      })
-    );
-  }, [files, pinnedItems.length]);
+        return pinned;
+      });
+      return hasChanged ? next : prev;
+    });
+  }, [itemById, pinnedItems.length]);
 
   const handleUpdateRating = async (item, newRating) => {
     if (!item) return;

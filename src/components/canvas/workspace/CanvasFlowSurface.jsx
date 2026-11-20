@@ -24,6 +24,7 @@ const CanvasFlowSurface = ({
   onEdgesChange,
   onConnect,
   onEdgeClick,
+  onPaneClick,
   onInit,
   selectedEdgeStyle,
   onUndo,
@@ -39,6 +40,7 @@ const CanvasFlowSurface = ({
   hasRelationshipChanges,
   onExportRelationships,
   currentTool = "pan",
+  activeTool = "select",
   strokes = [],
 }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
@@ -53,6 +55,7 @@ const CanvasFlowSurface = ({
 
   const isDrawing = currentTool !== "pan";
   const isLight = canvasTheme === "light";
+  const isShapeToolActive = ["shape_rect", "shape_circle", "frame", "text", "note"].includes(activeTool);
 
   return (
     <ReactFlow
@@ -62,22 +65,25 @@ const CanvasFlowSurface = ({
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
       onEdgeClick={onEdgeClick}
+      onPaneClick={onPaneClick}
       onInit={onInit}
       nodeTypes={CANVAS_NODE_TYPES}
       defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
       connectionLineType={ConnectionLineType.SmoothStep}
       connectionLineStyle={connectionLineStyle}
-      panOnDrag={!isDrawing}
+      panOnDrag={!isDrawing && !isShapeToolActive}
       zoomOnScroll={true}
-      nodesDraggable={!isDrawing}
-      nodesConnectable={!isDrawing}
-      elementsSelectable={!isDrawing}
+      nodesDraggable={!isDrawing && !isShapeToolActive}
+      nodesConnectable={!isDrawing && !isShapeToolActive}
+      elementsSelectable={!isDrawing && !isShapeToolActive}
       panActivationKeyCode="Space"
       fitView
       onlyRenderVisibleElements
       snapToGrid
       snapGrid={SNAP_GRID}
-      className={isLight ? "bg-[#cbd5e1] text-slate-900" : "bg-[#0a0a0a] text-white"}
+      className={`${isLight ? "bg-[#cbd5e1] text-slate-900" : "bg-[#1e1e1e] text-white"} ${
+        isShapeToolActive ? "!cursor-crosshair" : ""
+      }`}
     >
       <DrawingSvgLayer strokes={strokes} />
 
@@ -90,15 +96,15 @@ const CanvasFlowSurface = ({
         />
       </Panel>
 
-      <Background variant="dots" gap={24} size={2} color={isLight ? "#64748b" : "#262626"} />
+      <Background variant="dots" gap={24} size={2} color={isLight ? "#64748b" : "#383a3e"} />
 
       {isMiniMapVisible && (
         <MiniMap
-          nodeStrokeColor={isLight ? "#64748b" : "#333"}
+          nodeStrokeColor={isLight ? "#64748b" : "#444"}
           nodeColor={getMiniMapNodeColor}
           nodeBorderRadius={4}
-          maskColor={isLight ? "rgba(203, 213, 225, 0.75)" : "rgba(0, 0, 0, 0.8)"}
-          className={isLight ? "!bg-white/90 !border !border-slate-200 !rounded-xl shadow-xl backdrop-blur-md" : "!bg-[#0d0d0d] !border !border-white/10 !rounded-xl"}
+          maskColor={isLight ? "rgba(203, 213, 225, 0.75)" : "rgba(30, 30, 30, 0.8)"}
+          className={isLight ? "!bg-white/90 !border !border-slate-200 !rounded-xl shadow-xl backdrop-blur-md" : "!bg-[#252526] !border !border-[#333333] !rounded-xl"}
         />
       )}
 

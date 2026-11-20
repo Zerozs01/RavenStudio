@@ -20,6 +20,7 @@ export const useResearchContextActions = ({
   selectedIds,
   getSelectedItems,
   clearSelection,
+  onRequestDeleteFolder,
 }) => {
   const {
     renameModal,
@@ -83,6 +84,7 @@ export const useResearchContextActions = ({
     resetColorPickerModal,
     closeContextMenu,
     refreshResearchState,
+    onRequestDeleteFolder,
   });
 
   const {
@@ -106,6 +108,7 @@ export const useResearchContextActions = ({
     resetTagEditorModal,
     closeContextMenu,
     refreshResearchState,
+    onRequestDeleteFolder,
   });
 
   const {

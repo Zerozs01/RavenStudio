@@ -1,4 +1,4 @@
-import React, { useRef, useCallback, useEffect } from 'react';
+import React, { useRef, useCallback, useEffect, useState } from 'react';
 import { ChevronRight, MousePointer, Pencil, Highlighter, Eraser } from 'lucide-react';
 import 'reactflow/dist/style.css';
 import '@reactflow/node-resizer/dist/style.css';
@@ -333,8 +333,122 @@ toggleMiniMapVisible,
     return () => window.removeEventListener('paste', handlePaste);
   }, [canvasId, reactFlowInstance, addImageNodeFromResearch]);
 
+  // Drag-to-create shape state
+  const [shapeDragBox, setShapeDragBox] = useState(null);
+  const isDraggingShapeRef = useRef(false);
+  const shapeDragStartRef = useRef(null);
+
+  const isShapeToolActive = ['shape_rect', 'shape_circle', 'frame', 'text', 'note'].includes(activeTool);
+
+  const handleShapeOverlayPointerDown = useCallback((e) => {
+    if (e.button !== 0 || !isShapeToolActive) return;
+    e.preventDefault();
+    e.stopPropagation();
+    isDraggingShapeRef.current = true;
+    shapeDragStartRef.current = { clientX: e.clientX, clientY: e.clientY };
+    setShapeDragBox({
+      startX: e.clientX,
+      startY: e.clientY,
+      currentX: e.clientX,
+      currentY: e.clientY,
+    });
+  }, [isShapeToolActive]);
+
+  const handleShapeOverlayPointerMove = useCallback((e) => {
+    if (!isDraggingShapeRef.current || !shapeDragStartRef.current) return;
+    setShapeDragBox((prev) => (prev ? { ...prev, currentX: e.clientX, currentY: e.clientY } : null));
+  }, []);
+
+  const handleShapeOverlayPointerUp = useCallback((e) => {
+    if (!isDraggingShapeRef.current || !shapeDragStartRef.current || !reactFlowInstance) {
+      isDraggingShapeRef.current = false;
+      shapeDragStartRef.current = null;
+      setShapeDragBox(null);
+      return;
+    }
+
+    const startX = shapeDragStartRef.current.clientX;
+    const startY = shapeDragStartRef.current.clientY;
+    const endX = e.clientX;
+    const endY = e.clientY;
+
+    const dragDistance = Math.hypot(endX - startX, endY - startY);
+
+    if (dragDistance < 8) {
+      // Simple click without drag -> create with standard dimensions
+      const position = reactFlowInstance.screenToFlowPosition({ x: startX, y: startY });
+      if (activeTool === 'shape_rect') {
+        addTextNode(position, { text: 'สี่เหลี่ยม', color: '#CA7C4C', shape: 'square' });
+      } else if (activeTool === 'shape_circle') {
+        addTextNode(position, { text: 'วงกลม', color: '#578088', shape: 'circle' });
+      } else if (activeTool === 'frame') {
+        addFrameNode(position);
+      } else if (activeTool === 'text') {
+        addTextNode(position, { text: '', color: '#CFB580', shape: 'square' });
+      } else if (activeTool === 'note') {
+        addTextNode(position, { color: '#fbbf24', text: 'Sticky Note', shape: 'square' });
+      }
+    } else {
+      // Drag-to-create: compute bounding box in flow coordinates
+      const minScreenX = Math.min(startX, endX);
+      const minScreenY = Math.min(startY, endY);
+      const maxScreenX = Math.max(startX, endX);
+      const maxScreenY = Math.max(startY, endY);
+
+      const flowTopLeft = reactFlowInstance.screenToFlowPosition({ x: minScreenX, y: minScreenY });
+      const flowBottomRight = reactFlowInstance.screenToFlowPosition({ x: maxScreenX, y: maxScreenY });
+
+      const flowWidth = Math.max(80, Math.round(flowBottomRight.x - flowTopLeft.x));
+      const flowHeight = Math.max(60, Math.round(flowBottomRight.y - flowTopLeft.y));
+
+      if (activeTool === 'shape_rect') {
+        addTextNode(flowTopLeft, {
+          text: '',
+          color: '#CA7C4C',
+          shape: 'square',
+          width: flowWidth,
+          height: flowHeight,
+        });
+      } else if (activeTool === 'shape_circle') {
+        addTextNode(flowTopLeft, {
+          text: '',
+          color: '#578088',
+          shape: 'circle',
+          width: flowWidth,
+          height: flowHeight,
+        });
+      } else if (activeTool === 'frame') {
+        addFrameNode(flowTopLeft, {
+          width: Math.max(200, flowWidth),
+          height: Math.max(150, flowHeight),
+        });
+      } else if (activeTool === 'text') {
+        addTextNode(flowTopLeft, {
+          text: '',
+          color: '#CFB580',
+          shape: 'square',
+          width: flowWidth,
+          height: flowHeight,
+        });
+      } else if (activeTool === 'note') {
+        addTextNode(flowTopLeft, {
+          color: '#fbbf24',
+          text: 'Sticky Note',
+          shape: 'square',
+          width: flowWidth,
+          height: flowHeight,
+        });
+      }
+    }
+
+    isDraggingShapeRef.current = false;
+    shapeDragStartRef.current = null;
+    setShapeDragBox(null);
+    setActiveTool('select');
+  }, [activeTool, reactFlowInstance, addTextNode, addFrameNode, setActiveTool]);
+
   return (
-    <div className="w-full h-full flex flex-col bg-[#0a0a0a] overflow-hidden">
+    <div className={`w-full h-full flex flex-col overflow-hidden transition-colors ${isLight ? 'bg-slate-100' : 'bg-[#1e1e1e]'}`}>
       {/* Full-width Canva-Style Top Header Bar */}
       <CanvasTopToolbar
         canvasName={canvasName}
@@ -414,14 +528,40 @@ toggleMiniMapVisible,
         <CanvasBottomDock
           activeTool={activeTool}
           onSelectTool={(toolId) => {
+            if (activeTool === toolId) {
+              let center = { x: 300, y: 250 };
+              if (reactFlowInstance && reactFlowWrapper.current) {
+                const rect = reactFlowWrapper.current.getBoundingClientRect();
+                center = reactFlowInstance.screenToFlowPosition({
+                  x: rect.left + rect.width / 2,
+                  y: rect.top + rect.height / 2,
+                });
+              }
+              if (toolId === "shape_rect") {
+                addTextNode(center, { text: 'สี่เหลี่ยม', color: '#CA7C4C', shape: 'square' });
+                setActiveTool("select");
+                return;
+              } else if (toolId === "shape_circle") {
+                addTextNode(center, { text: 'วงกลม', color: '#578088', shape: 'circle' });
+                setActiveTool("select");
+                return;
+              } else if (toolId === "frame") {
+                addFrameNode(center);
+                setActiveTool("select");
+                return;
+              } else if (toolId === "text") {
+                addTextNode(center, { text: '', color: '#CFB580', shape: 'square' });
+                setActiveTool("select");
+                return;
+              } else if (toolId === "note") {
+                addTextNode(center, { color: '#fbbf24', text: 'Sticky Note', shape: 'square' });
+                setActiveTool("select");
+                return;
+              }
+            }
+
             setActiveTool(toolId);
-            if (toolId === "frame") {
-              addFrameNode();
-            } else if (toolId === "text") {
-              addTextNode();
-            } else if (toolId === "note") {
-              addTextNode(null, { color: "#fbbf24", text: "Sticky Note" });
-            } else if (toolId === "draw") {
+            if (toolId === "draw") {
               setCurrentTool("pencil");
             } else if (toolId === "select") {
               setCurrentTool("pan");
@@ -503,6 +643,32 @@ toggleMiniMapVisible,
           />
         )}
 
+        {/* Drag-to-Create Shape Overlay for Figma/Canva-style creation */}
+        {isShapeToolActive && (
+          <div
+            className="absolute inset-0 z-30 cursor-crosshair select-none"
+            onPointerDown={handleShapeOverlayPointerDown}
+            onPointerMove={handleShapeOverlayPointerMove}
+            onPointerUp={handleShapeOverlayPointerUp}
+          >
+            {shapeDragBox && (
+              <div
+                className="absolute border-2 border-dashed border-sky-400 bg-sky-400/10 pointer-events-none rounded-sm transition-none"
+                style={{
+                  left: Math.min(shapeDragBox.startX, shapeDragBox.currentX),
+                  top: Math.min(shapeDragBox.startY, shapeDragBox.currentY),
+                  width: Math.abs(shapeDragBox.currentX - shapeDragBox.startX),
+                  height: Math.abs(shapeDragBox.currentY - shapeDragBox.startY),
+                }}
+              >
+                <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-black/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded shadow whitespace-nowrap">
+                  {Math.round(Math.abs(shapeDragBox.currentX - shapeDragBox.startX))} × {Math.round(Math.abs(shapeDragBox.currentY - shapeDragBox.startY))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         <CanvasFlowSurface
           nodes={nodes}
           edges={edges}
@@ -510,6 +676,7 @@ toggleMiniMapVisible,
           onEdgesChange={onEdgesChangeTracked}
           onConnect={onConnect}
           onEdgeClick={onEdgeClick}
+          onPaneClick={undefined}
           onInit={setReactFlowInstance}
           selectedEdgeStyle={selectedEdgeStyle}
           onUndo={handleUndo}
@@ -525,6 +692,7 @@ toggleMiniMapVisible,
           hasRelationshipChanges={hasRelationshipChanges}
           onExportRelationships={handleExportRelationships}
           currentTool={currentTool}
+          activeTool={activeTool}
           strokes={strokes}
         />
 

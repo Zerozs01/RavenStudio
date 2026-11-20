@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
+import { useUIStore } from '../../stores';
 
 /**
  * SceneNode - Node for representing scenes/chapters in the plot timeline
@@ -24,6 +25,8 @@ const SCENE_STATUS_CONFIG = {
 };
 
 const SceneNode = memo(({ data, selected, id }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
   const [isEditing, setIsEditing] = useState(false);
   const [localTitle, setLocalTitle] = useState(data.title || 'New Scene');
   const [localSummary, setLocalSummary] = useState(data.summary || '');
@@ -125,13 +128,14 @@ const SceneNode = memo(({ data, selected, id }) => {
     return (
       <div 
         className={`
-          relative h-full w-full min-h-[190px] min-w-[220px] bg-[#0d0d0d] border-2 rounded-xl overflow-hidden shadow-2xl
+          relative h-full w-full min-h-[190px] min-w-[220px] border-2 rounded-xl overflow-hidden shadow-2xl
           transition-all duration-300 cursor-pointer
+          ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
           ${selected 
             ? 'border-[#CA7C4C] shadow-[0_0_30px_rgba(202,124,76,0.4)]' 
             : isLinked 
               ? 'border-[#CA7C4C]/50 hover:border-[#CA7C4C]/70'
-              : 'border-white/10 hover:border-white/30'
+              : isLight ? 'border-slate-200 hover:border-slate-400' : 'border-[#3c3c3c] hover:border-white/30'
           }
         `}
         onDoubleClick={handleDoubleClick}
@@ -140,12 +144,12 @@ const SceneNode = memo(({ data, selected, id }) => {
 
         {/* Connection Handles */}
         <CanvasDirectionalHandles
-          targetClassName="!w-3 !h-3 !bg-[#CA7C4C] !border-2 !border-[#0d0d0d]"
-          sourceClassName="!w-3 !h-3 !bg-[#CFB580] !border-2 !border-[#0d0d0d]"
+          targetClassName={`!w-3 !h-3 !bg-[#CA7C4C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
+          sourceClassName={`!w-3 !h-3 !bg-[#CFB580] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
         />
 
         {/* Header */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-[#CA7C4C]/15 border-b border-white/5">
+        <div className={`flex items-center gap-2 px-3 py-2 border-b ${isLight ? 'bg-[#CA7C4C]/10 border-slate-200' : 'bg-[#CA7C4C]/15 border-white/5'}`}>
           <Film size={14} className="text-[#CA7C4C]" />
           <span className="text-[9px] font-black text-[#CA7C4C] uppercase tracking-widest">Scene</span>
           
@@ -158,13 +162,13 @@ const SceneNode = memo(({ data, selected, id }) => {
           {isLinked ? (
             <Link2 size={10} className="text-[#CA7C4C]" title="Linked to document" />
           ) : (
-            <Unlink size={10} className="text-gray-600" title="Not linked" />
+            <Unlink size={10} className={isLight ? "text-slate-400" : "text-gray-500"} title="Not linked" />
           )}
           
           {/* Edit button */}
           <button 
             onClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
-            className="p-1 rounded hover:bg-white/10 text-[#CA7C4C]/70 hover:text-[#CA7C4C] transition-colors"
+            className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-200 text-[#CA7C4C]' : 'hover:bg-white/10 text-[#CA7C4C]/70 hover:text-[#CA7C4C]'}`}
           >
             <Edit3 size={10} />
           </button>
@@ -172,7 +176,7 @@ const SceneNode = memo(({ data, selected, id }) => {
 
         {/* Content */}
         <div className="p-3 space-y-2">
-          <h4 className="text-sm font-bold text-white line-clamp-2">
+          <h4 className={`text-sm font-bold line-clamp-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
             {data.title || 'Untitled Scene'}
           </h4>
           

@@ -37,14 +37,14 @@ const SidebarMainMenu = ({
 
   return (
     <div className={`w-18 border-r flex flex-col items-center py-4 justify-between select-none h-full transition-all duration-300 ${
-      isLight ? 'bg-gradient-to-b from-[#f8fafc] via-[#f1f5f9] to-[#e2e8f0] border-slate-300 text-slate-700 shadow-md' : 'bg-[#09090a] border-white/5 text-gray-400'
+      isLight ? 'bg-white border-slate-200 text-slate-700 shadow-sm' : 'bg-[#1e1e1e] border-[#333333] text-gray-400'
     }`}>
       {/* Top Section with collapse button */}
       <div className="flex flex-col items-center gap-6 w-full">
         <button
           onClick={onToggleCollapse}
           className={`p-2 rounded-xl transition-all duration-200 ${
-            isLight ? 'hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 border border-slate-200' : 'hover:bg-white/5 text-gray-500 hover:text-white'
+            isLight ? 'hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200' : 'hover:bg-white/10 text-gray-400 hover:text-white border border-[#333333]'
           }`}
           title="ซ่อนแถบข้าง"
           aria-label="Collapse Sidebar"

@@ -1,30 +1,28 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertCircle,
   BookOpen,
-  CheckCircle2,
   Download,
   EyeOff,
-  ExternalLink,
   FileText,
   FlaskConical,
   FolderOpen,
-  RefreshCw,
+  PanelLeft,
   X,
 } from "lucide-react";
-import { requireIpcRenderer } from "../../utils/electronBridge";
+import { isElectron, isTauri, requireIpcRenderer } from "../../utils/electronBridge";
 import { useUIStore, useDocumentStore, useBinderStore, useVaultStore } from "../../stores";
+import WindowControls from "./WindowControls";
+import ravenLogo from "../../image/Raven_Studio.png";
 
 const ipcRenderer = requireIpcRenderer();
 
 const getExportFolderPath = (filePath = "") => filePath.replace(/[\\/][^\\/]+$/, "");
 
 const WritingHeader = ({
+  activeTab = "writing",
   executeExport,
   exportToGoogleDoc,
-  saveCurrentDoc,
-  saveStatus,
 }) => {
   const {
     hasUnsavedChanges,
@@ -36,7 +34,19 @@ const WritingHeader = ({
     currentDoc,
   } = useDocumentStore();
 
-  const { toggleIncognito, isIncognito, setModals } = useUIStore();
+  const {
+    toggleIncognito,
+    isIncognito,
+    setModals,
+    isCanvasFocus,
+    canvasTheme,
+    isSidebarOpen,
+    setSidebarOpen,
+  } = useUIStore();
+  const runningTauri = isTauri();
+  const runningElectron = isElectron();
+  const isWritingTab = activeTab === "writing";
+  const isLightCanvas = !isWritingTab && isCanvasFocus && canvasTheme === "light";
   const { selectedScene, setAlchemyModal } = useBinderStore();
   const { dbLibrary } = useVaultStore();
 
@@ -452,141 +462,176 @@ const WritingHeader = ({
         )
       : null;
 
+  const headerBgClass = isWritingTab
+    ? "bg-[#0d0d0d] border-[#1a1a1a]"
+    : isLightCanvas
+      ? "bg-[#e2e8f0] border-slate-300"
+      : "bg-[#141414] border-[#1f1f1f]";
+
   return (
     <>
-      <header className="relative z-40 h-10 border-b border-[#1a1a1a] bg-[#0d0d0d] flex items-center justify-between px-4 select-none" style={{ WebkitAppRegion: 'drag' }}>
-        <div className="flex items-center gap-3" style={{ WebkitAppRegion: 'no-drag' }}>
-          <div
-            className={`w-2 h-2 rounded-full transition-all ${
-              hasUnsavedChanges
-                ? "bg-yellow-500 shadow-[0_0_8px_#eab308]"
-                : "bg-green-500 shadow-[0_0_8px_#22c55e]"
-            }`}
-            title={hasUnsavedChanges ? "Unsaved changes" : "All changes saved"}
-          ></div>
+      <header
+        data-tauri-drag-region
+        className={`relative z-40 h-9 border-b ${headerBgClass} flex items-center justify-between select-none flex-shrink-0`}
+        style={{ WebkitAppRegion: "drag" }}
+      >
+        {/* Left: File status & name (Writer) or App Icon + Sidebar Toggle (Other tabs) */}
+        <div className="flex items-center gap-2.5 pl-3" style={{ WebkitAppRegion: "no-drag" }}>
+          {isWritingTab ? (
+            <>
+              <div
+                className={`w-2 h-2 rounded-full transition-all ${
+                  hasUnsavedChanges
+                    ? "bg-yellow-500 shadow-[0_0_8px_#eab308]"
+                    : "bg-green-500 shadow-[0_0_8px_#22c55e]"
+                }`}
+                title={hasUnsavedChanges ? "Unsaved changes" : "All changes saved"}
+              ></div>
 
-          {isEditingTitle ? (
-            <input
-              type="text"
-              value={editingTitleValue}
-              onChange={(e) => setEditingTitleValue(e.target.value)}
-              onBlur={async () => {
-                if (
-                  editingTitleValue.trim() &&
-                  currentDoc &&
-                  editingTitleValue !== currentDoc.title
-                ) {
-                  await updateDocumentById(currentDoc.id, {
-                    title: editingTitleValue.trim(),
-                    updatedAt: new Date().toISOString(),
-                  });
-                }
-                setEditingTitle(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.target.blur();
-                if (e.key === "Escape") {
-                  setEditingTitle(false, currentDoc?.title || "");
-                }
-              }}
-              autoFocus
-              className="bg-transparent text-[10px] font-black text-white uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px]"
-            />
+              {isEditingTitle ? (
+                <input
+                  type="text"
+                  value={editingTitleValue}
+                  onChange={(e) => setEditingTitleValue(e.target.value)}
+                  onBlur={async () => {
+                    if (
+                      editingTitleValue.trim() &&
+                      currentDoc &&
+                      editingTitleValue !== currentDoc.title
+                    ) {
+                      await updateDocumentById(currentDoc.id, {
+                        title: editingTitleValue.trim(),
+                        updatedAt: new Date().toISOString(),
+                      });
+                    }
+                    setEditingTitle(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.target.blur();
+                    if (e.key === "Escape") {
+                      setEditingTitle(false, currentDoc?.title || "");
+                    }
+                  }}
+                  autoFocus
+                  className="bg-transparent text-[10px] font-black text-white uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px]"
+                />
+              ) : (
+                <span
+                  className="text-[10px] font-black text-white/80 uppercase tracking-wider truncate max-w-[180px] cursor-pointer hover:text-white transition-colors"
+                  onDoubleClick={() => {
+                    if (currentDoc) {
+                      setEditingTitle(true, currentDoc.title);
+                    }
+                  }}
+                  title="Double-click to rename"
+                >
+                  {currentDoc?.title || "Untitled"}
+                </span>
+              )}
+            </>
           ) : (
-            <span
-              className="text-[10px] font-black text-white/80 uppercase tracking-wider truncate max-w-[180px] cursor-pointer hover:text-white transition-colors"
-              onDoubleClick={() => {
-                if (currentDoc) {
-                  setEditingTitle(true, currentDoc.title);
-                }
-              }}
-              title="Double-click to rename"
-            >
-              {currentDoc?.title || "RAVENVAULT V9.0"}
-            </span>
+            <>
+              <img
+                src={ravenLogo}
+                alt="Raven Studio"
+                className="w-5 h-5 rounded object-contain select-none pointer-events-none"
+              />
+              {!isCanvasFocus && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(!isSidebarOpen)}
+                  className={`p-1.5 rounded transition-colors ${
+                    isLightCanvas
+                      ? isSidebarOpen
+                        ? "text-indigo-600 hover:bg-black/10"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-black/10"
+                      : isSidebarOpen
+                        ? "text-indigo-400 hover:bg-white/10"
+                        : "text-gray-400 hover:text-white hover:bg-white/10"
+                  }`}
+                  title={isSidebarOpen ? "Hide Sidebar" : "Show Sidebar"}
+                  aria-label={isSidebarOpen ? "Hide Sidebar" : "Show Sidebar"}
+                >
+                  <PanelLeft size={14} />
+                </button>
+              )}
+            </>
           )}
         </div>
 
-        <div className="flex items-center gap-2 pr-36" style={{ WebkitAppRegion: 'no-drag' }}>
-          <button
-            onClick={() => toggleIncognito()}
-            className={`p-1.5 rounded transition-all ${
-              isIncognito
-                ? "bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]"
-                : "text-gray-600 hover:text-white"
-            }`}
-            title="Incognito Mode"
-          >
-            <EyeOff size={14} />
-          </button>
-          <button
-            onClick={() => {
-              if (
-                selectedScene &&
-                currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]
-              ) {
-                const scene =
-                  currentDoc.manuscript[selectedScene.chapterIdx].scenes[selectedScene.sceneIdx];
-                setAlchemyModal({
-                  visible: true,
-                  scene,
-                  chapterIdx: selectedScene.chapterIdx,
-                  sceneIdx: selectedScene.sceneIdx,
-                });
-              }
-            }}
-            disabled={!selectedScene}
-            className={`p-1.5 rounded transition-all ${
-              selectedScene
-                ? "text-indigo-400 hover:text-indigo-300 hover:bg-indigo-900/30"
-                : "text-gray-700 cursor-not-allowed"
-            }`}
-            title={selectedScene ? "Scene Alchemy Settings" : "Select a scene first"}
-          >
-            <FlaskConical size={14} />
-          </button>
-          <button
-            onClick={() => setModals({ active: "knowledgeArchive", data: null })}
-            className="p-1.5 rounded text-fuchsia-300 hover:text-fuchsia-200 hover:bg-fuchsia-950/30 transition-all"
-            title="Knowledge Archive"
-          >
-            <BookOpen size={14} />
-          </button>
-          <button
-            onClick={() => setIsExportOpen(true)}
-            className={`p-1.5 rounded transition-all ${
-              isExportOpen
-                ? "bg-violet-950/40 text-violet-200"
-                : "text-gray-600 hover:text-white"
-            }`}
-            title="Export"
-          >
-            <Download size={14} />
-          </button>
-          <button
-            onClick={saveCurrentDoc}
-            disabled={saveStatus === "saving"}
-            className={`px-4 py-1 rounded-lg text-[9px] font-black transition-all flex items-center gap-1.5 ${
-              saveStatus === "saving"
-                ? "bg-gray-600 text-white cursor-wait"
-                : saveStatus === "success"
-                  ? "bg-green-600 text-white"
-                  : saveStatus === "error"
-                    ? "bg-red-600 text-white"
-                    : "bg-white text-black hover:bg-gray-200"
-            }`}
-          >
-            {saveStatus === "saving" && <RefreshCw size={10} className="animate-spin" />}
-            {saveStatus === "success" && <CheckCircle2 size={10} />}
-            {saveStatus === "error" && <AlertCircle size={10} />}
-            {saveStatus === "saving"
-              ? "SAVING"
-              : saveStatus === "success"
-                ? "SAVED"
-                : saveStatus === "error"
-                  ? "ERROR"
-                  : "SAVE"}
-          </button>
+        {/* Center: Drag region spacer */}
+        <div data-tauri-drag-region className="flex-1 h-full" />
+
+        {/* Right: Writer actions + Window Controls */}
+        <div
+          className={`flex items-center h-full ${!runningTauri && runningElectron ? "pr-[138px]" : ""}`}
+          style={{ WebkitAppRegion: "no-drag" }}
+        >
+          {isWritingTab && (
+            <div className={`flex items-center gap-1.5 ${runningTauri ? "pr-2" : "pr-3"}`}>
+              <button
+                onClick={() => toggleIncognito()}
+                className={`p-1.5 rounded transition-all ${
+                  isIncognito
+                    ? "bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]"
+                    : "text-gray-500 hover:text-white"
+                }`}
+                title="Incognito Mode"
+              >
+                <EyeOff size={14} />
+              </button>
+              <button
+                onClick={() => {
+                  if (
+                    selectedScene &&
+                    currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]
+                  ) {
+                    const scene =
+                      currentDoc.manuscript[selectedScene.chapterIdx].scenes[selectedScene.sceneIdx];
+                    setAlchemyModal({
+                      visible: true,
+                      scene,
+                      chapterIdx: selectedScene.chapterIdx,
+                      sceneIdx: selectedScene.sceneIdx,
+                    });
+                  }
+                }}
+                disabled={!selectedScene}
+                className={`p-1.5 rounded transition-all ${
+                  selectedScene
+                    ? "text-indigo-400 hover:text-indigo-300 hover:bg-indigo-900/30"
+                    : "text-gray-700 cursor-not-allowed"
+                }`}
+                title={selectedScene ? "Scene Alchemy Settings" : "Select a scene first"}
+              >
+                <FlaskConical size={14} />
+              </button>
+              <button
+                onClick={() => setModals({ active: "knowledgeArchive", data: null })}
+                className="p-1.5 rounded text-fuchsia-300 hover:text-fuchsia-200 hover:bg-fuchsia-950/30 transition-all"
+                title="Knowledge Archive"
+              >
+                <BookOpen size={14} />
+              </button>
+              <button
+                onClick={() => setIsExportOpen(true)}
+                className={`p-1.5 rounded transition-all ${
+                  isExportOpen
+                    ? "bg-violet-950/40 text-violet-200"
+                    : "text-gray-500 hover:text-white"
+                }`}
+                title="Export"
+              >
+                <Download size={14} />
+              </button>
+            </div>
+          )}
+
+          {runningTauri && isWritingTab && (
+            <div className="h-4 w-[1px] bg-white/10 mr-0.5" />
+          )}
+
+          {runningTauri && <WindowControls isLight={isLightCanvas} />}
         </div>
       </header>
       {exportOverlay}

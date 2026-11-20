@@ -19,6 +19,7 @@ import {
   Copy,
   Folder,
 } from "lucide-react";
+import { useUIStore } from "../../../../stores";
 
 /**
  * Returns appropriate icon and accent color for each node type.
@@ -67,6 +68,9 @@ const SidebarLayersPanel = ({
   onReorderZIndex,
   onClose,
 }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === "light";
+
   const [pageSearchQuery, setPageSearchQuery] = useState("");
   const [layerSearchQuery, setLayerSearchQuery] = useState("");
   const [isEditingPageId, setIsEditingPageId] = useState(null);
@@ -142,7 +146,11 @@ const SidebarLayersPanel = ({
           isChild ? "ml-5" : ""
         } ${
           isSelected
-            ? "bg-sky-500/20 text-sky-300 font-medium border border-sky-500/30"
+            ? isLight
+              ? "bg-sky-50 text-sky-700 font-medium border border-sky-300"
+              : "bg-sky-500/20 text-sky-300 font-medium border border-sky-500/30"
+            : isLight
+            ? "text-slate-700 hover:text-slate-900 hover:bg-slate-100"
             : "text-gray-300 hover:text-white hover:bg-white/5"
         }`}
       >
@@ -161,7 +169,7 @@ const SidebarLayersPanel = ({
               e.stopPropagation();
               onToggleNodeLock(node.id);
             }}
-            className="p-1 rounded text-gray-400 hover:text-white"
+            className={`p-1 rounded ${isLight ? "text-slate-400 hover:text-slate-700" : "text-gray-400 hover:text-white"}`}
             title={isLocked ? "ปลดล็อก" : "ล็อกตำแหน่ง"}
           >
             {isLocked ? <Lock size={11} className="text-amber-400" /> : <Unlock size={11} />}
@@ -173,10 +181,10 @@ const SidebarLayersPanel = ({
               e.stopPropagation();
               onToggleNodeVisibility(node.id);
             }}
-            className="p-1 rounded text-gray-400 hover:text-white"
+            className={`p-1 rounded ${isLight ? "text-slate-400 hover:text-slate-700" : "text-gray-400 hover:text-white"}`}
             title={isVisible ? "ซ่อนเลเยอร์" : "แสดงเลเยอร์"}
           >
-            {isVisible ? <Eye size={11} /> : <EyeOff size={11} className="text-gray-500" />}
+            {isVisible ? <Eye size={11} /> : <EyeOff size={11} className={isLight ? "text-slate-400" : "text-gray-500"} />}
           </button>
         </div>
       </div>
@@ -184,12 +192,14 @@ const SidebarLayersPanel = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#0d0f14] border-r border-white/5 select-none w-64 text-gray-300">
+    <div className={`flex flex-col h-full border-r select-none w-64 transition-colors ${
+      isLight ? "bg-white border-slate-200 text-slate-800" : "bg-[#252526] border-[#333333] text-gray-300"
+    }`}>
       {/* ================= SECTION 1: PAGES ================= */}
-      <div className="p-3 border-b border-white/10 flex flex-col gap-2">
+      <div className={`p-3 border-b flex flex-col gap-2 ${isLight ? "border-slate-200" : "border-[#333333]"}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+            <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? "text-slate-500" : "text-gray-400"}`}>
               Pages ({pages.length})
             </span>
           </div>
@@ -197,7 +207,9 @@ const SidebarLayersPanel = ({
           <button
             type="button"
             onClick={() => onAddPage()}
-            className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+            className={`p-1 rounded-md transition-colors ${
+              isLight ? "text-slate-500 hover:text-slate-900 hover:bg-slate-100" : "text-gray-400 hover:text-white hover:bg-white/10"
+            }`}
             title="เพิ่มหน้าใหม่ (+)"
           >
             <Plus size={14} />
@@ -206,13 +218,17 @@ const SidebarLayersPanel = ({
 
         {/* Page Search Box */}
         <div className="relative">
-          <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500" />
+          <Search size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 ${isLight ? "text-slate-400" : "text-gray-500"}`} />
           <input
             type="text"
             value={pageSearchQuery}
             onChange={(e) => setPageSearchQuery(e.target.value)}
             placeholder="ค้นหาหน้า..."
-            className="w-full pl-7 pr-2 py-1 text-xs bg-white/5 rounded-lg border border-white/5 text-gray-200 placeholder-gray-500 focus:outline-none focus:border-sky-500/50"
+            className={`w-full pl-7 pr-2 py-1 text-xs rounded-lg border focus:outline-none ${
+              isLight
+                ? "bg-slate-100 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-sky-500"
+                : "bg-white/5 border-white/5 text-gray-200 placeholder-gray-500 focus:border-sky-500/50"
+            }`}
           />
         </div>
 
@@ -228,7 +244,11 @@ const SidebarLayersPanel = ({
                 onClick={() => onSwitchPage(page.id)}
                 className={`group flex items-center justify-between px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
                   isActive
-                    ? "bg-sky-500/15 text-sky-400 font-semibold border border-sky-500/30"
+                    ? isLight
+                      ? "bg-sky-50 text-sky-700 font-semibold border border-sky-300"
+                      : "bg-sky-500/15 text-sky-400 font-semibold border border-sky-500/30"
+                    : isLight
+                    ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                     : "text-gray-400 hover:text-gray-200 hover:bg-white/5"
                 }`}
               >
@@ -243,7 +263,9 @@ const SidebarLayersPanel = ({
                       if (e.key === "Escape") setIsEditingPageId(null);
                     }}
                     autoFocus
-                    className="w-full bg-white/10 px-1 py-0.5 rounded text-white text-xs outline-none border border-sky-400"
+                    className={`w-full px-1 py-0.5 rounded text-xs outline-none border ${
+                      isLight ? "bg-white text-slate-800 border-sky-500" : "bg-white/10 text-white border-sky-400"
+                    }`}
                   />
                 ) : (
                   <span
@@ -263,7 +285,7 @@ const SidebarLayersPanel = ({
                       e.stopPropagation();
                       onDuplicatePage(page.id);
                     }}
-                    className="p-1 rounded text-gray-400 hover:text-white"
+                    className={`p-1 rounded ${isLight ? "text-slate-400 hover:text-slate-700" : "text-gray-400 hover:text-white"}`}
                     title="คัดลอกหน้า"
                   >
                     <Copy size={11} />
@@ -276,7 +298,7 @@ const SidebarLayersPanel = ({
                         e.stopPropagation();
                         onRemovePage(page.id);
                       }}
-                      className="p-1 rounded text-rose-400 hover:text-rose-300"
+                      className="p-1 rounded text-rose-500 hover:text-rose-600"
                       title="ลบหน้า"
                     >
                       <Trash2 size={11} />
@@ -292,27 +314,31 @@ const SidebarLayersPanel = ({
       {/* ================= SECTION 2: LAYERS TREE ================= */}
       <div className="flex-1 p-3 flex flex-col gap-2 overflow-hidden">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+          <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? "text-slate-500" : "text-gray-400"}`}>
             Layers ({nodes.length})
           </span>
         </div>
 
         {/* Layer Search Box */}
         <div className="relative">
-          <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-500" />
+          <Search size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 ${isLight ? "text-slate-400" : "text-gray-500"}`} />
           <input
             type="text"
             value={layerSearchQuery}
             onChange={(e) => setLayerSearchQuery(e.target.value)}
             placeholder="ค้นหาเลเยอร์..."
-            className="w-full pl-7 pr-2 py-1 text-xs bg-white/5 rounded-lg border border-white/5 text-gray-200 placeholder-gray-500 focus:outline-none focus:border-sky-500/50"
+            className={`w-full pl-7 pr-2 py-1 text-xs rounded-lg border focus:outline-none ${
+              isLight
+                ? "bg-slate-100 border-slate-200 text-slate-800 placeholder-slate-400 focus:border-sky-500"
+                : "bg-white/5 border-white/5 text-gray-200 placeholder-gray-500 focus:border-sky-500/50"
+            }`}
           />
         </div>
 
         {/* Recursive Layer Tree */}
         <div className="flex-1 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
           {nodes.length === 0 ? (
-            <div className="text-center py-6 text-gray-500 text-xs">
+            <div className={`text-center py-6 text-xs ${isLight ? "text-slate-400" : "text-gray-500"}`}>
               ยังไม่มีเลเยอร์บนกระดานนี้
             </div>
           ) : (
@@ -328,7 +354,11 @@ const SidebarLayersPanel = ({
                       onClick={() => onSelectNode(frame.id)}
                       className={`group flex items-center justify-between px-2 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
                         frame.selected
-                          ? "bg-sky-500/20 text-sky-300 font-semibold border border-sky-500/30"
+                          ? isLight
+                            ? "bg-sky-50 text-sky-700 font-semibold border border-sky-300"
+                            : "bg-sky-500/20 text-sky-300 font-semibold border border-sky-500/30"
+                          : isLight
+                          ? "text-slate-700 hover:text-slate-900 hover:bg-slate-100"
                           : "text-gray-300 hover:text-white hover:bg-white/5"
                       }`}
                     >
@@ -339,7 +369,7 @@ const SidebarLayersPanel = ({
                             e.stopPropagation();
                             toggleFrameCollapse(frame.id);
                           }}
-                          className="p-0.5 rounded text-gray-400 hover:text-white"
+                          className={`p-0.5 rounded ${isLight ? "text-slate-400 hover:text-slate-700" : "text-gray-400 hover:text-white"}`}
                         >
                           {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                         </button>
@@ -347,7 +377,7 @@ const SidebarLayersPanel = ({
                         <span className="truncate max-w-[120px] font-medium">
                           {getNodeLabel(frame)}
                         </span>
-                        <span className="text-[10px] text-gray-500">({children.length})</span>
+                        <span className={`text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>({children.length})</span>
                       </div>
 
                       {/* Frame Hover Controls */}
@@ -358,7 +388,7 @@ const SidebarLayersPanel = ({
                             e.stopPropagation();
                             onToggleNodeLock(frame.id);
                           }}
-                          className="p-1 rounded text-gray-400 hover:text-white"
+                          className={`p-1 rounded ${isLight ? "text-slate-400 hover:text-slate-700" : "text-gray-400 hover:text-white"}`}
                         >
                           {frame.locked ? <Lock size={11} className="text-amber-400" /> : <Unlock size={11} />}
                         </button>
@@ -368,16 +398,16 @@ const SidebarLayersPanel = ({
                             e.stopPropagation();
                             onToggleNodeVisibility(frame.id);
                           }}
-                          className="p-1 rounded text-gray-400 hover:text-white"
+                          className={`p-1 rounded ${isLight ? "text-slate-400 hover:text-slate-700" : "text-gray-400 hover:text-white"}`}
                         >
-                          {frame.visible !== false ? <Eye size={11} /> : <EyeOff size={11} className="text-gray-500" />}
+                          {frame.visible !== false ? <Eye size={11} /> : <EyeOff size={11} className={isLight ? "text-slate-400" : "text-gray-500"} />}
                         </button>
                       </div>
                     </div>
 
                     {/* Children of Frame */}
                     {!isCollapsed && (
-                      <div className="space-y-0.5 border-l border-white/5 ml-3">
+                      <div className={`space-y-0.5 border-l ml-3 ${isLight ? "border-slate-200" : "border-white/5"}`}>
                         {children.map((child) => renderNodeItem(child, true))}
                       </div>
                     )}

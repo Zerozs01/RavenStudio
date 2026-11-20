@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { MapPin, Lock, Unlock, Eye, Expand } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
+import { useUIStore } from '../../stores';
 
 /**
  * PlaceNode - Custom node for displaying place/location cards on canvas
@@ -22,6 +23,8 @@ const PLACE_TYPE_ICONS = {
 };
 
 const PlaceNode = memo(({ data, selected, id }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
   const type = data.type || 'Public';
 
   // Handle double-click to open full profile
@@ -36,11 +39,12 @@ const PlaceNode = memo(({ data, selected, id }) => {
     <div 
       className={`
         relative flex h-full w-full min-h-[170px] min-w-[160px] flex-col
-        bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
+        border-2 rounded-2xl overflow-hidden shadow-2xl
         transition-all duration-300 cursor-pointer
+        ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
         ${selected 
           ? 'border-[#864E3E] shadow-[0_0_30px_rgba(134,78,62,0.4)]' 
-          : 'border-white/10 hover:border-white/30'
+          : isLight ? 'border-slate-200 hover:border-slate-400' : 'border-[#3c3c3c] hover:border-white/30'
         }
       `}
       onDoubleClick={handleDoubleClick}
@@ -49,8 +53,8 @@ const PlaceNode = memo(({ data, selected, id }) => {
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
-        targetClassName="!w-3 !h-3 !bg-[#864E3E] !border-2 !border-[#0d0d0d]"
-        sourceClassName="!w-3 !h-3 !bg-[#CA7C4C] !border-2 !border-[#0d0d0d]"
+        targetClassName={`!w-3 !h-3 !bg-[#864E3E] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
+        sourceClassName={`!w-3 !h-3 !bg-[#CA7C4C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
       />
 
       {/* Cover Image */}

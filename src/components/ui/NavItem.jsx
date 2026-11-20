@@ -106,9 +106,10 @@ export const NavItem = ({
   return (
     <button
       onClick={onClick}
-      className={`w-full flex items-center gap-4 px-6 py-5 transition-all group relative ${
+      className={`w-full flex items-center ${isOpen ? 'gap-4 px-6 py-5' : 'justify-center py-3.5 px-0'} transition-all group relative ${
         active ? palette.activeButton : 'hover:bg-[#111]'
       }`}
+      title={!isOpen ? label : undefined}
     >
       <div
         className={`transition-all ${

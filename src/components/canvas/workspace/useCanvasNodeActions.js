@@ -22,10 +22,17 @@ const useCanvasNodeActions = ({
   );
 
   const addTextNode = useCallback((position, customData) => {
+    const hasCustomDim = Boolean(customData?.width || customData?.height);
     const newNode = {
       id: createCanvasNodeId(),
       type: 'textNode',
       position: position || { x: 250, y: 250 },
+      style: hasCustomDim
+        ? {
+            width: customData.width,
+            height: customData.height,
+          }
+        : undefined,
       data: { text: '', color: '#fbbf24', updateNodeData, ...customData },
     };
     setNodes((currentNodes) => [...currentNodes, newNode]);
@@ -264,6 +271,12 @@ const useCanvasNodeActions = ({
 
   const deleteSelectedNodes = useCallback(() => {
     setNodes((currentNodes) => {
+      const selectedIds = new Set(
+        currentNodes.filter((node) => node.selected).map((node) => node.id)
+      );
+
+      if (selectedIds.size === 0) return currentNodes;
+
       const selectedImageNodes = currentNodes.filter((node) => node.selected && node.type === 'imageNode');
       if (selectedImageNodes.length > 0) {
         const ipcRenderer = requireIpcRenderer();
@@ -280,7 +293,17 @@ const useCanvasNodeActions = ({
           }
         });
       }
-      return currentNodes.filter((node) => !node.selected);
+
+      // Filter out deleted nodes and clean up any orphaned parentId
+      return currentNodes
+        .filter((node) => !selectedIds.has(node.id))
+        .map((node) => {
+          if (node.parentId && selectedIds.has(node.parentId)) {
+            const { parentId, extent, ...rest } = node;
+            return rest;
+          }
+          return node;
+        });
     });
     setEdges((currentEdges) => currentEdges.filter((edge) => !edge.selected));
     markAsChanged();

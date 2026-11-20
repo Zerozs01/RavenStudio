@@ -46,6 +46,28 @@ const useCanvasChangeTracking = ({
 
   const onNodesChangeTracked = useCallback(
     (changes) => {
+      // If any nodes are being removed, check if they were parent nodes (e.g. frameNode)
+      // and unlink any children referencing them to prevent "Parent node ... not found" in ReactFlow
+      const removeChanges = Array.isArray(changes)
+        ? changes.filter((c) => c.type === "remove")
+        : [];
+
+      if (removeChanges.length > 0) {
+        const removedIds = new Set(removeChanges.map((c) => c.id));
+        setNodes((currentNodes) => {
+          let hasOrphans = false;
+          const nextNodes = currentNodes.map((n) => {
+            if (n.parentId && removedIds.has(n.parentId)) {
+              hasOrphans = true;
+              const { parentId, extent, ...rest } = n;
+              return rest;
+            }
+            return n;
+          });
+          return hasOrphans ? nextNodes : currentNodes;
+        });
+      }
+
       if (typeof onNodesChange === "function") {
         onNodesChange(changes);
       }
@@ -53,7 +75,7 @@ const useCanvasChangeTracking = ({
         markAsChanged();
       }
     },
-    [markAsChanged, onNodesChange]
+    [markAsChanged, onNodesChange, setNodes]
   );
 
   const onEdgesChangeTracked = useCallback(

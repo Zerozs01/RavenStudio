@@ -38,8 +38,17 @@ export const sanitizeCanvasNode = (node) => {
   };
 };
 
-export const sanitizeCanvasNodes = (nodes = []) =>
-  nodes.map(sanitizeCanvasNode).filter(Boolean);
+export const sanitizeCanvasNodes = (nodes = []) => {
+  const sanitized = nodes.map(sanitizeCanvasNode).filter(Boolean);
+  const existingIds = new Set(sanitized.map((n) => n.id));
+  return sanitized.map((n) => {
+    if (n.parentId && !existingIds.has(n.parentId)) {
+      const { parentId, extent, ...rest } = n;
+      return rest;
+    }
+    return n;
+  });
+};
 
 export const cloneCanvasNodes = (nodes = []) =>
   JSON.parse(JSON.stringify(sanitizeCanvasNodes(nodes)));

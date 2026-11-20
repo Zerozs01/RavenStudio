@@ -5,7 +5,8 @@
  * ⚠️ DO NOT MODIFY UX/UI - This is a direct extraction from App.jsx
  */
 
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Filter } from "lucide-react";
 import { useVisibleDocs } from "../../hooks/useVisibleDocs";
 import useHomeFilters from "../../hooks/useHomeFilters";
 import {
@@ -21,8 +22,20 @@ import {
 import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from "../../stores";
 import HomeBanner from "./home/HomeBanner";
 import HomeBreadcrumbs from "./home/HomeBreadcrumbs";
+import HomeFilterPanel from "./home/HomeFilterPanel";
 import HomeToolbar from "./home/HomeToolbar";
 import HomeDocumentViews from "./home/HomeDocumentViews";
+
+const getPathKey = (path = []) => (path || []).map((f) => f.id).join("/");
+
+const buildInitialPathHistory = (path = []) => {
+    const normalized = Array.isArray(path) ? path : [];
+    const history = [[]];
+    for (let i = 0; i < normalized.length; i += 1) {
+        history.push(normalized.slice(0, i + 1));
+    }
+    return { history, index: history.length - 1 };
+};
 
 const HomePage = ({
     dbDocuments: dbDocumentsProp,
@@ -155,29 +168,129 @@ const HomePage = ({
         }
     }, [currentPath, setCurrentPath, setSelection]);
 
+    // File-explorer / Chrome-style Back/Forward navigation history
+    const [navState, setNavState] = useState(() => buildInitialPathHistory(currentPath));
+    const isHistoryNavRef = useRef(false);
+
+    useEffect(() => {
+        const normalizedPath = currentPath || [];
+        if (isHistoryNavRef.current) {
+            isHistoryNavRef.current = false;
+            return;
+        }
+        setNavState((prev) => {
+            const currentSnapshot = prev.history[prev.index] || [];
+            if (getPathKey(currentSnapshot) === getPathKey(normalizedPath)) return prev;
+            const nextHistory = [...prev.history.slice(0, prev.index + 1), normalizedPath];
+            return { history: nextHistory, index: nextHistory.length - 1 };
+        });
+    }, [currentPath]);
+
+    const canGoBack = navState.index > 0;
+    const canGoForward = navState.index < navState.history.length - 1;
+
+    const handleGoBack = useCallback(() => {
+        if (!canGoBack) return;
+        const nextIndex = navState.index - 1;
+        isHistoryNavRef.current = true;
+        setNavState((prev) => ({ ...prev, index: nextIndex }));
+        setCurrentPath(navState.history[nextIndex] || []);
+        setSelection([]);
+    }, [canGoBack, navState, setCurrentPath, setSelection]);
+
+    const handleGoForward = useCallback(() => {
+        if (!canGoForward) return;
+        const nextIndex = navState.index + 1;
+        isHistoryNavRef.current = true;
+        setNavState((prev) => ({ ...prev, index: nextIndex }));
+        setCurrentPath(navState.history[nextIndex] || []);
+        setSelection([]);
+    }, [canGoForward, navState, setCurrentPath, setSelection]);
+
+    const filterAction = (
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setFilterPanelOpen((prev) => !prev)}
+          className={`px-2.5 py-1.5 text-[11px] font-medium rounded-full border backdrop-blur-md transition-all flex items-center gap-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)] ${
+            filterPanelOpen || hasActiveFilters
+              ? "bg-indigo-600/40 border-indigo-400/70 text-indigo-200"
+              : "bg-black/65 border-white/15 text-gray-300 hover:text-white hover:bg-black/80"
+          }`}
+          title="Filter Documents"
+        >
+          <Filter size={13} />
+          {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />}
+        </button>
+
+        <HomeFilterPanel
+          filterPanelOpen={filterPanelOpen}
+          setFilterPanelOpen={setFilterPanelOpen}
+          currentFilters={currentFilters}
+          setCurrentFilters={setCurrentFilters}
+        />
+      </div>
+    );
+
     return (
-              <div className="w-full pb-36 animate-in fade-in duration-500">
+      <div className="w-full min-h-full pb-36 bg-[#202124] animate-in fade-in duration-500">
                 <HomeBanner
                   coverImage={homeBannerCover}
                   maskOpacity={homeBannerMaskOpacity}
                   position={homeBannerPosition}
                   onChangeCover={() => setModals({ active: "changeCover", data: null })}
-                />
+                  rightAction={filterAction}
+                >
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
+                    <button
+                      type="button"
+                      onClick={handleGoBack}
+                      disabled={!canGoBack}
+                      className={`p-1 rounded-full transition-colors ${
+                        canGoBack
+                          ? "text-white hover:bg-white/15 cursor-pointer"
+                          : "text-white/25 cursor-default"
+                      }`}
+                      title="Back"
+                      aria-label="Back"
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
 
-                <div className="px-6 pt-2">
-                  <div className="mb-2 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <HomeBreadcrumbs
-                        currentPath={currentPath}
-                        setCurrentPath={setCurrentPath}
-                        setSelection={setSelection}
-                        getDraggedDocumentIds={getDraggedDocumentIds}
-                        moveDocumentsToParent={moveDocumentsToParent}
-                      />
-                      <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.24em] shrink-0 mt-0.5">
-                        ({visibleDocs.length})
-                      </span>
-                    </div>
+                    <div className="h-3 w-[1px] bg-white/15 shrink-0" />
+
+                    <HomeBreadcrumbs
+                      currentPath={currentPath}
+                      setCurrentPath={setCurrentPath}
+                      setSelection={setSelection}
+                      getDraggedDocumentIds={getDraggedDocumentIds}
+                      moveDocumentsToParent={moveDocumentsToParent}
+                    />
+                    <span className="text-[10px] font-medium text-gray-400 tracking-wide shrink-0">
+                      ({visibleDocs.length})
+                    </span>
+
+                    <div className="h-3 w-[1px] bg-white/15 shrink-0" />
+
+                    <button
+                      type="button"
+                      onClick={handleGoForward}
+                      disabled={!canGoForward}
+                      className={`p-1 rounded-full transition-colors ${
+                        canGoForward
+                          ? "text-white hover:bg-white/15 cursor-pointer"
+                          : "text-white/25 cursor-default"
+                      }`}
+                      title="Forward"
+                      aria-label="Forward"
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                </HomeBanner>
+
+                <div className="px-6 pt-1">
+                  <div className="mb-1.5 flex items-center justify-end gap-2">
                     <HomeToolbar
                       currentPath={currentPath}
                       visibleCount={visibleDocs.length}

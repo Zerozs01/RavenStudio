@@ -69,23 +69,21 @@ const AppMainLayout = ({
   notifyVaultChange,
 }) => {
   return (
-    <>
-      <AppSidebar
-        handleTabSwitch={handleTabSwitch}
+    <div className="flex flex-col w-full h-full overflow-hidden">
+      <WritingHeader
+        activeTab={activeTab}
+        executeExport={executeExport}
+        exportToGoogleDoc={exportToGoogleDoc}
       />
 
-      <main className="flex-1 flex flex-col bg-[#050505] relative overflow-hidden">
-        {activeTab === "writing" && (
-          <WritingHeader
-            executeExport={executeExport}
-            exportToGoogleDoc={exportToGoogleDoc}
-            saveCurrentDoc={saveCurrentDoc}
-            saveStatus={saveStatus}
-          />
-        )}
+      <div className="flex-1 flex overflow-hidden">
+        <AppSidebar
+          handleTabSwitch={handleTabSwitch}
+        />
 
-        <div className="flex-1 flex overflow-hidden">
-          <AppPageContent
+        <main className="flex-1 flex flex-col bg-[#050505] relative overflow-hidden">
+          <div className="flex-1 flex overflow-hidden">
+            <AppPageContent
             activeTab={activeTab}
             openDocument={openDocument}
             updateDocumentById={updateDocumentById}
@@ -134,9 +132,10 @@ const AppMainLayout = ({
             navigateToSceneFromCanvas={navigateToSceneFromCanvas}
             notifyVaultChange={notifyVaultChange}
           />
-        </div>
-      </main>
-    </>
+          </div>
+        </main>
+      </div>
+    </div>
   );
 };
 

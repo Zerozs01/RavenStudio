@@ -51,16 +51,16 @@ const SidebarToolsPanel = ({
   ];
 
   return (
-    <div className={`w-full h-full flex flex-col transition-colors ${isLight ? 'bg-gradient-to-b from-[#f8fafc] via-[#f1f5f9] to-[#e2e8f0] text-slate-800 border-r border-slate-300 shadow-2xl' : 'bg-[#0c0c0e] text-gray-200'}`}>
+    <div className={`w-full h-full flex flex-col transition-colors ${isLight ? 'bg-white text-slate-800 border-r border-slate-200' : 'bg-[#252526] text-gray-200 border-r border-[#333333]'}`}>
       {/* Panel Header */}
-      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200/80 bg-white/40' : 'border-white/5'}`}>
+      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200 bg-white' : 'border-[#333333] bg-[#1e1e1e]'}`}>
         <div>
           <h3 className={`text-xs font-black uppercase tracking-widest ${isLight ? 'text-slate-900' : 'text-white'}`}> Tools</h3>
           
         </div>
         <button
           onClick={onClose}
-          className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-200 text-slate-500 hover:text-slate-900' : 'hover:bg-white/5 text-gray-500 hover:text-white'}`}
+          className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-100 text-slate-500 hover:text-slate-900' : 'hover:bg-white/10 text-gray-400 hover:text-white'}`}
           title="ปิดหน้าต่างย่อย"
         >
           <X size={14} />

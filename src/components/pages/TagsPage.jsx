@@ -149,6 +149,7 @@ const TagsPage = (props) => {
             }
             setActiveTab('research');
             localStorage.setItem('raven-research-navigate', JSON.stringify({ path: item.payload.parentPath || [], highlightId: item.sourceId, timestamp: Date.now() }));
+            window.dispatchEvent(new CustomEvent('raven:research-navigate'));
         }
     };
 
@@ -321,6 +322,7 @@ const TagsPage = (props) => {
                         setPreviewItem(null);
                         setActiveTab('research');
                         localStorage.setItem('raven-research-navigate', JSON.stringify({ path: previewItem.parentPath || [], highlightId: previewItem.sourceId || previewItem.id, timestamp: Date.now() }));
+                        window.dispatchEvent(new CustomEvent('raven:research-navigate'));
                       }}
                     />
                 )}

@@ -11,17 +11,32 @@ const DEFAULT_RESEARCH_FILTERS = {
   fileTypes: [],
 };
 
+const getSortableName = (item) => {
+  if (!item) return "";
+  if (item.type === "link") {
+    return String(
+      item.title || item.url?.split("/").pop()?.split("?")[0] || item.name || ""
+    );
+  }
+  return String(item.name ?? item.title ?? "");
+};
+
 export const useResearchFilters = ({ currentContent, dbTags }) => {
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const [currentFilters, setCurrentFilters] = useState(DEFAULT_RESEARCH_FILTERS);
 
   const filteredContent = useMemo(() => {
-    let result = [...currentContent];
+    const safeContent = Array.isArray(currentContent) ? currentContent : [];
+    const safeDbTags = Array.isArray(dbTags) ? dbTags : [];
+    let result = [...safeContent];
 
     if (currentFilters.fileTypes.length > 0) {
       result = result.filter((item) => {
         if (item.type === "folder") return true;
-        const ext = item.name.split(".").pop()?.toLowerCase() || "";
+        const fileName = typeof item.name === "string" ? item.name : "";
+        const ext = fileName.includes(".")
+          ? fileName.split(".").pop()?.toLowerCase() || ""
+          : "";
         return currentFilters.fileTypes.includes(ext);
       });
     }
@@ -38,43 +53,49 @@ export const useResearchFilters = ({ currentContent, dbTags }) => {
       });
     }
 
-    if (currentFilters.includedTags.length > 0) {
-      const includedTagIds = currentFilters.includedTags.map((tagTitle) => {
-        const found = dbTags.find(
-          (tag) => tag.title === tagTitle || tag.title?.toLowerCase() === tagTitle.toLowerCase()
-        );
-        return found?.id || tagTitle;
-      });
+    if (currentFilters.includedTags.length > 0 || currentFilters.excludedTags.length > 0) {
+      const tagIdByExactTitle = new Map();
+      const tagIdByLowerTitle = new Map();
+      for (const tag of safeDbTags) {
+        if (tag?.title) {
+          tagIdByExactTitle.set(tag.title, tag.id);
+          tagIdByLowerTitle.set(tag.title.toLowerCase(), tag.id);
+        }
+      }
 
-      result = result.filter((item) => {
-        if (item.type === "folder") return true;
-        const itemTags = item.tags || [];
-        return includedTagIds.every((tagId) => itemTags.includes(tagId));
-      });
+      const resolveTagId = (tagTitle) =>
+        tagIdByExactTitle.get(tagTitle) ||
+        tagIdByLowerTitle.get(tagTitle.toLowerCase()) ||
+        tagTitle;
+
+      if (currentFilters.includedTags.length > 0) {
+        const includedTagIds = currentFilters.includedTags.map(resolveTagId);
+        result = result.filter((item) => {
+          if (item.type === "folder") return true;
+          const itemTags = item.tags || [];
+          return includedTagIds.every((tagId) => itemTags.includes(tagId));
+        });
+      }
+
+      if (currentFilters.excludedTags.length > 0) {
+        const excludedTagIds = currentFilters.excludedTags.map(resolveTagId);
+        result = result.filter((item) => {
+          if (item.type === "folder") return true;
+          const itemTags = item.tags || [];
+          return !excludedTagIds.some((tagId) => itemTags.includes(tagId));
+        });
+      }
     }
 
-    if (currentFilters.excludedTags.length > 0) {
-      const excludedTagIds = currentFilters.excludedTags.map((tagTitle) => {
-        const found = dbTags.find(
-          (tag) => tag.title === tagTitle || tag.title?.toLowerCase() === tagTitle.toLowerCase()
-        );
-        return found?.id || tagTitle;
-      });
-
-      result = result.filter((item) => {
-        if (item.type === "folder") return true;
-        const itemTags = item.tags || [];
-        return !excludedTagIds.some((tagId) => itemTags.includes(tagId));
-      });
+    const isDateSort =
+      currentFilters.sortBy === "newest" || currentFilters.sortBy === "oldest";
+    const timestampByItem = isDateSort ? new Map() : null;
+    if (timestampByItem) {
+      for (const item of result) {
+        const rawDate = item.mtime || item.createdAt || item.modifiedAt || item.importedAt;
+        timestampByItem.set(item, rawDate ? new Date(rawDate).getTime() : 0);
+      }
     }
-
-    const getTimestamp = (item) => {
-      if (item.mtime) return new Date(item.mtime).getTime();
-      if (item.createdAt) return new Date(item.createdAt).getTime();
-      if (item.modifiedAt) return new Date(item.modifiedAt).getTime();
-      if (item.importedAt) return new Date(item.importedAt).getTime();
-      return 0;
-    };
 
     const sortFn = (a, b) => {
       if (a.type === "folder" && b.type !== "folder") return -1;
@@ -82,13 +103,13 @@ export const useResearchFilters = ({ currentContent, dbTags }) => {
 
       switch (currentFilters.sortBy) {
         case "name_asc":
-          return a.name.localeCompare(b.name);
+          return getSortableName(a).localeCompare(getSortableName(b));
         case "name_desc":
-          return b.name.localeCompare(a.name);
+          return getSortableName(b).localeCompare(getSortableName(a));
         case "newest":
-          return getTimestamp(b) - getTimestamp(a);
+          return timestampByItem.get(b) - timestampByItem.get(a);
         case "oldest":
-          return getTimestamp(a) - getTimestamp(b);
+          return timestampByItem.get(a) - timestampByItem.get(b);
         case "rating_high":
           return (b.rating || 0) - (a.rating || 0);
         case "rating_low":

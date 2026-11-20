@@ -84,9 +84,9 @@ const SidebarScenePanel = ({
   }, [flatScenes, searchQuery]);
 
   return (
-    <div className={`w-full h-full flex flex-col transition-colors ${isLight ? 'bg-gradient-to-b from-[#f8fafc] via-[#f1f5f9] to-[#e2e8f0] text-slate-800 border-r border-slate-300 shadow-2xl' : 'bg-[#0c0e14] text-gray-200 border-r border-[#1f2434]'}`}>
+    <div className={`w-full h-full flex flex-col transition-colors ${isLight ? 'bg-white text-slate-800 border-r border-slate-200' : 'bg-[#252526] text-gray-200 border-r border-[#333333]'}`}>
       {/* Panel Header */}
-      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200/80 bg-white/40' : 'border-[#1f2434] bg-[#0e1017]'}`}>
+      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200 bg-white' : 'border-[#333333] bg-[#1e1e1e]'}`}>
         <div className="flex items-center gap-2">
           <div className={`p-1.5 rounded-lg border ${isLight ? 'bg-indigo-500/15 border-indigo-500/30 text-indigo-600' : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'}`}>
             <Film size={14} />
@@ -98,7 +98,7 @@ const SidebarScenePanel = ({
         </div>
         <button
           onClick={onClose}
-          className={`p-1.5 rounded-lg transition-colors ${isLight ? 'hover:bg-slate-200 text-slate-500 hover:text-slate-900' : 'hover:bg-white/5 text-gray-400 hover:text-white'}`}
+          className={`p-1.5 rounded-lg transition-colors ${isLight ? 'hover:bg-slate-100 text-slate-500 hover:text-slate-900' : 'hover:bg-white/10 text-gray-400 hover:text-white'}`}
           title="ปิดหน้าต่างย่อย"
         >
           <X size={14} />
@@ -106,7 +106,7 @@ const SidebarScenePanel = ({
       </div>
 
       {/* Search and Filters */}
-      <div className={`p-3 border-b space-y-2.5 ${isLight ? 'border-slate-200/80 bg-white/30' : 'border-[#1f2434] bg-[#0e1017]'}`}>
+      <div className={`p-3 border-b space-y-2.5 ${isLight ? 'border-slate-200 bg-white' : 'border-[#333333] bg-[#1e1e1e]'}`}>
         {/* Search Input */}
         <div className="relative">
           <Search size={14} className={`absolute left-3 top-2.5 ${isLight ? 'text-slate-400' : 'text-gray-400'}`} />

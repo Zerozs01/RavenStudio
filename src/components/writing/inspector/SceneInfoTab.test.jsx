@@ -33,9 +33,9 @@ describe('SceneInfoTab - Synopsis Markdown & Minimal Scrollbar', () => {
   it('renders synopsis in Markdown preview mode with formatted elements and minimal-scrollbar', () => {
     const { container } = render(<SceneInfoTab {...defaultProps} />);
 
-    // Check that Synopsis header and Markdown badge exist
+    // Check that Synopsis header exists
     expect(screen.getByText('Synopsis')).toBeDefined();
-    expect(screen.getByText('Markdown')).toBeDefined();
+    expect(screen.queryByText('Markdown')).toBeNull();
 
     // Check preview container has minimal-scrollbar
     const previewContainer = container.querySelector('.minimal-scrollbar');

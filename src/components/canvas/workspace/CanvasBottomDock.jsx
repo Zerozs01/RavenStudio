@@ -40,8 +40,8 @@ const CanvasBottomDock = ({
     <div
       className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 p-1.5 rounded-2xl backdrop-blur-xl transition-all duration-200 select-none ${
         isLight
-          ? "bg-white/90 border border-slate-200 text-slate-800 shadow-2xl ring-1 ring-black/5"
-          : "bg-[#0c0e14]/90 border border-white/10 text-gray-200 shadow-2xl shadow-black/60"
+          ? "bg-white/95 border border-slate-200 text-slate-800 shadow-2xl ring-1 ring-black/5"
+          : "bg-[#252526]/95 border border-[#3c3c3c] text-gray-200 shadow-2xl shadow-black/50"
       }`}
     >
       {/* Primary Tool Buttons */}
@@ -72,7 +72,7 @@ const CanvasBottomDock = ({
                 className={`absolute -top-9 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-lg text-[10px] font-medium pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-xl whitespace-nowrap z-50 ${
                   isLight
                     ? "bg-slate-900 text-white"
-                    : "bg-[#181b26] border border-white/10 text-gray-200"
+                    : "bg-[#252526] border border-[#3c3c3c] text-gray-200"
                 }`}
               >
                 {tool.label}
@@ -86,7 +86,7 @@ const CanvasBottomDock = ({
       </div>
 
       <div
-        className={`w-px h-6 mx-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`}
+        className={`w-px h-6 mx-1 ${isLight ? "bg-slate-200" : "bg-[#3c3c3c]"}`}
       />
 
       {/* Mode Switcher Pill */}

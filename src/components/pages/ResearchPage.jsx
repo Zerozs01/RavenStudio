@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { requireIpcRenderer } from '../../utils/electronBridge';
 import { extractImageFilesFromEvent } from '../../utils/clipboardImageHelper';
 import { useSettingsStore } from '../../stores';
@@ -31,7 +31,6 @@ const ResearchPage = () => {
   const [files, setFiles] = useState([]); // Flat list of root items ? No, tree structure.
   const [isLoading, setIsLoading] = useState(true);
   const [currentPath, setCurrentPath] = useState([]); // Stack of folder objects {id, name}
-  const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('grid');
   
   // === CONTEXT MENU STATE ===
@@ -62,8 +61,12 @@ const ResearchPage = () => {
     loadVault(); // Load dbTags for tag autocomplete
   }, []);
 
-  // Listen for navigation commands from Tags Page (via localStorage)
+  const pendingScrollIdRef = useRef(null);
+
+  // Listen for navigation commands from Tags Page / Global Search (via localStorage + CustomEvent)
   useEffect(() => {
+    let highlightTimeout = null;
+
     const checkNavigateCommand = () => {
         const navData = localStorage.getItem('raven-research-navigate');
         if (!navData) return;
@@ -84,14 +87,10 @@ const ResearchPage = () => {
             
             // Highlight the file after a short delay (let UI update)
             if (highlightId) {
-                setTimeout(() => {
+                clearTimeout(highlightTimeout);
+                pendingScrollIdRef.current = highlightId;
+                highlightTimeout = setTimeout(() => {
                     setSelectedId(highlightId);
-                    
-                    // Try to scroll to the element
-                    const element = document.querySelector(`[data-item-id="${highlightId}"]`);
-                    if (element) {
-                        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
                 }, 100);
             }
         } catch (e) {
@@ -99,16 +98,15 @@ const ResearchPage = () => {
         }
     };
     
-    // Check immediately and on storage change
+    // Check immediately, on custom navigation event, and on cross-window storage change
     checkNavigateCommand();
+    window.addEventListener('raven:research-navigate', checkNavigateCommand);
     window.addEventListener('storage', checkNavigateCommand);
-    
-    // Also check on focus (in case same-tab navigation)
-    const interval = setInterval(checkNavigateCommand, 500);
-    
+
     return () => {
+        window.removeEventListener('raven:research-navigate', checkNavigateCommand);
         window.removeEventListener('storage', checkNavigateCommand);
-        clearInterval(interval);
+        clearTimeout(highlightTimeout);
     };
   }, []);
 
@@ -259,22 +257,27 @@ const ResearchPage = () => {
   }, [handlePasteImage, handleQuickSaveLink]);
 
   // === 🌐 OPEN LINK IN BROWSER ===
-  const handleOpenLink = async (url) => {
+  const handleOpenLink = useCallback(async (url) => {
     try {
       await ipcRenderer.invoke('vault:openLink', { url });
     } catch (err) {
       console.error('Failed to open link:', err);
     }
-  };
+  }, []);
 
   const {
     showFolderModal,
     setShowFolderModal,
     newFolderName,
     setNewFolderName,
+    deleteFolderTarget,
+    setDeleteFolderTarget,
+    isDeletingFolder,
     handleNewFolderClick,
     confirmNewFolder,
     handleDelete,
+    confirmDeleteFolder,
+    cancelDeleteFolder,
     enterFolder,
     navigateUp,
     handleContextMenu,
@@ -331,7 +334,34 @@ const ResearchPage = () => {
     selectedIds,
     getSelectedItems,
     clearSelection,
+    onRequestDeleteFolder: setDeleteFolderTarget,
   });
+
+  const contentResetKey = useMemo(
+    () => JSON.stringify({ currentPath, currentFilters }),
+    [currentPath, currentFilters]
+  );
+
+  useEffect(() => {
+    if (!selectedId || pendingScrollIdRef.current !== selectedId) return;
+    const element = document.querySelector(`[data-item-id="${selectedId}"]`);
+    if (element) {
+      pendingScrollIdRef.current = null;
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [selectedId, filteredContent]);
+
+  const handleToggleFilterPanel = useCallback(() => {
+    setFilterPanelOpen((prev) => !prev);
+  }, [setFilterPanelOpen]);
+
+  const handleTogglePreviewPanel = useCallback(() => {
+    setPreviewPanelOpen((prev) => !prev);
+  }, [setPreviewPanelOpen]);
+
+  const handleClearSelectedItem = useCallback(() => {
+    setSelectedId(null);
+  }, [setSelectedId]);
 
   return (
     <div 
@@ -381,6 +411,10 @@ const ResearchPage = () => {
         newFolderName={newFolderName}
         setNewFolderName={setNewFolderName}
         confirmNewFolder={confirmNewFolder}
+        deleteFolderTarget={deleteFolderTarget}
+        isDeletingFolder={isDeletingFolder}
+        confirmDeleteFolder={confirmDeleteFolder}
+        cancelDeleteFolder={cancelDeleteFolder}
       />
 
       <ResearchFilterPanel
@@ -429,11 +463,11 @@ const ResearchPage = () => {
         linkSaving={linkSaving}
         filterPanelOpen={filterPanelOpen}
         hasActiveFilters={hasActiveFilters}
-        onToggleFilterPanel={() => setFilterPanelOpen(!filterPanelOpen)}
+        onToggleFilterPanel={handleToggleFilterPanel}
         viewMode={viewMode}
         setViewMode={setViewMode}
         previewPanelOpen={previewPanelOpen}
-        onTogglePreviewPanel={() => setPreviewPanelOpen(!previewPanelOpen)}
+        onTogglePreviewPanel={handleTogglePreviewPanel}
       />
 
       <div className="flex-1 overflow-hidden flex flex-col">
@@ -452,13 +486,15 @@ const ResearchPage = () => {
           <ResearchContentArea
             isLoading={isLoading}
             filteredContent={filteredContent}
+            resetKey={contentResetKey}
+            selectedId={selectedId}
             viewMode={viewMode}
             selectedIds={selectedIds}
             clipboard={clipboard}
             ghostPreview={ghostPreview}
             dbTags={dbTags}
             singleClickNav={singleClickNav}
-            onClearSelectedItem={() => setSelectedId(null)}
+            onClearSelectedItem={handleClearSelectedItem}
             onImportAssets={handleImportClick}
             onDragStart={handleDragStart}
             onDragOver={handleDragOver}

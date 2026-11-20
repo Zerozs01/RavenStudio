@@ -104,7 +104,20 @@ export const useCanvasWorkspaceController = ({
     initialActivePageId: initialMeta?.activePageId || "page_main",
   });
 
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  // Sanitize initialNodes to ensure no orphaned parentId can cause ReactFlow StoreUpdater to crash
+  const sanitizedInitialNodes = useMemo(() => {
+    if (!Array.isArray(initialNodes)) return [];
+    const validIds = new Set(initialNodes.map((n) => n?.id).filter(Boolean));
+    return initialNodes.map((n) => {
+      if (n?.parentId && !validIds.has(n.parentId)) {
+        const { parentId, extent, ...rest } = n;
+        return rest;
+      }
+      return n;
+    });
+  }, [initialNodes]);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(sanitizedInitialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
   // Drawing states

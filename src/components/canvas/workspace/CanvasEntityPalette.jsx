@@ -5,6 +5,7 @@ import SidebarTemplatesPanel from './sidebar/SidebarTemplatesPanel';
 import SidebarToolsPanel from './sidebar/SidebarToolsPanel';
 import SidebarScenePanel from './sidebar/SidebarScenePanel';
 import SidebarSettingsPanel from './sidebar/SidebarSettingsPanel';
+import { useUIStore } from '../../../stores';
 
 const CanvasEntityPalette = ({
   addTextNode,
@@ -147,8 +148,13 @@ const CanvasEntityPalette = ({
 
 
 
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
+
   return (
-    <div className="flex h-full bg-[#0a0a0b] select-none z-30 relative shrink-0">
+    <div className={`flex h-full select-none z-30 relative shrink-0 transition-colors ${
+      isLight ? 'bg-white border-r border-slate-200' : 'bg-[#1e1e1e] border-r border-[#333333]'
+    }`}>
       {/* Level 1: Main vertical bar */}
       <SidebarMainMenu
         activeMenu={activeSidebarMenu}
@@ -159,8 +165,9 @@ const CanvasEntityPalette = ({
       {/* Level 2: Sliding detail panel */}
       <div
         className={`
-          transition-all duration-300 ease-in-out h-full overflow-hidden bg-[#0c0c0e]
-          ${activeSidebarMenu ? 'w-64 border-r border-white/5' : 'w-0 border-r-0'}
+          transition-all duration-300 ease-in-out h-full overflow-hidden
+          ${isLight ? 'bg-white' : 'bg-[#252526]'}
+          ${activeSidebarMenu ? (isLight ? 'w-64 border-r border-slate-200' : 'w-64 border-r border-[#333333]') : 'w-0 border-r-0'}
         `}
       >
         <div className="w-64 h-full">

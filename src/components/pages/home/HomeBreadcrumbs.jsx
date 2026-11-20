@@ -10,7 +10,7 @@ const HomeBreadcrumbs = ({
   className = "",
 }) => {
   return (
-    <div className={`flex items-center gap-2 text-sm min-w-0 ${className}`}>
+    <div className={`flex items-center gap-1.5 text-[11px] min-w-0 ${className}`}>
       <div
         onDragEnter={(e) => {
           e.preventDefault();
@@ -40,17 +40,17 @@ const HomeBreadcrumbs = ({
             setCurrentPath([]);
             setSelection([]);
           }}
-          className={`flex items-center gap-1 font-black uppercase tracking-wider transition-colors select-none ${
-            currentPath.length === 0 ? "text-white" : "text-gray-500 hover:text-white"
+          className={`flex items-center gap-1 font-medium uppercase tracking-wide transition-colors select-none ${
+            currentPath.length === 0 ? "text-white" : "text-white/60 hover:text-white"
           }`}
         >
-          <Home size={14} className="pointer-events-none" />
+          <Home size={12} className="pointer-events-none" />
           <span className="pointer-events-none">Home</span>
         </button>
       </div>
       {currentPath.map((folder, index) => (
         <React.Fragment key={folder.id}>
-          <ChevronRight size={12} className="text-gray-700 pointer-events-none" />
+          <ChevronRight size={11} className="text-white/40 pointer-events-none shrink-0" />
           <div
             onDragEnter={(e) => {
               e.preventDefault();
@@ -80,8 +80,8 @@ const HomeBreadcrumbs = ({
                 setCurrentPath(currentPath.slice(0, index + 1));
                 setSelection([]);
               }}
-              className={`font-black uppercase tracking-wider transition-colors select-none ${
-                index === currentPath.length - 1 ? "text-white" : "text-gray-500 hover:text-white"
+              className={`font-medium uppercase tracking-wide transition-colors select-none truncate ${
+                index === currentPath.length - 1 ? "text-white" : "text-white/60 hover:text-white"
               }`}
             >
               <span className="pointer-events-none">{folder.title}</span>

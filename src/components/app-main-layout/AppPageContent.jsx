@@ -103,7 +103,11 @@ const AppPageContent = ({
   }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] p-0 relative">
+    <div
+      className={`flex-1 overflow-y-auto custom-scrollbar ${
+        activeTab === "home" ? "bg-[#202124]" : "bg-[#18181b]"
+      } p-0 relative transition-colors duration-200`}
+    >
       <ErrorBoundary resetKey={activeTab}>
         <Suspense fallback={loadingFallback}>
           {activeTab === "home" && (
