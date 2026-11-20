@@ -10,6 +10,14 @@ import CanvasPage from './CanvasPage';
 vi.mock('../../stores', () => ({
   useCharacterStore: vi.fn(() => ({ dbCharacters: [] })),
   usePlaceStore: vi.fn(() => ({ dbPlaces: [] })),
+  useVaultStore: vi.fn((selector) => {
+    const state = { dbTags: [] };
+    return typeof selector === 'function' ? selector(state) : state;
+  }),
+  useUIStore: vi.fn((selector) => {
+    const state = { setSidebarOpen: vi.fn(), setCanvasFocus: vi.fn() };
+    return typeof selector === 'function' ? selector(state) : state;
+  }),
 }));
 
 // Mock the storage adapter functions
@@ -104,9 +112,11 @@ describe('Canvas Lifecycle End-to-End', () => {
     });
 
     // Creating a canvas automatically opens it in workspace mode.
-    // Workspace mode renders an 'Entity Palette'.
+    // Workspace mode renders an 'Entity Palette' with Tools panel by default.
+    const toolsBtn = await screen.findByTitle('Cards');
+    fireEvent.click(toolsBtn);
     await waitFor(() => {
-      expect(screen.getByText('Entity Palette')).toBeTruthy();
+      expect(screen.getByText('Note Card')).toBeTruthy();
     });
 
     // Let's close the workspace to return to list. The button is actually "Back to list" or has a back arrow title.

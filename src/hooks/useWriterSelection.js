@@ -3,7 +3,7 @@ import { useDocumentStore } from "../stores";
 
 export const useWriterSelection = ({
   selectedScene,
-  content,
+  content: propContent,
   getManuscript,
   contentRef,
   lastSavedContentRef,
@@ -12,7 +12,6 @@ export const useWriterSelection = ({
   setSelectedScene,
   setContentSilent,
   setHasUnsavedChanges,
-  setViewMode,
   updateSceneMetadata,
 }) => {
   const currentDoc = useDocumentStore((state) => state.currentDoc);
@@ -32,9 +31,8 @@ export const useWriterSelection = ({
       await flushBeforeSelectionChange();
       setSelectedChapter(chapterIdx);
       setSelectedScene(null);
-      setViewMode("document");
     },
-    [flushBeforeSelectionChange, setSelectedChapter, setSelectedScene, setViewMode]
+    [flushBeforeSelectionChange, setSelectedChapter, setSelectedScene]
   );
 
   const selectScene = useCallback(
@@ -48,7 +46,6 @@ export const useWriterSelection = ({
       setSelectedScene({ chapterIdx, sceneIdx });
       setContentSilent(scene.content || "");
       setHasUnsavedChanges(false);
-      setViewMode("document");
     },
     [
       flushBeforeSelectionChange,
@@ -57,20 +54,43 @@ export const useWriterSelection = ({
       setSelectedScene,
       setContentSilent,
       setHasUnsavedChanges,
-      setViewMode,
+    ]
+  );
+
+  const inspectScene = useCallback(
+    async (chapterIdx, sceneIdx) => {
+      await flushBeforeSelectionChange();
+      const manuscript = getManuscript();
+      const scene = manuscript[chapterIdx]?.scenes?.[sceneIdx];
+      if (!scene) return;
+
+      setSelectedChapter(null);
+      setSelectedScene({ chapterIdx, sceneIdx });
+      setContentSilent(scene.content || "");
+      setHasUnsavedChanges(false);
+    },
+    [
+      flushBeforeSelectionChange,
+      getManuscript,
+      setSelectedChapter,
+      setSelectedScene,
+      setContentSilent,
+      setHasUnsavedChanges,
     ]
   );
 
   const saveSceneContent = useCallback(async () => {
     if (!selectedScene || !currentDoc) return;
+    const currentContent = propContent ?? contentRef?.current ?? useDocumentStore.getState().content;
     await updateSceneMetadata(selectedScene.chapterIdx, selectedScene.sceneIdx, {
-      content,
+      content: currentContent,
     });
-  }, [content, currentDoc, selectedScene, updateSceneMetadata]);
+  }, [propContent, contentRef, currentDoc, selectedScene, updateSceneMetadata]);
 
   return {
     selectChapter,
     selectScene,
+    inspectScene,
     saveSceneContent,
   };
 };

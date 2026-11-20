@@ -10,8 +10,10 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   const [showHeadingDropdown, setShowHeadingDropdown] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showHighlightPicker, setShowHighlightPicker] = useState(false);
+  const [showFontDropdown, setShowFontDropdown] = useState(false);
 
-  if (!editor) return null;
+  // ป้องกันการแครชหาก Editor ถูกทำลายแล้ว (เช่น ตอนสลับฉากใน React StrictMode)
+  if (!editor || editor.isDestroyed) return null;
 
   const currentInlineSize = editor.getAttributes('textStyle').fontSize;
   const parsedSize = currentInlineSize ? parseInt(currentInlineSize, 10) : (fontSize || 18);
@@ -28,13 +30,33 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   };
 
   const colors = [
-    '#ffffff', '#9ca3af', '#ef4444', '#f97316', '#eab308', 
-    '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'
+    '#c08457', '#ff7369', '#ff9b57', '#ffd043',
+    '#52c48e', '#38d9a9', '#63b3ed', '#4299e1',
+    '#b794f4', '#f687b3', '#94a3b8', '#f8fafc'
+  ];
+
+  const fonts = [
+    { name: 'Default', value: '' },
+    { name: 'Sarabun', value: 'Sarabun' },
+    { name: 'Kanit', value: 'Kanit' },
+    { name: 'Mitr', value: 'Mitr' },
+    { name: 'Supermarket', value: 'RavenSupermarket' },
+    { name: 'Mahaniyom', value: 'RavenMahaniyom' },
   ];
 
   const highlightColors = [
-    '#fef08a', '#bbf7d0', '#bfdbfe', '#ddd6fe', '#fbcfe8',
-    '#fecaca', '#fed7aa', '#d1fae5', '#cffafe', '#e0e7ff'
+    '#d9c3b0', // น้ำตาล (Brown light)
+    '#fca5a5', // แดง (Red light)
+    '#fdba74', // ส้ม (Orange light)
+    '#fde68a', // เหลือง (Yellow light)
+    '#bbf7d0', // เขียว (Green light)
+    '#99f6e4', // เขียวออกฟ้า (Teal light)
+    '#bae6fd', // ฟ้า (Sky light)
+    '#bfdbfe', // น้ำเงิน (Blue light)
+    '#ddd6fe', // ม่วง (Purple light)
+    '#f5d0fe', // ชมพู (Pink light)
+    '#3c3c3c', // เทา Antigravity
+    '#f8fafc', // ขาว (White light)
   ];
 
   const ToolButton = ({ onClick, isActive, children, title, disabled }) => (
@@ -55,6 +77,14 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   const Divider = () => (
     <div className="w-px h-6 bg-white/10 mx-1" />
   );
+
+  const getCurrentFont = () => {
+    const font = editor.getAttributes('textStyle').fontFamily;
+    if (!font) return 'Font';
+    const found = fonts.find(f => f.value === font);
+    return found ? found.name : font;
+  };
+
 
   const getCurrentHeading = () => {
     if (editor.isActive('heading', { level: 1 })) return 'Heading 1';
@@ -119,6 +149,44 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
             >
               Heading 3
             </button>
+          </div>
+        )}
+      </div>
+
+      <Divider />
+
+      {/* Font Family Dropdown */}
+      <div className="relative">
+        <button
+          onClick={() => setShowFontDropdown(!showFontDropdown)}
+          className="flex items-center gap-1 px-2 py-1 rounded text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-all min-w-[110px] justify-between"
+        >
+          <span className="font-medium truncate max-w-[80px]">{getCurrentFont()}</span>
+          <ChevronDown size={14} />
+        </button>
+        
+        {showFontDropdown && (
+          <div className="absolute top-full left-0 mt-1 bg-[#1a1a1a] border border-white/10 rounded-lg shadow-xl py-1 min-w-[160px] z-50">
+            {fonts.map(font => (
+              <button 
+                key={font.name}
+                onClick={() => { 
+                  if (font.value) {
+                    editor.chain().focus().setFontFamily(font.value).run();
+                  } else {
+                    editor.chain().focus().unsetFontFamily().run();
+                  }
+                  setShowFontDropdown(false); 
+                }}
+                className="w-full px-3 py-1.5 text-left text-sm text-gray-300 hover:bg-white/10 flex items-center justify-between"
+                style={{ fontFamily: font.value || 'inherit' }}
+              >
+                {font.name}
+                {editor.isActive('textStyle', { fontFamily: font.value }) && (
+                  <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                )}
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -319,10 +387,15 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
       </ToolButton>
 
       {/* Close dropdowns on outside click */}
-      {(showHeadingDropdown || showColorPicker || showHighlightPicker) && (
+      {(showHeadingDropdown || showColorPicker || showHighlightPicker || showFontDropdown) && (
         <div 
           className="fixed inset-0 z-40" 
-          onClick={() => { setShowHeadingDropdown(false); setShowColorPicker(false); setShowHighlightPicker(false); }}
+          onClick={() => { 
+            setShowHeadingDropdown(false); 
+            setShowColorPicker(false); 
+            setShowHighlightPicker(false);
+            setShowFontDropdown(false);
+          }}
         />
       )}
     </div>

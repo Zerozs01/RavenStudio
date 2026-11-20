@@ -8,7 +8,15 @@ export const useCanvasData = () => {
   const [activeCanvas, setActiveCanvas] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [allProjects, setAllProjects] = useState([]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const loadCanvases = useCallback(async () => {
     try {
@@ -78,8 +86,13 @@ export const useCanvasData = () => {
 
   useEffect(() => {
     loadCanvases();
-    loadAllProjects();
-  }, [loadCanvases, loadAllProjects]);
+  }, [loadCanvases]);
+
+  useEffect(() => {
+    if (activeCanvas) {
+      loadAllProjects();
+    }
+  }, [activeCanvas, loadAllProjects]);
 
   useEffect(() => {
     const handleOpenRequest = (event) => {
@@ -96,10 +109,12 @@ export const useCanvasData = () => {
   }, [canvases, handleOpenCanvas]);
 
   const filteredCanvases = useMemo(() => {
+    if (!debouncedSearch) return canvases;
+    const lower = debouncedSearch.toLowerCase();
     return canvases.filter((canvas) =>
-      canvas.name?.toLowerCase().includes(searchTerm.toLowerCase())
+      canvas.name?.toLowerCase().includes(lower)
     );
-  }, [canvases, searchTerm]);
+  }, [canvases, debouncedSearch]);
 
   return {
     canvases,

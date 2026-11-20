@@ -1,0 +1,535 @@
+use crate::db::DbState;
+use crate::vault::VaultState;
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{State, Window};
+
+#[tauri::command]
+pub async fn raven_ipc_command(
+    channel: String,
+    payload: Option<Value>,
+    window: Window,
+    db_state: State<'_, DbState>,
+    vault_state: State<'_, VaultState>,
+) -> Result<Value, String> {
+    let payload = payload.unwrap_or(Value::Null);
+
+    match channel.as_str() {
+        // === DATABASE COMMANDS ===
+        "db:init" => {
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let stats = db.get_stats()?;
+            Ok(json!({ "success": true, "stats": stats }))
+        }
+        "db:preflight" => {
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let stats = db.get_stats().unwrap_or(json!({}));
+
+            let categories = [
+                "documents",
+                "characters",
+                "atlas",
+                "places",
+                "archive",
+                "ideas",
+                "tags",
+                "canvases",
+            ];
+
+            let mut category_reports = Vec::new();
+
+            for cat in &categories {
+                let vault_items = vault.list_items(cat).unwrap_or_default();
+                let vault_soft_deleted_count = vault_items.iter().filter(|i| is_soft_deleted(i)).count();
+                let active_vault_items: Vec<Value> = vault_items.into_iter().filter(|i| !is_soft_deleted(i)).collect();
+
+                let sqlite_items = db.list(cat).unwrap_or_default();
+                let active_sqlite_items: Vec<Value> = sqlite_items.into_iter().filter(|i| !is_soft_deleted(i)).collect();
+
+                let active_vault_ids: HashSet<String> = active_vault_items
+                    .iter()
+                    .filter_map(get_item_id)
+                    .collect();
+
+                let active_sqlite_ids: HashSet<String> = active_sqlite_items
+                    .iter()
+                    .filter_map(get_item_id)
+                    .collect();
+
+                let missing_ids: Vec<String> = active_vault_ids
+                    .iter()
+                    .filter(|id| !active_sqlite_ids.contains(*id))
+                    .cloned()
+                    .collect();
+
+                let extra_ids: Vec<String> = active_sqlite_ids
+                    .iter()
+                    .filter(|id| !active_vault_ids.contains(*id))
+                    .cloned()
+                    .collect();
+
+                let is_exact_match = missing_ids.is_empty() && extra_ids.is_empty();
+
+                category_reports.push(json!({
+                    "sourceCategory": cat,
+                    "targetCategory": cat,
+                    "sqliteCount": active_sqlite_ids.len(),
+                    "sourceCount": active_vault_ids.len(),
+                    "sourceSoftDeletedCount": vault_soft_deleted_count,
+                    "sqliteSoftDeletedCount": 0,
+                    "sqliteInferredSoftDeletedCount": 0,
+                    "missingCount": missing_ids.len(),
+                    "extraCount": extra_ids.len(),
+                    "missingIdsSample": missing_ids.iter().take(20).cloned().collect::<Vec<_>>(),
+                    "extraIdsSample": extra_ids.iter().take(20).cloned().collect::<Vec<_>>(),
+                    "isExactMatch": is_exact_match
+                }));
+            }
+
+            let mismatch: Vec<Value> = category_reports
+                .iter()
+                .filter(|c| c.get("isExactMatch").and_then(|v| v.as_bool()) == Some(false))
+                .cloned()
+                .collect();
+
+            let critical: Vec<Value> = category_reports
+                .iter()
+                .filter(|c| c.get("missingCount").and_then(|v| v.as_u64()).unwrap_or(0) > 0)
+                .cloned()
+                .collect();
+
+            Ok(json!({
+                "success": true,
+                "stats": stats,
+                "categories": category_reports,
+                "mismatch": mismatch,
+                "critical": critical
+            }))
+        }
+        "db:list" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let items = db.list(category)?;
+            Ok(json!(items))
+        }
+        "db:get" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let item = db.get(category, id)?;
+            Ok(json!(item))
+        }
+        "db:save" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let data = payload.get("data").unwrap_or(&Value::Null);
+
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = db.save(category, id, data)?;
+
+            if let Ok(vault) = vault_state.0.lock() {
+                let _ = vault.save_item(category, id, data);
+            }
+
+            Ok(json!({ "success": ok }))
+        }
+        "db:bulkSave" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let items = payload.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let mut count = 0;
+            for item in &items {
+                if let (Some(id), Some(data)) = (item.get("id").and_then(|v| v.as_str()), item.get("data")) {
+                    if db.save(category, id, data).unwrap_or(false) {
+                        count += 1;
+                    }
+                }
+            }
+            Ok(json!({ "success": count == items.len(), "count": count }))
+        }
+        "db:delete" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = db.delete(category, id)?;
+
+            if let Ok(vault) = vault_state.0.lock() {
+                let _ = vault.delete_item(category, id);
+            }
+
+            Ok(json!(ok))
+        }
+        "db:search" => {
+            let query = payload.get("query").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let results = db.search(query)?;
+            Ok(json!(results))
+        }
+        "db:backup" => {
+            let vault_path = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.vault_path.clone()
+            };
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let path = db.backup(&vault_path)?;
+            Ok(json!({ "success": true, "path": path }))
+        }
+        "db:stats" => {
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let stats = db.get_stats()?;
+            Ok(stats)
+        }
+        "db:migrate" => {
+            let vault_path = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.vault_path.clone()
+            };
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+
+            let backup_dir = vault_path.join(".backup");
+            let backup_path = db.backup(&vault_path).ok();
+
+            let categories = [
+                "documents",
+                "characters",
+                "atlas",
+                "places",
+                "archive",
+                "ideas",
+                "tags",
+                "canvases",
+            ];
+
+            let mut results = serde_json::Map::new();
+            let mut total_source = 0;
+            let mut total_migrated = 0;
+            let mut total_failed = 0;
+            let mut all_valid = true;
+
+            for cat in &categories {
+                let vault_items = vault.list_items(cat).unwrap_or_default();
+                let vault_soft_deleted_count = vault_items.iter().filter(|i| is_soft_deleted(i)).count();
+                let active_vault_items: Vec<Value> = vault_items.into_iter().filter(|i| !is_soft_deleted(i)).collect();
+
+                let mut migrated_count = 0;
+                let mut failed_ids = Vec::new();
+                let mut active_vault_ids = HashSet::new();
+
+                for item in &active_vault_items {
+                    if let Some(id) = get_item_id(item) {
+                        active_vault_ids.insert(id.clone());
+                        if db.save(cat, &id, item).unwrap_or(false) {
+                            migrated_count += 1;
+                        } else {
+                            failed_ids.push(id);
+                        }
+                    }
+                }
+
+                // Prune extra/obsolete IDs from SQLite to guarantee database parity
+                let sqlite_items = db.list(cat).unwrap_or_default();
+                for sq_item in &sqlite_items {
+                    if let Some(sq_id) = get_item_id(sq_item) {
+                        if !active_vault_ids.contains(&sq_id) {
+                            let _ = db.delete(cat, &sq_id);
+                        }
+                    }
+                }
+
+                // Verify target table
+                let fresh_sqlite_items = db.list(cat).unwrap_or_default();
+                let sqlite_id_set: HashSet<String> = fresh_sqlite_items
+                    .iter()
+                    .filter_map(get_item_id)
+                    .collect();
+
+                let missing_ids: Vec<String> = active_vault_ids
+                    .iter()
+                    .filter(|id| !sqlite_id_set.contains(*id))
+                    .cloned()
+                    .collect();
+
+                let missing_count = missing_ids.len();
+                let failed_count = failed_ids.len();
+                let is_valid = failed_count == 0 && missing_count == 0;
+
+                if !is_valid {
+                    all_valid = false;
+                }
+
+                total_source += active_vault_ids.len();
+                total_migrated += migrated_count;
+                total_failed += failed_count + missing_count;
+
+                results.insert(
+                    cat.to_string(),
+                    json!({
+                        "sourceCategory": cat,
+                        "targetCategory": cat,
+                        "sourceTotalCount": active_vault_items.len() + vault_soft_deleted_count,
+                        "sourceSoftDeletedCount": vault_soft_deleted_count,
+                        "sourceCount": active_vault_ids.len(),
+                        "migratedCount": migrated_count,
+                        "targetCount": sqlite_id_set.len(),
+                        "skippedItems": 0,
+                        "failedIds": failed_ids,
+                        "missingIds": missing_ids,
+                        "missingCount": missing_count,
+                        "extraCount": 0,
+                        "isValid": is_valid
+                    }),
+                );
+            }
+
+            let summary = json!({
+                "totalSource": total_source,
+                "totalMigrated": total_migrated,
+                "totalFailed": total_failed,
+                "allValid": all_valid
+            });
+
+            let timestamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let report_filename = format!("sqlite-migration-report-{}.json", timestamp);
+            let report_path = backup_dir.join(&report_filename);
+            let report_payload = json!({
+                "generatedAt": timestamp.to_string(),
+                "scope": "active",
+                "backupPath": backup_path,
+                "summary": summary,
+                "results": results,
+                "success": all_valid
+            });
+            let _ = std::fs::create_dir_all(&backup_dir);
+            let _ = std::fs::write(&report_path, serde_json::to_string_pretty(&report_payload).unwrap_or_default());
+
+            let report_path_str = report_path.to_string_lossy().to_string();
+
+            if !all_valid {
+                return Ok(json!({
+                    "success": false,
+                    "error": "Migration completed with validation errors. Please review failed/missing IDs.",
+                    "backupPath": backup_path,
+                    "reportPath": report_path_str,
+                    "summary": summary,
+                    "results": results
+                }));
+            }
+
+            Ok(json!({
+                "success": true,
+                "backupPath": backup_path,
+                "reportPath": report_path_str,
+                "summary": summary,
+                "results": results
+            }))
+        }
+
+        // === VAULT COMMANDS ===
+        "vault:load" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let item = vault.load_item(category, id)?;
+            if item.is_some() {
+                return Ok(json!(item));
+            }
+            // Fallback to SQLite
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let row = db.get(category, id)?;
+            Ok(json!(row))
+        }
+        "vault:save" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let data = payload.get("data").unwrap_or(&Value::Null);
+
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = vault.save_item(category, id, data)?;
+
+            // Also mirror save to SQLite
+            if let Ok(db) = db_state.0.lock() {
+                let _ = db.save(category, id, data);
+            }
+
+            Ok(json!({ "success": ok }))
+        }
+        "vault:list" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let vault_items = vault.list_items(category).unwrap_or_default();
+            if !vault_items.is_empty() {
+                return Ok(json!(vault_items));
+            }
+
+            // High resilience fallback: If vault JSON directory is empty, read directly from SQLite table
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let db_items = db.list(category)?;
+            Ok(json!(db_items))
+        }
+        "vault:delete" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = vault.delete_item(category, id)?;
+
+            if let Ok(db) = db_state.0.lock() {
+                let _ = db.delete(category, id);
+            }
+
+            Ok(json!(ok))
+        }
+        "vault:getFullItem" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+
+            // Try DB first (contains the 12MB of data)
+            if let Ok(db) = db_state.0.lock() {
+                if let Ok(Some(item)) = db.get(category, id) {
+                    return Ok(item);
+                }
+            }
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let item = vault.load_item(category, id)?;
+            Ok(json!(item))
+        }
+        "vault:cacheCanvasAsset" => {
+            let canvas_id = payload.get("canvasId").and_then(|v| v.as_str()).unwrap_or("default");
+            let source_path = payload.get("sourcePath").and_then(|v| v.as_str()).unwrap_or("");
+            let filename = payload.get("filename").and_then(|v| v.as_str());
+
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let res = vault.cache_canvas_asset(canvas_id, source_path, filename)?;
+            Ok(res)
+        }
+        "vault:open-folder" => {
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = vault.open_folder()?;
+            Ok(json!({ "success": ok }))
+        }
+
+        // === SYSTEM & THEME COMMANDS ===
+        "system:set-titlebar-theme" | "toggle-content-protection" => {
+            Ok(json!({ "success": true }))
+        }
+
+        // === DIALOGS ===
+        "dialog:openDirectory" => {
+            #[cfg(target_os = "windows")]
+            {
+                let output = std::process::Command::new("powershell")
+                    .args(&[
+                        "-NoProfile",
+                        "-Command",
+                        "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; if ($f.ShowDialog() -eq 'OK') { $f.SelectedPath }",
+                    ])
+                    .output();
+                if let Ok(out) = output {
+                    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    if !path.is_empty() {
+                        return Ok(json!(path));
+                    }
+                }
+            }
+            Ok(Value::Null)
+        }
+        "dialog:openFiles" => {
+            #[cfg(target_os = "windows")]
+            {
+                let output = std::process::Command::new("powershell")
+                    .args(&[
+                        "-NoProfile",
+                        "-Command",
+                        "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.OpenFileDialog; $f.Multiselect = $true; if ($f.ShowDialog() -eq 'OK') { $f.FileNames -join [char]10 }",
+                    ])
+                    .output();
+                if let Ok(out) = output {
+                    let raw = String::from_utf8_lossy(&out.stdout);
+                    let files: Vec<String> = raw
+                        .lines()
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect();
+                    return Ok(json!(files));
+                }
+            }
+            Ok(json!([]))
+        }
+
+        // === WINDOW CONTROLS ===
+        "window:minimize" => {
+            let _ = window.minimize();
+            Ok(json!({ "success": true }))
+        }
+        "window:toggle-maximize" => {
+            if window.is_maximized().unwrap_or(false) {
+                let _ = window.unmaximize();
+            } else {
+                let _ = window.maximize();
+            }
+            Ok(json!({ "success": true }))
+        }
+        "window:close" => {
+            let _ = window.close();
+            Ok(json!({ "success": true }))
+        }
+        "window:focus" => {
+            let _ = window.set_focus();
+            Ok(json!({ "success": true }))
+        }
+
+        other => {
+            eprintln!("[Tauri IPC] Unhandled channel: {}", other);
+            Ok(json!({ "status": "unhandled", "channel": other }))
+        }
+    }
+}
+
+fn is_soft_deleted(item: &Value) -> bool {
+    if let Value::Object(map) = item {
+        if map.get("isTrashed").and_then(|v| v.as_bool()).unwrap_or(false) {
+            return true;
+        }
+        if map.get("parentId").and_then(|v| v.as_str()) == Some("trash") {
+            return true;
+        }
+        if map.get("trashedAt").map_or(false, |v| !v.is_null()) {
+            return true;
+        }
+        if map.get("deletedAt").map_or(false, |v| !v.is_null()) {
+            return true;
+        }
+    }
+    false
+}
+
+fn get_item_id(item: &Value) -> Option<String> {
+    item.get("id").and_then(|v| v.as_str()).map(|s| s.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn test_is_soft_deleted() {
+        assert_eq!(is_soft_deleted(&json!({"id": "1", "title": "Normal"})), false);
+        assert_eq!(is_soft_deleted(&json!({"id": "2", "isTrashed": true})), true);
+        assert_eq!(is_soft_deleted(&json!({"id": "3", "parentId": "trash"})), true);
+        assert_eq!(is_soft_deleted(&json!({"id": "4", "trashedAt": "2026-10-18T22:00:00Z"})), true);
+        assert_eq!(is_soft_deleted(&json!({"id": "5", "deletedAt": "2026-10-18T22:00:00Z"})), true);
+    }
+
+    #[test]
+    fn test_get_item_id() {
+        assert_eq!(get_item_id(&json!({"id": "doc_123"})), Some("doc_123".to_string()));
+        assert_eq!(get_item_id(&json!({"title": "No ID"})), None);
+    }
+}

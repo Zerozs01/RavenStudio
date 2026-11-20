@@ -13,6 +13,9 @@
 
 import { create } from "zustand";
 import { getItem, saveItem } from "../utils/storageAdapter";
+import { persistCurrentDocPatch } from "../utils/currentDocMutations";
+import { createDefaultSceneMetadata } from "../utils/sceneMetadata";
+import { createDefaultChapterMetadata } from "../utils/chapterMetadata";
 
 export const useDocumentStore = create((set, get) => ({
   // === CURRENT DOCUMENT ===
@@ -128,7 +131,15 @@ export const useDocumentStore = create((set, get) => ({
         {
           id: "chapter_1",
           title: "Chapter 1",
-          scenes: [{ id: "scene_1", title: "Untitled", content: "" }],
+          ...createDefaultChapterMetadata(),
+          scenes: [
+            {
+              id: "scene_1",
+              title: "Untitled",
+              content: "",
+              ...createDefaultSceneMetadata(),
+            },
+          ],
         },
       ]
     );
@@ -138,15 +149,15 @@ export const useDocumentStore = create((set, get) => ({
   updateManuscript: async (newManuscript) => {
     const { currentDoc } = get();
     if (!currentDoc) return;
-
-    const updated = {
-      ...currentDoc,
-      manuscript: newManuscript,
-      updatedAt: new Date().toISOString(),
-    };
-
-    set({ currentDoc: updated });
-    await saveItem("documents", currentDoc.id, updated);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc: (updatedDoc) => set({ currentDoc: updatedDoc }),
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        manuscript: newManuscript,
+      }),
+    });
   },
 
   // === SELECTION ===
@@ -186,7 +197,15 @@ export const useDocumentStore = create((set, get) => ({
     const newChapter = {
       id: "chapter_" + Date.now(),
       title: "New Chapter",
-      scenes: [{ id: "scene_" + Date.now(), title: "Untitled", content: "" }],
+      ...createDefaultChapterMetadata(),
+      scenes: [
+        {
+          id: "scene_" + Date.now(),
+          title: "Untitled",
+          content: "",
+          ...createDefaultSceneMetadata(),
+        },
+      ],
     };
     manuscript.push(newChapter);
     await get().updateManuscript(manuscript);
@@ -199,6 +218,7 @@ export const useDocumentStore = create((set, get) => ({
         id: "scene_" + Date.now(),
         title: "Untitled",
         content: "",
+        ...createDefaultSceneMetadata(),
       };
       manuscript[chapterIdx].scenes = [
         ...(manuscript[chapterIdx].scenes || []),

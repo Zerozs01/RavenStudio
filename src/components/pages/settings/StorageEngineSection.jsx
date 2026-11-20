@@ -160,7 +160,11 @@ const StorageEngineSection = () => {
         setMigrationResult({
           ...result,
           success: false,
-          error: result.error,
+          error:
+            result.error ||
+            (result.status === "unhandled"
+              ? "Migration IPC handler not found on this platform"
+              : "Unknown migration error"),
           results: result.results,
         });
       }

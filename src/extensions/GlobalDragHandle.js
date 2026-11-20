@@ -45,31 +45,72 @@ function absoluteRect(node) {
       top: data.top - modalRect.top,
       left: data.left - modalRect.left,
       width: data.width,
+      height: data.height,
     };
   }
   return {
     top: data.top,
     left: data.left,
     width: data.width,
+    height: data.height,
   };
 }
 
 function nodeDOMAtCoords(coords, options) {
+  const elements = document.elementsFromPoint(coords.x, coords.y);
+
+  // 1. Check if hovered element is inside a callout container.
+  // A callout is an atomic/grouped container block — dragging within or on its handle
+  // should target the callout itself so it drags as an entire wrapped group.
+  for (const elem of elements) {
+    const callout = elem.closest?.(
+      '.callout-block, [data-callout], [data-node-type="callout"]'
+    );
+    if (callout && callout.closest?.(".ProseMirror")) {
+      return callout;
+    }
+  }
+
+  // 2. Check if hovered element is inside a toggle header (summary) or toggle container.
+  // Hovering on the toggle header or its arrow should target the toggle-item itself
+  // so dragging the handle moves the entire toggle and its contents.
+  for (const elem of elements) {
+    const toggleSummary = elem.closest?.(
+      '.toggle-summary, [data-type="toggle-summary"]'
+    );
+    if (toggleSummary) {
+      const toggleItem = toggleSummary.closest?.(
+        '.toggle-item, [data-type="toggle-item"]'
+      );
+      if (toggleItem && toggleItem.closest?.(".ProseMirror")) {
+        return toggleItem;
+      }
+    }
+    const toggleItem = elem.closest?.(
+      '.toggle-item, [data-type="toggle-item"]'
+    );
+    if (toggleItem && toggleItem.closest?.(".ProseMirror")) {
+      const childBlock = elem.closest?.('.toggle-content > *');
+      if (!childBlock) {
+        return toggleItem;
+      }
+    }
+  }
+
   const selectors = [
     "li",
     'p:not(:first-child)',
     "pre",
     "blockquote",
     "h1", "h2", "h3", "h4", "h5", "h6",
+    "hr",
     ...options.customNodes.map((node) => `[data-type=${node}]`),
   ].join(", ");
 
-  return document
-    .elementsFromPoint(coords.x, coords.y)
-    .find(
-      (elem) =>
-        elem.parentElement?.matches?.(".ProseMirror") || elem.matches(selectors)
-    );
+  return elements.find(
+    (elem) =>
+      elem.parentElement?.matches?.(".ProseMirror") || elem.matches(selectors)
+  );
 }
 
 /**
@@ -91,9 +132,10 @@ function nodePosAtDOM(node, view, options) {
   }
   // Fallback: coordinate-based lookup
   const boundingRect = node.getBoundingClientRect();
+  const isToggle = node.matches?.('.toggle-item, [data-type="toggle-item"]');
   return view.posAtCoords({
     left: boundingRect.left + 50 + options.dragHandleWidth,
-    top: boundingRect.top + 1,
+    top: isToggle ? boundingRect.top + 10 : boundingRect.top + (boundingRect.height ? boundingRect.height / 2 : 1),
   })?.inside;
 }
 
@@ -107,7 +149,18 @@ function nodePosAtDOM(node, view, options) {
 function calcNodePos(pos, view) {
   const $pos = view.state.doc.resolve(pos);
 
-  if ($pos.depth > 1) {
+  if ($pos.depth > 0) {
+    // 1. If inside a callout, always resolve to the start of the callout node
+    // so the entire callout node with all nested blocks is selected as a group.
+    for (let d = $pos.depth; d > 0; d--) {
+      const node = $pos.node(d);
+      if (node.type.name === "callout") {
+        return $pos.before(d);
+      }
+    }
+
+    // 2. When inside a toggleContent node, returns the position of the direct child
+    // block (e.g. paragraph) instead of climbing up to toggleItem.
     for (let d = $pos.depth; d > 0; d--) {
       const node = $pos.node(d);
       if (node.type.name === "toggleContent") {
@@ -125,7 +178,7 @@ function calcNodePos(pos, view) {
         return $pos.start(d);
       }
     }
-    // Default behavior for non-toggle nodes
+    // Default behavior for other block nodes
     return $pos.before($pos.depth);
   }
   return pos;
@@ -133,18 +186,22 @@ function calcNodePos(pos, view) {
 
 function DragHandlePlugin(options) {
   let listType = "";
+  let currentTargetNode = null;
+  let rafId = null;
 
   function handleDragStart(event, view) {
     view.focus();
     if (!event.dataTransfer) return;
 
-    const node = nodeDOMAtCoords(
-      {
-        x: event.clientX + 50 + options.dragHandleWidth,
-        y: event.clientY,
-      },
-      options
-    );
+    const node =
+      currentTargetNode ||
+      nodeDOMAtCoords(
+        {
+          x: event.clientX + 50 + options.dragHandleWidth,
+          y: event.clientY,
+        },
+        options
+      );
     if (!(node instanceof Element)) return;
 
     let draggedNodePos = nodePosAtDOM(node, view, options);
@@ -189,7 +246,10 @@ function DragHandlePlugin(options) {
     }
 
     let selection = view.state.selection;
+    const isCallout = draggedNode && draggedNode.type.name === "callout";
+
     if (
+      !isCallout &&
       !differentNodeSelected &&
       diff !== 0 &&
       !(view.state.selection instanceof NodeSelection)
@@ -249,7 +309,7 @@ function DragHandlePlugin(options) {
     event.dataTransfer.setData("text/plain", text);
     event.dataTransfer.effectAllowed = "copyMove";
     event.dataTransfer.setDragImage(node, 0, 0);
-    view.dragging = { slice, move: event.ctrlKey };
+    view.dragging = { slice, move: !event.ctrlKey };
   }
 
   let dragHandleElement = null;
@@ -257,11 +317,14 @@ function DragHandlePlugin(options) {
   function hideDragHandle() {
     if (dragHandleElement) {
       dragHandleElement.classList.add("hide");
+      dragHandleElement.classList.remove("show");
     }
+    currentTargetNode = null;
   }
   function showDragHandle() {
     if (dragHandleElement) {
       dragHandleElement.classList.remove("hide");
+      dragHandleElement.classList.add("show");
     }
   }
   function hideHandleOnEditorOut(event) {
@@ -293,15 +356,48 @@ function DragHandlePlugin(options) {
 
       function onDragHandleDrag(e) {
         hideDragHandle();
-        let scrollY = window.scrollY;
-        if (e.clientY < options.scrollTreshold) {
-          window.scrollTo({ top: scrollY - 30, behavior: "smooth" });
-        } else if (window.innerHeight - e.clientY < options.scrollTreshold) {
-          window.scrollTo({ top: scrollY + 30, behavior: "smooth" });
+        if (!e.clientY) return;
+        const scrollContainer =
+          view.dom.closest(".overflow-y-auto, .overflow-auto") ||
+          document.documentElement;
+        const rect = scrollContainer.getBoundingClientRect
+          ? scrollContainer.getBoundingClientRect()
+          : { top: 0, bottom: window.innerHeight };
+        if (e.clientY < rect.top + options.scrollTreshold) {
+          scrollContainer.scrollBy({ top: -20, behavior: "auto" });
+        } else if (e.clientY > rect.bottom - options.scrollTreshold) {
+          scrollContainer.scrollBy({ top: 20, behavior: "auto" });
         }
       }
       dragHandleElement.addEventListener("drag", onDragHandleDrag);
       hideDragHandle();
+
+      function onDragHandleClick(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        view.focus();
+        let node = nodeDOMAtCoords(
+          {
+            x: e.clientX + 50 + options.dragHandleWidth,
+            y: e.clientY,
+          },
+          options
+        );
+        if (!(node instanceof Element)) {
+          node = nodeDOMAtCoords({ x: e.clientX, y: e.clientY }, options);
+        }
+        if (!(node instanceof Element)) return;
+        let targetPos = nodePosAtDOM(node, view, options);
+        if (targetPos == null || targetPos < 0) return;
+        targetPos = calcNodePos(targetPos, view);
+        try {
+          const selection = NodeSelection.create(view.state.doc, targetPos);
+          view.dispatch(view.state.tr.setSelection(selection));
+        } catch {
+          // fallback
+        }
+      }
+      dragHandleElement.addEventListener("click", onDragHandleClick);
 
       if (!handleBySelector) {
         view?.dom?.parentElement?.appendChild(dragHandleElement);
@@ -313,6 +409,10 @@ function DragHandlePlugin(options) {
 
       return {
         destroy: () => {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
           if (!handleBySelector) {
             dragHandleElement?.remove?.();
           }
@@ -321,7 +421,9 @@ function DragHandlePlugin(options) {
             "dragstart",
             onDragHandleDragStart
           );
+          dragHandleElement?.removeEventListener("click", onDragHandleClick);
           dragHandleElement = null;
+          currentTargetNode = null;
           view?.dom?.parentElement?.removeEventListener(
             "mouseout",
             hideHandleOnEditorOut
@@ -332,52 +434,154 @@ function DragHandlePlugin(options) {
     props: {
       handleDOMEvents: {
         mousemove: (view, event) => {
-          if (!view.editable) {
-            return;
-          }
-          const node = nodeDOMAtCoords(
-            {
-              x: event.clientX + 50 + options.dragHandleWidth,
-              y: event.clientY,
-            },
-            options
-          );
-          const notDragging = node?.closest(".not-draggable");
-          const excludedTagList = options.excludedTags
-            .concat(["ol", "ul"])
-            .join(", ");
-
           if (
-            !(node instanceof Element) ||
-            node.matches(excludedTagList) ||
-            notDragging
+            !view.editable ||
+            view.dragging ||
+            view.dom.classList.contains("dragging")
           ) {
-            hideDragHandle();
+            return;
+          }
+          if (
+            event.target === dragHandleElement ||
+            event.target?.closest?.(".drag-handle")
+          ) {
             return;
           }
 
-          const compStyle = window.getComputedStyle(node);
-          const parsedLineHeight = parseInt(compStyle.lineHeight, 10);
-          const lineHeight = isNaN(parsedLineHeight)
-            ? parseInt(compStyle.fontSize) * 1.2
-            : parsedLineHeight;
-          const paddingTop = parseInt(compStyle.paddingTop, 10);
-          const rect = absoluteRect(node);
-          rect.top += (lineHeight - 24) / 2;
-          rect.top += paddingTop;
+          const clientX = event.clientX;
+          const clientY = event.clientY;
 
-          if (node.matches("ul:not([data-type=taskList]) li, ol li")) {
-            rect.left -= options.dragHandleWidth;
+          if (rafId) {
+            cancelAnimationFrame(rafId);
           }
-          rect.width = options.dragHandleWidth;
 
-          if (!dragHandleElement) return;
-          dragHandleElement.style.left = `${rect.left - rect.width}px`;
-          dragHandleElement.style.top = `${rect.top}px`;
-          showDragHandle();
+          rafId = requestAnimationFrame(() => {
+            rafId = null;
+            if (!view.dom?.isConnected) return;
+
+            // Test directly under cursor first, fallback to offset for gutter hovering
+            let node = nodeDOMAtCoords(
+              {
+                x: clientX,
+                y: clientY,
+              },
+              options
+            );
+            if (!node) {
+              node = nodeDOMAtCoords(
+                {
+                  x: clientX + 50 + options.dragHandleWidth,
+                  y: clientY,
+                },
+                options
+              );
+            }
+            const notDragging = node?.closest(".not-draggable");
+            const excludedTagList = options.excludedTags
+              .concat(["ol", "ul"])
+              .join(", ");
+
+            if (
+              !(node instanceof Element) ||
+              node.matches(excludedTagList) ||
+              notDragging
+            ) {
+              hideDragHandle();
+              return;
+            }
+
+            // Cache hit: avoid expensive getComputedStyle / getBoundingClientRect layout thrashing
+            if (
+              node === currentTargetNode &&
+              dragHandleElement &&
+              !dragHandleElement.classList.contains("hide")
+            ) {
+              return;
+            }
+            currentTargetNode = node;
+
+            let alignTarget = node;
+            if (
+              node.matches?.(
+                '.callout-block, [data-callout], [data-node-type="callout"]'
+              )
+            ) {
+              const firstChild = node.querySelector(
+                "p, h1, h2, h3, h4, h5, h6, li"
+              );
+              if (firstChild) {
+                alignTarget = firstChild;
+              }
+            } else if (
+              node.matches?.('.toggle-item, [data-type="toggle-item"]')
+            ) {
+              const summary = node.querySelector(
+                '.toggle-summary, [data-type="toggle-summary"]'
+              );
+              if (summary) {
+                alignTarget = summary;
+              }
+            }
+
+            const compStyle = window.getComputedStyle(alignTarget);
+            const parsedLineHeight = parseInt(compStyle.lineHeight, 10);
+            const lineHeight = isNaN(parsedLineHeight)
+              ? parseInt(compStyle.fontSize, 10) * 1.2
+              : parsedLineHeight;
+            const paddingTop = parseInt(compStyle.paddingTop, 10);
+
+            const rect = absoluteRect(node);
+            const alignRect = absoluteRect(alignTarget);
+            const handleHeight = dragHandleElement?.offsetHeight || 16;
+
+            if (node.matches?.("hr") || node.tagName === "HR") {
+              const hrBorderTop = parseFloat(compStyle.borderTopWidth) || 1;
+              const hrHeight =
+                alignRect.height && alignRect.height > 1
+                  ? alignRect.height
+                  : hrBorderTop;
+              rect.top = alignRect.top + hrHeight / 2 - handleHeight / 2;
+            } else if (
+              alignTarget.matches?.(
+                '.toggle-summary, [data-type="toggle-summary"]'
+              )
+            ) {
+              // Align precisely to the vertical center of the toggle header line
+              rect.top = alignRect.top + (alignRect.height - handleHeight) / 2;
+            } else {
+              rect.top =
+                alignRect.top +
+                (lineHeight - handleHeight) / 2 +
+                (isNaN(paddingTop) ? 0 : paddingTop);
+            }
+
+            if (node.matches("ul:not([data-type=taskList]) li, ol li")) {
+              rect.left -= options.dragHandleWidth;
+            }
+            rect.width = options.dragHandleWidth;
+
+            if (!dragHandleElement) return;
+            dragHandleElement.style.left = `${rect.left - rect.width}px`;
+            dragHandleElement.style.top = `${rect.top}px`;
+            showDragHandle();
+          });
         },
-        keydown: () => {
+        keydown: (view, event) => {
           hideDragHandle();
+          if (
+            event.key === "Escape" &&
+            view.state.selection instanceof NodeSelection
+          ) {
+            const { to } = view.state.selection;
+            try {
+              const tr = view.state.tr.setSelection(
+                TextSelection.near(view.state.doc.resolve(to))
+              );
+              view.dispatch(tr);
+            } catch {
+              // ignore
+            }
+          }
         },
         mousewheel: () => {
           hideDragHandle();
@@ -386,6 +590,10 @@ function DragHandlePlugin(options) {
           view.dom.classList.add("dragging");
         },
         drop: (view, event) => {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
           // IMPORTANT: Do NOT remove "dragging" class synchronously here.
           // ProseMirror's built-in drop handler runs AFTER handleDOMEvents,
           // and it needs pointer-events:auto (from .dragging class) to correctly
@@ -393,7 +601,19 @@ function DragHandlePlugin(options) {
           // Defer removal so ProseMirror processes the drop first.
           setTimeout(() => {
             view.dom.classList.remove("dragging");
-          }, 0);
+            // After drop completes and node has moved to destination, clear node selection
+            if (view.state.selection instanceof NodeSelection) {
+              const { to } = view.state.selection;
+              try {
+                const tr = view.state.tr.setSelection(
+                  TextSelection.near(view.state.doc.resolve(to))
+                );
+                view.dispatch(tr);
+              } catch {
+                // ignore
+              }
+            }
+          }, 50);
           hideDragHandle();
           let droppedNode = null;
           const dropPos = view.posAtCoords({
@@ -423,12 +643,35 @@ function DragHandlePlugin(options) {
                 droppedNode
               );
             const slice = new Slice(Fragment.from(newList), 0, 0);
-            view.dragging = { slice, move: event.ctrlKey };
+            view.dragging = { slice, move: !event.ctrlKey };
           }
         },
         dragend: (view) => {
+          if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
           view.dom.classList.remove("dragging");
+          hideDragHandle();
         },
+      },
+      handleClick: (view, pos, event) => {
+        const target = event.target;
+        if (target && (target.tagName === "HR" || target.matches?.("hr"))) {
+          let hrPos = nodePosAtDOM(target, view, options);
+          if (hrPos != null && hrPos >= 0) {
+            hrPos = calcNodePos(hrPos, view);
+            try {
+              const selection = NodeSelection.create(view.state.doc, hrPos);
+              view.dispatch(view.state.tr.setSelection(selection));
+              view.focus();
+              return true;
+            } catch {
+              // let default proceed
+            }
+          }
+        }
+        return false;
       },
     },
   });

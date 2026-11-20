@@ -1,21 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 // === ZUSTAND STORES (Phase 2) ===
 import { useSettingsStore, useUIStore, useBinderStore, useCharacterStore, usePlaceStore, useDocumentStore, useVaultStore } from './stores';
 // === CUSTOM HOOKS (Phase 6) ===
 import { useModifierKeys, useAutoSave, useKeyboardShortcuts, useVaultIO, useWriterSelection, useHomeFileManagerHotkeys, useCreateSubpageCommand, useManualDocumentSave, useExportDossier } from './hooks';
 import AppOverlaySystem from './components/AppOverlaySystem';
 import AppMainLayout from './components/AppMainLayout';
-import { showAlert } from './utils/dialogs';
-import { debugLog } from './utils/debug';
 import { requireIpcRenderer } from './utils/electronBridge';
-import db from './utils/database';
-import { flattenResearchItemsContextual } from './utils/researchUtils';
 import { useDeleteHandler } from './hooks/useDeleteHandler';
 import { useCanvasNavigation } from './hooks/useCanvasNavigation';
 import { useEditorCommands } from './hooks/useEditorCommands';
 import { useVaultBootstrap } from './hooks/useVaultBootstrap';
 import { useMaintenance } from './hooks/useMaintenance';
-import GlobalSearchModal from './components/ui/GlobalSearchModal';
 
 // === UTILS ===
 
@@ -26,10 +22,10 @@ const App = () => {
   // === ZUSTAND: UI State (Phase 2.2) ===
   const {
     activeTab, setActiveTab,
-    isSidebarOpen, isRightSidebarOpen,
+    isRightSidebarOpen,
     setSidebarOpen, setRightSidebarOpen,
     viewMode, setViewMode,
-    isIncognito, toggleIncognito,
+    isIncognito,
     isRawMode, toggleRawMode,
     toolkitTab, setToolkitTab,
     wordCat, setWordCat,
@@ -37,7 +33,45 @@ const App = () => {
     contextMenu, showContextMenu, hideContextMenu, updateContextMenuTarget,
     binderContextMenu, showBinderContextMenu, hideBinderContextMenu,
     modals, setModals, closeModals,
-  } = useUIStore();
+    isSearchOpen, setIsSearchOpen,
+    vocabManagerOpen, setVocabManagerOpen,
+    researchBrowserModal, setResearchBrowserModal,
+  } = useUIStore(
+    useShallow((state) => ({
+      activeTab: state.activeTab,
+      setActiveTab: state.setActiveTab,
+      isRightSidebarOpen: state.isRightSidebarOpen,
+      setSidebarOpen: state.setSidebarOpen,
+      setRightSidebarOpen: state.setRightSidebarOpen,
+      viewMode: state.viewMode,
+      setViewMode: state.setViewMode,
+      isIncognito: state.isIncognito,
+      isRawMode: state.isRawMode,
+      toggleRawMode: state.toggleRawMode,
+      toolkitTab: state.toolkitTab,
+      setToolkitTab: state.setToolkitTab,
+      wordCat: state.wordCat,
+      setWordCat: state.setWordCat,
+      atlasCat: state.atlasCat,
+      setAtlasCat: state.setAtlasCat,
+      contextMenu: state.contextMenu,
+      showContextMenu: state.showContextMenu,
+      hideContextMenu: state.hideContextMenu,
+      updateContextMenuTarget: state.updateContextMenuTarget,
+      binderContextMenu: state.binderContextMenu,
+      showBinderContextMenu: state.showBinderContextMenu,
+      hideBinderContextMenu: state.hideBinderContextMenu,
+      modals: state.modals,
+      setModals: state.setModals,
+      closeModals: state.closeModals,
+      isSearchOpen: state.isSearchOpen,
+      setIsSearchOpen: state.setIsSearchOpen,
+      vocabManagerOpen: state.vocabManagerOpen,
+      setVocabManagerOpen: state.setVocabManagerOpen,
+      researchBrowserModal: state.researchBrowserModal,
+      setResearchBrowserModal: state.setResearchBrowserModal,
+    }))
+  );
 
   // === ZUSTAND: Character/Place/Binder/Document (Phase 1) ===
   const {
@@ -56,7 +90,25 @@ const App = () => {
     exportToGlobalCharacter,
     deleteGlobalCharacter: deleteGlobalCharacterAction,
     getActiveCharacters,
-  } = useCharacterStore();
+  } = useCharacterStore(
+    useShallow((state) => ({
+      editingProjectChar: state.editingProjectChar,
+      setEditingProjectChar: state.setEditingProjectChar,
+      deleteCharConfirm: state.deleteCharConfirm,
+      setDeleteCharConfirm: state.setDeleteCharConfirm,
+      deleteGlobalCharConfirm: state.deleteGlobalCharConfirm,
+      setDeleteGlobalCharConfirm: state.setDeleteGlobalCharConfirm,
+      showImportCharModal: state.showImportCharModal,
+      setShowImportCharModal: state.setShowImportCharModal,
+      addProjectCharacter: state.addProjectCharacter,
+      editProjectCharacter: state.editProjectCharacter,
+      deleteProjectCharacter: state.deleteProjectCharacter,
+      importGlobalCharacter: state.importGlobalCharacter,
+      exportToGlobalCharacter: state.exportToGlobalCharacter,
+      deleteGlobalCharacter: state.deleteGlobalCharacter,
+      getActiveCharacters: state.getActiveCharacters,
+    }))
+  );
 
   const {
     quickViewPlace,
@@ -71,7 +123,22 @@ const App = () => {
     removePlaceFromProject,
     deleteGlobalPlace: deleteGlobalPlaceAction,
     getActivePlaces,
-  } = usePlaceStore();
+  } = usePlaceStore(
+    useShallow((state) => ({
+      quickViewPlace: state.quickViewPlace,
+      setQuickViewPlace: state.setQuickViewPlace,
+      showImportPlaceModal: state.showImportPlaceModal,
+      setShowImportPlaceModal: state.setShowImportPlaceModal,
+      deleteGlobalPlaceConfirm: state.deleteGlobalPlaceConfirm,
+      setDeleteGlobalPlaceConfirm: state.setDeleteGlobalPlaceConfirm,
+      deleteProjectPlaceConfirm: state.deleteProjectPlaceConfirm,
+      setDeleteProjectPlaceConfirm: state.setDeleteProjectPlaceConfirm,
+      importGlobalPlace: state.importGlobalPlace,
+      removePlaceFromProject: state.removePlaceFromProject,
+      deleteGlobalPlace: state.deleteGlobalPlace,
+      getActivePlaces: state.getActivePlaces,
+    }))
+  );
 
   const {
     selectedScene,
@@ -94,7 +161,30 @@ const App = () => {
     addScene,
     requestDelete: requestDeleteAction,
     updateSceneMetadata,
-  } = useBinderStore();
+  } = useBinderStore(
+    useShallow((state) => ({
+      selectedScene: state.selectedScene,
+      setSelectedScene: state.setSelectedScene,
+      selectedChapter: state.selectedChapter,
+      setSelectedChapter: state.setSelectedChapter,
+      isRenamingBinder: state.isRenamingBinder,
+      setIsRenamingBinder: state.setIsRenamingBinder,
+      renameValue: state.renameValue,
+      setRenameValue: state.setRenameValue,
+      expandedChapters: state.expandedChapters,
+      setExpandedChapters: state.setExpandedChapters,
+      deleteConfirm: state.deleteConfirm,
+      setDeleteConfirm: state.setDeleteConfirm,
+      alchemyModal: state.alchemyModal,
+      setAlchemyModal: state.setAlchemyModal,
+      getManuscript: state.getManuscript,
+      getSelectedSceneObj: state.getSelectedSceneObj,
+      addChapter: state.addChapter,
+      addScene: state.addScene,
+      requestDelete: state.requestDelete,
+      updateSceneMetadata: state.updateSceneMetadata,
+    }))
+  );
 
   const {
     currentDoc,
@@ -102,16 +192,23 @@ const App = () => {
     setCurrentPath,
     tagPath,
     setTagPath,
-    content,
     setContentSilent,
     hasUnsavedChanges,
     setHasUnsavedChanges,
     closeDocument,
-    isEditingTitle,
-    editingTitleValue,
-    setEditingTitle,
-    setEditingTitleValue,
-  } = useDocumentStore();
+  } = useDocumentStore(
+    useShallow((state) => ({
+      currentDoc: state.currentDoc,
+      currentPath: state.currentPath,
+      setCurrentPath: state.setCurrentPath,
+      tagPath: state.tagPath,
+      setTagPath: state.setTagPath,
+      setContentSilent: state.setContentSilent,
+      hasUnsavedChanges: state.hasUnsavedChanges,
+      setHasUnsavedChanges: state.setHasUnsavedChanges,
+      closeDocument: state.closeDocument,
+    }))
+  );
 
   const {
     dbLibrary,
@@ -122,7 +219,18 @@ const App = () => {
     dbCanvases,
     dbTags,
     setDbTags,
-  } = useVaultStore();
+  } = useVaultStore(
+    useShallow((state) => ({
+      dbLibrary: state.dbLibrary,
+      dbAtlas: state.dbAtlas,
+      dbIdeas: state.dbIdeas,
+      dbResearch: state.dbResearch,
+      dbDocuments: state.dbDocuments,
+      dbCanvases: state.dbCanvases,
+      dbTags: state.dbTags,
+      setDbTags: state.setDbTags,
+    }))
+  );
 
   const [selectedAftermath, setSelectedAftermath] = useState([]);
 
@@ -134,31 +242,21 @@ const App = () => {
     setUseSQLite,
     setSqliteMigrated,
     setSqliteDocumentsEnabled,
-  } = useSettingsStore();
+  } = useSettingsStore(
+    useShallow((state) => ({
+      screenshotProtection: state.screenshotProtection,
+      singleClickNav: state.singleClickNav,
+      setUseSQLite: state.setUseSQLite,
+      setSqliteMigrated: state.setSqliteMigrated,
+      setSqliteDocumentsEnabled: state.setSqliteDocumentsEnabled,
+    }))
+  );
   
   // Legacy compatibility wrapper (for gradual migration)
   const settings = { screenshotProtection, singleClickNav };
 
   // NEW: Writer Toolkit States
   // NOTE: toolkitTab is now managed by useUIStore
-  
-  // Global Search Modal State (v11 - FTS5)
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  
-  // Binder States (Project-specific manuscript structure)
-  // NOTE: binderContextMenu is now managed by useUIStore
-  // Auto-save handled by useAutoSave hook
-
-  const [vocabManagerOpen, setVocabManagerOpen] = useState(false); // Vocabulary Manager Modal
-
-  const [deleteInputName, setDeleteInputName] = useState(''); // For typing name to confirm delete
-  
-  // === RESEARCH BROWSER MODAL (For /image slash command) ===
-  const [researchBrowserModal, setResearchBrowserModal] = useState({
-    isOpen: false,
-    insertCallback: null,
-    mode: 'insert',
-  });
   
   // Reset quickViewPlace when currentDoc changes (switching projects)
   useEffect(() => {
@@ -175,21 +273,7 @@ const App = () => {
     }
   }, [currentDoc?.places, quickViewPlace]);
 
-  // === RESEARCH BROWSER EVENT LISTENER ===
-  // Listen for /image slash command to open Research Browser
-  useEffect(() => {
-    const handleOpenResearchBrowser = (e) => {
-      const { insertCallback } = e.detail || {};
-      setResearchBrowserModal({
-        isOpen: true,
-        insertCallback: insertCallback || null,
-        mode: 'insert',
-      });
-    };
-    
-    window.addEventListener('raven:open-research-browser', handleOpenResearchBrowser);
-    return () => window.removeEventListener('raven:open-research-browser', handleOpenResearchBrowser);
-  }, []);
+
 
   // Helper: Get currently selected scene object
   const getSelectedSceneObj = () => {
@@ -207,7 +291,6 @@ const App = () => {
     setLastSavedContent,
     flushPendingSave,
   } = useAutoSave({
-    content,
     selectedScene,
     getManuscript,
     setHasUnsavedChanges,
@@ -215,11 +298,18 @@ const App = () => {
     ipcRenderer,
   });
 
+  const flushPendingSaveRef = useRef(flushPendingSave);
+  useEffect(() => {
+    flushPendingSaveRef.current = flushPendingSave;
+  }, [flushPendingSave]);
+
   useEffect(() => {
     const handleFlushBeforeQuit = async (_, payload = {}) => {
       const requestId = payload?.requestId;
       try {
-        await flushPendingSave();
+        if (typeof flushPendingSaveRef.current === "function") {
+          await flushPendingSaveRef.current();
+        }
 
         const pendingFlushes = [];
         window.dispatchEvent(
@@ -256,7 +346,7 @@ const App = () => {
     return () => {
       ipcRenderer.removeListener("app:flush-pending-saves", handleFlushBeforeQuit);
     };
-  }, [flushPendingSave]);
+  }, [ipcRenderer]);
 
   // NOTE: Settings localStorage persistence is now handled by Zustand persist middleware
 
@@ -271,7 +361,9 @@ const App = () => {
   // --- VAULT I/O ---
   const {
     loadVault,
+    loadVaultSecondary,
     loadVaultFast,
+    loadCategory,
     saveToVault,
     saveVaultItem,
     deleteVaultItem,
@@ -305,17 +397,18 @@ const App = () => {
         key: 's',
         ctrl: true,
         handler: async () => {
+          const currentContent = useDocumentStore.getState().content;
           if (selectedScene && currentDoc) {
             await saveSceneContent();
-            setLastSavedContent(contentRef.current);
+            setLastSavedContent(contentRef?.current || currentContent);
             setHasUnsavedChanges(false);
           } else if (currentDoc) {
             await updateDocumentById(currentDoc.id, (fullDoc) => ({
               ...fullDoc,
-              content,
+              content: currentContent,
               updatedAt: new Date().toISOString(),
             }));
-            setLastSavedContent(content);
+            setLastSavedContent(currentContent);
             setHasUnsavedChanges(false);
           }
         },
@@ -362,7 +455,6 @@ const App = () => {
       selectedScene,
       selectedChapter,
       currentDoc,
-      content,
       getManuscript,
       updateDocumentById,
     ]
@@ -386,74 +478,7 @@ const App = () => {
     loadVault();
   };
 
-  // === DELETE ITEM HANDLER ===
-  const handleConfirmDeleteGlobal = async () => {
-    const target = modals.data;
-    if (!target || !target.id) {
-      console.error('[handleConfirmDeleteGlobal] target is invalid or has no id:', target);
-      setModals({ active: null, data: null });
-      setDeleteInputName('');
-      return;
-    }
 
-    await deleteGlobalItemWithCleanup({
-      target,
-      documents: dbDocuments,
-      tags: dbTags,
-      notifyVaultChange,
-    });
-
-    setModals({ active: null, data: null });
-    setDeleteInputName('');
-  };
-
-  // Combined taggable items (documents + research + canvases)
-  const allTaggableItems = [
-      ...dbDocuments, 
-      ...flattenResearchItemsContextual(dbResearch),
-      ...(dbCanvases || []).map(c => ({...c, _source: 'canvas', title: c.name, type: 'canvas'}))
-  ];
-
-  const deleteModalTarget = modals.active === 'deleteItem' ? modals.data : null;
-  const deleteModalUsageCount =
-    deleteModalTarget?._type === 'tag'
-      ? allTaggableItems.filter((item) =>
-          (item.tags || []).includes(deleteModalTarget.id)
-        ).length
-      : 0;
-
-  const activeGlobalCharacters = getActiveCharacters();
-  const activeGlobalPlaces = getActivePlaces();
-
-  // Navigate to file location in Research page and highlight it
-  // Like Chrome's "Show in folder" functionality
-  const navigateToResearchFile = (item) => {
-      if (!item || item._source !== 'research') return;
-      
-      // Parse the path to get parent folder path
-      const itemId = item.id; // e.g., "folder1/subfolder/image.jpg"
-      const pathParts = itemId.split('/');
-      const fileName = pathParts.pop(); // Remove filename
-      const folderPath = pathParts; // Remaining is folder path
-      
-      // Build the path array for ResearchPage
-      let pathArray = [];
-      let currentPathString = '';
-      for (const part of folderPath) {
-          currentPathString = currentPathString ? `${currentPathString}/${part}` : part;
-          pathArray.push({ id: currentPathString, name: part });
-      }
-      
-      // Switch to Research tab and set the navigation state
-      setActiveTab('research');
-      
-      // Use localStorage to communicate with ResearchPage (cross-component state)
-      localStorage.setItem('raven-research-navigate', JSON.stringify({
-          path: pathArray,
-          highlightId: itemId, // Full path to highlight
-          timestamp: Date.now()
-      }));
-  };
 
   // --- MAINTENANCE: Cleanup orphan tags ---
   const { runOrphanTagCleanup } = useMaintenance({ runOrphanTagCleanupIO });
@@ -467,7 +492,35 @@ const App = () => {
 
   useEffect(() => {
     loadVaultFast();
-  }, [loadVaultFast]);
+
+    // Preload secondary categories in the background after 1.5 seconds to avoid blocking initial startup
+    const timer = setTimeout(() => {
+      loadVaultSecondary().catch((err) => {
+        console.warn("Background preload of secondary categories failed:", err);
+      });
+    }, 1500);
+
+    return () => clearTimeout(timer);
+  }, [loadVaultFast, loadVaultSecondary]);
+
+  // === LAZY LOAD SECONDARY CATEGORIES ON DEMAND ===
+  useEffect(() => {
+    if (activeTab === "canvas") {
+      loadCategory("canvases");
+    } else if (activeTab === "places") {
+      loadCategory("places");
+    } else if (activeTab === "research") {
+      loadCategory("research");
+      loadCategory("archive");
+    } else if (activeTab === "writing") {
+      loadCategory("atlas");
+    } else if (activeTab === "tags") {
+      loadCategory("canvases");
+    } else if (activeTab === "trash") {
+      loadCategory("canvases");
+      loadCategory("ideas");
+    }
+  }, [activeTab, loadCategory]);
   
   // Delete Handlers
   const { requestDelete, confirmDelete, deleteChapter, deleteScene } = useDeleteHandler({
@@ -502,10 +555,10 @@ const App = () => {
   const {
     selectChapter,
     selectScene,
+    inspectScene,
     saveSceneContent,
   } = useWriterSelection({
     selectedScene,
-    content,
     getManuscript,
     contentRef,
     lastSavedContentRef,
@@ -545,13 +598,11 @@ const App = () => {
     // Check if going to Home -> ensure currentDoc is cleared and refresh data
     if (newTab === 'home') {
         closeDocument();
-        await loadVault();
         setTimeout(() => window.focus(), 100);
     }
     
     // Auto-refresh when going to Trash page to sync latest deleted items
     if (newTab === 'trash') {
-        await loadVault();
         setTimeout(() => window.focus(), 100);
     }
     
@@ -561,11 +612,11 @@ const App = () => {
 
   // === EXPORT DOSSIER LOGIC (Raven Dossier Protocol) ===
   
-  const { executeExport, handleExport } = useExportDossier({
+  const { executeExport, exportToGoogleDoc, handleExport } = useExportDossier({
     selectedScene,
-    content,
     getManuscript,
     dbCanvases,
+    dbLibrary,
     exportVaultData,
     closeModals,
     setModals,
@@ -575,7 +626,6 @@ const App = () => {
 
   const { saveStatus, saveCurrentDoc } = useManualDocumentSave({
     selectedScene,
-    content,
     updateDocumentById,
     setLastSavedContent,
     setHasUnsavedChanges,
@@ -603,42 +653,45 @@ const App = () => {
 
 
 
+
+
+  const isCanvasFocus = useUIStore((state) => state.isCanvasFocus);
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+
+  useEffect(() => {
+    if (ipcRenderer?.invoke) {
+      if (activeTab !== 'writing' && isCanvasFocus && canvasTheme === 'light') {
+        ipcRenderer.invoke('system:set-titlebar-theme', {
+          color: '#e2e8f0',
+          symbolColor: '#1e293b',
+        }).catch(() => {});
+      } else {
+        ipcRenderer.invoke('system:set-titlebar-theme', {
+          color: activeTab === 'writing' ? '#0d0d0d' : '#141414',
+          symbolColor: '#e4e4e7',
+        }).catch(() => {});
+      }
+    }
+  }, [activeTab, isCanvasFocus, canvasTheme]);
+
   return (
-    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : 'border-t-2 border-purple-700'}`} data-raw-mode={isRawMode ? 'true' : undefined}>
+    <div className={`flex h-screen w-full bg-[#050505] text-gray-300 font-sans overflow-hidden transition-all duration-700 ${isRawMode ? 'border-t-2 border-red-700' : ''}`} data-raw-mode={isRawMode ? 'true' : undefined}>
       <AppMainLayout
         isRawMode={isRawMode}
-        isSidebarOpen={isSidebarOpen}
-        setSidebarOpen={setSidebarOpen}
         activeTab={activeTab}
         handleTabSwitch={handleTabSwitch}
         currentDoc={currentDoc}
-        hasUnsavedChanges={hasUnsavedChanges}
-        isEditingTitle={isEditingTitle}
-        editingTitleValue={editingTitleValue}
-        setEditingTitleValue={setEditingTitleValue}
-        setEditingTitle={setEditingTitle}
         updateDocumentById={updateDocumentById}
-        toggleIncognito={toggleIncognito}
         isIncognito={isIncognito}
-        selectedScene={selectedScene}
-        setAlchemyModal={setAlchemyModal}
         setModals={setModals}
+        executeExport={executeExport}
+        exportToGoogleDoc={exportToGoogleDoc}
         saveCurrentDoc={saveCurrentDoc}
         saveStatus={saveStatus}
-        dbTags={dbTags}
-        setDbTags={setDbTags}
-        dbDocuments={dbDocuments}
-        tagPath={tagPath}
-        setTagPath={setTagPath}
-        settings={settings}
         saveToVault={saveToVault}
         loadVault={loadVault}
         setActiveTab={setActiveTab}
-        setCurrentPath={setCurrentPath}
         openDocument={openDocument}
-        showContextMenu={showContextMenu}
-        dbIdeas={dbIdeas}
-        dbCanvases={dbCanvases}
         saveVaultItem={saveVaultItem}
         deleteVaultItem={deleteVaultItem}
         getFullVaultItem={getFullVaultItem}
@@ -647,6 +700,7 @@ const App = () => {
         restoreAllFromProject={restoreAllFromProject}
         deleteFromMainTrash={deleteFromMainTrash}
         deleteAllFromProject={deleteAllFromProject}
+        inspectScene={inspectScene}
         selectScene={selectScene}
         selectChapter={selectChapter}
         isRightSidebarOpen={isRightSidebarOpen}
@@ -678,105 +732,13 @@ const App = () => {
       />
 
       <AppOverlaySystem
-        binderContextMenu={binderContextMenu}
-        hideBinderContextMenu={hideBinderContextMenu}
-        addChapter={addChapter}
-        addScene={addScene}
-        getManuscript={getManuscript}
-        setRenameValue={setRenameValue}
-        setIsRenamingBinder={setIsRenamingBinder}
-        deleteChapter={deleteChapter}
-        selectScene={selectScene}
-        deleteScene={deleteScene}
-        deleteConfirm={deleteConfirm}
-        setDeleteConfirm={setDeleteConfirm}
-        confirmDelete={confirmDelete}
-        modals={modals}
-        closeModals={closeModals}
-        saveToVault={saveToVault}
-        setDbTags={setDbTags}
-        dbTags={dbTags}
-        currentDoc={currentDoc}
-        updateDocumentById={updateDocumentById}
-        setQuickViewPlace={setQuickViewPlace}
         openDocument={openDocument}
-        currentPath={currentPath}
+        updateDocumentById={updateDocumentById}
         applyFormat={applyFormat}
         handleExport={handleExport}
         executeExport={executeExport}
-        contextMenu={contextMenu}
-        hideContextMenu={hideContextMenu}
-        setModals={setModals}
-        updateContextMenuTarget={updateContextMenuTarget}
-        setCurrentPath={setCurrentPath}
-        vocabManagerOpen={vocabManagerOpen}
-        setVocabManagerOpen={setVocabManagerOpen}
+        exportToGoogleDoc={exportToGoogleDoc}
         insertText={insertText}
-        isRawMode={isRawMode}
-        editingProjectChar={editingProjectChar}
-        setEditingProjectChar={setEditingProjectChar}
-        exportToGlobalCharacter={exportToGlobalCharacter}
-        addProjectCharacter={addProjectCharacter}
-        editProjectCharacter={editProjectCharacter}
-        showImportCharModal={showImportCharModal}
-        activeGlobalCharacters={activeGlobalCharacters}
-        importGlobalCharacter={importGlobalCharacter}
-        setShowImportCharModal={setShowImportCharModal}
-        showImportPlaceModal={showImportPlaceModal}
-        activeGlobalPlaces={activeGlobalPlaces}
-        importGlobalPlace={importGlobalPlace}
-        setShowImportPlaceModal={setShowImportPlaceModal}
-        deleteCharConfirm={deleteCharConfirm}
-        setDeleteCharConfirm={setDeleteCharConfirm}
-        deleteProjectCharacter={deleteProjectCharacter}
-        deleteGlobalCharConfirm={deleteGlobalCharConfirm}
-        setDeleteGlobalCharConfirm={setDeleteGlobalCharConfirm}
-        deleteGlobalCharacterAction={deleteGlobalCharacterAction}
-        deleteGlobalPlaceConfirm={deleteGlobalPlaceConfirm}
-        setDeleteGlobalPlaceConfirm={setDeleteGlobalPlaceConfirm}
-        deleteGlobalPlaceAction={deleteGlobalPlaceAction}
-        deleteProjectPlaceConfirm={deleteProjectPlaceConfirm}
-        setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
-        removePlaceFromProject={removePlaceFromProject}
-        deleteModalTarget={deleteModalTarget}
-        deleteModalUsageCount={deleteModalUsageCount}
-        deleteInputName={deleteInputName}
-        setDeleteInputName={setDeleteInputName}
-        handleConfirmDeleteGlobal={handleConfirmDeleteGlobal}
-        researchBrowserModal={researchBrowserModal}
-        setResearchBrowserModal={setResearchBrowserModal}
-        alchemyModal={alchemyModal}
-        setAlchemyModal={setAlchemyModal}
-        isSearchOpen={isSearchOpen}
-        setIsSearchOpen={setIsSearchOpen}
-        setActiveTab={setActiveTab}
-        ipcRenderer={ipcRenderer}
-      />
-
-      {/* GLOBAL SEARCH MODAL (Phase G2) */}
-      <GlobalSearchModal
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        onSelectResult={(result) => {
-          // Determine how to open the result based on category
-          if (!result) return;
-
-          if (['documents', 'canvases', 'archive', 'ideas'].includes(result._category) ||
-              (result._category === 'research' && result.type === 'canvas')) {
-            openDocument(result);
-          } else if (result._category === 'characters') {
-            setActiveTab('characters');
-            setEditingProjectChar(result);
-          } else if (result._category === 'places') {
-            setActiveTab('places');
-            setQuickViewPlace(result);
-          } else if (result._category === 'research') {
-            navigateToResearchFile(result);
-          } else {
-            // Default fallback
-            openDocument(result);
-          }
-        }}
       />
     </div>
   );

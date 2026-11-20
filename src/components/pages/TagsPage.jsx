@@ -9,6 +9,8 @@
 
 import React from 'react';
 import { Hash, ChevronRight, Plus, Network } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
+import { useVaultStore, useDocumentStore, useUIStore, useSettingsStore } from '../../stores';
 import { requireIpcRenderer } from '../../utils/electronBridge';
 import TagCard from './tags/TagCard';
 import MediaPreviewModal from '../MediaPreviewModal';
@@ -47,12 +49,48 @@ const flattenResearchItems = (items = [], parentPath = []) => {
     return flattened;
 };
 
-const TagsPage = ({
-    dbTags, setDbTags, dbDocuments, dbCanvases,
-    tagPath, setTagPath, settings, saveToVault,
-    loadVault, setModals, setActiveTab, setCurrentPath,
-    openDocument, showContextMenu
-}) => {
+const TagsPage = (props) => {
+    const storeVault = useVaultStore(
+        useShallow((state) => ({
+            dbTags: state.dbTags,
+            setDbTags: state.setDbTags,
+            dbDocuments: state.dbDocuments,
+            dbCanvases: state.dbCanvases,
+        }))
+    );
+    const storeDoc = useDocumentStore(
+        useShallow((state) => ({
+            tagPath: state.tagPath,
+            setTagPath: state.setTagPath,
+            setCurrentPath: state.setCurrentPath,
+        }))
+    );
+    const storeUI = useUIStore(
+        useShallow((state) => ({
+            setModals: state.setModals,
+            setActiveTab: state.setActiveTab,
+            showContextMenu: state.showContextMenu,
+        }))
+    );
+    const storeSettings = useSettingsStore(
+        useShallow((state) => ({
+            singleClickNav: state.singleClickNav,
+        }))
+    );
+
+    const dbTags = props.dbTags ?? storeVault.dbTags;
+    const setDbTags = props.setDbTags ?? storeVault.setDbTags;
+    const dbDocuments = props.dbDocuments ?? storeVault.dbDocuments;
+    const dbCanvases = props.dbCanvases ?? storeVault.dbCanvases;
+    const tagPath = props.tagPath ?? storeDoc.tagPath ?? [];
+    const setTagPath = props.setTagPath ?? storeDoc.setTagPath;
+    const setCurrentPath = props.setCurrentPath ?? storeDoc.setCurrentPath;
+    const setModals = props.setModals ?? storeUI.setModals;
+    const setActiveTab = props.setActiveTab ?? storeUI.setActiveTab;
+    const showContextMenu = props.showContextMenu ?? storeUI.showContextMenu;
+    const settings = props.settings ?? storeSettings;
+    const { saveToVault, loadVault, openDocument } = props;
+
     const [researchItems, setResearchItems] = React.useState([]);
     const [previewItem, setPreviewItem] = React.useState(null);
     const activeTagId = tagPath[tagPath.length - 1]?.id;
@@ -111,6 +149,7 @@ const TagsPage = ({
             }
             setActiveTab('research');
             localStorage.setItem('raven-research-navigate', JSON.stringify({ path: item.payload.parentPath || [], highlightId: item.sourceId, timestamp: Date.now() }));
+            window.dispatchEvent(new CustomEvent('raven:research-navigate'));
         }
     };
 
@@ -134,14 +173,31 @@ const TagsPage = ({
     const currentTags = dbTags.filter(t => tagPath.length === 0 ? !t.parentId : t.parentId === currentParentId);
 
     return (
-              <div className="max-w-6xl mx-auto animate-in fade-in duration-500 py-8 px-4">
-                {/* Header */}
-                <div className="flex justify-between items-center border-l-4 border-purple-500 pl-6 mb-8 mt-2">
-                  <div>
-                    <h3 className="text-3xl font-black italic uppercase tracking-widest text-white">Tags</h3>
-                    <p className="text-[10px] text-gray-500 font-mono uppercase tracking-[0.2em]">ระบบป้ายกำกับข้อมูล</p>
-                  </div>
-                </div>
+      <div className="w-full h-full flex flex-col overflow-y-auto custom-scrollbar font-sans pb-40 animate-in fade-in duration-300">
+        {/* Full-width Top Header Toolbar */}
+        <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md flex items-center justify-between pr-36 electron-drag">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-purple-500/30 bg-purple-500/10 text-purple-400 shadow-[0_0_15px_rgba(168,85,247,0.2)]">
+              <Hash size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-3">
+                <h3 className="text-xl font-black italic uppercase tracking-wider bg-gradient-to-r from-white via-purple-100 to-purple-300 bg-clip-text text-transparent">
+                  Tags Directory
+                </h3>
+                <span className="text-[10px] font-mono font-bold bg-[#141824] px-2.5 py-0.5 rounded-full text-purple-300 border border-[#232a3d]">
+                  {dbTags.length} Tags
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-400 font-medium">
+                ระบบป้ายกำกับข้อมูลและโครงสร้างหมวดหมู่แบบเครือข่าย
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Content Body Container */}
+        <div className="w-full px-6 py-6 space-y-6 flex-1">
 
                 {/* Breadcrumbs */}
                 <div className="flex items-center gap-2 mb-6 text-sm">
@@ -266,10 +322,12 @@ const TagsPage = ({
                         setPreviewItem(null);
                         setActiveTab('research');
                         localStorage.setItem('raven-research-navigate', JSON.stringify({ path: previewItem.parentPath || [], highlightId: previewItem.sourceId || previewItem.id, timestamp: Date.now() }));
+                        window.dispatchEvent(new CustomEvent('raven:research-navigate'));
                       }}
                     />
                 )}
               </div>
+            </div>
     );
 };
 

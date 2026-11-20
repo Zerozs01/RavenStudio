@@ -18,6 +18,13 @@ import {
   normalizeHomeBannerPosition,
   normalizeHomeBannerUrl,
 } from "../constants/homeBanner";
+import { normalizeSomaticCueCustomSuggestions } from "../utils/somaticCuePrompt";
+
+export const notifySettingsChanged = () => {
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent("raven:settings-changed"));
+  }
+};
 
 export const useSettingsStore = create(
   persist(
@@ -39,6 +46,8 @@ export const useSettingsStore = create(
       homeBannerHistory: [],
       homeBannerMaskOpacity: DEFAULT_HOME_BANNER_MASK_OPACITY,
       homeBannerPosition: DEFAULT_HOME_BANNER_POSITION,
+      somaticCueCustomSuggestions: normalizeSomaticCueCustomSuggestions(),
+      vocabularyAftermathExpanded: true,
 
       // === ACTIONS ===
       setScreenshotProtection: (enabled) =>
@@ -46,27 +55,33 @@ export const useSettingsStore = create(
       setSingleClickNav: (enabled) => set({ singleClickNav: enabled }),
 
       // SQLite actions
-      setUseSQLite: (enabled) =>
+      setUseSQLite: (enabled) => {
         set((state) => ({
           useSQLite: enabled,
           // Safety: documents-on-SQLite cannot stay enabled when engine is off.
           sqliteDocumentsEnabled: enabled
             ? state.sqliteDocumentsEnabled
             : false,
-        })),
-      setSqliteMigrated: (migrated) =>
+        }));
+        notifySettingsChanged();
+      },
+      setSqliteMigrated: (migrated) => {
         set((state) => ({
           sqliteMigrated: migrated,
           // Safety: disable experimental documents path if migration state is reset.
           sqliteDocumentsEnabled: migrated
             ? state.sqliteDocumentsEnabled
             : false,
-        })),
-      setSqliteDocumentsEnabled: (enabled) =>
+        }));
+        notifySettingsChanged();
+      },
+      setSqliteDocumentsEnabled: (enabled) => {
         set((state) => ({
           sqliteDocumentsEnabled:
             state.useSQLite && state.sqliteMigrated ? enabled : false,
-        })),
+        }));
+        notifySettingsChanged();
+      },
       setHomeBannerCover: (url) =>
         set({
           homeBannerCover: normalizeHomeBannerUrl(url),
@@ -78,6 +93,18 @@ export const useSettingsStore = create(
       setHomeBannerPosition: (position) =>
         set({
           homeBannerPosition: normalizeHomeBannerPosition(position),
+        }),
+      setSomaticCueCustomSuggestions: (value) =>
+        set((state) => ({
+          somaticCueCustomSuggestions: normalizeSomaticCueCustomSuggestions(
+            typeof value === "function"
+              ? value(state.somaticCueCustomSuggestions)
+              : value,
+          ),
+        })),
+      setVocabularyAftermathExpanded: (expanded) =>
+        set({
+          vocabularyAftermathExpanded: Boolean(expanded),
         }),
       addHomeBannerHistory: (url) =>
         set((state) => {
@@ -131,6 +158,10 @@ export const useSettingsStore = create(
       toggleSingleClickNav: () =>
         set((state) => ({
           singleClickNav: !state.singleClickNav,
+        })),
+      toggleVocabularyAftermathExpanded: () =>
+        set((state) => ({
+          vocabularyAftermathExpanded: !state.vocabularyAftermathExpanded,
         })),
     }),
     {

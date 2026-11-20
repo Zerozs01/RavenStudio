@@ -4,6 +4,7 @@ import PlaceNode from "../PlaceNode";
 import TextNode from "../TextNode";
 import SceneNode from "../SceneNode";
 import ImageNode from "../ImageNode";
+import FrameNode from "../FrameNode";
 
 export const CANVAS_NODE_TYPES = {
   characterNode: CharacterNode,
@@ -11,15 +12,17 @@ export const CANVAS_NODE_TYPES = {
   textNode: TextNode,
   sceneNode: SceneNode,
   imageNode: ImageNode,
+  frameNode: FrameNode,
 };
+
 
 export const DEFAULT_EDGE_OPTIONS = {
   type: "smoothstep",
   animated: false,
-  style: { stroke: "#ef4444", strokeWidth: 2 },
+  style: { stroke: "#74948C", strokeWidth: 2 },
   markerEnd: {
     type: MarkerType.ArrowClosed,
-    color: "#ef4444",
+    color: "#74948C",
   },
 };
 

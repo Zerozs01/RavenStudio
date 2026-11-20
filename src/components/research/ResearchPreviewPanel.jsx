@@ -51,7 +51,7 @@ const ResearchPreviewPanel = ({
       }}
     >
       <div
-        className="absolute left-0 top-0 bottom-0 w-1.5 -ml-1 cursor-col-resize hover:bg-indigo-500/50 z-[100] transition-colors"
+        className="absolute left-0 top-0 bottom-0 w-1.5 -ml-1 cursor-col-resize hover:bg-violet-500/50 z-[100] transition-colors"
         onMouseDown={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -104,7 +104,7 @@ const ResearchPreviewPanel = ({
 
         {isComparing && (
           <div
-            className="absolute top-0 bottom-0 w-1.5 bg-indigo-500/20 hover:bg-indigo-500 cursor-col-resize z-30 transition-colors"
+            className="absolute top-0 bottom-0 w-1.5 bg-violet-500/20 hover:bg-violet-500 cursor-col-resize z-30 transition-colors"
             style={{ left: `calc(${compareSplit}% - 3px)` }}
             onMouseDown={(e) => {
               e.preventDefault();

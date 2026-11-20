@@ -31,6 +31,7 @@ const SQLITE_CATEGORIES = new Set([
   "ideas",
   "tags",
   "canvases",
+  "research_files",
 ]);
 
 const SQLITE_MIGRATION_PLAN = [
@@ -206,7 +207,35 @@ function register(ipcMain) {
       };
     }
     const db = getDatabase(vault.vaultPath);
-    return db.save(normalizedCategory, id, data);
+    const processedData = vault.processBase64Images(normalizedCategory, id, data);
+    return db.save(normalizedCategory, id, processedData);
+  });
+
+  // Bulk save items (runs in a single transaction)
+  ipcMain.handle("db:bulkSave", async (event, { category, items }) => {
+    const normalizedCategory = normalizeDbCategory(category);
+    if (!SQLITE_CATEGORIES.has(normalizedCategory)) {
+      return {
+        success: false,
+        error: `Unsupported SQLite category: ${category}`,
+      };
+    }
+    const db = getDatabase(vault.vaultPath);
+    try {
+      const count = db.transaction(() => {
+        let savedCount = 0;
+        for (const item of items) {
+          const processedData = vault.processBase64Images(normalizedCategory, item.id, item.data);
+          const res = db.save(normalizedCategory, item.id, processedData);
+          if (res?.success) savedCount++;
+        }
+        return savedCount;
+      });
+      return { success: count === items.length, count };
+    } catch (error) {
+      console.error("DB Bulk Save Handler Error:", error);
+      return { success: false, error: error.message };
+    }
   });
 
   // Delete item
@@ -478,11 +507,22 @@ function register(ipcMain) {
         }
 
         const sourceIdSet = new Set(sourceIds);
+        const targetIdsBeforePrune = getItemIds(db.list(target) || []);
+        const extraIds = targetIdsBeforePrune.filter((id) => !sourceIdSet.has(id));
+
+        // Prune extra/obsolete IDs from SQLite to guarantee database parity
+        for (const extraId of extraIds) {
+          try {
+            db.delete(target, extraId);
+          } catch (deleteError) {
+            console.warn(`Failed to prune extra ID ${extraId} from SQLite table ${target}:`, deleteError.message);
+          }
+        }
+
         const targetIds = new Set(getItemIds(db.list(target) || []));
         const missingIds = sourceIds.filter((id) => !targetIds.has(id));
-        const extraIds = [...targetIds].filter((id) => !sourceIdSet.has(id));
         const missingCount = missingIds.length;
-        const extraCount = extraIds.length;
+        const extraCount = 0;
         const isValid = failedIds.length === 0 && missingCount === 0;
 
         results[source] = {

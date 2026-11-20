@@ -6,6 +6,89 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2026-10-19] - Tauri SQLite & Preflight Hardening, Manuscript Restoration
+
+### 🛡️ Security & Data Integrity
+- Restored complete 22,504-character manuscript for `zombz` (`doc_1768453312792`) with full formatting (2 chapters, 5 scenes, green `blockquote.quote-block` callout boxes, 8-character MBTI table, and toggle items) across SQLite, encrypted `.raven`, encrypted `.json`, and `.metadata_cache.json`.
+- Executed `PRAGMA wal_checkpoint(TRUNCATE)` to guarantee clean synchronization between WAL log and persistent SQLite storage.
+- Documented in-memory Auto-Save lifecycle race conditions and established strict guidelines against out-of-band persistent storage patching while documents are active in client memory.
+
+### ✨ Added
+- Added directory-based entity traversal (`places/<id>/data.json`) to Rust `VaultService` in `src-tauri/src/vault/mod.rs` (`load_item`, `delete_item`, and `list_items`), matching legacy Electron directory structures.
+- Added `place_1766682232316` (THAILAND) to SQLite `places` table, achieving 100% Preflight parity across all 8 categories (`documents`, `characters`, `atlas`, `places`, `archive`, `ideas`, `tags`, `canvases`).
+- Added Rust Tauri IPC handlers for `db:preflight` and `db:migrate` with active-record scope and soft-delete filtering.
+- Created canonical engineering post-mortem: `document/POSTMORTEM_2026-10-19_SQLITE_AUTOSAVE_AND_PREFLIGHT.md`.
+
+### 🏗️ Refactored
+- Updated `storageAdapter.js` to seamlessly bridge between Electron `window.electronAPI` and Tauri `window.__TAURI__.core.invoke`.
+- Synchronized SQLite `documents` and `places` schemas across both Node.js (`better-sqlite3`) and Rust (`rusqlite`) engines.
+- Validated test suite: 48/48 Vitest test files passing (239/239 tests) and Cargo unit tests passing (2/2 tests).
+
+## [2026-03-22] - Phase 4 Rescope Kickoff
+
+### 🛡️ Security & Performance Hardening
+
+- Hardened `exportDossier.js` with O(1) memory metadata extraction (`indexOf('\n')` + `slice`) replacing expensive multi-megabyte `.split('\n')` memory bursts.
+- Added Buffer Chunks pattern (`chunks.push(...)` + `.join('')`) across all dossier generators to eliminate GC string concatenation overhead.
+- Fixed character dossier field dropping for numeric values (e.g. `age`, `libido`) by accepting all valid non-null primitive representations.
+- Added type-safe guards for `place.props` handling (supporting array, string, and null) to prevent runtime `TypeError`.
+- Fixed alchemy intensity bug where `0` intensity was erroneously overridden by default `3` due to falsy evaluation (`??` nullish check).
+- Added contextual truncation notices for Canvas graphs when nodes exceed 120 or edges exceed 180.
+- Sanitized multiline notes in scene metrics to prevent Markdown blockquote formatting leakage.
+- Added explicit `.js` extension to `sceneMetadata.js` import for native Node.js ESM compatibility.
+
+### ✨ Added
+
+- Timeline single-click now inspects a scene in place while keeping timeline view open, and double-click remains the explicit open-in-editor action.
+- Timeline cards now show a compact scene-metrics snapshot when selected.
+- Dossier export now includes inline scene metrics and symbols for both single-scene and full-manuscript markdown output.
+- Timeline view now has a collapsible metrics ribbon that plots scene-metric flow by manuscript order and lets you inspect scenes directly from the chart.
+- Outliner rows now show compact scene-metrics scans so scene pulse can be reviewed without leaving outline mode.
+- Corkboard chapters now render a chapter-local metrics pulse ribbon plus compact card-level scene metrics, giving chapter review a different role from the global timeline graph.
+- Outliner scene rows were simplified again so metrics stay chapter-level only there, while corkboard metrics were redesigned into progress rails and one-line histogram ribbons to reduce visual noise.
+- Outliner and corkboard metrics UI were re-polished again to restore clearer information hierarchy: outliner now keeps pulse only in a dedicated chapter column, while corkboard folds chapter pulse into the chapter header and keeps scene cards on a simpler rail-based layout.
+- Atlas Manager now includes a writer-native `6-layer world builder` surface so The Trap, dilemma, constraint loop, and all six pressure layers can live beside the pose library.
+- Atlas add/edit flow now supports dedicated world-template records without polluting pose categories inside the writer inspector.
+- The writer editor now includes a `Somatic Cue Prompt` pass that underlines direct tell-emotion wording and offers vocabulary-backed body-response suggestions inline.
+- Knowledge Archive now includes a `Somatic Cue Bank` for custom suggestion phrases that are prioritized ahead of the default vocabulary-backed somatic prompt pool.
+- Symbolic beat tracking now syncs a document-level `symbolId` registry so motifs can keep durable cross-scene references even when scene-local labels move around.
+- Symbolic Bombs now show cross-manuscript analytics in the writer inspector, including unresolved payoff warnings, stage counts, and latest scene trail per motif.
+
+### 🏗️ Refactored
+
+- `Phase 4` in `REFACTOR_PLAN_V2.md` was rescoped around scene-metrics activation first, then canvas/autosave follow-up.
+- Added shared metric presentation helpers in `src/utils/sceneMetadata.js` so export and timeline surfaces read the same scene-metrics source of truth.
+- Scene selection no longer forces `document` view automatically; view changes now happen only from explicit open-in-editor actions.
+- Writer autosave scene-content document assembly now uses immutable helper paths instead of mutating nested manuscript references during save.
+- Canvas persistence now builds save payloads through shared helpers and deduplicates overlapping manual/autosave/flush saves to reduce redundant write pressure.
+
+## [2026-03-21] - Pre-Feature Hardening
+
+### ✅ Fixed
+
+- Global character delete now also cleans imported project copies instead of only soft-deleting the global record.
+- Global place delete now also cleans imported project copies instead of leaving stale project-local references behind.
+- Project character delete now clears matching `chapter.characters` ids and removes orphaned relationship timeline entries.
+
+### 🏗️ Refactored
+
+- Added `src/utils/projectEntityCleanup.js` as a shared cleanup path for project/global entity deletion flows.
+- Extended `src/hooks/vault-io/useVaultGlobalDeleteCleanup.js` to apply the same imported-entity cleanup logic as the store-level delete flows.
+- Added `src/utils/currentDocMutations.js` to consolidate `currentDoc` patch/save flows across Binder, document, character, place, and canvas-side entity mutations.
+- Added `src/utils/sceneMetadata.js` so scene metrics and symbol fields are normalized from one place before feature work lands.
+
+### ✨ Added
+
+- Writer Inspector now stores additive scene metrics (`tension`, `infoPressure`, `timePressure`, `physicalPressure`, `emotionBeat`) plus lightweight `symbols` tracking per scene.
+- Character profiles now include `need`, `coreLie`, and `coreTruth`, and those fields are included in dossier exports.
+
+### 🧹 Docs
+
+- Refreshed `document/REFACTOR_PLAN_V2.md` to reflect the actual pre-feature priorities from the current codebase.
+- Moved historical refactor/roadmap/prototype files into `document/archive/` to keep `document/` focused on active docs.
+
+---
+
 ## [Unreleased] - 2026-02-21 (Phase A + B1 + C2 + D1: Refactoring Sprint)
 
 ### ✅ Fixed
@@ -1016,3 +1099,9 @@ Significant expansion of the vocabulary database to 20 categories, designed to b
 ---
 
 _Last Updated: 2026-01-18_
+# 2026-03-22
+
+- Writer: added scene-level Character Arc Check in the inspector, driven by chapter cast assignments and character `need/coreLie/coreTruth`
+- Writer/Export: scene exports now include character arc checklist beats and scene notes beside metrics/symbols
+- Writer: scene metrics tab now includes Symbolic Bomb tracking with `setup / trigger / payoff / echo` stages and per-symbol notes
+- Export: symbol lines now preserve stage labels and symbolic beat notes when present

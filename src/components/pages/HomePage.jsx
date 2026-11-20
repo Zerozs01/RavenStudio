@@ -5,7 +5,8 @@
  * ⚠️ DO NOT MODIFY UX/UI - This is a direct extraction from App.jsx
  */
 
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Filter } from "lucide-react";
 import { useVisibleDocs } from "../../hooks/useVisibleDocs";
 import useHomeFilters from "../../hooks/useHomeFilters";
 import {
@@ -15,12 +16,26 @@ import {
     moveDocumentsToParent as moveHomeDocumentsToParent,
     parseDraggedDocumentIds,
     toggleSelectionById,
+    setActiveDragDocIds,
+    clearActiveDragDocIds,
 } from "../../hooks/home-file-manager/homeDocumentActions";
 import { useDocumentStore, useSettingsStore, useUIStore, useVaultStore } from "../../stores";
 import HomeBanner from "./home/HomeBanner";
 import HomeBreadcrumbs from "./home/HomeBreadcrumbs";
+import HomeFilterPanel from "./home/HomeFilterPanel";
 import HomeToolbar from "./home/HomeToolbar";
 import HomeDocumentViews from "./home/HomeDocumentViews";
+
+const getPathKey = (path = []) => (path || []).map((f) => f.id).join("/");
+
+const buildInitialPathHistory = (path = []) => {
+    const normalized = Array.isArray(path) ? path : [];
+    const history = [[]];
+    for (let i = 0; i < normalized.length; i += 1) {
+        history.push(normalized.slice(0, i + 1));
+    }
+    return { history, index: history.length - 1 };
+};
 
 const HomePage = ({
     dbDocuments: dbDocumentsProp,
@@ -100,14 +115,23 @@ const HomePage = ({
     }, [dbTags]);
 
     const moveDocumentsToParent = useCallback(
-        async (draggedIds, targetParentId, { excludeId } = {}) =>
-            moveHomeDocumentsToParent({
+        async (draggedIds, targetParentId, { excludeId } = {}) => {
+            const count = await moveHomeDocumentsToParent({
                 draggedIds,
                 targetParentId,
                 excludeId,
                 dbDocuments,
                 updateDocumentById,
-            }),
+            });
+            if (count > 0) {
+                try {
+                    await useVaultStore.getState().reloadCategory("documents");
+                } catch {
+                    // ignore if store reload fails
+                }
+            }
+            return count;
+        },
         [dbDocuments, updateDocumentById]
     );
 
@@ -116,14 +140,20 @@ const HomePage = ({
     const setDocumentDragPayload = useCallback((e, draggedId) => {
         const uniqueIds = buildDragDocumentIds({ selection, draggedId });
 
-        e.dataTransfer.setData("application/raven-doc", draggedId);
-        e.dataTransfer.setData(DRAG_MULTI_DOC_MIME, JSON.stringify(uniqueIds));
-        e.dataTransfer.effectAllowed = "move";
-
-        if (!selection.includes(draggedId)) {
-            setSelection([draggedId]);
+        try {
+            e.dataTransfer.setData("application/raven-doc", draggedId);
+            e.dataTransfer.setData(DRAG_MULTI_DOC_MIME, JSON.stringify(uniqueIds));
+            e.dataTransfer.setData("text/plain", JSON.stringify({ type: "raven-doc", ids: uniqueIds, singleId: draggedId }));
+        } catch {
+            // ignore if dataTransfer.setData fails
         }
-    }, [selection, setSelection]);
+        e.dataTransfer.effectAllowed = "copyMove";
+        setActiveDragDocIds(uniqueIds);
+    }, [selection]);
+
+    const clearDocumentDragPayload = useCallback(() => {
+        clearActiveDragDocIds();
+    }, []);
 
     const toggleDocumentSelection = useCallback((docId) => {
         setSelection((prev) =>
@@ -138,72 +168,175 @@ const HomePage = ({
         }
     }, [currentPath, setCurrentPath, setSelection]);
 
+    // File-explorer / Chrome-style Back/Forward navigation history
+    const [navState, setNavState] = useState(() => buildInitialPathHistory(currentPath));
+    const isHistoryNavRef = useRef(false);
+
+    useEffect(() => {
+        const normalizedPath = currentPath || [];
+        if (isHistoryNavRef.current) {
+            isHistoryNavRef.current = false;
+            return;
+        }
+        setNavState((prev) => {
+            const currentSnapshot = prev.history[prev.index] || [];
+            if (getPathKey(currentSnapshot) === getPathKey(normalizedPath)) return prev;
+            const nextHistory = [...prev.history.slice(0, prev.index + 1), normalizedPath];
+            return { history: nextHistory, index: nextHistory.length - 1 };
+        });
+    }, [currentPath]);
+
+    const canGoBack = navState.index > 0;
+    const canGoForward = navState.index < navState.history.length - 1;
+
+    const handleGoBack = useCallback(() => {
+        if (!canGoBack) return;
+        const nextIndex = navState.index - 1;
+        isHistoryNavRef.current = true;
+        setNavState((prev) => ({ ...prev, index: nextIndex }));
+        setCurrentPath(navState.history[nextIndex] || []);
+        setSelection([]);
+    }, [canGoBack, navState, setCurrentPath, setSelection]);
+
+    const handleGoForward = useCallback(() => {
+        if (!canGoForward) return;
+        const nextIndex = navState.index + 1;
+        isHistoryNavRef.current = true;
+        setNavState((prev) => ({ ...prev, index: nextIndex }));
+        setCurrentPath(navState.history[nextIndex] || []);
+        setSelection([]);
+    }, [canGoForward, navState, setCurrentPath, setSelection]);
+
+    const filterAction = (
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setFilterPanelOpen((prev) => !prev)}
+          className={`px-2.5 py-1.5 text-[11px] font-medium rounded-full border backdrop-blur-md transition-all flex items-center gap-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.5)] ${
+            filterPanelOpen || hasActiveFilters
+              ? "bg-indigo-600/40 border-indigo-400/70 text-indigo-200"
+              : "bg-black/65 border-white/15 text-gray-300 hover:text-white hover:bg-black/80"
+          }`}
+          title="Filter Documents"
+        >
+          <Filter size={13} />
+          {hasActiveFilters && <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />}
+        </button>
+
+        <HomeFilterPanel
+          filterPanelOpen={filterPanelOpen}
+          setFilterPanelOpen={setFilterPanelOpen}
+          currentFilters={currentFilters}
+          setCurrentFilters={setCurrentFilters}
+        />
+      </div>
+    );
+
     return (
-              <div className="w-full px-6 pt-2 pb-36 animate-in fade-in duration-500">
+      <div className="w-full min-h-full pb-36 bg-[#202124] animate-in fade-in duration-500">
                 <HomeBanner
                   coverImage={homeBannerCover}
                   maskOpacity={homeBannerMaskOpacity}
                   position={homeBannerPosition}
                   onChangeCover={() => setModals({ active: "changeCover", data: null })}
-                />
-
-                <div className="mb-2 flex items-center justify-between gap-4">
-                  <HomeBreadcrumbs
-                    currentPath={currentPath}
-                    setCurrentPath={setCurrentPath}
-                    setSelection={setSelection}
-                    getDraggedDocumentIds={getDraggedDocumentIds}
-                    moveDocumentsToParent={moveDocumentsToParent}
-                    className="flex-1"
-                  />
-                  <HomeToolbar
-                    currentPath={currentPath}
-                    visibleCount={visibleDocs.length}
-                    setModals={setModals}
-                    filterPanelOpen={filterPanelOpen}
-                    setFilterPanelOpen={setFilterPanelOpen}
-                    currentFilters={currentFilters}
-                    setCurrentFilters={setCurrentFilters}
-                    hasActiveFilters={hasActiveFilters}
-                    homeViewMode={homeViewMode}
-                    setHomeViewMode={setHomeViewMode}
-                    hideTitle
-                  />
-                </div>
-
-                {/* Documents Grid */}
-                <div 
-                    className="mb-8 min-h-[50vh]"
-                    onContextMenu={(e) => {
-                        e.preventDefault();
-                        showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
-                    }}
+                  rightAction={filterAction}
                 >
-                  <h3 className="mb-3 text-[10px] font-black text-gray-500 uppercase tracking-[0.24em]">
-                    {currentPath.length > 0 ? currentPath[currentPath.length - 1].title : "All Documents"} (
-                    {visibleDocs.length})
-                  </h3>
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/15 shadow-[0_8px_30px_rgba(0,0,0,0.6)]">
+                    <button
+                      type="button"
+                      onClick={handleGoBack}
+                      disabled={!canGoBack}
+                      className={`p-1 rounded-full transition-colors ${
+                        canGoBack
+                          ? "text-white hover:bg-white/15 cursor-pointer"
+                          : "text-white/25 cursor-default"
+                      }`}
+                      title="Back"
+                      aria-label="Back"
+                    >
+                      <ChevronLeft size={13} />
+                    </button>
 
-                <HomeDocumentViews
-                  visibleDocs={visibleDocs}
-                  homeViewMode={homeViewMode}
-                  gridScale={gridScale}
-                  setGridScale={setGridScale}
-                  clipboard={clipboard}
-                  selection={selection}
-                  settings={settings}
-                  currentPath={currentPath}
-                  showContextMenu={showContextMenu}
-                  getDraggedDocumentIds={getDraggedDocumentIds}
-                  moveDocumentsToParent={moveDocumentsToParent}
-                  setDocumentDragPayload={setDocumentDragPayload}
-                  toggleDocumentSelection={toggleDocumentSelection}
-                  openFolder={openFolder}
-                  openDocument={openDocument}
-                  setSelection={setSelection}
-                  folderChildCountById={folderChildCountById}
-                  tagById={tagById}
-                />
+                    <div className="h-3 w-[1px] bg-white/15 shrink-0" />
+
+                    <HomeBreadcrumbs
+                      currentPath={currentPath}
+                      setCurrentPath={setCurrentPath}
+                      setSelection={setSelection}
+                      getDraggedDocumentIds={getDraggedDocumentIds}
+                      moveDocumentsToParent={moveDocumentsToParent}
+                    />
+                    <span className="text-[10px] font-medium text-gray-400 tracking-wide shrink-0">
+                      ({visibleDocs.length})
+                    </span>
+
+                    <div className="h-3 w-[1px] bg-white/15 shrink-0" />
+
+                    <button
+                      type="button"
+                      onClick={handleGoForward}
+                      disabled={!canGoForward}
+                      className={`p-1 rounded-full transition-colors ${
+                        canGoForward
+                          ? "text-white hover:bg-white/15 cursor-pointer"
+                          : "text-white/25 cursor-default"
+                      }`}
+                      title="Forward"
+                      aria-label="Forward"
+                    >
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                </HomeBanner>
+
+                <div className="px-6 pt-1">
+                  <div className="mb-1.5 flex items-center justify-end gap-2">
+                    <HomeToolbar
+                      currentPath={currentPath}
+                      visibleCount={visibleDocs.length}
+                      setModals={setModals}
+                      filterPanelOpen={filterPanelOpen}
+                      setFilterPanelOpen={setFilterPanelOpen}
+                      currentFilters={currentFilters}
+                      setCurrentFilters={setCurrentFilters}
+                      hasActiveFilters={hasActiveFilters}
+                      homeViewMode={homeViewMode}
+                      setHomeViewMode={setHomeViewMode}
+                      hideTitle
+                    />
+                  </div>
+
+                  {/* Documents Grid */}
+                  <div 
+                      className="mb-8 min-h-[50vh]"
+                      onContextMenu={(e) => {
+                          e.preventDefault();
+                          showContextMenu(e.clientX, e.clientY, { _type: 'empty_area' });
+                      }}
+                  >
+
+                    <HomeDocumentViews
+                      visibleDocs={visibleDocs}
+                      homeViewMode={homeViewMode}
+                      gridScale={gridScale}
+                      setGridScale={setGridScale}
+                      clipboard={clipboard}
+                      selection={selection}
+                      settings={settings}
+                      currentPath={currentPath}
+                      showContextMenu={showContextMenu}
+                      getDraggedDocumentIds={getDraggedDocumentIds}
+                      moveDocumentsToParent={moveDocumentsToParent}
+                      setDocumentDragPayload={setDocumentDragPayload}
+                      clearDocumentDragPayload={clearDocumentDragPayload}
+                      toggleDocumentSelection={toggleDocumentSelection}
+                      openFolder={openFolder}
+                      openDocument={openDocument}
+                      setSelection={setSelection}
+                      folderChildCountById={folderChildCountById}
+                      tagById={tagById}
+                    />
+                  </div>
                 </div>
               </div>
     );

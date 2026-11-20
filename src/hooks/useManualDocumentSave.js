@@ -3,7 +3,7 @@ import { useDocumentStore } from "../stores";
 
 export const useManualDocumentSave = ({
   selectedScene,
-  content,
+  content: propContent,
   updateDocumentById,
   setLastSavedContent,
   setHasUnsavedChanges,
@@ -22,6 +22,7 @@ export const useManualDocumentSave = ({
   const saveCurrentDoc = useCallback(async () => {
     if (!currentDoc) return;
 
+    const content = propContent ?? useDocumentStore.getState().content ?? "";
     setSaveStatus("saving");
     try {
       const hasSelectedScene =
@@ -68,7 +69,7 @@ export const useManualDocumentSave = ({
       statusTimerRef.current = setTimeout(() => setSaveStatus(null), 3000);
     }
   }, [
-    content,
+    propContent,
     currentDoc,
     selectedScene,
     setHasUnsavedChanges,

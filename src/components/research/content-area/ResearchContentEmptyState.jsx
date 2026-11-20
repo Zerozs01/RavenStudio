@@ -5,7 +5,7 @@ const ResearchContentEmptyState = ({ onImportAssets }) => {
   return (
     <div
       onClick={onImportAssets}
-      className="flex flex-col items-center justify-center h-64 text-gray-500 border-2 border-dashed border-white/10 rounded-xl hover:border-indigo-500/30 hover:bg-white/5 transition-all cursor-pointer group"
+      className="flex flex-col items-center justify-center h-64 text-gray-500 border-2 border-dashed border-white/10 rounded-xl hover:border-violet-500/30 hover:bg-violet-500/5 transition-all cursor-pointer group"
     >
       <div className="p-4 bg-white/5 rounded-full mb-4 group-hover:scale-110 transition-transform">
         <Download size={32} className="opacity-50" />

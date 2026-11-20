@@ -64,6 +64,7 @@ export const Callout = Node.create({
       "div",
       mergeAttributes(HTMLAttributes, {
         "data-callout": "",
+        "data-node-type": "callout",
         class: "callout-block",
         style: styles.join("; "),
       }),

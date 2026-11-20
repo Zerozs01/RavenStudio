@@ -109,3 +109,19 @@ test_fts.cjs
 # ===========================================
 storybook-static/
 *storybook.log
+
+# ===========================================
+# AI AGENTS & SKILLS
+# ===========================================
+.claude/
+.agents/
+.aider-desk/
+skills/
+
+# ===========================================
+# TAURI & RUST SPECIFIC
+# ===========================================
+src-tauri/target/
+src-tauri/gen/
+**/*.rs.bk
+

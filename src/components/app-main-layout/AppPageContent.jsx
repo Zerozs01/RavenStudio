@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { ErrorBoundary } from "../ui";
 
 const HomePage = React.lazy(() => import("../pages/HomePage"));
@@ -9,8 +9,6 @@ const SettingsPage = React.lazy(() => import("../pages/SettingsPage"));
 const CanvasPage = React.lazy(() => import("../pages/CanvasPage"));
 const CharactersPage = React.lazy(() => import("../pages/CharactersPage"));
 const PlacesPage = React.lazy(() => import("../pages/PlacesPage"));
-const AtlasPage = React.lazy(() => import("../pages/AtlasPage"));
-const LibraryPage = React.lazy(() => import("../pages/LibraryPage"));
 const ResearchPage = React.lazy(() => import("../pages/ResearchPage"));
 
 const loadingFallback = (
@@ -26,20 +24,10 @@ const AppPageContent = ({
   activeTab,
   openDocument,
   updateDocumentById,
-  dbTags,
-  setDbTags,
-  dbDocuments,
-  tagPath,
-  setTagPath,
-  settings,
   saveToVault,
   loadVault,
   setModals,
   setActiveTab,
-  setCurrentPath,
-  showContextMenu,
-  dbIdeas,
-  dbCanvases,
   saveVaultItem,
   deleteVaultItem,
   getFullVaultItem,
@@ -48,6 +36,7 @@ const AppPageContent = ({
   restoreAllFromProject,
   deleteFromMainTrash,
   deleteAllFromProject,
+  inspectScene,
   selectScene,
   selectChapter,
   isRightSidebarOpen,
@@ -80,16 +69,44 @@ const AppPageContent = ({
   navigateToSceneFromCanvas,
   notifyVaultChange,
 }) => {
+  // Track visited tabs for keep-alive DOM retention
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
+
+  useEffect(() => {
+    setVisitedTabs((prev) => {
+      if (prev.has(activeTab)) return prev;
+      const next = new Set(prev);
+      next.add(activeTab);
+      return next;
+    });
+  }, [activeTab]);
+
+  // Background prefetch all page route chunks during browser idle time
+  useEffect(() => {
+    const prefetchRoutes = () => {
+      import("../pages/HomePage");
+      import("../pages/WriterPage");
+      import("../pages/CanvasPage");
+      import("../pages/CharactersPage");
+      import("../pages/PlacesPage");
+      import("../pages/ResearchPage");
+      import("../pages/TagsPage");
+      import("../pages/TrashPage");
+      import("../pages/SettingsPage");
+    };
+
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(prefetchRoutes);
+    } else {
+      setTimeout(prefetchRoutes, 250);
+    }
+  }, []);
+
   return (
     <div
-      className={`flex-1 overflow-y-auto custom-scrollbar bg-[#18181b] ${
-        activeTab === "home" ||
-        activeTab === "writing" ||
-        activeTab === "research" ||
-        activeTab === "canvas"
-          ? "p-0"
-          : "p-12"
-      }`}
+      className={`flex-1 overflow-y-auto custom-scrollbar ${
+        activeTab === "home" ? "bg-[#202124]" : "bg-[#18181b]"
+      } p-0 relative transition-colors duration-200`}
     >
       <ErrorBoundary resetKey={activeTab}>
         <Suspense fallback={loadingFallback}>
@@ -99,20 +116,9 @@ const AppPageContent = ({
 
           {activeTab === "tags" && (
             <TagsPage
-              dbTags={dbTags}
-              setDbTags={setDbTags}
-              dbDocuments={dbDocuments}
-              dbCanvases={dbCanvases}
-              tagPath={tagPath}
-              setTagPath={setTagPath}
-              settings={settings}
               saveToVault={saveToVault}
               loadVault={loadVault}
-              setModals={setModals}
-              setActiveTab={setActiveTab}
-              setCurrentPath={setCurrentPath}
               openDocument={openDocument}
-              showContextMenu={showContextMenu}
             />
           )}
 
@@ -120,10 +126,6 @@ const AppPageContent = ({
 
           {activeTab === "trash" && (
             <TrashPage
-              dbDocuments={dbDocuments}
-              dbIdeas={dbIdeas}
-              dbTags={dbTags}
-              dbCanvases={dbCanvases}
               loadVault={loadVault}
               saveVaultItem={saveVaultItem}
               deleteVaultItem={deleteVaultItem}
@@ -136,74 +138,59 @@ const AppPageContent = ({
             />
           )}
 
-          {activeTab === "writing" && (
-            <WriterPage
-              selectScene={selectScene}
-              selectChapter={selectChapter}
-              isRightSidebarOpen={isRightSidebarOpen}
-              setRightSidebarOpen={setRightSidebarOpen}
-              toolkitTab={toolkitTab}
-              setToolkitTab={setToolkitTab}
-              editorRef={editorRef}
-              setEditorRef={setEditorRef}
-              viewMode={viewMode}
-              setViewMode={setViewMode}
-              insertText={insertText}
-              isRawMode={isRawMode}
-              toggleRawMode={toggleRawMode}
-              wordCat={wordCat}
-              setWordCat={setWordCat}
-              atlasCat={atlasCat}
-              setAtlasCat={setAtlasCat}
-              dbAtlas={dbAtlas}
-              selectedAftermath={selectedAftermath}
-              setSelectedAftermath={setSelectedAftermath}
-              vocabManagerOpen={vocabManagerOpen}
-              setVocabManagerOpen={setVocabManagerOpen}
-              setModals={setModals}
-              deleteResearchFile={deleteResearchFile}
-              insertResearchImage={insertResearchImage}
-              updateDocumentById={updateDocumentById}
-              ipcRenderer={ipcRenderer}
-              isIncognito={isIncognito}
-              setResearchBrowserModal={setResearchBrowserModal}
-            />
+          {/* Heavy interactive tabs (Writer, Canvas) use keep-alive rendering for instant 0ms switching */}
+          {visitedTabs.has("writing") && (
+            <div className={`h-full w-full ${activeTab === "writing" ? "block" : "hidden"}`}>
+              <WriterPage
+                inspectScene={inspectScene}
+                selectScene={selectScene}
+                selectChapter={selectChapter}
+                isRightSidebarOpen={isRightSidebarOpen}
+                setRightSidebarOpen={setRightSidebarOpen}
+                toolkitTab={toolkitTab}
+                setToolkitTab={setToolkitTab}
+                editorRef={editorRef}
+                setEditorRef={setEditorRef}
+                viewMode={viewMode}
+                setViewMode={setViewMode}
+                insertText={insertText}
+                isRawMode={isRawMode}
+                toggleRawMode={toggleRawMode}
+                wordCat={wordCat}
+                setWordCat={setWordCat}
+                atlasCat={atlasCat}
+                setAtlasCat={setAtlasCat}
+                dbAtlas={dbAtlas}
+                selectedAftermath={selectedAftermath}
+                setSelectedAftermath={setSelectedAftermath}
+                vocabManagerOpen={vocabManagerOpen}
+                setVocabManagerOpen={setVocabManagerOpen}
+                setModals={setModals}
+                deleteResearchFile={deleteResearchFile}
+                insertResearchImage={insertResearchImage}
+                updateDocumentById={updateDocumentById}
+                ipcRenderer={ipcRenderer}
+                isIncognito={isIncognito}
+                setResearchBrowserModal={setResearchBrowserModal}
+              />
+            </div>
           )}
 
-          {activeTab === "library" && (
-            <LibraryPage
-              dbLibrary={dbLibrary}
-              setModals={setModals}
-              deleteVaultItem={deleteVaultItem}
-              saveVaultItem={saveVaultItem}
-              loadVault={loadVault}
-            />
-          )}
+          {activeTab === "characters" && <CharactersPage />}
 
-          {activeTab === "atlas_page" && (
-            <AtlasPage
-              dbAtlas={dbAtlas}
-              setModals={setModals}
-              insertText={insertText}
-              deleteVaultItem={deleteVaultItem}
-              loadVault={loadVault}
-            />
-          )}
-
-          {activeTab === "characters" && <CharactersPage setModals={setModals} />}
-
-          {activeTab === "places" && <PlacesPage setModals={setModals} />}
+          {activeTab === "places" && <PlacesPage />}
 
           {activeTab === "research" && <ResearchPage />}
 
-          {activeTab === "canvas" && (
-            <CanvasPage
-              currentDoc={currentDoc}
-              loadVault={loadVault}
-              navigateToSceneFromCanvas={navigateToSceneFromCanvas}
-              notifyVaultChange={notifyVaultChange}
-              dbTags={dbTags}
-            />
+          {visitedTabs.has("canvas") && (
+            <div className={`h-full w-full ${activeTab === "canvas" ? "block" : "hidden"}`}>
+              <CanvasPage
+                currentDoc={currentDoc}
+                loadVault={loadVault}
+                navigateToSceneFromCanvas={navigateToSceneFromCanvas}
+                notifyVaultChange={notifyVaultChange}
+              />
+            </div>
           )}
         </Suspense>
       </ErrorBoundary>

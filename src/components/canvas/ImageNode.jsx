@@ -1,6 +1,8 @@
-import React, { memo, useRef, useState, useEffect, useCallback } from 'react';
-import { Image as ImageIcon, X, Upload, Settings2, Maximize, Minimize, Square } from 'lucide-react';
+import React, { memo, useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import { Image as ImageIcon, X, Upload, Settings2, Maximize, Minimize, Square, FolderSync, FolderUp, Database } from 'lucide-react';
 import { showAlert } from '../../utils/dialogs';
+import { requireIpcRenderer } from '../../utils/electronBridge';
+import { useVaultStore } from '../../stores/useVaultStore';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 
@@ -16,7 +18,90 @@ const ImageNode = memo(({ data, selected, id }) => {
   
   // Size settings modal state
   const [showSizeModal, setShowSizeModal] = useState(false);
-  
+
+  // Promote to research state
+  const dbResearch = useVaultStore((state) => state.dbResearch);
+  const loadVault = useVaultStore((state) => state.loadVault);
+  const [showPromoteModal, setShowPromoteModal] = useState(false);
+  const [targetFolder, setTargetFolder] = useState('');
+
+  // Extract folder options from research tree
+  const folderOptions = useMemo(() => {
+    const folders = [{ path: '', label: 'Research Root (/)' }];
+    const traverse = (nodes, prefix = '') => {
+      nodes.forEach((node) => {
+        if (node.type === 'folder') {
+          const currentPath = prefix ? `${prefix}/${node.name}` : node.name;
+          folders.push({ path: currentPath, label: `/${currentPath}` });
+          if (node.children) {
+            traverse(node.children, currentPath);
+          }
+        }
+      });
+    };
+    traverse(dbResearch);
+    return folders;
+  }, [dbResearch]);
+
+  const handlePromote = async () => {
+    if (!data.src || !data.src.startsWith('raven-asset://canvas/')) return;
+    
+    const cleanSrc = data.src.replace('raven-asset://canvas/', '');
+    const parts = cleanSrc.split('/');
+    if (parts.length < 2) {
+      void showAlert({ title: 'เกิดข้อผิดพลาด', message: 'รูปแบบไฟล์ไม่ถูกต้อง', type: 'error' });
+      return;
+    }
+    const canvasId = parts[0];
+    const filename = parts.slice(1).join('/');
+
+    try {
+      const ipcRenderer = requireIpcRenderer();
+      const res = await ipcRenderer.invoke('vault:promoteCanvasAsset', {
+        canvasId,
+        filename,
+        targetFolder
+      });
+
+      if (res && res.success) {
+        if (data.updateNodeData) {
+          data.updateNodeData(id, { src: res.path });
+        }
+        setShowPromoteModal(false);
+        await loadVault();
+        void showAlert({
+          title: 'สำเร็จ',
+          message: 'โปรโมตรูปภาพเข้าคลังวิจัยเรียบร้อยแล้ว',
+          type: 'info'
+        });
+      } else {
+        void showAlert({
+          title: 'โปรโมตไม่สำเร็จ',
+          message: res.error || 'ไม่สามารถโปรโมตรูปภาพได้',
+          type: 'error'
+        });
+      }
+    } catch (err) {
+      console.error('❌ Failed to promote canvas asset:', err);
+      void showAlert({
+        title: 'เกิดข้อผิดพลาด',
+        message: err.message,
+        type: 'error'
+      });
+    }
+  };
+
+  const handleDragStart = (e) => {
+    e.preventDefault();
+    if (data.src) {
+      const ipcRenderer = requireIpcRenderer();
+      ipcRenderer.invoke('vault:startDragAsset', {
+        src: data.src,
+        label: data.label || 'canvas_asset'
+      }).catch(err => console.error("❌ Failed to start drag asset:", err));
+    }
+  };
+
   // Current size (default 200x200)
   const width = data.width || 200;
   const height = data.height || 200;
@@ -112,7 +197,7 @@ const ImageNode = memo(({ data, selected, id }) => {
         className={`
           relative bg-[#0d0d0d] border-2 rounded-xl overflow-visible shadow-2xl
           ${selected 
-            ? 'border-pink-500 shadow-[0_0_30px_rgba(236,72,153,0.3)]' 
+            ? 'border-[#74948C] shadow-[0_0_30px_rgba(116,148,140,0.4)]' 
             : 'border-white/10 hover:border-white/30'
           }
         `}
@@ -129,8 +214,8 @@ const ImageNode = memo(({ data, selected, id }) => {
 
         {/* Connection Handles */}
         <CanvasDirectionalHandles
-          targetClassName="!w-2 !h-2 !bg-pink-500 !border-none"
-          sourceClassName="!w-2 !h-2 !bg-pink-400 !border-none"
+          targetClassName="!w-2.5 !h-2.5 !bg-[#74948C] !border-none"
+          sourceClassName="!w-2.5 !h-2.5 !bg-[#578088] !border-none"
         />
 
         {data.src ? (
@@ -139,12 +224,22 @@ const ImageNode = memo(({ data, selected, id }) => {
             <img 
               src={data.src} 
               alt={data.label || 'Mood Board Image'} 
-              className="w-full h-full object-cover"
-              draggable={false}
+              className="w-full h-full object-cover nodrag cursor-grab active:cursor-grabbing"
+              draggable={true}
+              onDragStart={handleDragStart}
             />
             
             {/* Action Buttons - Top Right */}
             <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              {data.src && data.src.startsWith('raven-asset://canvas/') && (
+                <button
+                  onClick={() => setShowPromoteModal(true)}
+                  className="p-1 bg-blue-600/80 rounded hover:bg-blue-500 transition-colors nodrag"
+                  title="โปรโมตเข้าคลังวิจัย (Promote to Research)"
+                >
+                  <FolderUp size={10} className="text-white" />
+                </button>
+              )}
               <button
                 onClick={openSizeModal}
                 className="p-1 bg-gray-900/80 rounded hover:bg-gray-700 transition-colors nodrag"
@@ -318,6 +413,72 @@ const ImageNode = memo(({ data, selected, id }) => {
             <p className="mt-3 text-[8px] text-gray-600 text-center">
               💡 หรือลากมุมขวาล่างของรูปเพื่อ resize
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Promote to Research Modal */}
+      {showPromoteModal && (
+        <div 
+          className="fixed inset-0 z-[9999] flex items-center justify-center"
+          onClick={() => setShowPromoteModal(false)}
+        >
+          <div className="absolute inset-0 bg-black/70" />
+          <div 
+            className="relative bg-[#0d0d0d] border border-pink-500/30 rounded-2xl p-5 w-80 shadow-2xl nodrag"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <FolderUp size={14} className="text-pink-500" />
+                โปรโมตเข้าคลังวิจัย (Promote)
+              </h3>
+              <button 
+                onClick={() => setShowPromoteModal(false)} 
+                className="p-1 hover:bg-white/10 rounded text-gray-500 hover:text-white"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <p className="text-[10px] text-gray-400">
+                ย้ายไฟล์จากแคช Canvas ไปยังโฟลเดอร์ข้อมูลวิจัยหลัก เพื่อเก็บถาวรและบันทึกในระบบ SQLite
+              </p>
+
+              <div>
+                <label className="block text-[9px] text-gray-500 uppercase tracking-widest mb-1.5">
+                  เลือกโฟลเดอร์ปลายทาง
+                </label>
+                <select
+                  value={targetFolder}
+                  onChange={(e) => setTargetFolder(e.target.value)}
+                  className="w-full bg-[#151515] border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-pink-500/50"
+                >
+                  {folderOptions.map((opt) => (
+                    <option key={opt.path} value={opt.path}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex gap-2 justify-end mt-4">
+                <button
+                  onClick={() => setShowPromoteModal(false)}
+                  className="px-3 py-1.5 text-xs text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  onClick={handlePromote}
+                  className="px-3 py-1.5 text-xs text-white bg-pink-600 hover:bg-pink-500 rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <Database size={12} />
+                  ยืนยันการโปรโมต
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

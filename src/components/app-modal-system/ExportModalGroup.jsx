@@ -6,10 +6,17 @@ const ExportModalGroup = ({
   modals,
   closeModals,
   executeExport,
+  exportToGoogleDoc,
   handleExport,
 }) => {
   if (modals.active === "exportOptions") {
-    return <ExportOptionsModal onClose={closeModals} onExport={executeExport} />;
+    return (
+      <ExportOptionsModal
+        onClose={closeModals}
+        onExport={executeExport}
+        onGoogleDocExport={exportToGoogleDoc}
+      />
+    );
   }
 
   if (modals.active === "export") {

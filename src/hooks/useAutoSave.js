@@ -3,19 +3,22 @@
  *
  * Centralized auto-save + force-save logic for writer content.
  * Keeps timer/refs isolated and exposes flush + refs to the caller.
+ * Optimized to decouple keystroke events from parent re-renders via useDocumentStore.subscribe.
  */
 
 import { useEffect, useRef, useCallback } from "react";
 import { useDocumentStore } from "../stores";
 import { debugLog } from "../utils/debug";
+import {
+  buildDocumentContentAutosaveDoc,
+  buildSceneContentAutosaveDoc,
+} from "../utils/autoSaveDoc";
 import { saveItem } from "../utils/storageAdapter";
 
 export const useAutoSave = ({
-  content,
+  content: propContent,
   selectedScene,
-  getManuscript,
   setHasUnsavedChanges,
-  hasUnsavedChanges,
   ipcRenderer,
   debounceMs = 1000,
   snapshotIntervalMs = 10 * 60 * 1000,
@@ -25,52 +28,66 @@ export const useAutoSave = ({
   const autoSaveTimerRef = useRef(null);
   const lastSavedContentRef = useRef("");
   const lastSnapshotTimeRef = useRef(0);
-  const contentRef = useRef(content);
+  const contentRef = useRef(propContent ?? useDocumentStore.getState().content ?? "");
+  const selectedSceneRef = useRef(selectedScene);
+  const currentDocRef = useRef(currentDoc);
 
   useEffect(() => {
-    contentRef.current = content;
-  }, [content]);
+    selectedSceneRef.current = selectedScene;
+  }, [selectedScene]);
 
-  // Debounced auto-save (selected scene only)
   useEffect(() => {
-    if (!selectedScene || !currentDoc) return;
-    if (content === lastSavedContentRef.current) return;
+    currentDocRef.current = currentDoc;
+  }, [currentDoc]);
+
+  // Keep contentRef updated if passed as prop
+  useEffect(() => {
+    if (propContent !== undefined) {
+      contentRef.current = propContent;
+    }
+  }, [propContent]);
+
+  const triggerAutoSave = useCallback((newContent) => {
+    contentRef.current = newContent;
+    const scene = selectedSceneRef.current;
+    const doc = currentDocRef.current;
+    if (!scene || !doc) return;
+    if (newContent === lastSavedContentRef.current) return;
 
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
     }
 
-    if (!hasUnsavedChanges) {
-      setHasUnsavedChanges(true);
-    }
+    setHasUnsavedChanges(true);
 
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
-        const manuscript = [...getManuscript()];
-        const { chapterIdx, sceneIdx } = selectedScene;
+        const latestDoc = currentDocRef.current;
+        const latestScene = selectedSceneRef.current;
+        if (!latestDoc || !latestScene) return;
 
-        if (manuscript[chapterIdx]?.scenes?.[sceneIdx]) {
-          manuscript[chapterIdx].scenes[sceneIdx].content = content;
+        const { chapterIdx, sceneIdx } = latestScene;
+        const updatedDoc = buildSceneContentAutosaveDoc({
+          currentDoc: latestDoc,
+          chapterIdx,
+          sceneIdx,
+          content: contentRef.current,
+        });
 
-          const updatedDoc = {
-            ...currentDoc,
-            manuscript,
-            updatedAt: new Date().toISOString(),
-          };
-
-          await saveItem("documents", currentDoc.id, updatedDoc);
+        if (updatedDoc) {
+          await saveItem("documents", latestDoc.id, updatedDoc, { skipMirror: true });
 
           const now = Date.now();
           if (now - lastSnapshotTimeRef.current > snapshotIntervalMs) {
-            await ipcRenderer.invoke("vault:createSnapshot", {
-              docId: currentDoc.id,
+            await ipcRenderer?.invoke("vault:createSnapshot", {
+              docId: latestDoc.id,
               data: updatedDoc,
             });
             lastSnapshotTimeRef.current = now;
             debugLog("Snapshot created at", new Date().toLocaleTimeString());
           }
 
-          lastSavedContentRef.current = content;
+          lastSavedContentRef.current = contentRef.current;
           setCurrentDoc(updatedDoc);
           setHasUnsavedChanges(false);
 
@@ -80,30 +97,34 @@ export const useAutoSave = ({
         console.error("Auto-save failed:", err);
       }
     }, debounceMs);
+  }, [debounceMs, snapshotIntervalMs, ipcRenderer, setCurrentDoc, setHasUnsavedChanges]);
 
+  // Legacy / Prop mode: if propContent is provided, trigger auto-save on prop update
+  useEffect(() => {
+    if (propContent !== undefined) {
+      triggerAutoSave(propContent);
+    }
+  }, [propContent, triggerAutoSave]);
+
+  // Store-subscription mode: if propContent is NOT passed, listen directly to store changes without re-rendering parent
+  useEffect(() => {
+    if (propContent !== undefined) return;
+    const unsubscribe = useDocumentStore.subscribe((state, prevState) => {
+      if (state.content !== prevState?.content && state.content !== undefined) {
+        triggerAutoSave(state.content);
+      }
+    });
+    return () => unsubscribe();
+  }, [propContent, triggerAutoSave]);
+
+  // Cleanup timer on unmount
+  useEffect(() => {
     return () => {
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [
-    content,
-    currentDoc,
-    selectedScene,
-    getManuscript,
-    setCurrentDoc,
-    setHasUnsavedChanges,
-    hasUnsavedChanges,
-    ipcRenderer,
-    debounceMs,
-    snapshotIntervalMs,
-  ]);
-
-  // Stable ref for currentDoc to avoid flushPendingSave identity changing on every save
-  const currentDocRef = useRef(currentDoc);
-  useEffect(() => {
-    currentDocRef.current = currentDoc;
-  }, [currentDoc]);
+  }, []);
 
   const flushPendingSave = useCallback(async () => {
     const doc = currentDocRef.current;
@@ -115,31 +136,35 @@ export const useAutoSave = ({
     }
 
     try {
+      const scene = selectedSceneRef.current;
       const hasSelectedScene =
-        selectedScene &&
-        doc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[
-          selectedScene.sceneIdx
-        ];
+        scene &&
+        doc?.manuscript?.[scene.chapterIdx]?.scenes?.[scene.sceneIdx];
 
       if (hasSelectedScene) {
-        const manuscript = [...getManuscript()];
-        const { chapterIdx, sceneIdx } = selectedScene;
-        manuscript[chapterIdx].scenes[sceneIdx].content = contentRef.current;
+        const { chapterIdx, sceneIdx } = scene;
+        const updatedDoc = buildSceneContentAutosaveDoc({
+          currentDoc: doc,
+          chapterIdx,
+          sceneIdx,
+          content: contentRef.current,
+        });
 
-        const updatedDoc = {
-          ...doc,
-          manuscript,
-          updatedAt: new Date().toISOString(),
-        };
+        if (!updatedDoc) {
+          return;
+        }
 
         await saveItem("documents", doc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
       } else {
-        const updatedDoc = {
-          ...doc,
+        const updatedDoc = buildDocumentContentAutosaveDoc({
+          currentDoc: doc,
           content: contentRef.current,
-          updatedAt: new Date().toISOString(),
-        };
+        });
+
+        if (!updatedDoc) {
+          return;
+        }
 
         await saveItem("documents", doc.id, updatedDoc);
         setCurrentDoc(updatedDoc);
@@ -150,13 +175,7 @@ export const useAutoSave = ({
     } catch (err) {
       console.error("Force save failed:", err);
     }
-  }, [
-    selectedScene,
-    getManuscript,
-    ipcRenderer,
-    setCurrentDoc,
-    setHasUnsavedChanges,
-  ]);
+  }, [setCurrentDoc, setHasUnsavedChanges]);
 
   const setLastSavedContent = useCallback((value) => {
     lastSavedContentRef.current = value;

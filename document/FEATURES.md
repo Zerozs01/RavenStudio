@@ -69,8 +69,10 @@ This document summarizes the current feature set and architecture after the rece
 - Dossier export workflows:
   - focus export (scene-centered)
   - full narrative export
-- Canvas relationship graph is converted into text context and appended to dossier bundles.
-- Markdown conversion and metadata extraction utilities.
+- Canvas relationship graph is converted into text context and appended to dossier bundles with contextual truncation notices when nodes or edges exceed safe prompt limits.
+- Markdown conversion and O(1) memory metadata extraction utilities designed for multi-megabyte manuscripts.
+- Type-safe dossier generator pipeline supporting numeric character profile values, safe sensory/props parsing, and intensity 0 preservation.
+- Prompt injection and formatting sanitization preventing multiline notes from breaking markdown blockquote structure.
 
 ---
 
@@ -307,5 +309,4 @@ For the detailed refactor queue and latest measurements, see:
 
 - Changelog: `document/CHANGELOG.md`
 - Refactor plan: `document/REFACTOR_PLAN_V2.md`
-- Refactor report: `document/REFACTOR_REPORT_v1.md`
-- Roadmap: `document/ROADMAP_V10.md`
+- Historical archive: `document/archive/`

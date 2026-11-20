@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const useResearchSelectionDnD = ({
   ipcRenderer,
@@ -10,27 +10,18 @@ export const useResearchSelectionDnD = ({
 }) => {
   const [selectedId, setSelectedId] = useState(null);
   const [selectedIds, setSelectedIds] = useState(new Set());
-  const [lastClickedIndex, setLastClickedIndex] = useState(null);
+  const lastClickedIndexRef = useRef(null);
   const [dragOverTarget, setDragOverTarget] = useState(null);
   const [clipboard, setClipboard] = useState({ action: null, items: [] });
   const [previewItem, setPreviewItem] = useState(null);
 
   const getSelectedItems = useCallback(() => {
-    const flattenItems = (items) => {
-      let result = [];
-      for (const item of items) {
-        result.push(item);
-        if (item.children) result = result.concat(flattenItems(item.children));
-      }
-      return result;
-    };
-    const allItems = flattenItems(filteredContent);
-    return allItems.filter((item) => selectedIds.has(item.id));
+    return filteredContent.filter((item) => selectedIds.has(item.id));
   }, [filteredContent, selectedIds]);
 
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set());
-    setLastClickedIndex(null);
+    lastClickedIndexRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -50,53 +41,46 @@ export const useResearchSelectionDnD = ({
 
       const itemId = item.id;
       const visibleItems = filteredContent;
+      const lastIdx = lastClickedIndexRef.current;
 
-      if (e.shiftKey && lastClickedIndex !== null) {
-        const start = Math.min(lastClickedIndex, index);
-        const end = Math.max(lastClickedIndex, index);
+      if (e.shiftKey && lastIdx !== null) {
+        const start = Math.min(lastIdx, index);
+        const end = Math.max(lastIdx, index);
 
-        const newSelection = new Set(selectedIds);
-        for (let i = start; i <= end; i += 1) {
-          if (visibleItems[i]) {
-            newSelection.add(visibleItems[i].id);
+        setSelectedIds((prev) => {
+          const newSelection = new Set(prev);
+          for (let i = start; i <= end; i += 1) {
+            if (visibleItems[i]) {
+              newSelection.add(visibleItems[i].id);
+            }
           }
-        }
-        setSelectedIds(newSelection);
+          return newSelection;
+        });
       } else if (e.ctrlKey || e.metaKey) {
-        const newSelection = new Set(selectedIds);
-        if (newSelection.has(itemId)) {
-          newSelection.delete(itemId);
-        } else {
-          newSelection.add(itemId);
-        }
-        setSelectedIds(newSelection);
-        setLastClickedIndex(index);
+        setSelectedIds((prev) => {
+          const newSelection = new Set(prev);
+          if (newSelection.has(itemId)) {
+            newSelection.delete(itemId);
+          } else {
+            newSelection.add(itemId);
+          }
+          return newSelection;
+        });
+        lastClickedIndexRef.current = index;
       } else {
         setSelectedIds(new Set([itemId]));
-        setLastClickedIndex(index);
+        lastClickedIndexRef.current = index;
       }
 
       setSelectedId(item.type === "folder" ? null : itemId);
     },
-    [filteredContent, lastClickedIndex, selectedIds]
+    [filteredContent]
   );
 
   useEffect(() => {
     if (selectedIds.size === 0) return;
 
-    const flattenIds = (items) => {
-      const ids = new Set();
-      for (const item of items) {
-        ids.add(item.id);
-        if (item.children) {
-          const childIds = flattenIds(item.children);
-          childIds.forEach((id) => ids.add(id));
-        }
-      }
-      return ids;
-    };
-
-    const visibleIds = flattenIds(filteredContent);
+    const visibleIds = new Set(filteredContent.map((item) => item.id));
     const newSelection = new Set();
 
     selectedIds.forEach((id) => {

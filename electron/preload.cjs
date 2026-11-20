@@ -2,8 +2,11 @@
 
 const { contextBridge, ipcRenderer } = require("electron");
 
+ipcRenderer.setMaxListeners(30);
+
 const ALLOWED_INVOKE_CHANNELS = new Set([
   "db:backup",
+  "db:bulkSave",
   "db:delete",
   "db:get",
   "db:init",
@@ -25,6 +28,7 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   "maintenance:purgeSoftDeleted",
   "shell:open",
   "toggle-content-protection",
+  "vault:bulkSave",
   "vault:createSnapshot",
   "vault:delete",
   "vault:deleteAllVersions",
@@ -51,10 +55,20 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   "vault:restoreFromTrash",
   "vault:save",
   "vault:saveLink",
+  "vault:savePastedImage",
   "vault:saveResearchMeta",
   "vault:syncTags",
   "vault:updateLink",
+  "vault:cacheCanvasAsset",
+  "vault:promoteCanvasAsset",
+  "vault:deleteCachedAsset",
+  "vault:clearCanvasAssetsFolder",
+  "vault:startDragAsset",
   "window:focus",
+  "window:minimize",
+  "window:toggle-maximize",
+  "window:close",
+  "system:set-titlebar-theme",
 ]);
 
 const ALLOWED_SEND_CHANNELS = new Set(["app:flush-pending-saves:done"]);

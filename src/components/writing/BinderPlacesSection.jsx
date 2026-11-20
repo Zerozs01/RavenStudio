@@ -1,7 +1,8 @@
-import React from "react";
-import { ArrowLeft, Download, MapPin, Plus, Share2, Trash2 } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronRight, Download, MapPin, Plus, Share2, Trash2 } from "lucide-react";
 
 const BinderPlacesSection = ({
+  defaultOpen = false,
   currentDoc,
   quickViewPlace,
   setQuickViewPlace,
@@ -13,12 +14,20 @@ const BinderPlacesSection = ({
   removePlaceFromProject,
   setDeleteProjectPlaceConfirm,
 }) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
   return (
     <div className="px-2 mb-3">
-      <div className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#96E7F9] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group">
+      <div
+        className="flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-black text-[#96E7F9] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group select-none"
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        <span className="text-[#96E7F9]/70">
+          {isOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+        </span>
         <MapPin size={14} />
         <span className="flex-1">Places</span>
-        <div className="hidden group-hover:flex items-center gap-1">
+        <div className="hidden group-hover:flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -41,27 +50,29 @@ const BinderPlacesSection = ({
           </button>
         </div>
       </div>
-      <div className="ml-4 border-l border-[#1a1a1a]/50">
-        {(currentDoc.places || []).length === 0 ? (
-          <div className="text-[9px] text-gray-700 px-2 py-1 italic">No places yet</div>
-        ) : (
-          (currentDoc.places || []).map((place, idx) => (
-            <PlaceItem
-              key={place.id || `place_${idx}`}
-              place={place}
-              quickViewPlace={quickViewPlace}
-              setQuickViewPlace={setQuickViewPlace}
-              hasGlobalPlaceBackup={hasGlobalPlaceBackup}
-              canExportPlace={canExportPlace}
-              exportPlaceToGlobal={exportPlaceToGlobal}
-              removePlaceFromProject={removePlaceFromProject}
-              setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
-              setModals={setModals}
-              currentDoc={currentDoc}
-            />
-          ))
-        )}
-      </div>
+      {isOpen && (
+        <div className="ml-4 border-l border-[#1a1a1a]/50">
+          {(currentDoc.places || []).length === 0 ? (
+            <div className="text-[9px] text-gray-700 px-2 py-1 italic">No places yet</div>
+          ) : (
+            (currentDoc.places || []).map((place, idx) => (
+              <PlaceItem
+                key={place.id || `place_${idx}`}
+                place={place}
+                quickViewPlace={quickViewPlace}
+                setQuickViewPlace={setQuickViewPlace}
+                hasGlobalPlaceBackup={hasGlobalPlaceBackup}
+                canExportPlace={canExportPlace}
+                exportPlaceToGlobal={exportPlaceToGlobal}
+                removePlaceFromProject={removePlaceFromProject}
+                setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
+                setModals={setModals}
+                currentDoc={currentDoc}
+              />
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -91,7 +102,7 @@ const PlaceItem = ({
           setModals({ active: "editPlace", data: { ...place, projectId: currentDoc?.id } });
         }}
       >
-        <span className="text-xs">📍</span>
+        <span className="text-xs"></span>
         <span className="text-[10px] truncate flex-1">{place.name}</span>
 
         {(() => {

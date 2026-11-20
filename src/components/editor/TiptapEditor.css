@@ -11,69 +11,212 @@
 /* Dynamic Font Size Override for Tailwind Prose */
 .ProseMirror {
   font-size: 1em; /* Inherit from wrapper */
+  font-family: 'Sarabun', 'Kanit', 'Mitr', 'RavenSupermarket', 'RavenMahaniyom', sans-serif;
+  color: #f1f5f9;
 }
 .ProseMirror p,
 .ProseMirror ul,
 .ProseMirror ol {
   font-size: 1em !important;
 }
+
+/* Notion-Style Sentence & Block Rhythm (Tight Top/Bottom Margins) */
+.ProseMirror p {
+  margin-top: 3px !important;
+  margin-bottom: 3px !important;
+  line-height: 1.6;
+}
+
+.ProseMirror > *:first-child,
+.ProseMirror h1:first-child,
+.ProseMirror h2:first-child,
+.ProseMirror h3:first-child {
+  margin-top: 0 !important;
+}
+
+/* Force Custom Font Families */
+.ProseMirror [style*="font-family: RavenSupermarket"],
+.ProseMirror [style*="font-family:RavenSupermarket"] {
+  font-family: 'RavenSupermarket' !important;
+}
+
+.ProseMirror [style*="font-family: RavenMahaniyom"],
+.ProseMirror [style*="font-family:RavenMahaniyom"] {
+  font-family: 'RavenMahaniyom' !important;
+}
+
+
+.ProseMirror .somatic-cue-flag {
+  text-decoration-line: underline;
+  text-decoration-color: rgba(244, 114, 182, 0.9);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+  background-image: linear-gradient(
+    180deg,
+    transparent 64%,
+    rgba(168, 85, 247, 0.08) 64%
+  );
+  border-radius: 0.15rem;
+}
+
+/* Notion-Style Headings */
 .ProseMirror h1 {
-  font-size: 2.25em !important;
+  font-size: 1.85em !important;
+  font-family: inherit !important;
+  font-weight: 700;
+  margin-top: 1.25rem !important;
+  margin-bottom: 0.25rem !important;
+  line-height: 1.3;
 }
 .ProseMirror h2 {
-  font-size: 1.75em !important;
+  font-size: 1.5em !important;
+  font-family: inherit !important;
+  font-weight: 600;
+  margin-top: 1rem !important;
+  margin-bottom: 0.2rem !important;
+  line-height: 1.35;
 }
 .ProseMirror h3 {
-  font-size: 1.5em !important;
+  font-size: 1.25em !important;
+  font-family: inherit !important;
+  font-weight: 600;
+  margin-top: 0.75rem !important;
+  margin-bottom: 0.15rem !important;
+  line-height: 1.4;
+}
+
+/* Tight heading-to-content spacing */
+.ProseMirror h1 + p,
+.ProseMirror h2 + p,
+.ProseMirror h3 + p {
+  margin-top: 2px !important;
+}
+.ProseMirror h1 + h2,
+.ProseMirror h2 + h3 {
+  margin-top: 0.4rem !important;
 }
 
 /* Quote Block - Notion Style */
 .ProseMirror .quote-block,
 .ProseMirror blockquote {
-  border-left: 4px solid #6366f1;
+  border-left: 3px solid #6366f1;
   background: rgba(99, 102, 241, 0.08);
-  padding: 1rem 1.5rem;
-  margin: 1rem 0;
-  border-radius: 0 0.75rem 0.75rem 0;
+  padding: 0.4rem 0.85rem !important;
+  margin: 0.35rem 0 !important;
+  border-radius: 0 0.5rem 0.5rem 0;
   font-style: italic;
   color: #a5b4fc;
+}
+.ProseMirror blockquote p {
+  margin: 2px 0 !important;
 }
 
 /* Callout Block - Notion Style */
 .ProseMirror .callout-block {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 0.75rem;
-  padding: 1rem 1.25rem;
-  margin: 1rem 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: 0.5rem;
+  padding: 0.65rem 0.85rem !important;
+  margin: 0.35rem 0 !important;
 }
 .ProseMirror .callout-block[data-type="warning"],
 .ProseMirror .callout-block[data-type="success"],
 .ProseMirror .callout-block[data-type="error"] {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 .ProseMirror .callout-block[data-type="warning"]::before {
   content: "⚠️";
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   flex-shrink: 0;
 }
 .ProseMirror .callout-block[data-type="success"]::before {
   content: "✅";
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   flex-shrink: 0;
 }
 .ProseMirror .callout-block[data-type="error"]::before {
   content: "❌";
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   flex-shrink: 0;
 }
 
-/* Horizontal Rule */
+/* Callout inner content - compact Notion spacing */
+.ProseMirror .callout-block p {
+  margin-top: 2px !important;
+  margin-bottom: 2px !important;
+  line-height: 1.5;
+}
+.ProseMirror .callout-block > *:first-child {
+  margin-top: 0 !important;
+}
+.ProseMirror .callout-block > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+/* Compact gap between heading / toggle header and Callout block */
+.ProseMirror h1 + .callout-block,
+.ProseMirror h2 + .callout-block,
+.ProseMirror h3 + .callout-block,
+.ProseMirror .toggle-summary + .callout-block,
+.ProseMirror .toggle-content > .callout-block:first-child {
+  margin-top: 0.25rem !important;
+}
+
+/* Horizontal Rule - Notion Divider with generous interactive hit area */
 .ProseMirror hr {
-  border: none;
-  border-top: 2px solid rgba(255, 255, 255, 0.1);
-  margin: 2rem 0;
+  border: none !important;
+  height: 2px !important;
+  box-sizing: content-box !important;
+  padding: 8px 0 !important;
+  margin: 0.2rem 0 !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  background-clip: content-box !important;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.ProseMirror hr:hover:not(.ProseMirror-selectednode) {
+  background-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+/* Notion-style Selection: sleek translucent background highlight pill with accent center line, NO border outline */
+.ProseMirror hr.ProseMirror-selectednode {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+  border-radius: 4px !important;
+  background-clip: border-box !important;
+  background: linear-gradient(
+    to bottom,
+    rgba(59, 130, 246, 0.22) 0%,
+    rgba(59, 130, 246, 0.22) calc(50% - 1px),
+    #60a5fa calc(50% - 1px),
+    #60a5fa calc(50% + 1px),
+    rgba(59, 130, 246, 0.22) calc(50% + 1px),
+    rgba(59, 130, 246, 0.22) 100%
+  ) !important;
+}
+
+.ProseMirror hr.ProseMirror-selectednode:hover {
+  background: linear-gradient(
+    to bottom,
+    rgba(59, 130, 246, 0.28) 0%,
+    rgba(59, 130, 246, 0.28) calc(50% - 1px),
+    #93c5fd calc(50% - 1px),
+    #93c5fd calc(50% + 1px),
+    rgba(59, 130, 246, 0.28) calc(50% + 1px),
+    rgba(59, 130, 246, 0.28) 100%
+  ) !important;
+}
+
+/* Tight rhythm around hr */
+.ProseMirror * + hr {
+  margin-top: 0.2rem !important;
+}
+.ProseMirror hr + * {
+  margin-top: 0.25rem !important;
 }
 
 /* Placeholder */
@@ -123,10 +266,15 @@
 }
 
 /* Show drag handle when hovering over editor content */
-.ProseMirror:hover ~ .drag-handle,
+.ProseMirror:hover ~ .drag-handle:not(.hide),
 .drag-handle:hover,
 .drag-handle.show {
   opacity: 0.5;
+}
+
+.drag-handle.hide {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .drag-handle:hover {
@@ -178,12 +326,12 @@
 /* Bullet List Styling */
 .ProseMirror ul {
   list-style-type: disc;
-  padding-left: 1.5rem;
-  margin: 0.5rem 0;
+  padding-left: 1.4rem;
+  margin: 0.25rem 0 !important;
 }
 
 .ProseMirror ul li {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.15rem !important;
 }
 
 .ProseMirror ul li::marker {
@@ -193,12 +341,12 @@
 /* Ordered List Styling */
 .ProseMirror ol {
   list-style-type: decimal;
-  padding-left: 1.5rem;
-  margin: 0.5rem 0;
+  padding-left: 1.4rem;
+  margin: 0.25rem 0 !important;
 }
 
 .ProseMirror ol li {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.15rem !important;
 }
 
 .ProseMirror ol li::marker {
@@ -206,11 +354,19 @@
   font-weight: bold;
 }
 
+.ProseMirror li p {
+  margin: 0 !important;
+}
+
 /* Custom Toggle List - Minimal Notion Style */
 .ProseMirror .toggle-item {
-  margin: 0.25rem 0;
+  margin: 2px 0 !important;
   display: block;
   pointer-events: none; /* Make container transparent to drag-handle detector */
+}
+
+.ProseMirror .toggle-item + .toggle-item {
+  margin-top: 2px !important;
 }
 
 .ProseMirror .toggle-summary,
@@ -228,12 +384,16 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  padding: 1px 0;
+  min-height: 1.5em;
+  color: inherit;
+  cursor: pointer;
 }
 
 .ProseMirror .toggle-item .toggle-content {
   display: block;
-  padding-left: 1.7rem; /* Modern Notion-like indentation */
-  margin-top: 0.1rem;
+  padding: 0.15rem 0.25rem 0.15rem 1.6rem !important; /* Modern Notion-like indentation */
+  margin-top: 2px !important;
   pointer-events: none; /* Make content wrapper transparent as well */
 }
 
@@ -282,24 +442,27 @@
   font-weight: normal;
 }
 
-/* Toggle Headings - Refined Notion sizes */
+/* Toggle Headings - Refined Notion sizes & tight margins */
 .ProseMirror .toggle-summary[data-level="1"] {
-  font-size: 1.4em; 
+  font-size: 1.35em; 
   font-weight: 700;
   color: #ffffff;
   line-height: 1.3;
+  margin: 6px 0 2px !important;
 }
 .ProseMirror .toggle-summary[data-level="2"] {
-  font-size: 1.25em; 
+  font-size: 1.2em; 
   font-weight: 600;
   color: #f1f5f9;
-  line-height: 1.4;
+  line-height: 1.35;
+  margin: 4px 0 2px !important;
 }
 .ProseMirror .toggle-summary[data-level="3"] {
   font-size: 1.1em;
   font-weight: 500;
   color: #cbd5e1;
   line-height: 1.4;
+  margin: 3px 0 1px !important;
 }
 
 /* 
@@ -317,9 +480,16 @@
 }
 
 .ProseMirror .toggle-content {
-  padding: 0.25rem 0.5rem;
-  padding-left: 1.7rem; /* Indent content neatly under the text */
+  padding: 0.15rem 0.25rem 0.15rem 1.6rem !important; /* Indent content neatly under the text */
+  margin-top: 2px !important;
   animation: toggleOpen 0.2s ease;
+}
+
+.ProseMirror .toggle-content > *:first-child {
+  margin-top: 2px !important;
+}
+.ProseMirror .toggle-content > *:last-child {
+  margin-bottom: 2px !important;
 }
 
 @keyframes toggleOpen {
@@ -401,3 +571,67 @@
   outline: 3px solid #6366f1;
   outline-offset: 3px;
 }
+
+/* Table Block - Notion / Raven Dark Style */
+.ProseMirror table.raven-table,
+.ProseMirror table {
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  table-layout: fixed;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.ProseMirror table td,
+.ProseMirror table th {
+  min-width: 1em;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.65rem 0.85rem;
+  vertical-align: top;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.ProseMirror table th {
+  font-weight: 600;
+  background-color: rgba(99, 102, 241, 0.18);
+  color: #f8fafc !important;
+}
+
+.ProseMirror table td {
+  background-color: rgba(255, 255, 255, 0.02);
+  color: #f1f5f9 !important;
+}
+
+.ProseMirror table td *,
+.ProseMirror table th * {
+  color: inherit;
+}
+
+.ProseMirror table .selectedCell:after {
+  z-index: 2;
+  position: absolute;
+  content: "";
+  left: 0; right: 0; top: 0; bottom: 0;
+  background: rgba(99, 102, 241, 0.25);
+  pointer-events: none;
+}
+
+.ProseMirror table .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -0.5px;
+  width: 4px;
+  background-color: #6366f1;
+  pointer-events: none;
+}
+
+.ProseMirror table p {
+  margin: 0 !important;
+  line-height: 1.5;
+}
+

@@ -1,18 +1,32 @@
 import React from "react";
 import { Edit3, FileText, Plus, Trash2 } from "lucide-react";
+import { useUIStore, useBinderStore } from "../../stores";
+import { useDeleteHandler } from "../../hooks/useDeleteHandler";
 
-const BinderContextMenu = ({
-  binderContextMenu,
-  hideBinderContextMenu,
-  addChapter,
-  addScene,
-  getManuscript,
-  setRenameValue,
-  setIsRenamingBinder,
-  deleteChapter,
-  selectScene,
-  deleteScene,
-}) => {
+const BinderContextMenu = () => {
+  const {
+    binderContextMenu,
+    hideBinderContextMenu,
+    setIsRenamingBinder,
+  } = useUIStore();
+
+  const {
+    addChapter,
+    addScene,
+    getManuscript,
+    setRenameValue,
+    selectScene,
+    requestDelete: requestDeleteAction,
+    deleteConfirm,
+    setDeleteConfirm,
+  } = useBinderStore();
+
+  const { deleteChapter, deleteScene } = useDeleteHandler({
+    requestDeleteAction,
+    deleteConfirm,
+    setDeleteConfirm,
+  });
+
   if (!binderContextMenu.visible) return null;
 
   return (

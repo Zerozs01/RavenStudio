@@ -1,7 +1,13 @@
 /** @format */
 
-import { defineConfig } from "vite";
+import { defineConfig, searchForWorkspaceRoot } from "vite";
 import react from "@vitejs/plugin-react";
+
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const manualChunks = (id) => {
   const normalizedId = id.replace(/\\/g, "/");
@@ -33,14 +39,20 @@ const manualChunks = (id) => {
     return "icons-vendor";
   }
 
-  // Removed "state-vendor" to avoid circular dependency errors with use-sync-external-store
-
-  return "vendor";
+  // Let Rollup place all other third-party modules automatically.
+  // Forcing everything else into a single "vendor" chunk can create
+  // circular chunk init order (vendor <-> editor-vendor) in production.
+  return undefined;
 };
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
   base: "./",
   build: {
     rollupOptions: {
@@ -50,7 +62,24 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5174,
+    port: 5190,
     strictPort: true,
+    host: "127.0.0.1",
+    fs: {
+      strict: false,
+      allow: [searchForWorkspaceRoot(process.cwd())],
+    },
+    watch: {
+      ignored: ["**/src-tauri/**"],
+    },
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    server: {
+      deps: {
+        inline: true,
+      },
+    },
   },
 });

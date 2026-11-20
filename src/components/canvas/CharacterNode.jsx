@@ -2,29 +2,32 @@ import React, { memo } from 'react';
 import { User, Heart, Skull, Crown, Sparkles, Expand } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
+import { useUIStore } from '../../stores';
 
 /**
  * CharacterNode - Custom node for displaying character cards on canvas
  * Displays avatar, name, role, and status with connection handles
  * Double-click to open full profile modal
  */
+const STATUS_COLORS = {
+  alive: 'text-[#74948C] bg-[#74948C]/15',
+  dead: 'text-[#864E3E] bg-[#864E3E]/20',
+  broken: 'text-[#CFB580] bg-[#CFB580]/15',
+  corrupted: 'text-[#CA7C4C] bg-[#CA7C4C]/20',
+  unknown: 'text-gray-400 bg-gray-950/50'
+};
+
+const STATUS_ICONS = {
+  alive: <Sparkles size={10} />,
+  dead: <Skull size={10} />,
+  broken: <Heart size={10} />,
+  corrupted: <Crown size={10} />,
+  unknown: null
+};
+
 const CharacterNode = memo(({ data, selected, id }) => {
-  const statusColors = {
-    alive: 'text-green-400 bg-green-950/50',
-    dead: 'text-red-400 bg-red-950/50',
-    broken: 'text-purple-400 bg-purple-950/50',
-    corrupted: 'text-orange-400 bg-orange-950/50',
-    unknown: 'text-gray-400 bg-gray-950/50'
-  };
-
-  const statusIcons = {
-    alive: <Sparkles size={10} />,
-    dead: <Skull size={10} />,
-    broken: <Heart size={10} />,
-    corrupted: <Crown size={10} />,
-    unknown: null
-  };
-
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
   const status = data.status || 'alive';
 
   // Handle double-click to open full profile
@@ -39,11 +42,12 @@ const CharacterNode = memo(({ data, selected, id }) => {
     <div 
       className={`
         relative flex h-full w-full min-h-[180px] min-w-[150px] flex-col
-        bg-[#0d0d0d] border-2 rounded-2xl overflow-hidden shadow-2xl
+        border-2 rounded-2xl overflow-hidden shadow-2xl
         transition-all duration-300 cursor-pointer
+        ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
         ${selected 
-          ? 'border-indigo-500 shadow-[0_0_30px_rgba(99,102,241,0.3)]' 
-          : 'border-white/10 hover:border-white/30'
+          ? 'border-[#578088] shadow-[0_0_30px_rgba(87,128,136,0.4)]' 
+          : isLight ? 'border-slate-200 hover:border-slate-400' : 'border-[#3c3c3c] hover:border-white/30'
         }
       `}
       onDoubleClick={handleDoubleClick}
@@ -52,12 +56,12 @@ const CharacterNode = memo(({ data, selected, id }) => {
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
-        targetClassName="!w-3 !h-3 !bg-indigo-500 !border-2 !border-[#0d0d0d]"
-        sourceClassName="!w-3 !h-3 !bg-pink-500 !border-2 !border-[#0d0d0d]"
+        targetClassName={`!w-3 !h-3 !bg-[#578088] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
+        sourceClassName={`!w-3 !h-3 !bg-[#74948C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
       />
 
       {/* Avatar */}
-      <div className="w-full min-h-[96px] flex-1 bg-gradient-to-br from-indigo-900/30 to-black overflow-hidden relative group">
+      <div className="w-full min-h-[96px] flex-1 bg-gradient-to-br from-[#578088]/20 to-black overflow-hidden relative group">
         {data.avatar ? (
           <img 
             src={data.avatar} 
@@ -74,7 +78,7 @@ const CharacterNode = memo(({ data, selected, id }) => {
         {data.refId && (
           <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
             <div className="text-center">
-              <Expand size={20} className="mx-auto text-indigo-400 mb-1" />
+              <Expand size={20} className="mx-auto text-[#578088] mb-1" />
               <span className="text-[8px] text-white/70">Double-click to edit</span>
             </div>
           </div>
@@ -89,15 +93,15 @@ const CharacterNode = memo(({ data, selected, id }) => {
         )}
         
         {/* Status Badge */}
-        <div className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${statusColors[status]}`}>
-          {statusIcons[status]}
+        <div className={`mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${STATUS_COLORS[status] || STATUS_COLORS.alive}`}>
+          {STATUS_ICONS[status]}
           <span>{status}</span>
         </div>
       </div>
 
       {/* Glow effect when selected */}
       {selected && (
-        <div className="absolute inset-0 pointer-events-none border-2 border-indigo-500/50 rounded-2xl animate-pulse" />
+        <div className="absolute inset-0 pointer-events-none border-2 border-[#578088]/50 rounded-2xl animate-pulse" />
       )}
     </div>
   );

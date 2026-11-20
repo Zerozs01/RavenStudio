@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Network } from 'lucide-react';
 
-const CanvasThumbnailPreview = ({ nodes, edges }) => {
+const CanvasThumbnailPreview = memo(({ nodes, edges }) => {
   const { viewBox, computedNodes, computedEdges, strokeWidth } = useMemo(() => {
     const parsedNodes = (typeof nodes === 'string' ? JSON.parse(nodes) : nodes) || [];
     const parsedEdges = (typeof edges === 'string' ? JSON.parse(edges) : edges) || [];
@@ -47,6 +47,14 @@ const CanvasThumbnailPreview = ({ nodes, edges }) => {
     };
   }, [nodes, edges]);
 
+  const nodeById = useMemo(() => {
+    const map = new Map();
+    (computedNodes || []).forEach((n) => {
+      if (n?.id) map.set(n.id, n);
+    });
+    return map;
+  }, [computedNodes]);
+
   if (!computedNodes || computedNodes.length === 0 || !viewBox) {
     return (
       <div className="absolute inset-0 bg-[#0a0a0a]">
@@ -70,8 +78,8 @@ const CanvasThumbnailPreview = ({ nodes, edges }) => {
        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#FF8705] via-transparent to-transparent"></div>
        <svg className="w-full h-full opacity-80 mix-blend-screen" viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
            {computedEdges.map(edge => {
-              const sourceNode = computedNodes.find(n => n.id === edge.source);
-              const targetNode = computedNodes.find(n => n.id === edge.target);
+              const sourceNode = nodeById.get(edge.source);
+              const targetNode = nodeById.get(edge.target);
 
               if (!sourceNode || !targetNode) return null;
 
@@ -108,6 +116,6 @@ const CanvasThumbnailPreview = ({ nodes, edges }) => {
        </svg>
     </div>
   );
-};
+});
 
 export default CanvasThumbnailPreview;

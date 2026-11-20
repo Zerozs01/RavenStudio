@@ -1,9 +1,48 @@
-export const generateAtmosphereDossier = (projectDoc) => {
-  if (!projectDoc?.places || projectDoc.places.length === 0) return "";
+/** @format */
 
-  let dossier = `# 🌫️ ATMOSPHERE INJECTION\n\n`;
+import {
+  formatSceneMetricsInline,
+  formatSceneSymbolBeatsInline,
+  formatSceneSymbolsInline,
+  normalizeSceneCharacterArcBeats,
+  normalizeSceneSymbolBeats,
+} from "./sceneMetadata.js";
+
+const CHARACTER_EXPORT_FIELDS = Object.freeze([
+  { label: "Role", key: "role" },
+  { label: "Age", key: "age" },
+  { label: "Gender", key: "gender" },
+  { label: "Appearance", key: "appearance" },
+  { label: "Voice", key: "voice" },
+  { label: "Scent", key: "scent" },
+  { label: "Desire", key: "desire" },
+  { label: "Need", key: "need" },
+  { label: "Wound", key: "wound" },
+  { label: "Core Lie", key: "coreLie" },
+  { label: "Core Truth", key: "coreTruth" },
+  { label: "Libido", key: "libido" },
+  { label: "Orientation", key: "orientation" },
+  { label: "Kinks", key: "kinks", isArray: true },
+  { label: "Limits", key: "limits", isArray: true },
+  { label: "Arousal Signs", key: "arousal" },
+  { label: "Defense", key: "defense" },
+]);
+
+const sanitizeInlineNote = (note) => {
+  if (!note && note !== 0) return "";
+  return String(note).replace(/\r?\n/g, " ").trim();
+};
+
+export const generateAtmosphereDossier = (projectDoc) => {
+  if (!projectDoc?.places || !Array.isArray(projectDoc.places) || projectDoc.places.length === 0) {
+    return "";
+  }
+
+  const chunks = [`# 🌫️ ATMOSPHERE INJECTION\n\n`];
 
   projectDoc.places.forEach((place) => {
+    if (!place) return;
+    const name = place.name || "Unnamed Place";
     const lighting = place.lighting || place.atmosphere?.lighting;
     const scent = place.scent || place.atmosphere?.scent;
     const sound = place.sound || place.atmosphere?.soundscape || place.atmosphere?.sound;
@@ -17,144 +56,231 @@ export const generateAtmosphereDossier = (projectDoc) => {
     const props = place.props || place.hiddenFeatures?.props;
     const history = place.history || place.hiddenFeatures?.history;
 
-    dossier += `## 📍 ${place.name}\n`;
+    chunks.push(`## ${name}\n`);
 
-    if (type) dossier += `- **Type:** ${type}\n`;
-    if (accessibility) dossier += `- **Access:** ${accessibility}\n`;
+    if (type) chunks.push(`- **Type:** ${type}\n`);
+    if (accessibility) chunks.push(`- **Access:** ${accessibility}\n`);
 
-    dossier += `\n### Sensory Details\n`;
-    if (lighting) dossier += `- **🔦 Lighting:** ${lighting}\n`;
-    if (scent) dossier += `- **👃 Scent:** ${scent}\n`;
-    if (sound) dossier += `- **🔊 Sound:** ${sound}\n`;
-    if (temperature) dossier += `- **🌡️ Temperature:** ${temperature}\n`;
+    chunks.push(`\n### Sensory Details\n`);
+    if (lighting) chunks.push(`- **🔦 Lighting:** ${lighting}\n`);
+    if (scent) chunks.push(`- **👃 Scent:** ${scent}\n`);
+    if (sound) chunks.push(`- **🔊 Sound:** ${sound}\n`);
+    if (temperature) chunks.push(`- **🌡️ Temperature:** ${temperature}\n`);
 
     if (layout) {
-      dossier += `\n### Physical Layout\n`;
-      dossier += `${layout}\n`;
+      chunks.push(`\n### Physical Layout\n${layout}\n`);
     }
 
-    const hasHiddenFeatures = privacy || risk || (props && props.length > 0) || history;
+    const hasProps = Array.isArray(props)
+      ? props.length > 0
+      : typeof props === "string" && props.trim().length > 0;
+    const hasHiddenFeatures = privacy || risk || hasProps || history;
+
     if (hasHiddenFeatures) {
-      dossier += `\n### Hidden Features\n`;
-      if (privacy) dossier += `- **Privacy Score:** ${privacy}/5\n`;
-      if (risk && risk !== "None") dossier += `- **Risk Factor:** ${risk}\n`;
-      if (props && props.length > 0) {
-        const propsArr = Array.isArray(props) ? props : props.split(",").map((s) => s.trim());
-        dossier += `- **Props Available:** ${propsArr.join(", ")}\n`;
+      chunks.push(`\n### Hidden Features\n`);
+      if (privacy) chunks.push(`- **Privacy Score:** ${privacy}/5\n`);
+      if (risk && risk !== "None") chunks.push(`- **Risk Factor:** ${risk}\n`);
+      if (hasProps) {
+        const propsArr = Array.isArray(props)
+          ? props
+          : typeof props === "string"
+            ? props.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+        if (propsArr.length > 0) {
+          chunks.push(`- **Props Available:** ${propsArr.join(", ")}\n`);
+        }
       }
-      if (history) dossier += `- **Memory/History:** ${history}\n`;
+      if (history) chunks.push(`- **Memory/History:** ${history}\n`);
     }
 
-    dossier += "\n";
+    chunks.push("\n");
   });
 
-  return dossier;
+  return chunks.join("");
 };
 
 export const generateAlchemyDossier = (sceneData, projectDoc) => {
   if (!sceneData) return "";
 
   const tone = sceneData.toneMode || "hybrid";
-  const intensity = sceneData.intensity || 3;
+  const rawIntensity = sceneData.intensity ?? 3;
+  const intensity = typeof rawIntensity === "number" ? Math.max(0, Math.min(5, rawIntensity)) : 3;
   const pov = sceneData.pov || "third";
   const povCharId = sceneData.povCharacter;
   const focus = sceneData.narrativeFocus || "sensory";
   const monologue = sceneData.internalMonologue || "medium";
 
   let povCharName = "";
-  if (pov === "first" && povCharId && projectDoc?.characters) {
-    const char = projectDoc.characters.find((entry) => entry.id === povCharId);
+  if (pov === "first" && povCharId && Array.isArray(projectDoc?.characters)) {
+    const char = projectDoc.characters.find((entry) => entry?.id === povCharId);
     povCharName = char?.name || "Unknown";
   }
 
-  let dossier = `# 🧪 ALCHEMY SETTINGS (AI Instructions)\n\n`;
+  const chunks = [`# 🧪 ALCHEMY SETTINGS (AI Instructions)\n\n`];
 
   const toneLabels = {
     gold: "GOLD (Poetic, Romantic, Elegant)",
     iron: "IRON (Raw, Explicit, Visceral)",
     hybrid: "HYBRID (Balanced Mix)",
   };
-  dossier += `- **Tone Mode:** ${toneLabels[tone] || tone}\n`;
+  chunks.push(`- **Tone Mode:** ${toneLabels[tone] || tone}\n`);
 
-  const intensityLabels = ["", "Mild", "Moderate", "Intense", "Extreme", "Brutal"];
-  dossier += `- **Intensity:** ${intensity}/5 (${intensityLabels[intensity] || "Moderate"})\n`;
+  const intensityLabels = ["Calm / Zero", "Mild", "Moderate", "Intense", "Extreme", "Brutal"];
+  chunks.push(`- **Intensity:** ${intensity}/5 (${intensityLabels[intensity] || "Moderate"})\n`);
 
   const povLabels = {
     first: `First Person${povCharName ? ` (${povCharName}'s View)` : ""}`,
     third: "Third Person Limited",
     omniscient: "Third Person Omniscient",
   };
-  dossier += `- **POV:** ${povLabels[pov] || pov}\n`;
+  chunks.push(`- **POV:** ${povLabels[pov] || pov}\n`);
 
   const focusLabels = {
     sensory: "Sensory (Sight, Sound, Smell, Touch, Taste)",
     psychological: "Psychological (Thoughts, Emotions, Internal Conflict)",
     action: "Action (Movement, Speed, Intensity)",
   };
-  dossier += `- **Focus:** ${focusLabels[focus] || focus}\n`;
+  chunks.push(`- **Focus:** ${focusLabels[focus] || focus}\n`);
 
   const monoLabels = {
     low: "LOW (Minimal internal thoughts, action-focused)",
     medium: "MEDIUM (Balanced thoughts and action)",
     high: "HIGH (Heavy internal monologue, stream of consciousness)",
   };
-  dossier += `- **Internal Voice:** ${monoLabels[monologue] || monologue}\n`;
+  chunks.push(`- **Internal Voice:** ${monoLabels[monologue] || monologue}\n\n`);
 
-  dossier += "\n";
-  return dossier;
+  return chunks.join("");
 };
 
 export const generateCharacterDossier = (projectDoc) => {
-  if (!projectDoc?.characters || projectDoc.characters.length === 0) return "";
+  if (!projectDoc?.characters || !Array.isArray(projectDoc.characters) || projectDoc.characters.length === 0) {
+    return "";
+  }
 
-  let dossier = `# 👥 CAST DOSSIER\n`;
+  const chunks = [`# 👥 CAST DOSSIER\n`];
 
   projectDoc.characters.forEach((char) => {
-    dossier += `## ${char.name} ${char.aliases ? `(${char.aliases})` : ""}\n`;
+    if (!char) return;
+    const name = char.name || "Unnamed Character";
+    chunks.push(`## ${name} ${char.aliases ? `(${char.aliases})` : ""}\n`);
 
-    const fields = [
-      { label: "Role", key: "role" },
-      { label: "Age", key: "age" },
-      { label: "Gender", key: "gender" },
-      { label: "Appearance", key: "appearance" },
-      { label: "Voice", key: "voice" },
-      { label: "Scent", key: "scent" },
-      { label: "Desire", key: "desire" },
-      { label: "Wound", key: "wound" },
-      { label: "Libido", key: "libido" },
-      { label: "Orientation", key: "orientation" },
-      { label: "Kinks", key: "kinks", isArray: true },
-      { label: "Limits", key: "limits", isArray: true },
-      { label: "Arousal Signs", key: "arousal" },
-      { label: "Defense", key: "defense" },
-    ];
-
-    fields.forEach((field) => {
+    CHARACTER_EXPORT_FIELDS.forEach((field) => {
       let val = char[field.key];
 
-      if (field.isArray && Array.isArray(val)) val = val.join(", ");
+      if (field.isArray && Array.isArray(val)) {
+        val = val.join(", ");
+      }
 
-      if (val && typeof val === "string" && val.trim() !== "" && val !== "undefined") {
-        dossier += `- **${field.label}:** ${val.trim()}\n`;
+      const hasValue =
+        val !== undefined &&
+        val !== null &&
+        val !== "undefined" &&
+        String(val).trim() !== "";
+
+      if (hasValue) {
+        chunks.push(`- **${field.label}:** ${String(val).trim()}\n`);
       }
     });
 
-    if (char.relationships && char.relationships.length > 0) {
+    if (char.relationships) {
       let relText = "";
       if (typeof char.relationships === "string") {
-        relText = char.relationships;
-      } else {
+        relText = char.relationships.trim();
+      } else if (Array.isArray(char.relationships)) {
+        if (char.relationships.length > 0) {
+          relText = JSON.stringify(char.relationships);
+        }
+      } else if (typeof char.relationships === "object" && Object.keys(char.relationships).length > 0) {
         relText = JSON.stringify(char.relationships);
       }
-      if (relText.trim() !== "" && relText !== "[]") {
-        dossier += `- **Relationships:** ${relText}\n`;
+
+      if (relText && relText !== "[]" && relText !== "{}") {
+        chunks.push(`- **Relationships:** ${relText}\n`);
       }
     }
 
-    dossier += "\n";
+    chunks.push("\n");
   });
 
-  return dossier;
+  return chunks.join("");
+};
+
+export const generateSceneMetricsDossier = (
+  sceneData,
+  chapterData = null,
+  projectDoc = null,
+) => {
+  if (!sceneData) return "";
+
+  const metricsLine = formatSceneMetricsInline(sceneData.metrics);
+  const symbolBeatsLine = formatSceneSymbolBeatsInline(
+    sceneData.symbolBeats,
+    sceneData.symbols,
+  );
+  const symbolsLine = formatSceneSymbolsInline(sceneData.symbols);
+  const characterArcBeats = normalizeSceneCharacterArcBeats(
+    sceneData.characterArcBeats,
+  );
+  const symbolBeats = normalizeSceneSymbolBeats(
+    sceneData.symbolBeats,
+    sceneData.symbols,
+  );
+
+  const chunks = [`> **Scene Metrics:** ${metricsLine}\n`];
+
+  if (symbolBeatsLine) {
+    chunks.push(`> **Symbols:** ${symbolBeatsLine}\n`);
+  } else if (symbolsLine) {
+    chunks.push(`> **Symbols:** ${symbolsLine}\n`);
+  }
+
+  const notedSymbolBeats = symbolBeats.filter((entry) => entry.note);
+  if (notedSymbolBeats.length > 0) {
+    chunks.push(`> **Symbolic Beats:**\n`);
+    notedSymbolBeats.forEach((entry) => {
+      const cleanNote = sanitizeInlineNote(entry.note);
+      chunks.push(`> - ${entry.label} [${entry.stage}] — ${cleanNote}\n`);
+    });
+  }
+
+  const chapterCharacterIds = Array.isArray(chapterData?.characters)
+    ? chapterData.characters
+    : [];
+  const arcBeatCharIds = Object.keys(characterArcBeats);
+  const chapterCharIdSet = new Set(chapterCharacterIds);
+
+  const orderedCharacterIds = [
+    ...chapterCharacterIds.filter((characterId) => characterArcBeats[characterId]),
+    ...arcBeatCharIds.filter((characterId) => !chapterCharIdSet.has(characterId)),
+  ];
+
+  if (orderedCharacterIds.length > 0) {
+    const projectCharacters = Array.isArray(projectDoc?.characters)
+      ? projectDoc.characters
+      : [];
+    const charNameMap = new Map(
+      projectCharacters.map((char) => [char.id, char.name]),
+    );
+
+    chunks.push(`> **Character Arc:**\n`);
+
+    orderedCharacterIds.forEach((characterId) => {
+      const beat = characterArcBeats[characterId];
+      const labels = [];
+      if (beat.needPressure) labels.push("Need Pressure");
+      if (beat.lieExposed) labels.push("Lie Exposed");
+      if (beat.truthHint) labels.push("Truth Hint");
+      if (beat.somaticCue) labels.push("Somatic Cue");
+
+      const characterName = charNameMap.get(characterId) || "Unknown Character";
+      const detail = labels.length > 0 ? labels.join(", ") : "Note only";
+      const cleanNote = beat.note ? ` — ${sanitizeInlineNote(beat.note)}` : "";
+      chunks.push(`> - ${characterName}: ${detail}${cleanNote}\n`);
+    });
+  }
+
+  chunks.push("\n");
+  return chunks.join("");
 };
 
 const getCanvasNodeTypeLabel = (type) => {
@@ -186,50 +312,65 @@ export const generateCanvasGraphContext = (projectDoc, dbCanvases = []) => {
   if (!projectDoc?.id || !Array.isArray(dbCanvases) || dbCanvases.length === 0) return "";
 
   const projectCanvases = dbCanvases.filter(
-    (canvas) => canvas && !canvas.isTrashed && canvas.projectId === projectDoc.id
+    (canvas) => canvas && !canvas.isTrashed && canvas.projectId === projectDoc.id,
   );
   if (projectCanvases.length === 0) return "";
 
-  let dossier = `# 🕸️ CANVAS RELATIONSHIP MAP\n\n`;
+  const MAX_CANVASES = 10;
+  const MAX_NODES = 120;
+  const MAX_EDGES = 180;
 
-  projectCanvases.slice(0, 10).forEach((canvas, index) => {
+  const chunks = [`# 🕸️ CANVAS RELATIONSHIP MAP\n\n`];
+
+  projectCanvases.slice(0, MAX_CANVASES).forEach((canvas, index) => {
     const nodes = Array.isArray(canvas.nodes) ? canvas.nodes : [];
     const edges = Array.isArray(canvas.edges) ? canvas.edges : [];
     if (nodes.length === 0 && edges.length === 0) return;
 
     const nodeById = new Map(nodes.map((node) => [node.id, node]));
-    dossier += `## Canvas ${index + 1}: ${canvas.name || "Untitled Canvas"}\n`;
+    chunks.push(`## Canvas ${index + 1}: ${canvas.name || "Untitled Canvas"}\n`);
 
     if (nodes.length > 0) {
-      dossier += `### Nodes\n`;
-      nodes.slice(0, 120).forEach((node) => {
+      chunks.push(`### Nodes\n`);
+      nodes.slice(0, MAX_NODES).forEach((node) => {
         const nodeType = getCanvasNodeTypeLabel(node.type);
         const nodeText = getCanvasNodeText(node);
-        dossier += `- [${nodeType}] ${nodeText}\n`;
+        chunks.push(`- [${nodeType}] ${nodeText}\n`);
       });
-      dossier += `\n`;
+      if (nodes.length > MAX_NODES) {
+        chunks.push(`- _...and ${nodes.length - MAX_NODES} more nodes truncated for context limit._\n`);
+      }
+      chunks.push(`\n`);
     }
 
     if (edges.length > 0) {
-      dossier += `### Relationships\n`;
-      edges.slice(0, 180).forEach((edge) => {
+      chunks.push(`### Relationships\n`);
+      edges.slice(0, MAX_EDGES).forEach((edge) => {
         const sourceNode = nodeById.get(edge.source);
         const targetNode = nodeById.get(edge.target);
         const sourceText = getCanvasNodeText(sourceNode || { id: edge.source });
         const targetText = getCanvasNodeText(targetNode || { id: edge.target });
         const relation = String(edge.label || edge.data?.colorKey || "linked").trim() || "linked";
-        dossier += `- Node [${sourceText}] is connected to [${targetText}] via [${relation}] connection.\n`;
+        chunks.push(`- Node [${sourceText}] is connected to [${targetText}] via [${relation}] connection.\n`);
       });
-      dossier += `\n`;
+      if (edges.length > MAX_EDGES) {
+        chunks.push(`- _...and ${edges.length - MAX_EDGES} more relationships truncated for context limit._\n`);
+      }
+      chunks.push(`\n`);
     }
   });
 
-  return dossier;
+  if (projectCanvases.length > MAX_CANVASES) {
+    chunks.push(`_...and ${projectCanvases.length - MAX_CANVASES} more canvases truncated for context limit._\n\n`);
+  }
+
+  return chunks.join("");
 };
 
 export const extractMetadata = (mdContent) => {
-  if (!mdContent) return "";
-  const firstLine = mdContent.split("\n")[0].trim();
+  if (!mdContent || typeof mdContent !== "string") return "";
+  const newlineIdx = mdContent.indexOf("\n");
+  const firstLine = (newlineIdx === -1 ? mdContent : mdContent.slice(0, newlineIdx)).trim();
 
   const checkLine = firstLine.replace(/^[\*\-\_`># ]+/, "");
 
@@ -238,4 +379,3 @@ export const extractMetadata = (mdContent) => {
   }
   return "";
 };
-

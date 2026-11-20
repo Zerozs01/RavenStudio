@@ -12,11 +12,34 @@
 
 import { create } from "zustand";
 import { useDocumentStore } from "./useDocumentStore";
-import { listItems, saveItem } from "../utils/storageAdapter";
+import { requireIpcRenderer } from "../utils/electronBridge";
+import { getItem, listItems, saveItem, bulkSave } from "../utils/storageAdapter";
+import {
+  persistCurrentDocMutation,
+  persistCurrentDocPatch,
+} from "../utils/currentDocMutations";
+import {
+  removeCharacterFromProjectDoc,
+  removeImportedCharacterFromProjectDoc,
+} from "../utils/projectEntityCleanup";
 
 const getDocumentBindings = () => {
   const { currentDoc, setCurrentDoc } = useDocumentStore.getState();
   return { currentDoc, setCurrentDoc };
+};
+
+const deleteCharacterTimelineEntries = async (characterIds = []) => {
+  const ids = [...new Set((characterIds || []).filter(Boolean))];
+  if (ids.length === 0) return;
+
+  try {
+    const ipcRenderer = requireIpcRenderer();
+    for (const characterId of ids) {
+      await ipcRenderer.invoke("db:relTimeline:deleteByChar", { characterId });
+    }
+  } catch (error) {
+    console.warn("Failed to cleanup relationship timeline entries:", error);
+  }
 };
 
 const isCharacterActive = (char) => {
@@ -101,14 +124,15 @@ export const useCharacterStore = create((set, get) => ({
       isLocal: true,
     };
 
-    const updatedDoc = {
-      ...currentDoc,
-      characters: [...(currentDoc.characters || []), newChar],
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc,
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        characters: [...(doc.characters || []), newChar],
+      }),
+    });
 
     return newChar;
   },
@@ -120,44 +144,38 @@ export const useCharacterStore = create((set, get) => ({
     const { currentDoc, setCurrentDoc } = getDocumentBindings();
     if (!currentDoc) return;
 
-    const updatedChars = (currentDoc.characters || []).map((c) =>
-      c.id === charId
-        ? { ...c, ...charData, updatedAt: new Date().toISOString() }
-        : c,
-    );
-
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc,
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        characters: (doc.characters || []).map((character) =>
+          character.id === charId
+            ? { ...character, ...charData, updatedAt: new Date().toISOString() }
+            : character,
+        ),
+      }),
+    });
   },
 
   /**
    * Delete project character (requires confirmation for local chars)
    */
   deleteProjectCharacter: async (charId) => {
-    const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc || !charId) {
+    if (!charId) {
       console.error("deleteProjectCharacter: missing currentDoc or charId");
       return;
     }
 
-    const updatedChars = (currentDoc.characters || []).filter(
-      (c) => c.id !== charId,
-    );
+    const { currentDoc, setCurrentDoc } = getDocumentBindings();
+    const result = await persistCurrentDocMutation({
+      currentDoc,
+      setCurrentDoc,
+      mutateDoc: (doc) => removeCharacterFromProjectDoc(doc, charId),
+    });
 
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await deleteCharacterTimelineEntries(result?.removedCharacterIds);
   },
 
   /**
@@ -165,20 +183,13 @@ export const useCharacterStore = create((set, get) => ({
    */
   removeFromProject: async (charId) => {
     const { currentDoc, setCurrentDoc } = getDocumentBindings();
-    if (!currentDoc) return;
+    const result = await persistCurrentDocMutation({
+      currentDoc,
+      setCurrentDoc,
+      mutateDoc: (doc) => removeCharacterFromProjectDoc(doc, charId),
+    });
 
-    const updatedChars = (currentDoc.characters || []).filter(
-      (c) => c.id !== charId,
-    );
-
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await deleteCharacterTimelineEntries(result?.removedCharacterIds);
 
     setTimeout(() => window.focus(), 100);
   },
@@ -200,14 +211,15 @@ export const useCharacterStore = create((set, get) => ({
       importedAt: new Date().toISOString(),
     };
 
-    const updatedDoc = {
-      ...currentDoc,
-      characters: [...(currentDoc.characters || []), importedChar],
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc,
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        characters: [...(doc.characters || []), importedChar],
+      }),
+    });
     return importedChar;
   },
 
@@ -264,14 +276,15 @@ export const useCharacterStore = create((set, get) => ({
       return c;
     });
 
-    const updatedDoc = {
-      ...currentDoc,
-      characters: updatedChars,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setCurrentDoc(updatedDoc);
-    await saveItem("documents", currentDoc.id, updatedDoc);
+    await persistCurrentDocPatch({
+      currentDoc,
+      setCurrentDoc,
+      saveDocument: saveItem,
+      patchOrUpdater: (doc) => ({
+        ...doc,
+        characters: updatedChars,
+      }),
+    });
 
     return globalChar;
   },
@@ -287,13 +300,53 @@ export const useCharacterStore = create((set, get) => ({
     if (!char) return;
 
     try {
+      const { currentDoc, setCurrentDoc } = getDocumentBindings();
       const trashedChar = {
         ...char,
         isTrashed: true,
         trashedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
 
       await saveItem("characters", charId, trashedChar);
+
+      const docs = await listItems("documents", { force: true });
+      const docsToSave = [];
+      const timelineCleanupCharIds = [];
+
+      for (const docMeta of docs || []) {
+        const fullDoc = await getItem("documents", docMeta.id);
+        if (!fullDoc?.id) continue;
+
+        const cleanupResult = removeImportedCharacterFromProjectDoc(
+          fullDoc,
+          charId,
+        );
+
+        if (!cleanupResult.changed) continue;
+
+        const updatedDoc = {
+          ...cleanupResult.updatedDoc,
+          updatedAt: new Date().toISOString(),
+        };
+
+        docsToSave.push({ id: fullDoc.id, data: updatedDoc });
+        if (cleanupResult.removedCharacterIds && cleanupResult.removedCharacterIds.length > 0) {
+          timelineCleanupCharIds.push(...cleanupResult.removedCharacterIds);
+        }
+
+        if (currentDoc?.id === fullDoc.id) {
+          setCurrentDoc(updatedDoc);
+        }
+      }
+
+      if (docsToSave.length > 0) {
+        await bulkSave("documents", docsToSave);
+      }
+
+      if (timelineCleanupCharIds.length > 0) {
+        await deleteCharacterTimelineEntries(timelineCleanupCharIds);
+      }
 
       const refreshed = await listItems("characters", { force: true });
       set({ dbCharacters: refreshed || [] });
@@ -319,33 +372,36 @@ export const useCharacterStore = create((set, get) => ({
       });
 
       const updatedDbChars = [...dbCharacters];
-
-      for (const char of charsToUpdate) {
-        const updatedChar = {
+      const charsToSave = charsToUpdate.map((char) => ({
+        id: char.id,
+        data: {
           ...char,
           folder: cleanNewFolder,
           updatedAt: new Date().toISOString(),
-        };
-        await saveItem("characters", char.id, updatedChar);
+        },
+      }));
 
-        const index = updatedDbChars.findIndex((c) => c.id === char.id);
-        if (index !== -1) {
-          updatedDbChars[index] = updatedChar;
-        }
+      if (charsToSave.length > 0) {
+        await bulkSave("characters", charsToSave);
+        charsToSave.forEach((item) => {
+          const index = updatedDbChars.findIndex((c) => c.id === item.id);
+          if (index !== -1) {
+            updatedDbChars[index] = item.data;
+          }
+        });
       }
 
       set({ dbCharacters: updatedDbChars });
 
       // After updating global characters, sync changes to project characters
       // that were imported from these global characters.
-      const { listItems: listDocs, saveItem: saveDoc } =
-        await import("../utils/storageAdapter");
       const { currentDoc, setCurrentDoc } = getDocumentBindings();
-      const allDocs = await listDocs("documents", { force: true });
+      const allDocs = await listItems("documents", { force: true });
 
       const updatedGlobalIds = charsToUpdate.map((c) => c.id);
 
       if (allDocs) {
+        const docsToSave = [];
         for (const doc of allDocs) {
           if (!doc.characters || doc.characters.length === 0) continue;
 
@@ -372,13 +428,17 @@ export const useCharacterStore = create((set, get) => ({
               updatedAt: new Date().toISOString(),
             };
 
-            await saveDoc("documents", doc.id, updatedDoc);
+            docsToSave.push({ id: doc.id, data: updatedDoc });
 
             // If the modified doc is the currently active doc, update the state
             if (currentDoc && currentDoc.id === doc.id) {
               setCurrentDoc(updatedDoc);
             }
           }
+        }
+
+        if (docsToSave.length > 0) {
+          await bulkSave("documents", docsToSave);
         }
       }
     } catch (err) {

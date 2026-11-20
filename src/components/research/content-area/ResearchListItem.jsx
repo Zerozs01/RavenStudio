@@ -72,8 +72,8 @@ const ResearchListItem = ({
       }}
       className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer group transition-all ${
         itemIsSelected
-          ? "bg-indigo-500/10 border-indigo-500 ring-1 ring-indigo-500/50"
-          : "bg-white/5 border-white/10 hover:border-[#FFD166]/50"
+          ? "bg-violet-500/10 border-violet-500 ring-1 ring-violet-500/50"
+          : "bg-white/5 border-white/10 hover:border-violet-500/40"
       } ${
         isGhostTarget ? "border-emerald-400 ring-2 ring-emerald-400/50 bg-emerald-500/10" : ""
       }`}
@@ -87,7 +87,7 @@ const ResearchListItem = ({
       </div>
       <span
         className={`flex-1 text-sm transition-colors truncate ${
-          itemIsSelected ? "text-indigo-300" : "group-hover:text-indigo-300"
+          itemIsSelected ? "text-violet-200" : "group-hover:text-violet-200"
         }`}
       >
         {item.name}

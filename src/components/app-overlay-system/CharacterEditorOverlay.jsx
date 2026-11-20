@@ -2,15 +2,19 @@ import React from "react";
 import { EyeOff, Share2 } from "lucide-react";
 import CharacterProfileModal from "../CharacterProfileModal";
 import { debugLog } from "../../utils/debug";
+import { useCharacterStore, useDocumentStore } from "../../stores";
 
-const CharacterEditorOverlay = ({
-  editingProjectChar,
-  setEditingProjectChar,
-  exportToGlobalCharacter,
-  addProjectCharacter,
-  editProjectCharacter,
-  projectId
-}) => {
+const CharacterEditorOverlay = () => {
+  const {
+    editingProjectChar,
+    setEditingProjectChar,
+    exportToGlobalCharacter,
+    addProjectCharacter,
+    editProjectCharacter,
+  } = useCharacterStore();
+
+  const projectId = useDocumentStore((state) => state.currentDoc?.id);
+
   if (!editingProjectChar) return null;
 
   return (
@@ -22,9 +26,9 @@ const CharacterEditorOverlay = ({
           setTimeout(() => window.focus(), 100);
         }}
       />
-      <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 max-w-2xl w-full rounded-3xl p-8 shadow-2xl max-h-[85vh] overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-black text-white uppercase tracking-wider">
+      <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-gradient-to-b from-[#141824] via-[#0f121d] to-[#0a0c13] border border-[#212638] max-w-2xl w-full rounded-3xl p-6 md:p-8 shadow-2xl max-h-[88vh] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#1f2434]">
+          <h2 className="text-lg font-black text-white uppercase tracking-wider bg-gradient-to-r from-white via-indigo-100 to-indigo-300 bg-clip-text text-transparent flex items-center gap-2">
             {editingProjectChar.isNew ? "➕ สร้างตัวละครใหม่" : `✏️ แก้ไข: ${editingProjectChar.name}`}
           </h2>
           <div className="flex items-center gap-2">

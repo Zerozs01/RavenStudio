@@ -8,33 +8,77 @@
  * @format
  */
 
-import React, { useEffect, useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import EditorToolbar from './EditorToolbar';
 import BlockContextMenu from './BlockContextMenu';
 import FloatingMenu from './FloatingMenu';
 import EditorSearchWidget from './editor/EditorSearchWidget';
+import SomaticCuePromptPanel from './editor/SomaticCuePromptPanel';
 import { debugLog } from '../utils/debug';
+import { useSettingsStore } from '../stores';
+import { getIpcRenderer } from '../utils/electronBridge';
+import { extractImageFilesFromEvent, savePastedImageToVault } from '../utils/clipboardImageHelper';
 import {
   useSlashCommandSuggestion,
   useCharacterMentionSuggestion,
   buildEditorExtensions,
   getEditorProseClass,
 } from './editor/useTiptapConfig';
+import {
+  analyzeSomaticCueText,
+  loadSomaticCueSuggestions,
+} from '../utils/somaticCuePrompt';
+import { tryConvertMarkdownTable } from '../utils/markdownTableParser';
 import './editor/TiptapEditor.css';
 import 'tippy.js/dist/tippy.css';
 
 const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode, characters }) => {
   const [fontSize, setFontSize] = useState(18);
   const [contextMenu, setContextMenu] = useState({ show: false, x: 0, y: 0 });
+  const [somaticPrompt, setSomaticPrompt] = useState({
+    key: null,
+    analysis: null,
+    suggestions: [],
+    loading: false,
+  });
+  const [dismissedPromptKey, setDismissedPromptKey] = useState(null);
   
   const isUpdatingRef = React.useRef(false);
+  const somaticRequestIdRef = React.useRef(0);
+  const somaticCueCustomSuggestions = useSettingsStore(
+    (state) => state.somaticCueCustomSuggestions,
+  );
 
   const getSuggestionConfig = useSlashCommandSuggestion();
   const getCharacterMentionConfig = useCharacterMentionSuggestion(characters);
 
+  const getActiveParagraphContext = useCallback((instance) => {
+    // ป้องกันการแครชหาก Editor ถูกทำลายแล้ว (เช่น ตอนเปลี่ยนหน้า/สลับแท็บอย่างรวดเร็วใน React StrictMode)
+    if (!instance || instance.isDestroyed || !instance.state) return null;
+
+    const { $from } = instance.state.selection;
+    for (let depth = $from.depth; depth >= 0; depth -= 1) {
+      const node = $from.node(depth);
+      if (node?.type?.name !== 'paragraph') continue;
+
+      return {
+        start: $from.start(depth),
+        text: node.textContent || '',
+      };
+    }
+    return null;
+  }, []);
+
+  const lastSyncedContentRef = React.useRef(content);
+
+  const editorExtensions = useMemo(
+    () => buildEditorExtensions({ getSuggestionConfig, getCharacterMentionConfig }),
+    [getSuggestionConfig, getCharacterMentionConfig]
+  );
+
   const editor = useEditor({
-    extensions: buildEditorExtensions({ getSuggestionConfig, getCharacterMentionConfig }),
+    extensions: editorExtensions,
     content: content,
     autofocus: 'end',
     editorProps: {
@@ -42,11 +86,26 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
         class: getEditorProseClass(isIncognito, isRawMode),
         spellcheck: 'false',
       },
-      // Handle pasted HTML from external apps like Notion
+      // Handle plain text paste (e.g. Markdown tables copied as plain text)
+      transformPastedText(text) {
+        if (!text) return text;
+        const htmlTable = tryConvertMarkdownTable(text);
+        if (htmlTable) {
+          return htmlTable;
+        }
+        return text;
+      },
+      // Handle pasted HTML from external apps like Notion, VS Code, ChatGPT
       transformPastedHTML(html) {
         if (!html) return html;
 
         console.log("Raven Intercepted Paste HTML length:", html.length);
+
+        // Check if pasted HTML contains a Markdown table format
+        const markdownTableHtml = tryConvertMarkdownTable(html);
+        if (markdownTableHtml) {
+          return markdownTableHtml;
+        }
 
         // 0. Pre-process literal '&lt;aside&gt;' text into true HTML tags before DOM is parsed
         html = html.replace(/&lt;aside&gt;/gi, '<aside>').replace(/&lt;\/aside&gt;/gi, '</aside>');
@@ -223,21 +282,64 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
             aside.parentNode.replaceChild(div, aside);
           });
 
-          // Convert inline Notion colors (<span class="notion-amber"> etc to inline colors)
-          // Just as a fallback
-          const coloredSpans = doc.querySelectorAll('span[style*="color"]');
-          coloredSpans.forEach(span => {
-            // Tiptap's TextStyle handles inline style colors, so this should just work
-            // But we can clean it up if needed
+          // Strip inline text colors inside table cells when pasting HTML to prevent dark-on-dark text
+          const tableElements = doc.querySelectorAll('table td, table th');
+          tableElements.forEach(el => {
+            const childrenWithColor = el.querySelectorAll('[style*="color"]');
+            childrenWithColor.forEach(child => {
+              child.style.color = '';
+              if (!child.getAttribute('style')) {
+                child.removeAttribute('style');
+              }
+            });
           });
 
-          return doc.body.innerHTML;
+          const parserResult = doc.body.innerHTML;
+          return parserResult;
         } catch (err) {
           console.error('Error transforming pasted HTML:', err);
           return html;
         }
       },
-      // Handle drop from Research Page
+      // Handle paste (e.g. Snipping tool / clipboard images)
+      handlePaste: (view, event) => {
+        const imageFiles = extractImageFilesFromEvent(event);
+        if (imageFiles.length > 0) {
+          event.preventDefault();
+
+          (async () => {
+            const ipc = getIpcRenderer();
+            if (!ipc) return;
+
+            for (const file of imageFiles) {
+              try {
+                const res = await savePastedImageToVault(ipc, {
+                  file,
+                  targetFolder: 'assets',
+                });
+                if (res?.success && res.url) {
+                  const { schema } = view.state;
+                  const node =
+                    schema.nodes.resizableImage?.create({ src: res.url }) ||
+                    schema.nodes.image?.create({ src: res.url });
+                  if (node) {
+                    const transaction = view.state.tr.replaceSelectionWith(node);
+                    view.dispatch(transaction);
+                    debugLog('📸 Inserted pasted image:', res.url);
+                  }
+                }
+              } catch (err) {
+                console.error('Failed to insert pasted image in Tiptap:', err);
+              }
+            }
+          })();
+
+          return true;
+        }
+
+        return false;
+      },
+      // Handle drop from Research Page or external files
       handleDrop: (view, event, slice, moved) => {
         const imageUrl = event.dataTransfer?.getData('application/raven-image-url');
         
@@ -245,7 +347,9 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
           const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (coordinates) {
             const { schema } = view.state;
-            const node = schema.nodes.image?.create({ src: imageUrl });
+            const node =
+              schema.nodes.resizableImage?.create({ src: imageUrl }) ||
+              schema.nodes.image?.create({ src: imageUrl });
             if (node) {
               const transaction = view.state.tr.insert(coordinates.pos, node);
               view.dispatch(transaction);
@@ -254,13 +358,52 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
             }
           }
         }
+
+        // Handle external dropped image files (e.g. from desktop or Snipping Tool)
+        const imageFiles = extractImageFilesFromEvent(event);
+        if (imageFiles.length > 0) {
+          event.preventDefault();
+          const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          const insertPos = coordinates ? coordinates.pos : view.state.selection.from;
+
+          (async () => {
+            const ipc = getIpcRenderer();
+            if (!ipc) return;
+
+            for (const file of imageFiles) {
+              try {
+                const res = await savePastedImageToVault(ipc, {
+                  file,
+                  targetFolder: 'assets',
+                });
+                if (res?.success && res.url) {
+                  const { schema } = view.state;
+                  const node =
+                    schema.nodes.resizableImage?.create({ src: res.url }) ||
+                    schema.nodes.image?.create({ src: res.url });
+                  if (node) {
+                    const transaction = view.state.tr.insert(insertPos, node);
+                    view.dispatch(transaction);
+                    debugLog('📸 Inserted dropped image:', res.url);
+                  }
+                }
+              } catch (err) {
+                console.error('Failed to insert dropped image in Tiptap:', err);
+              }
+            }
+          })();
+
+          return true;
+        }
         
         return false;
       },
     },
     onUpdate: ({ editor }) => {
       isUpdatingRef.current = true;
-      onChange(editor.getHTML());
+      const newHtml = editor.getHTML();
+      lastSyncedContentRef.current = newHtml;
+      onChange(newHtml);
     },
   });
 
@@ -271,19 +414,100 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     }
   }, [editor, setEditorRef]);
 
+  useEffect(() => {
+    // หลีกเลี่ยงการรันเอฟเฟกต์หาก editor ถูกทำลายแล้วในระหว่าง cleanup/re-mount ของ React DEV mode
+    if (!editor || editor.isDestroyed) return;
+
+    let active = true;
+    let debounceTimer = null;
+
+    const syncSomaticPrompt = async () => {
+      const context = getActiveParagraphContext(editor);
+      const text = String(context?.text || '').trim();
+
+      if (!text) {
+        if (active) {
+          setSomaticPrompt({ key: null, analysis: null, suggestions: [], loading: false });
+        }
+        return;
+      }
+
+      const analysis = analyzeSomaticCueText(text);
+      const promptKey = `${context?.start || 0}:${text}`;
+
+      if (!analysis.hasPrompt || dismissedPromptKey === promptKey) {
+        if (active) {
+          setSomaticPrompt({ key: promptKey, analysis: null, suggestions: [], loading: false });
+        }
+        return;
+      }
+
+      const requestId = somaticRequestIdRef.current + 1;
+      somaticRequestIdRef.current = requestId;
+
+      setSomaticPrompt({
+        key: promptKey,
+        analysis,
+        suggestions: [],
+        loading: true,
+      });
+
+      const suggestions = await loadSomaticCueSuggestions(analysis.primaryIntentKey, {
+        limit: 6,
+        customSuggestions: somaticCueCustomSuggestions,
+      });
+
+      if (!active || somaticRequestIdRef.current !== requestId) return;
+
+      setSomaticPrompt({
+        key: promptKey,
+        analysis,
+        suggestions,
+        loading: false,
+      });
+    };
+
+    const debouncedSyncSomaticPrompt = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (active) syncSomaticPrompt();
+      }, 250);
+    };
+
+    syncSomaticPrompt();
+    editor.on('selectionUpdate', debouncedSyncSomaticPrompt);
+    editor.on('update', debouncedSyncSomaticPrompt);
+
+    return () => {
+      active = false;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      editor.off('selectionUpdate', debouncedSyncSomaticPrompt);
+      editor.off('update', debouncedSyncSomaticPrompt);
+    };
+  }, [
+    dismissedPromptKey,
+    editor,
+    getActiveParagraphContext,
+    somaticCueCustomSuggestions,
+  ]);
+
   // Handle external content updates (e.g. loading from DB, switching scenes)
   useEffect(() => {
-      if (editor && content !== editor.getHTML()) {
-           if (!isUpdatingRef.current) {
-               editor.commands.setContent(content || '');
-           }
+    if (!editor || editor.isDestroyed) return;
+
+    if (content !== lastSyncedContentRef.current) {
+      lastSyncedContentRef.current = content;
+      if (!isUpdatingRef.current) {
+        editor.commands.setContent(content || "", false);
       }
-      isUpdatingRef.current = false;
+    }
+    isUpdatingRef.current = false;
   }, [content, editor]);
 
   // Update editor classes when modes change (Incognito / Raw Mode)
   useEffect(() => {
-    if (!editor) return;
+    // ป้องกันการเรียกใช้ setOptions บนอินสแตนซ์ที่หมดอายุการใช้งานแล้ว
+    if (!editor || editor.isDestroyed) return;
     
     editor.setOptions({
       editorProps: {
@@ -301,10 +525,11 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
       const isDragHandle = e.target.classList.contains('drag-handle') || e.target.closest('.drag-handle');
       const isToggleArrowContextMenu = e.type === 'contextmenu' && e.target.closest('.toggle-arrow');
       
-      if ((isDragHandle || isToggleArrowContextMenu) && editor) {
+      // ป้องกันการคำนวณตำแหน่งพิกัดของ เมาส์ บน editor ที่ถูกทำลายไปแล้ว
+      if ((isDragHandle || isToggleArrowContextMenu) && editor && !editor.isDestroyed) {
         e.preventDefault();
         
-        const pos = editor.view.posAtCoords({ left: e.clientX + 30, top: e.clientY });
+        const pos = editor.view?.posAtCoords({ left: e.clientX + 30, top: e.clientY });
         if (pos) {
           editor.chain().focus().setTextSelection(pos.pos).run();
         }
@@ -322,15 +547,41 @@ const TiptapEditor = ({ content, onChange, setEditorRef, isIncognito, isRawMode,
     };
   }, [editor]);
 
+  const handleInsertSomaticSuggestion = useCallback(
+    (value) => {
+      if (!editor || !value) return;
+      editor.chain().focus().insertContent(`${value} `).run();
+      setDismissedPromptKey(somaticPrompt?.key || null);
+    },
+    [editor, somaticPrompt?.key],
+  );
+
+  const visibleSomaticPrompt = useMemo(
+    () =>
+      somaticPrompt?.analysis?.hasPrompt
+        ? somaticPrompt
+        : null,
+    [somaticPrompt],
+  );
+
   return (
-    <div className="tiptap-container h-full flex flex-col relative">
+    <div className="tiptap-container h-full flex flex-col relative bg-[#1e1e1e]">
       <EditorSearchWidget editor={editor} />
       {/* Fixed Header Toolbar - Google Docs Style */}
       <EditorToolbar editor={editor} fontSize={fontSize} setFontSize={setFontSize} />
       
       {/* Editor Content */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar">
+      <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#1e1e1e]">
         <div className="max-w-4xl mx-auto px-8 py-6" style={{ fontSize: `${fontSize}px` }}>
+          {visibleSomaticPrompt && (
+            <SomaticCuePromptPanel
+              analysis={visibleSomaticPrompt.analysis}
+              suggestions={visibleSomaticPrompt.suggestions}
+              loading={visibleSomaticPrompt.loading}
+              onInsertSuggestion={handleInsertSomaticSuggestion}
+              onDismiss={() => setDismissedPromptKey(visibleSomaticPrompt.key)}
+            />
+          )}
           <EditorContent editor={editor} />
           
           {/* Floating Menu - appears when text is selected */}

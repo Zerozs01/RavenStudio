@@ -634,4 +634,20 @@ export const slashCommandItems = [
       );
     },
   },
+  // --- TABLE COMMAND ---
+  {
+    title: "Table",
+    description: "📊 แทรกตาราง 3x3",
+    icon: "📊",
+    aliases: ["table", "grid", "matrix", "ตาราง"],
+    category: "insert",
+    command: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+        .run();
+    },
+  },
 ];

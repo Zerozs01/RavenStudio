@@ -38,16 +38,19 @@ const TrashItemSection = ({
   if (trashedItems.length === 0) return null;
 
   return (
-    <div className="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl overflow-hidden">
+    <div className="bg-[#0d0d0d] border border-indigo-500/10 rounded-2xl overflow-hidden">
       <div className="px-6 py-4 border-b border-[#1a1a1a] flex items-center gap-3">
         {icon}
-        <span className="text-xs font-black text-gray-400 uppercase tracking-widest">
+        <span className="text-xs font-black text-indigo-200 uppercase tracking-widest">
           {label} ({trashedItems.length})
         </span>
       </div>
       <div className="divide-y divide-[#1a1a1a]">
-        {trashedItems.map(item => (
-          <div key={item.id} className="px-6 py-4 flex items-center justify-between hover:bg-white/5 transition-colors">
+        {trashedItems.map((item, itemIdx) => (
+          <div
+            key={item.id || `${category}-${item.title || item.name || "item"}-${itemIdx}`}
+            className="px-6 py-4 flex items-center justify-between hover:bg-indigo-500/5 transition-colors"
+          >
             <div className="flex items-center gap-3">
               {renderItemInfo(item)}
             </div>
@@ -58,7 +61,7 @@ const TrashItemSection = ({
                   await saveVaultItem(category, item.id, restored);
                   loadVault();
                 }}
-                className="px-3 py-1.5 bg-green-900/20 hover:bg-green-600 text-green-500 hover:text-white text-[9px] font-bold rounded-lg border border-green-800/30 transition-all"
+                className="px-3 py-1.5 bg-indigo-950/30 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[9px] font-bold rounded-lg border border-indigo-800/30 transition-all"
               >
                 Restore
               </button>

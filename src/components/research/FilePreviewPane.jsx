@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { ExternalLink, File, Hash, Link, PanelRightClose, Pin, Plus, ZoomIn, ZoomOut } from 'lucide-react';
 
 const FilePreviewPane = ({ 
@@ -25,11 +25,24 @@ const FilePreviewPane = ({
     setPan({ x: 0, y: 0 });
   }, [item.id]);
 
-  const handleWheelZoom = (e) => {
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
-    setZoom(prev => Math.min(Math.max(0.1, prev * delta), 5));
-  };
+  const containerRef = useRef(null);
+
+  // Handle wheel zoom
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleWheel = (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 0.9 : 1.1;
+      setZoom(prev => Math.min(Math.max(0.1, prev * delta), 5));
+    };
+
+    container.addEventListener('wheel', handleWheel, { passive: false });
+    return () => {
+      container.removeEventListener('wheel', handleWheel);
+    };
+  }, []);
   
   const handleStartPan = (e) => {
     e.preventDefault();
@@ -71,7 +84,7 @@ const FilePreviewPane = ({
         <div className="flex items-center gap-1 shrink-0">
           <button 
             onClick={() => isPinned ? onUnpin(item) : onPin(item)} 
-            className={`p-1.5 rounded transition-colors ${isPinned ? 'bg-indigo-600 text-white' : 'hover:bg-white/10 text-gray-500 hover:text-white'}`}
+            className={`p-1.5 rounded transition-colors ${isPinned ? 'bg-violet-600 text-white' : 'hover:bg-white/10 text-gray-500 hover:text-violet-200'}`}
             title={isPinned ? "Unpin" : "Pin"}
           >
              <Pin size={12} fill={isPinned ? "currentColor" : "none"} />
@@ -90,10 +103,10 @@ const FilePreviewPane = ({
         </div>
       </div>
 
-      {/* 2. Image Body */}
+      {/* 2. Content Body */}
       <div 
+        ref={containerRef}
         className="flex-1 overflow-hidden relative bg-[#050505] cursor-grab active:cursor-grabbing flex items-center justify-center"
-        onWheel={handleWheelZoom}
         onMouseDown={handleStartPan}
         onMouseMove={handlePan}
         onMouseUp={handleStopPan}
@@ -101,13 +114,13 @@ const FilePreviewPane = ({
       >
         {/* Float Controls */}
         <div className="absolute top-2 right-2 z-20 bg-black/60 backdrop-blur rounded flex items-center gap-1 px-1.5 py-1 text-[10px] text-white border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity">
-           <button onClick={() => setZoom(z => Math.max(0.1, z - 0.1))} className="hover:text-indigo-400 p-0.5"><ZoomOut size={10} /></button>
+           <button onClick={() => setZoom(z => Math.max(0.1, z - 0.1))} className="hover:text-violet-300 p-0.5"><ZoomOut size={10} /></button>
            <span className="min-w-[24px] text-center">{Math.round(zoom * 100)}%</span>
-           <button onClick={() => setZoom(z => Math.min(5, z + 0.1))} className="hover:text-indigo-400 p-0.5"><ZoomIn size={10} /></button>
-           <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-indigo-400 ml-1 uppercase">R</button>
+           <button onClick={() => setZoom(z => Math.min(5, z + 0.1))} className="hover:text-violet-300 p-0.5"><ZoomIn size={10} /></button>
+           <button onClick={() => { setZoom(1); setPan({x:0, y:0}); }} className="hover:text-violet-300 ml-1 uppercase">R</button>
         </div>
 
-        {/* Image Preview - supports both local files and remote image URLs (links) */}
+        {/* Content Preview - supports images, remote links, PDFs, and general files */}
         {(() => {
           // Check if item is an image file
           const isImageFile = item.fileType && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(item.fileType.toLowerCase());
@@ -161,6 +174,14 @@ const FilePreviewPane = ({
                 <span className="text-[10px] text-gray-600 mt-4 break-all max-w-sm">{item.url}</span>
               </div>
             );
+          } else if (item.fileType?.toLowerCase() === 'pdf' || item.path?.toLowerCase().endsWith('.pdf')) {
+            return (
+              <iframe 
+                src={`vault://research/${item.id}`} 
+                className="w-full h-full bg-white border-0" 
+                title={item.name} 
+              />
+            );
           } else {
             // Other file types
             return (
@@ -200,7 +221,7 @@ const FilePreviewPane = ({
          </div>
          <button 
             onClick={() => onOpenTags(item)}
-            className="p-1 rounded hover:bg-white/10 text-gray-500 hover:text-indigo-400 transition-colors"
+            className="p-1 rounded hover:bg-white/10 text-gray-500 hover:text-violet-300 transition-colors"
             title="Edit Tags"
          >
            <Hash size={12} />
@@ -209,7 +230,5 @@ const FilePreviewPane = ({
     </div>
   );
 };
-
-
 
 export default FilePreviewPane;

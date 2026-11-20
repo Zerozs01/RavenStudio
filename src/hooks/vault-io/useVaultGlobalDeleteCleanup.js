@@ -2,6 +2,11 @@
 
 import { useCallback } from "react";
 import { listItems } from "../../utils/storageAdapter";
+import { requireIpcRenderer } from "../../utils/electronBridge";
+import {
+  removeImportedCharacterFromProjectDoc,
+  removeImportedPlaceFromProjectDoc,
+} from "../../utils/projectEntityCleanup";
 
 export const useVaultGlobalDeleteCleanup = ({
   loadVault,
@@ -12,6 +17,7 @@ export const useVaultGlobalDeleteCleanup = ({
   setDbPlaces,
   setDbCharacters,
   setDbDocuments,
+  deleteCharacterTimelineEntries,
 }) => {
   const runOrphanTagCleanup = useCallback(async () => {
     const docs = await listItems("documents");
@@ -88,6 +94,36 @@ export const useVaultGlobalDeleteCleanup = ({
       const isTag = target._type === "tag";
       const isCanvas = target.type === "canvas";
 
+      const cleanupImportedEntitiesFromDocuments = async (cleanupDoc) => {
+        const documentList =
+          Array.isArray(documents) && documents.length > 0
+            ? documents
+            : await listItems("documents", { force: true });
+
+        for (const docMeta of documentList || []) {
+          const fullDoc = await getFullVaultItem("documents", docMeta.id);
+          if (!fullDoc?.id) continue;
+
+          const cleanupResult = cleanupDoc(fullDoc);
+          if (!cleanupResult?.changed) continue;
+
+          const updatedDoc = {
+            ...cleanupResult.updatedDoc,
+            updatedAt: now,
+          };
+
+          await saveVaultItem("documents", fullDoc.id, updatedDoc);
+
+          if (
+            typeof deleteCharacterTimelineEntries === "function" &&
+            Array.isArray(cleanupResult.removedCharacterIds) &&
+            cleanupResult.removedCharacterIds.length > 0
+          ) {
+            await deleteCharacterTimelineEntries(cleanupResult.removedCharacterIds);
+          }
+        }
+      };
+
       try {
         if (isTag) {
           const rootTagId = target.id;
@@ -140,6 +176,13 @@ export const useVaultGlobalDeleteCleanup = ({
             updatedAt: now,
           };
           await saveVaultItem("canvases", target.id, trashedCanvas);
+
+          try {
+            const ipcRenderer = requireIpcRenderer();
+            await ipcRenderer.invoke("vault:clearCanvasAssetsFolder", { canvasId: target.id });
+          } catch (err) {
+            console.error("❌ Failed to clear canvas assets folder on canvas delete:", err);
+          }
         } else if (target._type === "place") {
           const trashedPlace = {
             ...target,
@@ -148,6 +191,9 @@ export const useVaultGlobalDeleteCleanup = ({
             updatedAt: now,
           };
           await saveVaultItem("places", target.id, trashedPlace);
+          await cleanupImportedEntitiesFromDocuments((doc) =>
+            removeImportedPlaceFromProjectDoc(doc, target.id),
+          );
           setDbPlaces((prev) =>
             prev.map((place) =>
               place.id === target.id ? trashedPlace : place,
@@ -161,6 +207,9 @@ export const useVaultGlobalDeleteCleanup = ({
             updatedAt: now,
           };
           await saveVaultItem("characters", target.id, trashedCharacter);
+          await cleanupImportedEntitiesFromDocuments((doc) =>
+            removeImportedCharacterFromProjectDoc(doc, target.id),
+          );
           setDbCharacters((prev) =>
             prev.map((char) =>
               char.id === target.id ? trashedCharacter : char,

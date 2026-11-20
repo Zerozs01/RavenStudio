@@ -1,0 +1,7 @@
+{
+  "mode": "standard",
+  "phase": "phase_1",
+  "phases_graph": {},
+  "starter_prompt": "Verify Git status and resolve uncommitted files in feature/upgrade12",
+  "title": "resume_upgrade12"
+}

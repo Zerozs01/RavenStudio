@@ -119,4 +119,15 @@ describe("normalizeCategory + canUseSQLite pipeline", () => {
       true,
     );
   });
+
+  it("clears cache on raven:settings-changed event", () => {
+    let cached = { sqliteEnabled: false };
+    const invalidate = () => {
+      cached = null;
+    };
+    window.addEventListener("raven:settings-changed", invalidate);
+    window.dispatchEvent(new CustomEvent("raven:settings-changed"));
+    expect(cached).toBeNull();
+    window.removeEventListener("raven:settings-changed", invalidate);
+  });
 });

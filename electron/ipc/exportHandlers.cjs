@@ -239,6 +239,47 @@ function register(ipcMain) {
       }
     },
   );
+
+  // Export batch .txt files per scene/page into user-selected directory
+  ipcMain.handle(
+    "vault:exportBatchFiles",
+    async (event, { defaultFolderName = "Exported_Manuscript_Pages", files = [] }) => {
+      try {
+        const { dialog, BrowserWindow } = require("electron");
+        const focusedWindow = BrowserWindow.getFocusedWindow();
+        const dialogResult = await dialog.showOpenDialog(focusedWindow || undefined, {
+          properties: ["openDirectory", "createDirectory"],
+          title: "Select Directory to Save .txt Pages / Scenes",
+        });
+
+        if (dialogResult.canceled || !dialogResult.filePaths[0]) {
+          return { success: false, canceled: true };
+        }
+
+        const targetBaseDir = dialogResult.filePaths[0];
+        const targetDir = path.join(targetBaseDir, defaultFolderName);
+        if (!fs.existsSync(targetDir)) {
+          fs.mkdirSync(targetDir, { recursive: true });
+        }
+
+        let count = 0;
+        for (const file of files) {
+          const filePath = path.join(targetDir, file.relativePath);
+          const fileDir = path.dirname(filePath);
+          if (!fs.existsSync(fileDir)) {
+            fs.mkdirSync(fileDir, { recursive: true });
+          }
+          fs.writeFileSync(filePath, file.content || "", "utf-8");
+          count++;
+        }
+
+        return { success: true, count, path: targetDir };
+      } catch (err) {
+        console.error("Batch Export Error:", err);
+        return { success: false, error: err.message };
+      }
+    },
+  );
 }
 
 module.exports = { register };

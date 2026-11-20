@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   buildResearchTargetFolder,
   collectUniqueExtractedTags,
@@ -7,6 +7,7 @@ import {
   isLikelyImageUrlForQuickSave,
 } from "./research-import/importWorkflowUtils";
 import createResearchExternalDropHandlers from "./research-import/externalDropHandlers";
+import { savePastedImageToVault } from "../utils/clipboardImageHelper";
 
 export const useResearchImportWorkflow = ({
   ipcRenderer,
@@ -24,8 +25,8 @@ export const useResearchImportWorkflow = ({
 
   const fileInputRef = useRef(null);
   const dragCounter = useRef(0);
-  const resetGhostPreview = () => setGhostPreview(createEmptyGhostPreview());
-  const resetImportProgress = () => setImportProgress(createEmptyImportProgress());
+  const resetGhostPreview = useCallback(() => setGhostPreview(createEmptyGhostPreview()), []);
+  const resetImportProgress = useCallback(() => setImportProgress(createEmptyImportProgress()), []);
 
   const refreshResearchData = async ({ includeVault = false } = {}) => {
     if (includeVault) {
@@ -222,21 +223,41 @@ export const useResearchImportWorkflow = ({
 
     try {
       const sourcePaths = files.map((f) => f.path).filter((p) => p);
+      const filesWithoutPath = files.filter((f) => !f.path);
 
-      if (sourcePaths.length === 0) {
+      if (sourcePaths.length === 0 && filesWithoutPath.length === 0) {
         resetImportProgress();
         return;
       }
 
-      const result = await importFromSourcePaths(sourcePaths, targetFolder);
+      let importedItems = [];
 
-      if (result.success || result.imported?.length > 0) {
-        const tagMapping = await syncExtractedTags(result.imported || []);
+      if (sourcePaths.length > 0) {
+        const result = await importFromSourcePaths(sourcePaths, targetFolder);
+        if (result.success || result.imported?.length > 0) {
+          importedItems = result.imported || [];
+        }
+      }
+
+      if (filesWithoutPath.length > 0) {
+        for (const file of filesWithoutPath) {
+          const res = await savePastedImageToVault(ipcRenderer, {
+            file,
+            targetFolder,
+          });
+          if (res && res.success) {
+            importedItems.push({ id: res.id, name: res.filename });
+          }
+        }
+      }
+
+      if (importedItems.length > 0) {
+        const tagMapping = await syncExtractedTags(importedItems);
         if (tagMapping.length > 0) {
-          await saveImportedTagMetadata(result.imported || [], tagMapping);
+          await saveImportedTagMetadata(importedItems, tagMapping);
           await refreshResearchData({ includeVault: true });
         } else {
-          await refreshResearchData();
+          await refreshResearchData({ includeVault: true });
         }
       }
     } catch (err) {
@@ -246,6 +267,38 @@ export const useResearchImportWorkflow = ({
     }
   };
 
+  const handlePasteImage = async (file, targetFolder) => {
+    const effectiveFolder = targetFolder ?? buildResearchTargetFolder(currentPath);
+    try {
+      const res = await savePastedImageToVault(ipcRenderer, {
+        file,
+        targetFolder: effectiveFolder,
+      });
+      if (res && res.success) {
+        await refreshResearchData({ includeVault: true });
+        return res;
+      }
+    } catch (err) {
+      console.error("Failed to paste image:", err);
+    }
+    return null;
+  };
+
+  const currentPathRef = useRef(currentPath);
+  currentPathRef.current = currentPath;
+
+  const ghostPreviewActiveRef = useRef(ghostPreview.active);
+  ghostPreviewActiveRef.current = ghostPreview.active;
+
+  const processExternalImportRef = useRef(processExternalImport);
+  processExternalImportRef.current = processExternalImport;
+
+  const saveUrlToResearchRef = useRef(saveUrlToResearch);
+  saveUrlToResearchRef.current = saveUrlToResearch;
+
+  const refreshResearchDataRef = useRef(refreshResearchData);
+  refreshResearchDataRef.current = refreshResearchData;
+
   const {
     handleExternalDragEnter,
     handleExternalDragLeave,
@@ -254,24 +307,34 @@ export const useResearchImportWorkflow = ({
     handleExternalDropOnPage,
     handleFolderDragEnterForGhost,
     handleFolderDragLeaveForGhost,
-  } = createResearchExternalDropHandlers({
-    ipcRenderer,
-    currentPath,
-    dragCounter,
-    ghostPreview,
-    setGhostPreview,
-    resetGhostPreview,
-    isExternalFileDrag,
-    isExternalUrlDrag,
-    processExternalImport,
-    saveUrlWithoutRefresh: (url, targetFolder) =>
-      saveUrlToResearch(url, {
-        targetFolder,
-        clearInput: false,
-        refreshOnSuccess: false,
+  } = useMemo(
+    () =>
+      createResearchExternalDropHandlers({
+        ipcRenderer,
+        get currentPath() {
+          return currentPathRef.current;
+        },
+        dragCounter,
+        ghostPreview: {
+          get active() {
+            return ghostPreviewActiveRef.current;
+          },
+        },
+        setGhostPreview,
+        resetGhostPreview,
+        isExternalFileDrag,
+        isExternalUrlDrag,
+        processExternalImport: (...args) => processExternalImportRef.current(...args),
+        saveUrlWithoutRefresh: (url, targetFolder) =>
+          saveUrlToResearchRef.current(url, {
+            targetFolder,
+            clearInput: false,
+            refreshOnSuccess: false,
+          }),
+        refreshResearchData: (...args) => refreshResearchDataRef.current(...args),
       }),
-    refreshResearchData,
-  });
+    [ipcRenderer, resetGhostPreview]
+  );
 
   return {
     quickLinkInput,
@@ -283,6 +346,7 @@ export const useResearchImportWorkflow = ({
     handleQuickSaveLink,
     handleImportClick,
     handleFileChange,
+    handlePasteImage,
     handleExternalDragEnter,
     handleExternalDragLeave,
     handleExternalDragOver,

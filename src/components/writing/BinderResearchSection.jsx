@@ -63,12 +63,14 @@ const buildResearchTree = (items = []) => {
 };
 
 const BinderResearchSection = ({
+  defaultOpen = false,
   researchItems,
   handleAddResearch,
   insertResearchImage,
   deleteResearchFile,
   onPreviewResearch,
 }) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [researchExpanded, setResearchExpanded] = useState({});
 
   const researchTree = useMemo(() => buildResearchTree(researchItems || []), [researchItems]);
@@ -158,9 +160,12 @@ const BinderResearchSection = ({
   return (
     <div className="px-2 mb-3">
       <div
-        className="flex items-center gap-2 px-2 py-1.5 text-[10px] font-black text-[#FFD166] uppercase tracking-wider cursor-pointer hover:bg-white/5 rounded group"
-        onClick={handleAddResearch}
+        className="flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-black text-violet-300 uppercase tracking-wider cursor-pointer hover:bg-violet-500/8 rounded group transition-colors select-none"
+        onClick={() => setIsOpen((prev) => !prev)}
       >
+        <span className="text-violet-300/70">
+          {isOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+        </span>
         <Image size={14} />
         <span className="flex-1">Research</span>
         <button
@@ -168,22 +173,24 @@ const BinderResearchSection = ({
             e.stopPropagation();
             handleAddResearch();
           }}
-          className="p-0.5 hover:bg-[#FFD166]/20 rounded text-[#FFD166] hover:brightness-125 transition-all opacity-0 group-hover:opacity-100"
+          className="p-0.5 hover:bg-violet-500/20 rounded text-violet-300 hover:text-violet-200 transition-all opacity-0 group-hover:opacity-100"
           title="Add Research"
         >
           <Plus size={10} />
         </button>
       </div>
-      <div className="ml-4 border-l border-[#1a1a1a]/50 max-h-[40vh] overflow-y-auto custom-scrollbar">
-        {(researchItems || []).length === 0 ? (
-          <div className="text-[9px] text-gray-700 px-2 py-1 italic">No research files</div>
-        ) : (
-          <div className="space-y-1">
-            {Array.from(researchTree.folders.values()).map((folder) => renderResearchFolder(folder))}
-            {renderResearchFiles(researchTree.files)}
-          </div>
-        )}
-      </div>
+      {isOpen && (
+        <div className="ml-4 border-l border-[#1a1a1a]/50 max-h-[40vh] overflow-y-auto custom-scrollbar">
+          {(researchItems || []).length === 0 ? (
+            <div className="text-[9px] text-violet-100/35 px-2 py-1 italic">No research files</div>
+          ) : (
+            <div className="space-y-1">
+              {Array.from(researchTree.folders.values()).map((folder) => renderResearchFolder(folder))}
+              {renderResearchFiles(researchTree.files)}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

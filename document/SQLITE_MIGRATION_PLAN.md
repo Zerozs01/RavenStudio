@@ -273,12 +273,12 @@ RavenVault/
 
 ## 📅 Timeline
 
-| Week | Task | Status |
-|------|------|--------|
-| 1 | Database service + schema | ✅ Done (DB service + IPC CRUD + migration endpoint) |
-| 2 | Data migration script | 🟡 In Progress (migration runs + validation summary) |
-| 3 | IPC handler updates | 🟡 In Progress (storage adapter dual-read + dual-write safety) |
-| 4 | Testing + cleanup | 🔲 Not Started |
+| Phase | Task | Status |
+|-------|------|--------|
+| 1 | Database service + schema | ✅ Done (Electron `database.cjs` + Tauri `src-tauri/src/db/mod.rs` with WAL + FTS5) |
+| 2 | Data migration script & Preflight | ✅ Done (Category Preflight with Active-Record Scope + Automated Migration + Backup Report) |
+| 3 | IPC handler updates & Parity | ✅ Done (Unified `storageAdapter` dual-read fallback, dual-write safety, full parity across all 8 categories) |
+| 4 | Testing, Hardening & Post-Mortem | ✅ Done (Vitest 239/239 green, Cargo test 2/2 green, Places directory format supported, Post-Mortem documented) |
 
 ### Current Implementation Snapshot
 
@@ -307,3 +307,5 @@ RavenVault/
 - [SQLite WAL Mode](https://www.sqlite.org/wal.html)
 - [FTS5 Full-text Search](https://www.sqlite.org/fts5.html)
 - Crow Value architecture (internal reference)
+
+- [Engineering Post-Mortem (2026-10-19)](./POSTMORTEM_2026-10-19_SQLITE_AUTOSAVE_AND_PREFLIGHT.md) - Analysis of Auto-Save lifecycle race condition, directory-based Places traversal, and restoration guidelines.

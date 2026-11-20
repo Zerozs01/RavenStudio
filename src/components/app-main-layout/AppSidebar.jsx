@@ -1,8 +1,5 @@
-import React from "react";
+import React, { memo } from "react";
 import {
-  Book,
-  ChevronLeft,
-  ChevronRight,
   FileSearch,
   Hash,
   Home,
@@ -13,46 +10,29 @@ import {
   ShieldCheck,
   Trash2,
   Users,
-  Wind,
 } from "lucide-react";
 import { NavItem } from "../ui";
+import { useShallow } from "zustand/react/shallow";
+import { useUIStore, useDocumentStore } from "../../stores";
 
-const AppSidebar = ({
-  isSidebarOpen,
-  setSidebarOpen,
-  activeTab,
+const AppSidebar = memo(({
   handleTabSwitch,
-  currentDoc,
 }) => {
+  const { isSidebarOpen, activeTab, isCanvasFocus } = useUIStore(
+    useShallow((state) => ({
+      isSidebarOpen: state.isSidebarOpen,
+      activeTab: state.activeTab,
+      isCanvasFocus: state.isCanvasFocus,
+    }))
+  );
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+
+  if (isCanvasFocus) return null;
+
   return (
     <nav
-      className={`${isSidebarOpen ? "w-48" : "w-16"} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}
+      className={`${isSidebarOpen ? "w-48" : "w-12"} bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col transition-all duration-300 z-30 shadow-2xl`}
     >
-      <div
-        className={`p-4 border-b border-[#1a1a1a] flex items-center ${isSidebarOpen ? "justify-between" : "justify-center"} transition-all`}
-      >
-        {isSidebarOpen ? (
-          <>
-            <span className="font-black tracking-widest text-xs text-white italic uppercase">
-              RAVENSTUDIO
-            </span>
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="bg-indigo-600 text-white p-1.5 rounded-lg hover:bg-indigo-500 shadow-[0_0_15px_rgba(79,70,229,0.5)] transition-all transform hover:scale-105"
-            >
-              <ChevronLeft size={14} />
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="bg-[#111] text-indigo-500 border border-indigo-900/30 p-2 rounded-lg hover:bg-indigo-600 hover:text-white hover:border-indigo-500 shadow-lg transition-all transform hover:scale-110"
-          >
-            <ChevronRight size={18} />
-          </button>
-        )}
-      </div>
-
       <div className="flex-1 overflow-y-auto custom-scrollbar">
         <div className="py-2">
           <NavItem
@@ -61,6 +41,7 @@ const AppSidebar = ({
             active={activeTab === "home"}
             onClick={() => handleTabSwitch("home")}
             isOpen={isSidebarOpen}
+            colorVariant="amber"
           />
           <NavItem
             icon={<Network size={18} />}
@@ -68,6 +49,7 @@ const AppSidebar = ({
             active={activeTab === "canvas"}
             onClick={() => handleTabSwitch("canvas")}
             isOpen={isSidebarOpen}
+            colorVariant="orange"
           />
           <NavItem
             icon={<FileSearch size={18} />}
@@ -75,6 +57,7 @@ const AppSidebar = ({
             active={activeTab === "research"}
             onClick={() => handleTabSwitch("research")}
             isOpen={isSidebarOpen}
+            colorVariant="violet"
           />
           <NavItem
             icon={<Hash size={18} />}
@@ -82,6 +65,7 @@ const AppSidebar = ({
             active={activeTab === "tags"}
             onClick={() => handleTabSwitch("tags")}
             isOpen={isSidebarOpen}
+            colorVariant="fuchsia"
           />
           {currentDoc && (
             <NavItem
@@ -90,6 +74,7 @@ const AppSidebar = ({
               active={activeTab === "writing"}
               onClick={() => handleTabSwitch("writing")}
               isOpen={isSidebarOpen}
+              colorVariant="violet"
             />
           )}
           <NavItem
@@ -98,6 +83,7 @@ const AppSidebar = ({
             active={activeTab === "places"}
             onClick={() => handleTabSwitch("places")}
             isOpen={isSidebarOpen}
+            colorVariant="cyan"
           />
           <NavItem
             icon={<Users size={18} />}
@@ -105,20 +91,7 @@ const AppSidebar = ({
             active={activeTab === "characters"}
             onClick={() => handleTabSwitch("characters")}
             isOpen={isSidebarOpen}
-          />
-          <NavItem
-            icon={<Book size={18} />}
-            label="Archive"
-            active={activeTab === "library"}
-            onClick={() => handleTabSwitch("library")}
-            isOpen={isSidebarOpen}
-          />
-          <NavItem
-            icon={<Wind size={18} />}
-            label="Atlas"
-            active={activeTab === "atlas_page"}
-            onClick={() => handleTabSwitch("atlas_page")}
-            isOpen={isSidebarOpen}
+            colorVariant="blue"
           />
           <div className="mt-4 border-t border-[#1a1a1a] pt-4">
             <NavItem
@@ -127,6 +100,7 @@ const AppSidebar = ({
               active={activeTab === "trash"}
               onClick={() => handleTabSwitch("trash")}
               isOpen={isSidebarOpen}
+              colorVariant="indigo"
             />
           </div>
         </div>
@@ -135,7 +109,7 @@ const AppSidebar = ({
       <div className="border-t border-[#1a1a1a] bg-[#0b0b0b] p-1.5">
         <button
           onClick={() => handleTabSwitch("settings")}
-          className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 transition-all group ${
+          className={`w-full flex items-center ${isSidebarOpen ? "gap-3 px-4" : "justify-center px-0"} rounded-xl py-2.5 transition-all group ${
             activeTab === "settings"
               ? "bg-indigo-950/45 border border-indigo-500/80"
               : "hover:bg-[#131313] border border-transparent"
@@ -146,16 +120,16 @@ const AppSidebar = ({
             size={16}
             className={`transition-all ${
               activeTab === "settings"
-                ? "text-[#ffd24a] drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
-                : "text-slate-500 group-hover:text-amber-300 group-hover:drop-shadow-[0_0_12px_rgba(249,115,22,0.35)]"
+                ? "text-violet-300 drop-shadow-[0_0_14px_rgba(139,92,246,0.45)]"
+                : "text-slate-500 group-hover:text-violet-300 group-hover:drop-shadow-[0_0_12px_rgba(139,92,246,0.35)]"
             }`}
           />
           {isSidebarOpen && (
             <span
               className={`text-[12px] font-black uppercase tracking-[0.18em] transition-all ${
                 activeTab === "settings"
-                  ? "text-[#ffd24a]"
-                  : "text-slate-500 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-orange-300 group-hover:to-yellow-400"
+                  ? "text-violet-200"
+                  : "text-slate-500 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-fuchsia-300 group-hover:to-violet-400"
               }`}
             >
               Settings
@@ -164,7 +138,7 @@ const AppSidebar = ({
         </button>
       </div>
 
-      <div className="p-4 border-t border-[#1a1a1a] bg-[#080808]">
+      <div className={`${isSidebarOpen ? "p-4" : "py-2.5 px-1"} border-t border-[#1a1a1a] bg-[#080808]`}>
         <div className="flex items-center gap-2 opacity-50 justify-center">
           <ShieldCheck size={14} className="text-green-600" />
           {isSidebarOpen && (
@@ -174,6 +148,8 @@ const AppSidebar = ({
       </div>
     </nav>
   );
-};
+});
+
+AppSidebar.displayName = "AppSidebar";
 
 export default AppSidebar;

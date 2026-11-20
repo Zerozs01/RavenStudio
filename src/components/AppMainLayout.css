@@ -1,8 +1,13 @@
 /** @format */
 
 /* === Custom Scrollbar (Global) === */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #1a1a1a transparent;
+}
 .custom-scrollbar::-webkit-scrollbar {
   width: 3px;
+  height: 3px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
@@ -11,6 +16,7 @@
   background: #1a1a1a;
   border-radius: 10px;
 }
+
 
 /* === Textarea Caret Color (driven by data-raw-mode on root) === */
 textarea {

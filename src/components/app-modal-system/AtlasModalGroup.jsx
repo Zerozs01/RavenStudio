@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { GitGraph, RefreshCw } from "lucide-react";
+import {
+  WORLD_BUILDER_LAYER_DEFINITIONS,
+  WORLD_TEMPLATE_CATEGORY,
+  WORLD_TEMPLATE_KIND,
+  normalizeWorldBuilder,
+} from "../../utils/atlasWorldBuilder";
 
 const ATLAS_CATEGORY_OPTIONS = [
   { value: "standing", label: "STANDING" },
@@ -23,7 +29,14 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
   const [customCategory, setCustomCategory] = useState("");
 
   useEffect(() => {
-    if (modals.active !== "editPose" && modals.active !== "addPose") return;
+    if (
+      modals.active !== "editPose" &&
+      modals.active !== "addPose" &&
+      modals.active !== "editWorldTemplate" &&
+      modals.active !== "addWorldTemplate"
+    ) {
+      return;
+    }
 
     const savedCategory = String(
       modals.data?.category || modals.data?.type || "standing"
@@ -58,6 +71,7 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
             thumbnail: String(fd.get("thumbnail") || "").trim(),
           };
           await saveToVault("atlas", data);
+          closeModals();
         }}
         className="space-y-10 animate-in slide-in-from-bottom-4"
       >
@@ -148,7 +162,7 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
               }
             }}
           />
-          <div className="grid grid-cols-[1fr_auto] gap-3">
+          <div className="grid grid-cols-[1fr_auto_auto] gap-3">
             <input
               name="thumbnail"
               type="text"
@@ -163,6 +177,14 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
               className="px-4 rounded-2xl bg-[#141414] border border-white/10 text-[11px] font-black text-gray-200 hover:text-white hover:border-indigo-500/60 transition-colors uppercase"
             >
               Upload
+            </button>
+            <button
+              type="button"
+              onClick={() => setThumbnailPreview("")}
+              disabled={!thumbnailPreview}
+              className="px-4 rounded-2xl bg-[#141414] border border-white/10 text-[11px] font-black text-gray-200 hover:text-white hover:border-rose-500/60 transition-colors uppercase disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              Clear
             </button>
           </div>
           <div className="h-28 w-full rounded-2xl overflow-hidden border border-white/10 bg-[#080808] flex items-center justify-center">
@@ -194,6 +216,180 @@ const AtlasModalGroup = ({ modals, closeModals, saveToVault }) => {
           className="w-full bg-indigo-600 text-white font-black py-7 rounded-[2.5rem] shadow-2xl shadow-indigo-900/40 uppercase tracking-widest text-xl"
         >
           Save Physical Artifact
+        </button>
+      </form>
+    );
+  }
+
+  if (
+    modals.active === "editWorldTemplate" ||
+    modals.active === "addWorldTemplate"
+  ) {
+    const worldBuilder = normalizeWorldBuilder(modals.data?.worldBuilder);
+
+    return (
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const data = {
+            id: modals.data?.id,
+            kind: WORLD_TEMPLATE_KIND,
+            category: WORLD_TEMPLATE_CATEGORY,
+            type: WORLD_TEMPLATE_CATEGORY,
+            icon: fd.get("icon") || "🧭",
+            name: fd.get("name"),
+            target: fd.get("target"),
+            desc: fd.get("desc"),
+            worldBuilder: normalizeWorldBuilder({
+              trap: fd.get("trap"),
+              dilemma: fd.get("dilemma"),
+              constraintLoop: fd.get("constraintLoop"),
+              physical: fd.get("physical"),
+              resource: fd.get("resource"),
+              social: fd.get("social"),
+              culture: fd.get("culture"),
+              tech: fd.get("tech"),
+              emotional: fd.get("emotional"),
+            }),
+          };
+          await saveToVault("atlas", data);
+          closeModals();
+        }}
+        className="space-y-8 animate-in slide-in-from-bottom-4"
+      >
+        <div className="grid grid-cols-2 gap-6">
+          <div>
+            <label className="mb-3 block text-[10px] font-black uppercase tracking-[0.2em] text-gray-600">
+              Template Title
+            </label>
+            <input
+              name="name"
+              type="text"
+              defaultValue={modals.data?.name || ""}
+              className="w-full rounded-3xl border border-white/5 bg-black p-5 text-lg font-black text-white outline-none shadow-inner focus:border-violet-600"
+              placeholder="The Trap / world pressure node"
+              required
+            />
+          </div>
+          <div>
+            <label className="mb-3 block text-[10px] font-black uppercase tracking-[0.2em] text-gray-600">
+              Icon
+            </label>
+            <input
+              name="icon"
+              type="text"
+              defaultValue={modals.data?.icon || "🧭"}
+              className="w-full rounded-3xl border border-white/5 bg-black p-5 text-center text-2xl font-black text-white outline-none shadow-inner focus:border-violet-600"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-6">
+          <div>
+            <label className="mb-3 block text-[10px] font-black uppercase tracking-[0.2em] text-gray-600">
+              Trap
+            </label>
+            <input
+              name="trap"
+              type="text"
+              defaultValue={worldBuilder.trap}
+              className="w-full rounded-3xl border border-white/5 bg-black p-5 text-white outline-none shadow-inner focus:border-violet-600"
+              placeholder="What pressure locks everyone into the system?"
+            />
+          </div>
+          <div>
+            <label className="mb-3 block text-[10px] font-black uppercase tracking-[0.2em] text-gray-600">
+              Constraint Loop
+            </label>
+            <input
+              name="constraintLoop"
+              type="text"
+              defaultValue={worldBuilder.constraintLoop}
+              className="w-full rounded-3xl border border-white/5 bg-black p-5 text-white outline-none shadow-inner focus:border-violet-600"
+              placeholder="A -> B -> C -> back to A"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-3 block text-[10px] font-black uppercase tracking-[0.2em] text-gray-600">
+            Moral Dilemma
+          </label>
+          <textarea
+            name="dilemma"
+            defaultValue={worldBuilder.dilemma}
+            className="h-28 w-full resize-none rounded-3xl border border-white/5 bg-black p-5 text-white outline-none shadow-inner focus:border-violet-600"
+            placeholder="What impossible tradeoff keeps this world tense?"
+          />
+        </div>
+
+        <div>
+          <label className="mb-3 block text-[10px] font-black uppercase tracking-[0.2em] text-gray-600">
+            Working Summary
+          </label>
+          <textarea
+            name="desc"
+            defaultValue={modals.data?.desc || ""}
+            className="h-28 w-full resize-none rounded-3xl border border-white/5 bg-black p-5 text-white outline-none shadow-inner focus:border-violet-600"
+            placeholder="Short note for how this template should be used in the manuscript"
+          />
+        </div>
+
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.24em] text-violet-400">
+                6-Layer Guillotine
+              </p>
+              <p className="text-[11px] text-gray-500">
+                บังคับคิดแรงกดของโลกครบทั้งชั้นกายภาพ ทรัพยากร สังคม วัฒนธรรม เทคโนโลยี และอารมณ์
+              </p>
+            </div>
+            <input
+              name="target"
+              type="text"
+              defaultValue={modals.data?.target || ""}
+              className="w-56 rounded-2xl border border-white/5 bg-black px-4 py-3 text-sm text-white outline-none shadow-inner focus:border-violet-600"
+              placeholder="Reference target / scope"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            {WORLD_BUILDER_LAYER_DEFINITIONS.map((layer) => (
+              <div
+                key={layer.key}
+                className="rounded-[2rem] border border-[#232733] bg-[linear-gradient(180deg,rgba(13,14,19,0.98),rgba(8,9,13,0.98))] p-4"
+              >
+                <div className="mb-3 flex items-center gap-2">
+                  <div
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: layer.accent }}
+                  />
+                  <label
+                    htmlFor={`world-layer-${layer.key}`}
+                    className="text-[10px] font-black uppercase tracking-[0.18em] text-gray-300"
+                  >
+                    {layer.label}
+                  </label>
+                </div>
+                <textarea
+                  id={`world-layer-${layer.key}`}
+                  name={layer.key}
+                  defaultValue={worldBuilder[layer.key]}
+                  className="h-28 w-full resize-none rounded-2xl border border-white/5 bg-black px-4 py-3 text-sm text-white outline-none shadow-inner focus:border-violet-600"
+                  placeholder={`What pressure does ${layer.label.toLowerCase()} create?`}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          className="w-full rounded-[2.5rem] bg-[linear-gradient(135deg,rgba(78,52,180,0.96),rgba(162,28,175,0.94))] py-6 text-lg font-black uppercase tracking-[0.18em] text-white shadow-[0_18px_50px_rgba(89,58,189,0.35)]"
+        >
+          Save World Template
         </button>
       </form>
     );

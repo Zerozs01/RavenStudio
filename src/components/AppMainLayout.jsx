@@ -22,22 +22,13 @@ const AppMainLayout = ({
   selectedScene,
   setAlchemyModal,
   setModals,
+  executeExport,
+  exportToGoogleDoc,
   saveCurrentDoc,
   saveStatus,
-  dbTags,
-  setDbTags,
-  dbDocuments,
-  tagPath,
-  setTagPath,
-  settings,
   saveToVault,
-  loadVault,
   setActiveTab,
-  setCurrentPath,
   openDocument,
-  showContextMenu,
-  dbIdeas,
-  dbCanvases,
   saveVaultItem,
   deleteVaultItem,
   getFullVaultItem,
@@ -46,6 +37,7 @@ const AppMainLayout = ({
   restoreAllFromProject,
   deleteFromMainTrash,
   deleteAllFromProject,
+  inspectScene,
   selectScene,
   selectChapter,
   isRightSidebarOpen,
@@ -72,58 +64,33 @@ const AppMainLayout = ({
   ipcRenderer,
   setResearchBrowserModal,
   dbLibrary,
+  loadVault,
   navigateToSceneFromCanvas,
   notifyVaultChange,
 }) => {
   return (
-    <>
-      <AppSidebar
-        isSidebarOpen={isSidebarOpen}
-        setSidebarOpen={setSidebarOpen}
+    <div className="flex flex-col w-full h-full overflow-hidden">
+      <WritingHeader
         activeTab={activeTab}
-        handleTabSwitch={handleTabSwitch}
-        currentDoc={currentDoc}
+        executeExport={executeExport}
+        exportToGoogleDoc={exportToGoogleDoc}
       />
 
-      <main className="flex-1 flex flex-col bg-[#050505] relative overflow-hidden">
-        {activeTab === "writing" && (
-          <WritingHeader
-            hasUnsavedChanges={hasUnsavedChanges}
-            isEditingTitle={isEditingTitle}
-            editingTitleValue={editingTitleValue}
-            setEditingTitleValue={setEditingTitleValue}
-            setEditingTitle={setEditingTitle}
-            updateDocumentById={updateDocumentById}
-            currentDoc={currentDoc}
-            toggleIncognito={toggleIncognito}
-            isIncognito={isIncognito}
-            selectedScene={selectedScene}
-            setAlchemyModal={setAlchemyModal}
-            setModals={setModals}
-            saveCurrentDoc={saveCurrentDoc}
-            saveStatus={saveStatus}
-          />
-        )}
+      <div className="flex-1 flex overflow-hidden">
+        <AppSidebar
+          handleTabSwitch={handleTabSwitch}
+        />
 
-        <div className="flex-1 flex overflow-hidden">
-          <AppPageContent
+        <main className="flex-1 flex flex-col bg-[#050505] relative overflow-hidden">
+          <div className="flex-1 flex overflow-hidden">
+            <AppPageContent
             activeTab={activeTab}
             openDocument={openDocument}
             updateDocumentById={updateDocumentById}
-            dbTags={dbTags}
-            setDbTags={setDbTags}
-            dbDocuments={dbDocuments}
-            tagPath={tagPath}
-            setTagPath={setTagPath}
-            settings={settings}
             saveToVault={saveToVault}
             loadVault={loadVault}
             setModals={setModals}
             setActiveTab={setActiveTab}
-            setCurrentPath={setCurrentPath}
-            showContextMenu={showContextMenu}
-            dbIdeas={dbIdeas}
-            dbCanvases={dbCanvases}
             saveVaultItem={saveVaultItem}
             deleteVaultItem={deleteVaultItem}
             getFullVaultItem={getFullVaultItem}
@@ -132,6 +99,7 @@ const AppMainLayout = ({
             restoreAllFromProject={restoreAllFromProject}
             deleteFromMainTrash={deleteFromMainTrash}
             deleteAllFromProject={deleteAllFromProject}
+            inspectScene={inspectScene}
             selectScene={selectScene}
             selectChapter={selectChapter}
             isRightSidebarOpen={isRightSidebarOpen}
@@ -164,9 +132,10 @@ const AppMainLayout = ({
             navigateToSceneFromCanvas={navigateToSceneFromCanvas}
             notifyVaultChange={notifyVaultChange}
           />
-        </div>
-      </main>
-    </>
+          </div>
+        </main>
+      </div>
+    </div>
   );
 };
 

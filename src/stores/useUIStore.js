@@ -22,6 +22,7 @@ export const useUIStore = create((set, get) => ({
   isSidebarOpen: true,
   isRightSidebarOpen: true,
   isBinderOpen: true,
+  isCanvasFocus: false,
 
   toggleSidebar: () =>
     set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
@@ -31,6 +32,13 @@ export const useUIStore = create((set, get) => ({
   setSidebarOpen: (open) => set({ isSidebarOpen: open }),
   setRightSidebarOpen: (open) => set({ isRightSidebarOpen: open }),
   setBinderOpen: (open) => set({ isBinderOpen: open }),
+  setCanvasFocus: (focus) => set({ isCanvasFocus: focus }),
+
+  // === CANVAS THEME ===
+  canvasTheme: "dark", // 'dark' | 'light'
+  toggleCanvasTheme: () =>
+    set((state) => ({ canvasTheme: state.canvasTheme === "dark" ? "light" : "dark" })),
+  setCanvasTheme: (theme) => set({ canvasTheme: theme }),
 
   // === VIEW MODES ===
   viewMode: "document", // 'document' | 'corkboard' | 'outliner' | 'timeline'
@@ -68,6 +76,20 @@ export const useUIStore = create((set, get) => ({
   openModal: (name, data = null) => set({ modals: { active: name, data } }),
   closeModal: () => set({ modals: { active: null, data: null } }),
   closeModals: () => set({ modals: { active: null, data: null } }),
+
+  // === RESEARCH BROWSER MODAL ===
+  researchBrowserModal: { isOpen: false, insertCallback: null, mode: "insert" },
+  setResearchBrowserModal: (value) =>
+    set((state) => ({
+      researchBrowserModal:
+        typeof value === "function"
+          ? value(state.researchBrowserModal)
+          : value,
+    })),
+
+  // === GLOBAL SEARCH MODAL ===
+  isSearchOpen: false,
+  setIsSearchOpen: (open) => set({ isSearchOpen: open }),
 
   // === CONTEXT MENUS ===
   contextMenu: { visible: false, x: 0, y: 0, target: null },
@@ -108,13 +130,15 @@ export const useUIStore = create((set, get) => ({
     }),
 
   // === TOOLKIT ===
-  toolkitTab: "scene", // 'scene' | 'vocab' | 'pose' | 'aftermath'
+  toolkitTab: "scene", // 'scene' | 'metrics' | 'vocab' | 'body'
   wordCat: "anatomy",
   atlasCat: "standing",
+  vocabManagerOpen: false,
 
   setToolkitTab: (tab) => set({ toolkitTab: tab }),
   setWordCat: (cat) => set({ wordCat: cat }),
   setAtlasCat: (cat) => set({ atlasCat: cat }),
+  setVocabManagerOpen: (open) => set({ vocabManagerOpen: open }),
 }));
 
 export default useUIStore;

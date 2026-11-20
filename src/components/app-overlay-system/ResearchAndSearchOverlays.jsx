@@ -1,22 +1,71 @@
-import React from "react";
+import React, { useEffect } from "react";
 import SceneAlchemyModal from "../SceneAlchemyModal";
 import ResearchBrowserModal from "../ResearchBrowserModal";
 import { GlobalSearchModal } from "../ui";
+import { useUIStore, useBinderStore, useDocumentStore, useCharacterStore, usePlaceStore } from "../../stores";
+import { requireIpcRenderer } from "../../utils/electronBridge";
+
+const ipcRenderer = requireIpcRenderer();
 
 const ResearchAndSearchOverlays = ({
-  researchBrowserModal,
-  setResearchBrowserModal,
-  alchemyModal,
-  setAlchemyModal,
-  currentDoc,
-  updateDocumentById,
-  isSearchOpen,
-  setIsSearchOpen,
   openDocument,
-  setActiveTab,
-  setModals,
-  ipcRenderer,
+  updateDocumentById,
 }) => {
+  const {
+    researchBrowserModal,
+    setResearchBrowserModal,
+    isSearchOpen,
+    setIsSearchOpen,
+    setActiveTab,
+    setModals,
+  } = useUIStore();
+
+  const { alchemyModal, setAlchemyModal } = useBinderStore();
+  const currentDoc = useDocumentStore((state) => state.currentDoc);
+  const setEditingProjectChar = useCharacterStore((state) => state.setEditingProjectChar);
+  const setQuickViewPlace = usePlaceStore((state) => state.setQuickViewPlace);
+
+  // === RESEARCH BROWSER EVENT LISTENER ===
+  // Listen for /image slash command to open Research Browser
+  useEffect(() => {
+    const handleOpenResearchBrowser = (e) => {
+      const { insertCallback } = e.detail || {};
+      setResearchBrowserModal({
+        isOpen: true,
+        insertCallback: insertCallback || null,
+        mode: "insert",
+      });
+    };
+    
+    window.addEventListener("raven:open-research-browser", handleOpenResearchBrowser);
+    return () => window.removeEventListener("raven:open-research-browser", handleOpenResearchBrowser);
+  }, [setResearchBrowserModal]);
+
+  // Navigate to file location in Research page and highlight it
+  const navigateToResearchFile = (item) => {
+    if (!item || item._source !== 'research') return;
+    
+    const itemId = item.id;
+    const pathParts = itemId.split('/');
+    pathParts.pop(); // Remove filename
+    
+    let pathArray = [];
+    let currentPathString = '';
+    for (const part of pathParts) {
+        currentPathString = currentPathString ? `${currentPathString}/${part}` : part;
+        pathArray.push({ id: currentPathString, name: part });
+    }
+    
+    setActiveTab('research');
+    
+    localStorage.setItem('raven-research-navigate', JSON.stringify({
+        path: pathArray,
+        highlightId: itemId,
+        timestamp: Date.now()
+    }));
+    window.dispatchEvent(new CustomEvent('raven:research-navigate'));
+  };
+
   return (
     <>
       <ResearchBrowserModal
@@ -63,21 +112,22 @@ const ResearchAndSearchOverlays = ({
       <GlobalSearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        onSelectResult={async (result) => {
-          const cat = result._category || result._source || result.type;
-          if (cat === "documents" || result.manuscript) {
-            await openDocument(result);
-          } else if (cat === "characters") {
-            setActiveTab("characters");
-            setModals({ active: "editChar", data: result });
-          } else if (cat === "places") {
-            setActiveTab("places");
-            setModals({ active: "editPlace", data: result });
-          } else if (cat === "research") {
-            setActiveTab("research");
-            if (result.path) {
-              ipcRenderer.invoke("shell:open", result.path);
-            }
+        onSelectResult={(result) => {
+          if (!result) return;
+
+          if (['documents', 'canvases', 'archive', 'ideas'].includes(result._category) ||
+              (result._category === 'research' && result.type === 'canvas')) {
+            openDocument(result);
+          } else if (result._category === 'characters') {
+            setActiveTab('characters');
+            setEditingProjectChar(result);
+          } else if (result._category === 'places') {
+            setActiveTab('places');
+            setQuickViewPlace(result);
+          } else if (result._category === 'research') {
+            navigateToResearchFile(result);
+          } else {
+            openDocument(result);
           }
         }}
       />

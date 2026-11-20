@@ -26,10 +26,20 @@ class VaultService {
     this.researchCache = null;
     this.researchCacheTime = 0;
 
-    // Cache TTL in milliseconds (5 seconds for dev, consider longer for production)
-    this.CACHE_TTL = 5000;
+    // Cache TTL in milliseconds (1 hour for session durability; invalidated on mutations)
+    this.CACHE_TTL = 3600000;
+
+    this.base64MigrationCompleted = false;
+    this.persistentCachePath = path.join(this.vaultPath, ".metadata_cache.json");
 
     this.initVault();
+    this._loadPersistentCache();
+    
+    if (!this.base64MigrationCompleted) {
+      setImmediate(() => {
+        this.migrateBase64ToFiles();
+      });
+    }
   }
 
   // === NEW: Cache Validation Helper (Phase 10) ===
@@ -60,6 +70,288 @@ class VaultService {
     }));
   }
 
+  // === NEW: Load Metadata Cache from Disk (Startup Optimization) ===
+  _loadPersistentCache() {
+    try {
+      if (!fs.existsSync(this.persistentCachePath)) return;
+      const raw = JSON.parse(fs.readFileSync(this.persistentCachePath, "utf-8"));
+      if (raw.version !== "1.1") return; // Invalidate cache if version mismatch
+
+      if (raw.base64MigrationCompleted === true) {
+        this.base64MigrationCompleted = true;
+      }
+
+      for (const [category, items] of Object.entries(raw.categories || {})) {
+        if (category === "research") continue; // Skip research
+        this.metadataCache[category] = items || {};
+        // Pre-warm cache timestamps so they are immediately valid for CACHE_TTL upon startup
+        this.cacheTimestamps[category] = Date.now();
+        console.log(`⚡ ${category}: Loaded ${Object.keys(items || {}).length} items from persistent cache`);
+      }
+    } catch (e) {
+      console.error("Failed to load persistent metadata cache:", e);
+    }
+  }
+
+  // === NEW: Save Metadata Cache to Disk (Startup Optimization) ===
+  _savePersistentCache(category) {
+    if (category === "research") return; // Skip research
+    try {
+      let existing = { version: "1.1", base64MigrationCompleted: this.base64MigrationCompleted, categories: {} };
+      if (fs.existsSync(this.persistentCachePath)) {
+        try {
+          const raw = JSON.parse(fs.readFileSync(this.persistentCachePath, "utf-8"));
+          if (raw && typeof raw === "object") {
+            existing = { ...existing, ...raw };
+          }
+        } catch (e) {
+          // Ignore invalid cache and start fresh
+        }
+      }
+      existing.version = "1.1";
+      existing.base64MigrationCompleted = this.base64MigrationCompleted;
+      existing.categories = existing.categories || {};
+      
+      if (category) {
+        existing.categories[category] = this.metadataCache[category] || {};
+      } else {
+        // Save ALL cached categories when no single category is passed
+        for (const [cat, items] of Object.entries(this.metadataCache || {})) {
+          if (cat !== "research") {
+            existing.categories[cat] = items || {};
+          }
+        }
+      }
+
+      fs.writeFileSync(this.persistentCachePath, JSON.stringify(existing, null, 2), "utf-8");
+    } catch (e) {
+      console.error(`Failed to save persistent cache for ${category || "all"}:`, e);
+    }
+  }
+
+  // === NEW: Recursively find and extract base64 images inside any object ===
+  cleanBase64Recursively(obj, keyPath = "") {
+    if (!obj || typeof obj !== "object") return obj;
+
+    if (Array.isArray(obj)) {
+      return obj.map((item, index) => this.cleanBase64Recursively(item, `${keyPath}[${index}]`));
+    }
+
+    const cleaned = { ...obj };
+    for (const key in cleaned) {
+      const val = cleaned[key];
+      if (typeof val === "string" && val.startsWith("data:image")) {
+        // We found a base64 image! Let's figure out how to name it.
+        try {
+          const extMatch = val.match(/^data:image\/(\w+);base64,/);
+          const ext = extMatch ? extMatch[1] : "png";
+          const base64Data = val.replace(/^data:image\/\w+;base64,/, "");
+          
+          let id = cleaned.id || cleaned.refId || "extracted";
+          let filename = "";
+          let folder = "research"; // default fallback folder
+          
+          if (key === "avatar" || keyPath.includes("characters") || cleaned.type === "characterNode") {
+            // It's a character avatar
+            const charId = cleaned.refId || cleaned.id || id;
+            filename = `${charId}_avatar.${ext}`;
+            folder = "characters";
+          } else if (key === "thumbnail" || keyPath.includes("atlas")) {
+            // It's an atlas thumbnail
+            const poseId = cleaned.id || id;
+            filename = `${poseId}_thumbnail.${ext}`;
+            folder = "atlas";
+          } else if (key === "cover" || keyPath.includes("places")) {
+            // It's a place cover
+            const placeId = cleaned.id || id;
+            filename = `${placeId}_cover.${ext}`;
+            folder = "places";
+          } else {
+            // Generic extracted image
+            const randomId = Math.random().toString(36).substring(2, 10);
+            filename = `extracted_${Date.now()}_${randomId}.${ext}`;
+          }
+
+          const destDir = path.join(this.vaultPath, folder);
+          if (!fs.existsSync(destDir)) {
+            fs.mkdirSync(destDir, { recursive: true });
+          }
+          const imagePath = path.join(destDir, filename);
+          fs.writeFileSync(imagePath, base64Data, "base64");
+          
+          // Invalidate custom protocol cache for this image path
+          try {
+            const protocolHandler = require("./protocolHandler.cjs");
+            if (protocolHandler && typeof protocolHandler.invalidateCachedFile === "function") {
+              protocolHandler.invalidateCachedFile(imagePath);
+            }
+          } catch (cacheErr) {
+            console.warn("Failed to invalidate protocol cache for image:", cacheErr.message);
+          }
+          
+          cleaned[key] = `vault://${folder}/${filename}`;
+          console.log(`📦 Extracted base64 image in ${key} to ${folder}/${filename}`);
+        } catch (e) {
+          console.error(`Failed to extract base64 image at ${keyPath}.${key}:`, e);
+        }
+      } else if (val && typeof val === "object") {
+        cleaned[key] = this.cleanBase64Recursively(val, keyPath ? `${keyPath}.${key}` : key);
+      }
+    }
+    return cleaned;
+  }
+
+  // === NEW: Process Base64 images to file links ===
+  processBase64Images(category, id, data) {
+    return this.cleanBase64Recursively(data);
+  }
+
+  // === NEW: Migrate base64 avatars and thumbnails to files ===
+  async migrateBase64ToFiles() {
+    try {
+      const dbPath = path.join(this.vaultPath, "raven.db");
+      let sqliteDb = null;
+      
+      const openSqlite = () => {
+        if (!sqliteDb && fs.existsSync(dbPath)) {
+          try {
+            const Database = require("better-sqlite3");
+            sqliteDb = new Database(dbPath);
+          } catch (e) {
+            console.error("Failed to load SQLite for base64 migration:", e);
+          }
+        }
+        return sqliteDb;
+      };
+
+      const closeSqlite = () => {
+        if (sqliteDb) {
+          try {
+            sqliteDb.close();
+          } catch (e) {}
+          sqliteDb = null;
+        }
+      };
+
+      const categoriesToMigrate = ["characters", "atlas", "documents", "canvases", "places"];
+      
+      for (const category of categoriesToMigrate) {
+        const dir = path.join(this.vaultPath, category);
+        if (!fs.existsSync(dir)) continue;
+
+        // For places, they are folders, not files
+        if (category === "places") {
+          const subdirs = fs.readdirSync(dir, { withFileTypes: true })
+                            .filter(d => d.isDirectory())
+                            .map(d => d.name);
+          for (const id of subdirs) {
+            const jsonPath = path.join(dir, id, "data.json");
+            if (!fs.existsSync(jsonPath)) continue;
+            try {
+              const raw = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
+              const cleaned = this.cleanBase64Recursively(raw);
+              if (JSON.stringify(raw) !== JSON.stringify(cleaned)) {
+                console.log(`🔄 Migrating base64 images in place folder ${id}...`);
+                fs.writeFileSync(jsonPath, JSON.stringify(cleaned, null, 2), "utf-8");
+                
+                if (this.metadataCache["places"] && this.metadataCache["places"][id]) {
+                  this.metadataCache["places"][id] = cleaned;
+                }
+
+                const db = openSqlite();
+                if (db) {
+                  try {
+                    const stmt = db.prepare("UPDATE places SET cover = ?, meta = ? WHERE id = ?");
+                    stmt.run(cleaned.cover || null, JSON.stringify(cleaned), id);
+                  } catch (dbErr) {
+                    console.error(`Failed to update place ${id} in SQLite during migration:`, dbErr.message);
+                  }
+                }
+              }
+            } catch (e) {
+              console.error(`Failed to migrate place ${id}:`, e);
+            }
+            // Yield control back to the event loop
+            await new Promise((resolve) => setImmediate(resolve));
+          }
+          continue;
+        }
+
+        // For standard categories
+        const files = fs.readdirSync(dir).filter(f => f.endsWith(".raven"));
+        for (const file of files) {
+          const id = file.replace(".raven", "");
+          const filePath = path.join(dir, file);
+          try {
+            const rawContent = fs.readFileSync(filePath, "utf-8");
+            const encrypted = JSON.parse(rawContent);
+            const data = security.decrypt(encrypted);
+            
+            const cleaned = this.cleanBase64Recursively(data);
+            if (JSON.stringify(data) !== JSON.stringify(cleaned)) {
+              console.log(`🔄 Migrating base64 images in ${category}/${id}...`);
+              const newEncrypted = security.encrypt(cleaned);
+              fs.writeFileSync(filePath, JSON.stringify(newEncrypted));
+              
+              if (this.metadataCache[category] && this.metadataCache[category][id]) {
+                const cacheCopy = { ...cleaned };
+                if (cacheCopy.content && typeof cacheCopy.content === "string" && cacheCopy.content.length > 1000) {
+                  delete cacheCopy.content;
+                }
+                if (cacheCopy.manuscript && Array.isArray(cacheCopy.manuscript)) {
+                  cacheCopy.manuscript = cacheCopy.manuscript.map(ch => ({
+                    id: ch.id, title: ch.title, scenes: (ch.scenes || []).map(s => ({ id: s.id, title: s.title }))
+                  }));
+                }
+                this.metadataCache[category][id] = cacheCopy;
+              }
+
+              // Update SQLite
+              const db = openSqlite();
+              if (db) {
+                try {
+                  let stmt;
+                  if (category === "characters") {
+                    stmt = db.prepare("UPDATE characters SET avatar = ?, meta = ? WHERE id = ?");
+                    stmt.run(cleaned.avatar || null, JSON.stringify(cleaned), id);
+                  } else if (category === "atlas") {
+                    stmt = db.prepare("UPDATE atlas SET meta = ? WHERE id = ?");
+                    stmt.run(JSON.stringify(cleaned), id);
+                  } else if (category === "documents") {
+                    stmt = db.prepare("UPDATE documents SET meta = ? WHERE id = ?");
+                    stmt.run(JSON.stringify(cleaned), id);
+                  } else if (category === "canvases") {
+                    stmt = db.prepare("UPDATE canvases SET nodes = ?, meta = ? WHERE id = ?");
+                    stmt.run(JSON.stringify(cleaned.nodes), JSON.stringify(cleaned), id);
+                  }
+                } catch (dbErr) {
+                  console.error(`Failed to update ${category}/${id} in SQLite during migration:`, dbErr.message);
+                }
+              }
+            }
+          } catch (e) {
+            console.error(`Failed to migrate ${category}/${id}:`, e);
+          }
+          // Yield control back to the event loop
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      }
+
+      closeSqlite();
+      
+      this.base64MigrationCompleted = true;
+      this._savePersistentCache();
+      console.log("⚡ Base64 image migration completed successfully.");
+
+      // Save metadata cache back to disk
+      for (const category of categoriesToMigrate) {
+        this._savePersistentCache(category);
+      }
+    } catch (err) {
+      console.error("Failed to run base64 image migration:", err);
+    }
+  }
+
   initVault() {
     const dirs = [
       "characters",
@@ -74,6 +366,7 @@ class VaultService {
       "research",
       "canvases", // Phase Canvas: Infinite Graph System
       "versions", // Phase 3: Local Version History
+      "research_files", // JSON mirror directory for promoted assets mapping
     ];
 
     if (!fs.existsSync(this.vaultPath)) {
@@ -96,8 +389,25 @@ class VaultService {
   }
 
   seedMockups() {
-    // Check individually for each category to allow partial seeding
-    console.log("RavenVault: Checking seed data...");
+    // Quick check: if vault already has data in ALL seeded categories, skip everything
+    const charPath = path.join(this.vaultPath, "characters");
+    const atlasPath = path.join(this.vaultPath, "atlas");
+    const libPath = path.join(this.vaultPath, "archive");
+    const ideasPath = path.join(this.vaultPath, "ideas");
+    const resPath = path.join(this.vaultPath, "research");
+    const placesPath = path.join(this.vaultPath, "places");
+
+    const charHasData = fs.existsSync(charPath) && fs.readdirSync(charPath).length > 0;
+    const atlasHasData = fs.existsSync(atlasPath) && fs.readdirSync(atlasPath).length > 0;
+    const libHasData = fs.existsSync(libPath) && fs.readdirSync(libPath).length > 0;
+    const ideasHasData = fs.existsSync(ideasPath) && fs.readdirSync(ideasPath).length > 0;
+    const resHasData = fs.existsSync(resPath) && fs.readdirSync(resPath).length > 0;
+    const placesHasData = fs.existsSync(placesPath) && fs.existsSync(path.join(placesPath, "place_001"));
+
+    if (charHasData && atlasHasData && libHasData && ideasHasData && resHasData && placesHasData) {
+      // All seed data already exists — skip silently for fast startup
+      return;
+    }
 
     console.log("RavenVault: Seeding initial artifacts...");
 
@@ -260,38 +570,32 @@ class VaultService {
       },
     ];
 
-    // Seed Characters
-    const charPath = path.join(this.vaultPath, "characters");
+    // Seed Characters (reuse charPath declared above)
     if (fs.existsSync(charPath) && fs.readdirSync(charPath).length === 0) {
       CHARACTERS.forEach((d) => this.saveData("characters", d.id, d));
     }
 
     // Seed Atlas
-    const atlasPath = path.join(this.vaultPath, "atlas");
     if (fs.existsSync(atlasPath) && fs.readdirSync(atlasPath).length === 0) {
       ATLAS.forEach((d) => this.saveData("atlas", d.id, d));
     }
 
     // Seed Archive
-    const libPath = path.join(this.vaultPath, "archive");
     if (fs.existsSync(libPath) && fs.readdirSync(libPath).length === 0) {
       LIB.forEach((d) => this.saveData("archive", d.id, d));
     }
 
     // Seed Ideas
-    const ideasPath = path.join(this.vaultPath, "ideas");
     if (fs.existsSync(ideasPath) && fs.readdirSync(ideasPath).length === 0) {
       IDEAS.forEach((d) => this.saveData("ideas", d.id, d));
     }
 
     // Seed Research
-    const resPath = path.join(this.vaultPath, "research");
     if (fs.existsSync(resPath) && fs.readdirSync(resPath).length === 0) {
       RESEARCH.forEach((d) => this.saveData("research", d.id, d));
     }
 
     // Seed Places (Force if 'place_001' is missing)
-    const placesPath = path.join(this.vaultPath, "places");
     if (
       !fs.existsSync(placesPath) ||
       !fs.existsSync(path.join(placesPath, "place_001"))
@@ -304,6 +608,9 @@ class VaultService {
   // Generic Save
   saveData(category, id, data) {
     try {
+      // === PROCESS BASE64 IMAGES ===
+      data = this.processBase64Images(category, id, data);
+
       // === PLACES HANDLING (Folder Structure) ===
       if (category === "places") {
         // Determine path: Project-Specific or Global
@@ -350,6 +657,8 @@ class VaultService {
         // For simplicity, we cache it if it's in the global list, but project-specific items might not need global caching
         if (!this.metadataCache[category]) this.metadataCache[category] = {};
         this.metadataCache[category][id] = { ...data };
+
+        this._savePersistentCache(category);
 
         return { success: true, path: jsonPath };
       }
@@ -434,6 +743,8 @@ class VaultService {
       }
 
       this.metadataCache[category][id] = metadata;
+
+      this._savePersistentCache(category);
 
       return { success: true, path: filePath };
     } catch (error) {
@@ -689,6 +1000,7 @@ class VaultService {
 
         // Mark cache as valid
         this.cacheTimestamps[category] = Date.now();
+        this._savePersistentCache(category);
         return result;
       }
 
@@ -743,6 +1055,7 @@ class VaultService {
 
       // Phase 10: Mark cache as valid after loading
       this.cacheTimestamps[category] = Date.now();
+      this._savePersistentCache(category);
       return result;
     } catch (error) {
       console.error("Vault List Error:", error);
@@ -792,6 +1105,7 @@ class VaultService {
           }
           // Phase 10: Invalidate cache timestamp
           this.invalidateCache(category);
+          this._savePersistentCache(category);
           return true;
         }
         return false;
@@ -808,6 +1122,7 @@ class VaultService {
         }
         // Phase 10: Invalidate cache timestamp
         this.invalidateCache(category);
+        this._savePersistentCache(category);
 
         return true;
       }

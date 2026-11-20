@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
+import { useUIStore } from '../../stores';
 
 /**
  * SceneNode - Node for representing scenes/chapters in the plot timeline
@@ -16,7 +17,16 @@ import CanvasDirectionalHandles from './CanvasDirectionalHandles';
  * - Ctrl+Double-click: Navigate to Editor (if linked)
  * - Visual indicator: Linked/Unlinked status
  */
+const SCENE_STATUS_CONFIG = {
+  'draft': { icon: <Circle size={10} />, color: 'text-gray-400 bg-gray-900/50', label: 'Draft' },
+  'writing': { icon: <Clock size={10} />, color: 'text-[#CFB580] bg-[#CFB580]/15', label: 'Writing' },
+  'revision': { icon: <AlertCircle size={10} />, color: 'text-[#CA7C4C] bg-[#CA7C4C]/20', label: 'Revision' },
+  'done': { icon: <CheckCircle2 size={10} />, color: 'text-[#74948C] bg-[#74948C]/15', label: 'Done' }
+};
+
 const SceneNode = memo(({ data, selected, id }) => {
+  const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const isLight = canvasTheme === 'light';
   const [isEditing, setIsEditing] = useState(false);
   const [localTitle, setLocalTitle] = useState(data.title || 'New Scene');
   const [localSummary, setLocalSummary] = useState(data.summary || '');
@@ -25,14 +35,7 @@ const SceneNode = memo(({ data, selected, id }) => {
 
   const isLinked = !!data.targetDocId;
 
-  const statusConfig = {
-    'draft': { icon: <Circle size={10} />, color: 'text-gray-400 bg-gray-900/50', label: 'Draft' },
-    'writing': { icon: <Clock size={10} />, color: 'text-yellow-400 bg-yellow-900/50', label: 'Writing' },
-    'revision': { icon: <AlertCircle size={10} />, color: 'text-orange-400 bg-orange-900/50', label: 'Revision' },
-    'done': { icon: <CheckCircle2 size={10} />, color: 'text-green-400 bg-green-900/50', label: 'Done' }
-  };
-
-  const currentStatus = statusConfig[localStatus] || statusConfig.draft;
+  const currentStatus = SCENE_STATUS_CONFIG[localStatus] || SCENE_STATUS_CONFIG.draft;
 
   // Sync local state with data when not editing
   useEffect(() => {
@@ -125,13 +128,14 @@ const SceneNode = memo(({ data, selected, id }) => {
     return (
       <div 
         className={`
-          relative h-full w-full min-h-[190px] min-w-[220px] bg-[#0d0d0d] border-2 rounded-xl overflow-hidden shadow-2xl
+          relative h-full w-full min-h-[190px] min-w-[220px] border-2 rounded-xl overflow-hidden shadow-2xl
           transition-all duration-300 cursor-pointer
+          ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
           ${selected 
-            ? 'border-amber-500 shadow-[0_0_30px_rgba(245,158,11,0.3)]' 
+            ? 'border-[#CA7C4C] shadow-[0_0_30px_rgba(202,124,76,0.4)]' 
             : isLinked 
-              ? 'border-amber-700/50 hover:border-amber-500/70'
-              : 'border-white/10 hover:border-white/30'
+              ? 'border-[#CA7C4C]/50 hover:border-[#CA7C4C]/70'
+              : isLight ? 'border-slate-200 hover:border-slate-400' : 'border-[#3c3c3c] hover:border-white/30'
           }
         `}
         onDoubleClick={handleDoubleClick}
@@ -140,31 +144,31 @@ const SceneNode = memo(({ data, selected, id }) => {
 
         {/* Connection Handles */}
         <CanvasDirectionalHandles
-          targetClassName="!w-3 !h-3 !bg-amber-500 !border-2 !border-[#0d0d0d]"
-          sourceClassName="!w-3 !h-3 !bg-amber-400 !border-2 !border-[#0d0d0d]"
+          targetClassName={`!w-3 !h-3 !bg-[#CA7C4C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
+          sourceClassName={`!w-3 !h-3 !bg-[#CFB580] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
         />
 
         {/* Header */}
-        <div className="flex items-center gap-2 px-3 py-2 bg-amber-950/30 border-b border-white/5">
-          <Film size={14} className="text-amber-500" />
-          <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest">Scene</span>
+        <div className={`flex items-center gap-2 px-3 py-2 border-b ${isLight ? 'bg-[#CA7C4C]/10 border-slate-200' : 'bg-[#CA7C4C]/15 border-white/5'}`}>
+          <Film size={14} className="text-[#CA7C4C]" />
+          <span className="text-[9px] font-black text-[#CA7C4C] uppercase tracking-widest">Scene</span>
           
           {/* Scene Number */}
           {data.number && (
-            <span className="ml-auto text-[10px] font-mono text-amber-500/50">#{data.number}</span>
+            <span className="ml-auto text-[10px] font-mono text-[#CA7C4C]/70">#{data.number}</span>
           )}
           
           {/* Link Status Icon */}
           {isLinked ? (
-            <Link2 size={10} className="text-amber-400" title="Linked to document" />
+            <Link2 size={10} className="text-[#CA7C4C]" title="Linked to document" />
           ) : (
-            <Unlink size={10} className="text-gray-600" title="Not linked" />
+            <Unlink size={10} className={isLight ? "text-slate-400" : "text-gray-500"} title="Not linked" />
           )}
           
           {/* Edit button */}
           <button 
             onClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
-            className="p-1 rounded hover:bg-white/10 text-amber-500/50 hover:text-amber-400 transition-colors"
+            className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-200 text-[#CA7C4C]' : 'hover:bg-white/10 text-[#CA7C4C]/70 hover:text-[#CA7C4C]'}`}
           >
             <Edit3 size={10} />
           </button>
@@ -172,13 +176,13 @@ const SceneNode = memo(({ data, selected, id }) => {
 
         {/* Content */}
         <div className="p-3 space-y-2">
-          <h4 className="text-sm font-bold text-white line-clamp-2">
+          <h4 className={`text-sm font-bold line-clamp-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
             {data.title || 'Untitled Scene'}
           </h4>
           
           {/* Linked Path */}
           {data.linkedScenePath && (
-            <div className="flex items-center gap-1 text-[9px] text-amber-400/70 bg-amber-950/30 px-2 py-1 rounded">
+            <div className="flex items-center gap-1 text-[9px] text-[#CA7C4C] bg-[#CA7C4C]/10 px-2 py-1 rounded">
               <FolderOpen size={10} />
               <span className="truncate">{data.linkedScenePath}</span>
             </div>
@@ -206,14 +210,14 @@ const SceneNode = memo(({ data, selected, id }) => {
 
         {/* Footer Actions */}
         <div className="px-3 pb-2 flex items-center justify-between">
-          <span className="text-[8px] text-amber-500/30">
+          <span className="text-[8px] text-[#CA7C4C]/50">
             {isLinked ? 'Ctrl+DblClick to open' : 'Double-click to edit'}
           </span>
           
           {isLinked && (
             <button
               onClick={handleNavigate}
-              className="flex items-center gap-1 text-[8px] text-amber-400 hover:text-amber-300 transition-colors"
+              className="flex items-center gap-1 text-[8px] text-[#CA7C4C] hover:text-white transition-colors"
               title="Open in Editor"
             >
               <ExternalLink size={10} />
@@ -224,7 +228,7 @@ const SceneNode = memo(({ data, selected, id }) => {
 
         {/* Glow effect when selected */}
         {selected && (
-          <div className="absolute inset-0 pointer-events-none border-2 border-amber-500/50 rounded-xl animate-pulse" />
+          <div className="absolute inset-0 pointer-events-none border-2 border-[#CA7C4C]/50 rounded-xl animate-pulse" />
         )}
       </div>
     );
@@ -233,7 +237,7 @@ const SceneNode = memo(({ data, selected, id }) => {
   // Edit mode
   return (
     <div 
-      className="relative h-full w-full min-h-[260px] min-w-[300px] bg-[#0d0d0d] border-2 border-amber-500 rounded-xl overflow-hidden shadow-2xl shadow-[0_0_30px_rgba(245,158,11,0.3)] nodrag nopan nowheel"
+      className="relative h-full w-full min-h-[260px] min-w-[300px] bg-[#0d0d0d] border-2 border-[#CA7C4C] rounded-xl overflow-hidden shadow-2xl shadow-[0_0_30px_rgba(202,124,76,0.3)] nodrag nopan nowheel"
       onKeyDown={handleKeyDown}
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -241,21 +245,21 @@ const SceneNode = memo(({ data, selected, id }) => {
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
-        targetClassName="!w-3 !h-3 !bg-amber-500 !border-2 !border-[#0d0d0d]"
-        sourceClassName="!w-3 !h-3 !bg-amber-400 !border-2 !border-[#0d0d0d]"
+        targetClassName="!w-3 !h-3 !bg-[#CA7C4C] !border-2 !border-[#0d0d0d]"
+        sourceClassName="!w-3 !h-3 !bg-[#CFB580] !border-2 !border-[#0d0d0d]"
       />
 
       {/* Header */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-amber-950/50 border-b border-amber-900/30">
-        <Film size={14} className="text-amber-500" />
-        <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest">Edit Scene</span>
+      <div className="flex items-center gap-2 px-3 py-2 bg-[#CA7C4C]/20 border-b border-[#CA7C4C]/30">
+        <Film size={14} className="text-[#CA7C4C]" />
+        <span className="text-[9px] font-black text-[#CA7C4C] uppercase tracking-widest">Edit Scene</span>
       </div>
 
       {/* Edit Form */}
       <div className="p-3 space-y-3">
         {/* Title */}
         <div>
-          <label className="block text-[8px] text-amber-500/70 uppercase tracking-widest mb-1">Title</label>
+          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">Title</label>
           <input
             ref={titleRef}
             type="text"
@@ -264,30 +268,30 @@ const SceneNode = memo(({ data, selected, id }) => {
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             onFocus={(e) => e.stopPropagation()}
-            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-amber-500 transition-colors nodrag"
+            className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-[#CA7C4C] transition-colors nodrag"
             placeholder="Scene title..."
           />
         </div>
 
         {/* Summary */}
         <div>
-          <label className="block text-[8px] text-amber-500/70 uppercase tracking-widest mb-1">Summary</label>
+          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">Summary</label>
           <textarea
             value={localSummary}
             onChange={(e) => setLocalSummary(e.target.value)}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             onFocus={(e) => e.stopPropagation()}
-            className="w-full bg-black/50 border border-amber-900/30 rounded-lg px-3 py-2 text-[10px] text-white outline-none focus:border-amber-500 transition-colors resize-none h-14 nodrag"
+            className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-3 py-2 text-[10px] text-white outline-none focus:border-[#CA7C4C] transition-colors resize-none h-14 nodrag"
             placeholder="สรุปเนื้อหาของ Scene..."
           />
         </div>
 
         {/* Status */}
         <div>
-          <label className="block text-[8px] text-amber-500/70 uppercase tracking-widest mb-1">Status</label>
+          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">Status</label>
           <div className="flex gap-1">
-            {Object.entries(statusConfig).map(([key, config]) => (
+            {Object.entries(SCENE_STATUS_CONFIG).map(([key, config]) => (
               <button
                 key={key}
                 onClick={() => setLocalStatus(key)}
@@ -305,14 +309,14 @@ const SceneNode = memo(({ data, selected, id }) => {
         </div>
 
         {/* Link to Document Section */}
-        <div className="border-t border-amber-900/30 pt-3">
-          <label className="block text-[8px] text-amber-500/70 uppercase tracking-widest mb-2">
+        <div className="border-t border-[#CA7C4C]/30 pt-3">
+          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-2">
             Link to Document
           </label>
           
           {isLinked ? (
             <div className="flex items-center gap-2">
-              <div className="flex-1 flex items-center gap-1 text-[10px] text-amber-400 bg-amber-950/30 px-2 py-1.5 rounded-lg truncate">
+              <div className="flex-1 flex items-center gap-1 text-[10px] text-[#CA7C4C] bg-[#CA7C4C]/15 px-2 py-1.5 rounded-lg truncate">
                 <Link2 size={12} />
                 <span className="truncate">{data.linkedScenePath || 'Linked'}</span>
               </div>
@@ -331,7 +335,7 @@ const SceneNode = memo(({ data, selected, id }) => {
                   data.onOpenScenePicker(id, handleLinkScene);
                 }
               }}
-              className="w-full flex items-center justify-center gap-2 py-2 bg-amber-900/30 hover:bg-amber-800/50 text-amber-500 hover:text-amber-400 text-[10px] font-bold rounded-lg transition-colors"
+              className="w-full flex items-center justify-center gap-2 py-2 bg-[#CA7C4C]/15 hover:bg-[#CA7C4C]/30 text-[#CA7C4C] hover:text-white text-[10px] font-bold rounded-lg transition-colors"
             >
               <FolderOpen size={12} />
               <span>เลือก Scene จาก Project</span>
@@ -354,13 +358,13 @@ const SceneNode = memo(({ data, selected, id }) => {
           </button>
           <button
             onClick={handleSave}
-            className="flex-1 py-2 text-[10px] font-bold bg-amber-600 hover:bg-amber-500 text-white rounded-lg transition-colors"
+            className="flex-1 py-2 text-[10px] font-bold bg-[#CA7C4C] hover:bg-[#CA7C4C]/80 text-white rounded-lg transition-colors"
           >
             Save
           </button>
         </div>
 
-        <div className="text-[8px] text-amber-500/30 text-center">
+        <div className="text-[8px] text-[#CA7C4C]/50 text-center">
           Ctrl+Enter เพื่อบันทึก | Esc เพื่อยกเลิก
         </div>
       </div>

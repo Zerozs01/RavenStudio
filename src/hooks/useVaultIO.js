@@ -49,6 +49,7 @@ export const useVaultIO = ({
     loadVaultCritical,
     loadVaultSecondary,
     loadVault,
+    loadCategory,
     loadVaultFast,
   } = useVaultLoaders({
     setDbDocuments,
@@ -64,12 +65,20 @@ export const useVaultIO = ({
 
   const saveToVault = useCallback(
     async (category, data) => {
-      const id = data.id || `raven_${Date.now()}`;
-      await saveItem(category, id, { ...data, id });
-      await loadVault();
-      if (typeof closeModals === "function") closeModals();
+      try {
+        const id = data.id || `raven_${Date.now()}`;
+        await saveItem(category, id, { ...data, id });
+        await loadCategory(category);
+        if (category === "documents") {
+          await loadCategory("tags");
+        }
+      } catch (error) {
+        console.error(`Error in saveToVault for category "${category}":`, error);
+      } finally {
+        if (typeof closeModals === "function") closeModals();
+      }
     },
-    [closeModals, loadVault]
+    [closeModals, loadCategory]
   );
 
   const saveVaultItem = useCallback(
@@ -86,6 +95,16 @@ export const useVaultIO = ({
     []
   );
 
+  const deleteCharacterTimelineEntries = useCallback(
+    async (characterIds = []) => {
+      const ids = [...new Set((characterIds || []).filter(Boolean))];
+      for (const characterId of ids) {
+        await ipcRenderer.invoke("db:relTimeline:deleteByChar", { characterId });
+      }
+    },
+    [ipcRenderer]
+  );
+
   const getFullVaultItem = useCallback(
     async (category, id) => {
       const backend = await getStorageBackend();
@@ -99,7 +118,7 @@ export const useVaultIO = ({
 
   const exportVaultData = useCallback(
     async (filename, content) => {
-      await ipcRenderer.invoke("vault:export", { filename, content });
+      return await ipcRenderer.invoke("vault:export", { filename, content });
     },
     [ipcRenderer]
   );
@@ -145,12 +164,14 @@ export const useVaultIO = ({
       setDbPlaces,
       setDbCharacters,
       setDbDocuments,
+      deleteCharacterTimelineEntries,
     });
 
   return {
     loadVaultCritical,
     loadVaultSecondary,
     loadVault,
+    loadCategory,
     loadVaultFast,
     saveToVault,
     saveVaultItem,

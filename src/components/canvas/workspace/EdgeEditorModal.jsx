@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Trash2, X, Edit3 } from 'lucide-react';
 
-const EdgeEditorModal = ({
+const EdgeEditorModal = memo(({
   editingEdge,
   onClose,
   edgeLabelInput,
@@ -39,7 +39,7 @@ const EdgeEditorModal = ({
         {/* Header – always visible */}
         <div className="flex items-center justify-between p-4 pb-2 shrink-0">
           <h4 className="text-sm font-bold text-white flex items-center gap-2">
-            <Edit3 size={14} className="text-red-500" />
+            <Edit3 size={14} className="text-[#578088]" />
             Edit Connection
           </h4>
           <button onClick={onClose} className="p-1 hover:bg-white/10 rounded text-gray-500 hover:text-white">
@@ -86,7 +86,7 @@ const EdgeEditorModal = ({
               value={edgeLabelInput}
               onChange={(event) => setEdgeLabelInput(event.target.value)}
               placeholder="e.g. รัก, เกลียด, แอบชอบ..."
-              className="w-full bg-black border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-red-500"
+              className="w-full bg-black border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-[#578088]"
             />
           </div>
 
@@ -96,7 +96,7 @@ const EdgeEditorModal = ({
               value={edgeNoteInput}
               onChange={(event) => setEdgeNoteInput(event.target.value)}
               placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)..."
-              className="w-full bg-black border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-red-500 resize-none h-12"
+              className="w-full bg-black border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white outline-none focus:border-[#578088] resize-none h-12"
             />
           </div>
 
@@ -123,7 +123,7 @@ const EdgeEditorModal = ({
                 type="checkbox"
                 checked={edgeDashedInput}
                 onChange={(event) => setEdgeDashedInput(event.target.checked)}
-                className="w-4 h-4 rounded border-white/20 bg-black text-red-500 focus:ring-red-500"
+                className="w-4 h-4 rounded border-white/20 bg-black text-[#578088] focus:ring-[#578088]"
               />
               <span className="text-xs text-gray-400">เส้นประ (Dashed)</span>
             </label>
@@ -140,7 +140,7 @@ const EdgeEditorModal = ({
           </button>
           <button
             onClick={onApplyEdge}
-            className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition-colors"
+            className="flex-1 py-2 bg-[#578088] hover:bg-[#578088]/80 text-white text-xs font-bold rounded-lg transition-colors"
           >
             Apply
           </button>
@@ -148,6 +148,8 @@ const EdgeEditorModal = ({
       </div>
     </>
   );
-};
+});
+
+EdgeEditorModal.displayName = 'EdgeEditorModal';
 
 export default EdgeEditorModal;

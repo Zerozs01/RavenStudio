@@ -1,0 +1,10 @@
+allowBuilds:
+  "@parcel/watcher": true
+  "@swc/core": true
+  "@tailwindcss/oxide": true
+  better-sqlite3: true
+  electron: true
+  esbuild: true
+  exiftool-vendored: true
+  lzma-native: true
+  playwright: true

@@ -100,4 +100,38 @@ describe("useCanvasPersistence (Canvas Save/Restore Paths)", () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(setHasUnsavedChanges).not.toHaveBeenCalled();
   });
+
+  it("deduplicates concurrent saves for the same canvas payload", async () => {
+    let resolveSave;
+    onSave = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        })
+    );
+
+    const persistence = mountHook({
+      canvasId: "c5",
+      canvasName: "Deduped Canvas",
+      projectId: "p1",
+      nodes: [{ id: "n1", position: { x: 0, y: 0 } }],
+      edges: [],
+      reactFlowInstance,
+      onSave,
+      hasUnsavedChanges: true,
+      setHasUnsavedChanges,
+      saveStatus: "idle",
+      setSaveStatus,
+      isInitialLoadRef,
+    });
+
+    const firstSave = persistence.handleSave();
+    const secondSave = persistence.handleSave();
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    resolveSave();
+    await firstSave;
+    await secondSave;
+  });
 });

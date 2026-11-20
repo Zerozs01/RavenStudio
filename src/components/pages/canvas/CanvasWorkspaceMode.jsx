@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { MapPin, Save, Users, X } from "lucide-react";
 import CanvasWorkspace from "../../canvas/CanvasWorkspace";
 import CharacterProfileModal from "../../CharacterProfileModal";
 import PlaceProfileModal from "../../PlaceProfileModal";
+import { useUIStore } from "../../../stores";
 
 const CanvasWorkspaceMode = ({
   activeCanvas,
@@ -36,6 +37,25 @@ const CanvasWorkspaceMode = ({
   setEditPlaceModal,
   onSavePlace,
 }) => {
+  const setSidebarOpen = useUIStore((state) => state.setSidebarOpen);
+  const setCanvasFocus = useUIStore((state) => state.setCanvasFocus);
+
+  useEffect(() => {
+    if (activeCanvas) {
+      setCanvasFocus(true);
+      setSidebarOpen(false);
+    }
+    return () => {
+      setCanvasFocus(false);
+    };
+  }, [activeCanvas, setCanvasFocus, setSidebarOpen]);
+
+  const handleCloseCanvas = () => {
+    setCanvasFocus(false);
+    setSidebarOpen(true);
+    onCloseCanvas();
+  };
+
   if (!activeCanvas) return null;
 
   return (
@@ -49,8 +69,10 @@ const CanvasWorkspaceMode = ({
         scenes={workspaceScenes}
         initialNodes={activeCanvas.nodes || []}
         initialEdges={activeCanvas.edges || []}
+        initialMeta={activeCanvas.meta || {}}
+        initialViewport={activeCanvas.viewport || null}
         onSave={onSaveCanvas}
-        onClose={onCloseCanvas}
+        onClose={handleCloseCanvas}
         onCreateCharacter={onShowCreateCharacter}
         onCreatePlace={onShowCreatePlace}
         onOpenProfile={onOpenProfile}

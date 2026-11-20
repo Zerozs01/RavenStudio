@@ -27,75 +27,93 @@ export const useVaultStore = create((set, get) => ({
   dbCanvases: [],
   dbTags: [],
 
-  // === NAVIGATION ===
-  currentPath: [], // Array of folder objects for breadcrumb
-  tagPath: [], // Array of tag objects for tag navigation
-
-  // === SELECTION ===
-  selection: [], // Array of IDs
-  clipboard: { op: null, items: [] }, // { op: 'cut'|'copy', items: [] }
-
   // === LOADING STATE ===
   isLoading: false,
 
   // === ACTIONS ===
 
-  // Load all vault data
+  // Load vault data (Optimized 2-Phase Staggered Load for instant startup)
   loadVault: async () => {
     set({ isLoading: true });
 
     try {
-      const [
-        chars,
-        library,
-        atlasItems,
-        ideas,
-        places,
-        research,
-        docs,
-        canvases,
-        tags,
-      ] = await Promise.all([
+      // Phase 1: Critical primary categories required for initial UI render
+      const [chars, library, docs, places, tags] = await Promise.all([
         listItems("characters"),
         listItems("archive"),
-        listItems("atlas"),
-        listItems("ideas"),
-        listItems("places"),
-        listItems("research"),
         listItems("documents"),
-        listItems("canvases"),
+        listItems("places"),
         listItems("tags"),
       ]);
 
       set({
         dbCharacters: chars || [],
         dbLibrary: library || [],
-        dbAtlas: buildAtlasCategoryMap(atlasItems || []),
-        dbIdeas: ideas || [],
-        dbPlaces: places || [],
-        dbResearch: research || [],
         dbDocuments: docs || [],
-        dbCanvases: canvases || [],
+        dbPlaces: places || [],
         dbTags: tags || [],
         isLoading: false,
       });
+
+      // Phase 2: Deferred secondary categories loaded asynchronously in background
+      setTimeout(async () => {
+        try {
+          const [atlasItems, ideas, research, canvases] = await Promise.all([
+            listItems("atlas"),
+            listItems("ideas"),
+            listItems("research"),
+            listItems("canvases"),
+          ]);
+
+          set({
+            dbAtlas: buildAtlasCategoryMap(atlasItems || []),
+            dbIdeas: ideas || [],
+            dbResearch: research || [],
+            dbCanvases: canvases || [],
+          });
+        } catch (deferredErr) {
+          console.warn("Deferred vault loading warning:", deferredErr);
+        }
+      }, 100);
     } catch (err) {
       console.error("Failed to load vault:", err);
       set({ isLoading: false });
     }
   },
 
+  // Reload single category (targeted update without refetching all 9 categories)
+  reloadCategory: async (category) => {
+    try {
+      const items = await listItems(category, { force: true });
+      if (category === "characters") set({ dbCharacters: items || [] });
+      else if (category === "archive" || category === "library") set({ dbLibrary: items || [] });
+      else if (category === "documents") set({ dbDocuments: items || [] });
+      else if (category === "places") set({ dbPlaces: items || [] });
+      else if (category === "tags") set({ dbTags: items || [] });
+      else if (category === "atlas") set({ dbAtlas: buildAtlasCategoryMap(items || []) });
+      else if (category === "ideas") set({ dbIdeas: items || [] });
+      else if (category === "research") set({ dbResearch: items || [] });
+      else if (category === "canvases") set({ dbCanvases: items || [] });
+    } catch (err) {
+      console.warn(`Failed to reload category "${category}":`, err);
+    }
+  },
+
   // Save to vault
   saveToVault: async (category, data) => {
-    const id = data.id || `raven_${Date.now()}`;
-    await saveItem(category, id, { ...data, id });
-    await get().loadVault();
+    try {
+      const id = data.id || `raven_${Date.now()}`;
+      await saveItem(category, id, { ...data, id });
+      await get().reloadCategory(category);
+    } catch (err) {
+      console.error(`Failed to save ${category} to vault store:`, err);
+    }
   },
 
   // Delete from vault
   deleteFromVault: async (category, id) => {
     await deleteItem(category, id);
-    await get().loadVault();
+    await get().reloadCategory(category);
   },
 
   // === DIRECT SETTERS (App migration helpers) ===
@@ -130,64 +148,7 @@ export const useVaultStore = create((set, get) => ({
       dbTags: typeof value === "function" ? value(state.dbTags) : value,
     })),
 
-  // === NAVIGATION ===
-
-  setCurrentPath: (path) => set({ currentPath: path, selection: [] }),
-  navigateToFolder: (folder) =>
-    set((state) => ({
-      currentPath: [
-        ...state.currentPath,
-        { id: folder.id, title: folder.title },
-      ],
-      selection: [],
-    })),
-  navigateUp: () =>
-    set((state) => ({
-      currentPath: state.currentPath.slice(0, -1),
-      selection: [],
-    })),
-  navigateToRoot: () => set({ currentPath: [], selection: [] }),
-
-  setTagPath: (path) => set({ tagPath: path }),
-  navigateToTag: (tag) =>
-    set((state) => ({
-      tagPath: [...state.tagPath, { id: tag.id, title: tag.title }],
-    })),
-
-  // === SELECTION ===
-
-  setSelection: (ids) => set({ selection: ids }),
-  toggleSelection: (id) =>
-    set((state) => ({
-      selection: state.selection.includes(id)
-        ? state.selection.filter((i) => i !== id)
-        : [...state.selection, id],
-    })),
-  selectAll: () => {
-    const visibleDocs = get().getVisibleDocs();
-    set({ selection: visibleDocs.map((d) => d.id) });
-  },
-  clearSelection: () => set({ selection: [] }),
-
-  // === CLIPBOARD ===
-
-  cut: (ids) => set({ clipboard: { op: "cut", items: ids } }),
-  copy: (ids) => set({ clipboard: { op: "copy", items: ids } }),
-  clearClipboard: () => set({ clipboard: { op: null, items: [] } }),
-
   // === HELPERS ===
-
-  getVisibleDocs: () => {
-    const { dbDocuments, currentPath } = get();
-    const currentId =
-      currentPath.length > 0 ? currentPath[currentPath.length - 1].id : null;
-
-    return dbDocuments.filter((d) => {
-      if (!d || !d.id) return false;
-      if (d.isTrashed || d.isTrashed === "true") return false;
-      return d.parentId === currentId || (!d.parentId && currentId === null);
-    });
-  },
 
   getTagChildren: (parentId) => {
     const { dbTags } = get();

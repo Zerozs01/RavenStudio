@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import BinderCharactersSection from "./BinderCharactersSection";
 import BinderManuscriptSection from "./BinderManuscriptSection";
 import BinderPlacesSection from "./BinderPlacesSection";
@@ -9,7 +8,6 @@ import PinRelationshipModal from "./PinRelationshipModal";
 
 const BinderSidebar = ({
   currentDoc,
-  setBinderOpen,
   getManuscript,
   selectedScene,
   selectedChapter,
@@ -64,20 +62,9 @@ const BinderSidebar = ({
 
   return (
     <div className="w-56 bg-[#0a0a0a] border-r border-[#1a1a1a] flex flex-col h-full flex-shrink-0 transition-all duration-300">
-      <div className="h-9 flex items-center px-3 border-b border-[#1a1a1a] bg-[#080808]">
-        <span className="text-[9px] font-black text-gray-500 uppercase tracking-widest truncate flex-1">
-          {currentDoc.title}
-        </span>
-        <button
-          onClick={() => setBinderOpen(false)}
-          className="text-gray-500 hover:text-white p-1 rounded hover:bg-white/10"
-        >
-          <ArrowLeft size={12} />
-        </button>
-      </div>
-
       <div className="flex-1 overflow-y-auto custom-scrollbar py-2">
         <BinderManuscriptSection
+          defaultOpen={true}
           getManuscript={getManuscript}
           selectedScene={selectedScene}
           selectedChapter={selectedChapter}
@@ -99,7 +86,10 @@ const BinderSidebar = ({
           onPinRelationships={handleOpenPinModal}
         />
 
+        <hr className="border-[#1a1a1a] my-2 mx-3" />
+
         <BinderCharactersSection
+          defaultOpen={false}
           characters={currentDoc.characters || []}
           setEditingProjectChar={setEditingProjectChar}
           setShowImportCharModal={setShowImportCharModal}
@@ -110,7 +100,10 @@ const BinderSidebar = ({
           insertText={insertText}
         />
 
+        <hr className="border-[#1a1a1a] my-2 mx-3" />
+
         <BinderPlacesSection
+          defaultOpen={false}
           currentDoc={currentDoc}
           quickViewPlace={quickViewPlace}
           setQuickViewPlace={setQuickViewPlace}
@@ -123,7 +116,10 @@ const BinderSidebar = ({
           setDeleteProjectPlaceConfirm={setDeleteProjectPlaceConfirm}
         />
 
+        <hr className="border-[#1a1a1a] my-2 mx-3" />
+
         <BinderResearchSection
+          defaultOpen={false}
           researchItems={currentDoc.research || []}
           handleAddResearch={handleAddResearch}
           insertResearchImage={insertResearchImage}
@@ -131,7 +127,10 @@ const BinderSidebar = ({
           onPreviewResearch={onPreviewResearch}
         />
 
+        <hr className="border-[#1a1a1a] my-2 mx-3" />
+
         <BinderTrashSection
+          defaultOpen={false}
           trashItems={currentDoc.trash || []}
           restoreFromProjectTrash={restoreFromProjectTrash}
           deleteFromProjectTrash={deleteFromProjectTrash}

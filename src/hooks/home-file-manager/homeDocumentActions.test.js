@@ -6,6 +6,8 @@ import {
   moveDocumentsToParent,
   parseDraggedDocumentIds,
   toggleSelectionById,
+  setActiveDragDocIds,
+  clearActiveDragDocIds,
 } from "./homeDocumentActions";
 
 describe("homeDocumentActions", () => {
@@ -29,6 +31,26 @@ describe("homeDocumentActions", () => {
     };
 
     expect(parseDraggedDocumentIds(dataTransfer)).toEqual(["doc-single"]);
+  });
+
+  it("falls back to text/plain or activeDragDocIds when custom mime types are unavailable", () => {
+    const dataTransfer = {
+      getData: vi.fn((mime) => {
+        if (mime === "text/plain") {
+          return JSON.stringify({ type: "raven-doc", ids: ["doc-plain-1"] });
+        }
+        return "";
+      }),
+    };
+
+    expect(parseDraggedDocumentIds(dataTransfer)).toEqual(["doc-plain-1"]);
+
+    // Test in-memory fallback
+    const emptyDataTransfer = { getData: vi.fn(() => "") };
+    setActiveDragDocIds(["doc-active-1", "doc-active-2"]);
+    expect(parseDraggedDocumentIds(emptyDataTransfer)).toEqual(["doc-active-1", "doc-active-2"]);
+    clearActiveDragDocIds({ immediate: true });
+    expect(parseDraggedDocumentIds(emptyDataTransfer)).toEqual([]);
   });
 
   it("builds unique drag document ids from current selection", () => {
@@ -76,5 +98,44 @@ describe("homeDocumentActions", () => {
       parentId: "folder-z",
       updatedAt: "2026-02-19T00:00:00.000Z",
     });
+  });
+
+  it("skips self-drops and descendant drops that would create hidden cycles", async () => {
+    const updateDocumentById = vi.fn().mockResolvedValue(undefined);
+    const dbDocuments = [
+      { id: "folder-a", type: "folder", parentId: null },
+      { id: "folder-b", type: "folder", parentId: "folder-a" },
+      { id: "folder-c", type: "folder", parentId: "folder-b" },
+      { id: "doc-1", type: "document", parentId: "folder-a" },
+    ];
+
+    const updatedCount = await moveDocumentsToParent({
+      draggedIds: ["folder-a", "doc-1"],
+      targetParentId: "folder-c",
+      dbDocuments,
+      updateDocumentById,
+      now: () => "2026-03-22T00:00:00.000Z",
+    });
+
+    expect(updatedCount).toBe(1);
+    expect(updateDocumentById).toHaveBeenCalledTimes(1);
+    expect(updateDocumentById).toHaveBeenCalledWith("doc-1", {
+      parentId: "folder-c",
+      updatedAt: "2026-03-22T00:00:00.000Z",
+    });
+  });
+
+  it("treats dropping into the same parent as a no-op", async () => {
+    const updateDocumentById = vi.fn().mockResolvedValue(undefined);
+
+    const updatedCount = await moveDocumentsToParent({
+      draggedIds: ["doc-1"],
+      targetParentId: "folder-a",
+      dbDocuments: [{ id: "doc-1", parentId: "folder-a" }],
+      updateDocumentById,
+    });
+
+    expect(updatedCount).toBe(0);
+    expect(updateDocumentById).not.toHaveBeenCalled();
   });
 });

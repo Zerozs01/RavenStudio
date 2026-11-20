@@ -28,6 +28,7 @@ const TagModalGroup = ({
         }}
         onSubmit={async (data) => {
           await saveToVault("ideas", data);
+          closeModals();
         }}
       />
     );
@@ -46,6 +47,7 @@ const TagModalGroup = ({
             createdAt: new Date().toISOString(),
           };
           await saveToVault("tags", tag);
+          closeModals();
         }}
       />
     );

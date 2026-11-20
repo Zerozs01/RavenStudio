@@ -14,6 +14,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import Paragraph from "@tiptap/extension-paragraph";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
+import FontFamily from "@tiptap/extension-font-family";
 import Highlight from "@tiptap/extension-highlight";
 import Placeholder from "@tiptap/extension-placeholder";
 import Dropcursor from "@tiptap/extension-dropcursor";
@@ -36,6 +37,11 @@ import CharacterMentionList from "./CharacterMentionList";
 import Mention from "@tiptap/extension-mention";
 import SearchAndReplace from "@sereneinserenade/tiptap-search-and-replace";
 import tippy from "tippy.js";
+import { SomaticCuePrompt } from "../../extensions/SomaticCuePrompt";
+import { Table } from "@tiptap/extension-table";
+import { TableRow } from "@tiptap/extension-table-row";
+import { TableHeader } from "@tiptap/extension-table-header";
+import { TableCell } from "@tiptap/extension-table-cell";
 
 /**
  * Returns the slash command suggestion config object for Tiptap.
@@ -230,8 +236,17 @@ export function buildEditorExtensions({
       dragHandleWidth: 20,
       scrollTreshold: 100,
       nested: true, // Crucial for nested block dragging
-      customNodes: ["paragraph", "callout", "info", "warning", "success", "error"],
+      customNodes: ["paragraph", "callout", "info", "warning", "success", "error", "table", "toggle-item"],
     }),
+    Table.configure({
+      resizable: true,
+      HTMLAttributes: {
+        class: "raven-table",
+      },
+    }),
+    TableRow,
+    TableHeader,
+    TableCell,
     Placeholder.configure({
       placeholder: ({ node }) => {
         if (node.type.name === "toggleSummary") {
@@ -272,6 +287,7 @@ export function buildEditorExtensions({
       caseSensitive: false,
       disableRegex: false,
     }),
+    SomaticCuePrompt,
   ];
 }
 
@@ -279,5 +295,5 @@ export function buildEditorExtensions({
  * Generates the prose class string based on editor modes.
  */
 export function getEditorProseClass(isIncognito, isRawMode) {
-  return `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 font-serif leading-relaxed ${isIncognito ? "blur-3xl opacity-5 select-none grayscale" : "opacity-100"} ${isRawMode ? "prose-red" : "prose-indigo"}`;
+  return `prose prose-invert max-w-none focus:outline-none min-h-[400px] transition-all duration-500 leading-relaxed ${isIncognito ? "blur-3xl opacity-5 select-none grayscale" : "opacity-100"} ${isRawMode ? "prose-red" : "prose-indigo"}`;
 }
