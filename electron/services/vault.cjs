@@ -9,7 +9,9 @@ class VaultService {
   constructor() {
     // Define the Vault location (usually in Documents/RavenVault or AppData)
     // For Prototype v9, we put it in the user's documents folder for easy access
-    this.vaultPath = path.join(app.getPath("documents"), "RavenVault");
+    // Enforce Dev/Prod isolation in Electron until retirement in Phase 1
+    const vaultFolder = app && !app.isPackaged ? "RavenStudio-Dev" : "RavenVault";
+    this.vaultPath = path.join(app.getPath("documents"), vaultFolder);
 
     // === METADATA CACHE (Phase 1.2 + Phase 10 Optimization) ===
     // In-memory cache to avoid decrypting full content on every list

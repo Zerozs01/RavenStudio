@@ -126,23 +126,34 @@ export const useDocumentStore = create((set, get) => ({
   getManuscript: () => {
     const { currentDoc } = get();
     if (!currentDoc) return [];
-    return (
-      currentDoc.manuscript || [
-        {
-          id: "chapter_1",
-          title: "Chapter 1",
-          ...createDefaultChapterMetadata(),
-          scenes: [
-            {
-              id: "scene_1",
-              title: "Untitled",
-              content: "",
-              ...createDefaultSceneMetadata(),
-            },
-          ],
-        },
-      ]
-    );
+    const raw = currentDoc.manuscript;
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === "string") {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && Array.isArray(parsed.chapters)) return parsed.chapters;
+      } catch {
+        // Fallback to default manuscript below
+      }
+    } else if (raw && typeof raw === "object" && Array.isArray(raw.chapters)) {
+      return raw.chapters;
+    }
+    return [
+      {
+        id: "chapter_1",
+        title: "Chapter 1",
+        ...createDefaultChapterMetadata(),
+        scenes: [
+          {
+            id: "scene_1",
+            title: "Untitled",
+            content: "",
+            ...createDefaultSceneMetadata(),
+          },
+        ],
+      },
+    ];
   },
 
   // Update manuscript and save

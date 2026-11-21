@@ -5,19 +5,17 @@ pub mod vault;
 use db::{DatabaseService, DbState};
 use ipc::raven_ipc_command;
 use std::fs;
-use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::http::Response;
+use tauri::Manager;
 use vault::{VaultService, VaultState};
 
 pub fn run() {
     let vault_service = VaultService::new();
     let vault_path = vault_service.vault_path.clone();
 
-    let db_service = DatabaseService::init(&vault_path).unwrap_or_else(|e| {
-        eprintln!("[DB Error] Failed to initialize SQLite: {}", e);
-        DatabaseService::init(&PathBuf::from(".")).expect("Fallback database failed")
-    });
+    let db_service = DatabaseService::init(&vault_path)
+        .expect("FATAL: Failed to initialize DatabaseService (EnvironmentGuard or Pre-Migration Backup failed)");
 
     let vault_assets_vault = vault_path.clone();
     let vault_assets_raven = vault_path.clone();
@@ -48,6 +46,17 @@ pub fn run() {
 
             serve_file_response(&target_file)
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                if let Some(db_state) = window.try_state::<DbState>() {
+                    if let Ok(db) = db_state.0.lock() {
+                        if let Err(err) = db.create_backup(None) {
+                            eprintln!("[AutoBackup] Shutdown backup failed: {}", err);
+                        }
+                    }
+                }
+            }
+        })
         .run(tauri::generate_context!())
         .expect("Error while running RavenStudio Tauri application");
 }
@@ -59,7 +68,10 @@ fn serve_file_response(target_file: &std::path::Path) -> Response<Vec<u8>> {
                 let mime = get_mime_type(target_file);
                 Response::builder()
                     .header("Access-Control-Allow-Origin", "*")
+                    .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+                    .header("Access-Control-Allow-Headers", "*")
                     .header("Cross-Origin-Resource-Policy", "cross-origin")
+                    .header("Timing-Allow-Origin", "*")
                     .header("Content-Type", mime)
                     .body(bytes)
                     .unwrap()
@@ -67,6 +79,8 @@ fn serve_file_response(target_file: &std::path::Path) -> Response<Vec<u8>> {
             Err(_) => Response::builder()
                 .status(500)
                 .header("Access-Control-Allow-Origin", "*")
+                .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+                .header("Access-Control-Allow-Headers", "*")
                 .header("Cross-Origin-Resource-Policy", "cross-origin")
                 .body(Vec::new())
                 .unwrap(),
@@ -75,6 +89,8 @@ fn serve_file_response(target_file: &std::path::Path) -> Response<Vec<u8>> {
         Response::builder()
             .status(404)
             .header("Access-Control-Allow-Origin", "*")
+            .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+            .header("Access-Control-Allow-Headers", "*")
             .header("Cross-Origin-Resource-Policy", "cross-origin")
             .body(Vec::new())
             .unwrap()
@@ -100,12 +116,23 @@ fn extract_protocol_path(uri: &str, scheme: &str) -> String {
 }
 
 fn urlencoding_decode(s: &str) -> String {
-    // Preserve literal '+' in filenames instead of decoding as space
-    let escaped = s.replace('+', "%2B");
-    url::form_urlencoded::parse(escaped.as_bytes())
-        .map(|(k, _)| k.into_owned())
-        .collect::<Vec<_>>()
-        .join("")
+    let mut bytes = Vec::with_capacity(s.len());
+    let raw = s.as_bytes();
+    let mut i = 0;
+    while i < raw.len() {
+        if raw[i] == b'%' && i + 2 < raw.len() {
+            if let Ok(hex_str) = std::str::from_utf8(&raw[i + 1..i + 3]) {
+                if let Ok(val) = u8::from_str_radix(hex_str, 16) {
+                    bytes.push(val);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        bytes.push(raw[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 fn get_mime_type(path: &std::path::Path) -> &'static str {

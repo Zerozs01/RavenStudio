@@ -190,13 +190,9 @@ pub async fn raven_ipc_command(
             Ok(json!(results))
         }
         "db:backup" => {
-            let vault_path = {
-                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
-                vault.vault_path.clone()
-            };
             let db = db_state.0.lock().map_err(|e| e.to_string())?;
-            let path = db.backup(&vault_path)?;
-            Ok(json!({ "success": true, "path": path }))
+            let report = db.create_backup(None)?;
+            Ok(json!({ "success": true, "path": report.db_backup_path, "report": report }))
         }
         "db:stats" => {
             let db = db_state.0.lock().map_err(|e| e.to_string())?;
@@ -230,7 +226,8 @@ pub async fn raven_ipc_command(
 
             let db = db_state.0.lock().map_err(|e| e.to_string())?;
             let backup_dir = vault_path.join(".backup");
-            let backup_path = db.backup(&vault_path).ok();
+            let backup_report = db.create_backup(None)?;
+            let backup_path = Some(backup_report.db_backup_path);
 
             let mut results = serde_json::Map::new();
             let mut total_source = 0;
@@ -449,8 +446,182 @@ pub async fn raven_ipc_command(
             let ok = vault.open_folder()?;
             Ok(json!({ "success": ok }))
         }
+        "vault:importFile" => {
+            let source_path = payload.get("sourcePath").and_then(|v| v.as_str()).unwrap_or("");
+            let target_folder = payload.get("targetFolder").and_then(|v| v.as_str());
+            let preserve_original = payload
+                .get("options")
+                .and_then(|o| o.get("preserveOriginal"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let research_dir = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.research_dir()
+            };
+            crate::vault::research::import_file(&research_dir, source_path, target_folder, preserve_original)
+        }
+        "vault:importFiles" => {
+            let source_paths: Vec<String> = payload
+                .get("sourcePaths")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_default();
+            let target_folder = payload.get("targetFolder").and_then(|v| v.as_str());
+            let preserve_original = payload
+                .get("options")
+                .and_then(|o| o.get("preserveOriginal"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let research_dir = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.research_dir()
+            };
+            let mut results = Vec::with_capacity(source_paths.len());
+            let mut imported_count = 0usize;
+            for sp in &source_paths {
+                let res = crate::vault::research::import_file(&research_dir, sp, target_folder, preserve_original)?;
+                if res.get("success").and_then(|v| v.as_bool()) == Some(true) {
+                    imported_count += 1;
+                }
+                results.push(res);
+            }
+            Ok(json!({
+                "success": imported_count > 0 || source_paths.is_empty(),
+                "imported": imported_count,
+                "results": results
+            }))
+        }
+        "vault:savePastedImage" => {
+            let data_url = payload.get("dataUrl").and_then(|v| v.as_str()).unwrap_or("");
+            let target_folder = payload.get("targetFolder").and_then(|v| v.as_str());
+            let filename = payload.get("filename").and_then(|v| v.as_str());
+            let original_name = payload.get("originalName").and_then(|v| v.as_str());
+            let research_dir = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.research_dir()
+            };
+            crate::vault::research::save_pasted_image(
+                &research_dir,
+                data_url,
+                target_folder,
+                filename,
+                original_name,
+            )
+        }
+        "vault:loadResearchMeta" => {
+            let item_path = payload.get("itemPath").and_then(|v| v.as_str()).unwrap_or("");
+            let research_dir = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.research_dir()
+            };
+            crate::vault::research::load_research_meta(&research_dir, item_path)
+        }
+        "vault:saveResearchMeta" => {
+            let item_path = payload.get("itemPath").and_then(|v| v.as_str()).unwrap_or("");
+            let meta = payload.get("meta").unwrap_or(&Value::Null);
+            let research_dir = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.research_dir()
+            };
+            crate::vault::research::save_research_meta(&research_dir, item_path, meta)
+        }
+        "vault:move" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("research");
+            let old_id = payload.get("oldId").and_then(|v| v.as_str()).unwrap_or("");
+            let new_id = payload.get("newId").and_then(|v| v.as_str()).unwrap_or("");
+            if category == "research" {
+                let research_dir = {
+                    let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                    vault.research_dir()
+                };
+                let ok = crate::vault::research::move_research_item(&research_dir, old_id, new_id)?;
+                return Ok(json!({ "success": ok }));
+            }
+            Ok(json!({ "success": false }))
+        }
+        "vault:saveLink" => {
+            let url = payload.get("url").and_then(|v| v.as_str()).unwrap_or("");
+            let target_folder = payload.get("targetFolder").and_then(|v| v.as_str());
+            let options = payload.get("options").unwrap_or(&Value::Null);
+            let research_dir = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.research_dir()
+            };
+            crate::vault::research::save_link(&research_dir, url, target_folder, options)
+        }
+        "vault:openLink" | "shell:open" => {
+            let target = payload
+                .get("url")
+                .or_else(|| payload.get("filePath"))
+                .and_then(|v| v.as_str())
+                .or_else(|| payload.as_str())
+                .unwrap_or("");
+            if target.is_empty() {
+                return Ok(json!({ "success": false, "error": "Empty path/url" }));
+            }
+            #[cfg(target_os = "windows")]
+            {
+                let _ = std::process::Command::new("cmd")
+                    .args(["/C", "start", "", target])
+                    .spawn();
+            }
+            #[cfg(target_os = "macos")]
+            {
+                let _ = std::process::Command::new("open").arg(target).spawn();
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let _ = std::process::Command::new("xdg-open").arg(target).spawn();
+            }
+            Ok(json!({ "success": true }))
+        }
+        "vault:syncTags" => {
+            let extracted: Vec<String> = payload
+                .get("extractedTags")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_default();
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let existing = db.list("tags").unwrap_or_default();
+            let mut results = Vec::new();
+            for tag_name in extracted {
+                let found = existing.iter().find(|t| {
+                    t.get("title")
+                        .or_else(|| t.get("name"))
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.eq_ignore_ascii_case(&tag_name))
+                        .unwrap_or(false)
+                });
+                if let Some(tag_obj) = found {
+                    results.push(json!({ "name": tag_name, "id": tag_obj.get("id") }));
+                }
+            }
+            Ok(json!(results))
+        }
 
         // === SYSTEM & THEME COMMANDS ===
+        "system:get-env" => {
+            let vault_path = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.vault_path.to_string_lossy().to_string()
+            };
+            Ok(json!({
+                "isDev": crate::db::env_guard::EnvironmentGuard::is_dev(),
+                "env": crate::db::env_guard::EnvironmentGuard::env_name(),
+                "vaultPath": vault_path,
+            }))
+        }
+        "backup:create" => {
+            let dest_dir = payload
+                .get("destDir")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .map(std::path::PathBuf::from);
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let report = db.create_backup(dest_dir.as_deref())?;
+            Ok(json!({ "success": true, "report": report }))
+        }
         "system:set-titlebar-theme" | "toggle-content-protection" => {
             Ok(json!({ "success": true }))
         }

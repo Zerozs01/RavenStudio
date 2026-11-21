@@ -1,20 +1,33 @@
+pub mod backup;
+pub mod env_guard;
 pub mod schema;
 
+use backup::BackupReport;
+use env_guard::EnvironmentGuard;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+
+pub const CURRENT_SCHEMA_VERSION: i64 = 1;
 
 pub struct DatabaseService {
     conn: Connection,
     pub db_path: PathBuf,
+    pub vault_path: PathBuf,
 }
 
 impl DatabaseService {
     pub fn init(vault_path: &Path) -> Result<Self, String> {
+        // Hard Dev/Prod Isolation Guard (ADR-002)
+        EnvironmentGuard::validate_vault_path(vault_path)?;
+        fs::create_dir_all(vault_path).map_err(|e| format!("Failed to create vault dir: {e}"))?;
+
         let db_path = vault_path.join("raven.db");
+        let existed_non_empty = db_path.exists()
+            && fs::metadata(&db_path).map(|m| m.len() > 0).unwrap_or(false);
+
         let conn = Connection::open(&db_path).map_err(|e| format!("Failed to open DB: {e}"))?;
 
         // Performance Pragmas (matching Crow Value architecture)
@@ -25,10 +38,41 @@ impl DatabaseService {
         let _ = conn.pragma_update(None, "foreign_keys", "ON");
         let _ = conn.pragma_update(None, "temp_store", "MEMORY");
 
-        // Initialize schema (creates tables if missing)
-        let _ = conn.execute_batch(schema::INITIAL_SCHEMA);
+        // Pre-migration Atomic Backup Guard (Negative Constraint #2)
+        // Runs only when an existing DB needs schema initialization/migration (user_version < CURRENT_SCHEMA_VERSION).
+        let current_version: i64 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap_or(0);
 
-        Ok(Self { conn, db_path })
+        if existed_non_empty && current_version < CURRENT_SCHEMA_VERSION {
+            let backup_dir = vault_path.join(".backup");
+            let report = backup::create_atomic_backup(&conn, &backup_dir)?;
+            if report.db_backup_bytes == 0 || report.md_zip_bytes == 0 {
+                return Err("Pre-migration atomic backup verification failed (0 bytes)".to_string());
+            }
+        }
+
+        // Initialize schema (creates tables if missing)
+        conn.execute_batch(schema::INITIAL_SCHEMA)
+            .map_err(|e| format!("Failed to initialize schema: {e}"))?;
+
+        if current_version < CURRENT_SCHEMA_VERSION {
+            conn.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)
+                .map_err(|e| format!("Failed to update schema user_version: {e}"))?;
+        }
+
+        Ok(Self {
+            conn,
+            db_path,
+            vault_path: vault_path.to_path_buf(),
+        })
+    }
+
+    pub fn create_backup(&self, dest_dir: Option<&Path>) -> Result<BackupReport, String> {
+        let target_dir = dest_dir
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| self.vault_path.join(".backup"));
+        backup::create_atomic_backup(&self.conn, &target_dir)
     }
 
     pub fn list(&self, category: &str) -> Result<Vec<Value>, String> {
@@ -151,7 +195,18 @@ impl DatabaseService {
                 let doc_type = data.get("type").and_then(|v| v.as_str()).unwrap_or("document");
                 let icon = data.get("icon").and_then(|v| v.as_str());
                 let pinned = data.get("pinned").and_then(|v| v.as_i64()).unwrap_or(0);
-                let manuscript_str = data.get("manuscript").map(|v| v.to_string());
+                let manuscript_str: Option<String> = match data.get("manuscript") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(s)) => {
+                        let trimmed = s.trim();
+                        if trimmed.is_empty() || trimmed == "null" {
+                            None
+                        } else {
+                            Some(s.clone())
+                        }
+                    }
+                    Some(other) => Some(other.to_string()),
+                };
                 let meta_str = data.get("meta").map(|v| v.to_string()).unwrap_or_else(|| {
                     serde_json::to_string(data).unwrap_or_else(|_| "{}".into())
                 });
@@ -336,24 +391,6 @@ impl DatabaseService {
         Ok(results)
     }
 
-    pub fn backup(&self, vault_path: &Path) -> Result<String, String> {
-        let backup_dir = vault_path.join(".backup");
-        if !backup_dir.exists() {
-            fs::create_dir_all(&backup_dir).map_err(|e| e.to_string())?;
-        }
-
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let dest = backup_dir.join(format!("raven_{timestamp}.db"));
-
-        let vacuum_sql = format!("VACUUM INTO '{}'", dest.to_string_lossy().replace('\\', "/"));
-        self.conn.execute(&vacuum_sql, []).map_err(|e| e.to_string())?;
-
-        Ok(dest.to_string_lossy().to_string())
-    }
-
     pub fn get_stats(&self) -> Result<Value, String> {
         let tables = ["documents", "characters", "atlas", "places", "archive", "ideas", "canvases", "tags"];
         let mut map = Map::new();
@@ -452,4 +489,50 @@ fn post_process_row(table: &str, mut map: Map<String, Value>) -> Option<Value> {
     }
 
     Some(Value::Object(map))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env;
+
+    #[test]
+    fn test_init_rejects_prod_path_in_dev_mode() {
+        let prod_path = env::temp_dir().join("RavenStudio-Prod");
+        let res = DatabaseService::init(&prod_path);
+        assert!(res.is_err(), "DatabaseService::init must reject Prod path in Dev mode");
+    }
+
+    #[test]
+    fn test_init_runs_pre_migration_backup_only_on_version_upgrade() {
+        let dir = env::temp_dir().join(format!("raven_init_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // Create pre-existing DB at user_version = 0
+        {
+            let conn = Connection::open(dir.join("raven.db")).unwrap();
+            conn.execute_batch("CREATE TABLE legacy_t (id TEXT PRIMARY KEY); INSERT INTO legacy_t VALUES ('1');")
+                .unwrap();
+        }
+
+        // First init: user_version 0 -> 1 must trigger pre-migration backup
+        let db = DatabaseService::init(&dir).expect("Init should succeed");
+        let ver: i64 = db
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(ver, CURRENT_SCHEMA_VERSION);
+        drop(db);
+
+        let backup_count_after_first = fs::read_dir(dir.join(".backup")).unwrap().count();
+        assert_eq!(backup_count_after_first, 2, "Expected 1 db backup + 1 md zip");
+
+        // Second init: user_version == CURRENT_SCHEMA_VERSION must NOT create redundant backup
+        let _db2 = DatabaseService::init(&dir).expect("Second init should succeed");
+        let backup_count_after_second = fs::read_dir(dir.join(".backup")).unwrap().count();
+        assert_eq!(backup_count_after_second, 2, "Should not duplicate backup when schema is up-to-date");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

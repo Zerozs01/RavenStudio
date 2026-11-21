@@ -10,7 +10,7 @@ import {
   PanelLeft,
   X,
 } from "lucide-react";
-import { isElectron, isTauri, requireIpcRenderer } from "../../utils/electronBridge";
+import { getIpcRenderer, isElectron, isTauri, requireIpcRenderer } from "../../utils/electronBridge";
 import { useUIStore, useDocumentStore, useBinderStore, useVaultStore } from "../../stores";
 import WindowControls from "./WindowControls";
 import ravenLogo from "../../image/Raven_Studio.png";
@@ -56,6 +56,25 @@ const WritingHeader = ({
   const [exportFormat, setExportFormat] = useState("md");
   const [isExporting, setIsExporting] = useState(false);
   const [exportResult, setExportResult] = useState(null);
+  const [devEnvInfo, setDevEnvInfo] = useState(null);
+
+  useEffect(() => {
+    if (!runningTauri) return;
+    const ipc = getIpcRenderer();
+    if (!ipc) return;
+    let cancelled = false;
+    ipc
+      .invoke("system:get-env")
+      .then((res) => {
+        if (!cancelled && res?.isDev) {
+          setDevEnvInfo(res);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [runningTauri]);
 
   const safeLibrary = useMemo(
     () => (Array.isArray(dbLibrary) ? dbLibrary : []),
@@ -462,16 +481,22 @@ const WritingHeader = ({
         )
       : null;
 
-  const headerBgClass = isWritingTab
-    ? "bg-[#0d0d0d] border-[#1a1a1a]"
-    : isLightCanvas
-      ? "bg-[#e2e8f0] border-slate-300"
-      : "bg-[#141414] border-[#1f1f1f]";
+  const isDevMode = Boolean(devEnvInfo?.isDev);
+  const isLightHeader = isDevMode || isLightCanvas;
+  const headerBgClass = isDevMode
+    ? "bg-white border-slate-300"
+    : isWritingTab
+      ? "bg-[#0d0d0d] border-[#1a1a1a]"
+      : isLightCanvas
+        ? "bg-[#e2e8f0] border-slate-300"
+        : "bg-[#141414] border-[#1f1f1f]";
 
   return (
     <>
       <header
         data-tauri-drag-region
+        data-dev-mode={isDevMode ? "true" : "false"}
+        title={isDevMode ? `DEV SANDBOX: ${devEnvInfo?.vaultPath || ""}` : undefined}
         className={`relative z-40 h-9 border-b ${headerBgClass} flex items-center justify-between select-none flex-shrink-0`}
         style={!runningTauri && runningElectron ? { WebkitAppRegion: "drag" } : undefined}
       >
@@ -480,6 +505,14 @@ const WritingHeader = ({
           className="flex items-center gap-2.5 pl-3"
           style={!runningTauri && runningElectron ? { WebkitAppRegion: "no-drag" } : undefined}
         >
+          {isDevMode && (
+            <span
+              data-testid="dev-mode-badge"
+              className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[9px] font-black tracking-widest uppercase border border-slate-700"
+            >
+              DEV
+            </span>
+          )}
           {isWritingTab ? (
             <>
               <div
@@ -516,11 +549,17 @@ const WritingHeader = ({
                     }
                   }}
                   autoFocus
-                  className="bg-transparent text-[10px] font-black text-white uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px]"
+                  className={`bg-transparent text-[10px] font-black uppercase tracking-wider border-b border-indigo-500 outline-none px-1 py-0.5 max-w-[180px] ${
+                    isLightHeader ? "text-slate-900" : "text-white"
+                  }`}
                 />
               ) : (
                 <span
-                  className="text-[10px] font-black text-white/80 uppercase tracking-wider truncate max-w-[180px] cursor-pointer hover:text-white transition-colors"
+                  className={`text-[10px] font-black uppercase tracking-wider truncate max-w-[180px] cursor-pointer transition-colors ${
+                    isLightHeader
+                      ? "text-slate-800 hover:text-slate-950"
+                      : "text-white/80 hover:text-white"
+                  }`}
                   onDoubleClick={() => {
                     if (currentDoc) {
                       setEditingTitle(true, currentDoc.title);
@@ -544,7 +583,7 @@ const WritingHeader = ({
                   type="button"
                   onClick={() => setSidebarOpen(!isSidebarOpen)}
                   className={`p-1.5 rounded transition-colors ${
-                    isLightCanvas
+                    isLightHeader
                       ? isSidebarOpen
                         ? "text-indigo-600 hover:bg-black/10"
                         : "text-slate-600 hover:text-slate-900 hover:bg-black/10"
@@ -577,7 +616,9 @@ const WritingHeader = ({
                 className={`p-1.5 rounded transition-all ${
                   isIncognito
                     ? "bg-indigo-600 text-white shadow-[0_0_15px_rgba(79,70,229,0.5)]"
-                    : "text-gray-500 hover:text-white"
+                    : isLightHeader
+                      ? "text-slate-600 hover:text-slate-950 hover:bg-black/5"
+                      : "text-gray-500 hover:text-white"
                 }`}
                 title="Incognito Mode"
               >
@@ -602,8 +643,12 @@ const WritingHeader = ({
                 disabled={!selectedScene}
                 className={`p-1.5 rounded transition-all ${
                   selectedScene
-                    ? "text-indigo-400 hover:text-indigo-300 hover:bg-indigo-900/30"
-                    : "text-gray-700 cursor-not-allowed"
+                    ? isLightHeader
+                      ? "text-indigo-600 hover:text-indigo-700 hover:bg-indigo-100"
+                      : "text-indigo-400 hover:text-indigo-300 hover:bg-indigo-900/30"
+                    : isLightHeader
+                      ? "text-slate-300 cursor-not-allowed"
+                      : "text-gray-700 cursor-not-allowed"
                 }`}
                 title={selectedScene ? "Scene Alchemy Settings" : "Select a scene first"}
               >
@@ -611,7 +656,11 @@ const WritingHeader = ({
               </button>
               <button
                 onClick={() => setModals({ active: "knowledgeArchive", data: null })}
-                className="p-1.5 rounded text-fuchsia-300 hover:text-fuchsia-200 hover:bg-fuchsia-950/30 transition-all"
+                className={`p-1.5 rounded transition-all ${
+                  isLightHeader
+                    ? "text-fuchsia-700 hover:text-fuchsia-900 hover:bg-fuchsia-100"
+                    : "text-fuchsia-300 hover:text-fuchsia-200 hover:bg-fuchsia-950/30"
+                }`}
                 title="Knowledge Archive"
               >
                 <BookOpen size={14} />
@@ -620,8 +669,12 @@ const WritingHeader = ({
                 onClick={() => setIsExportOpen(true)}
                 className={`p-1.5 rounded transition-all ${
                   isExportOpen
-                    ? "bg-violet-950/40 text-violet-200"
-                    : "text-gray-500 hover:text-white"
+                    ? isLightHeader
+                      ? "bg-violet-100 text-violet-800"
+                      : "bg-violet-950/40 text-violet-200"
+                    : isLightHeader
+                      ? "text-slate-600 hover:text-slate-950 hover:bg-black/5"
+                      : "text-gray-500 hover:text-white"
                 }`}
                 title="Export"
               >
@@ -631,10 +684,10 @@ const WritingHeader = ({
           )}
 
           {runningTauri && isWritingTab && (
-            <div className="h-4 w-[1px] bg-white/10 mr-0.5" />
+            <div className={`h-4 w-[1px] mr-0.5 ${isLightHeader ? "bg-slate-300" : "bg-white/10"}`} />
           )}
 
-          {runningTauri && <WindowControls isLight={isLightCanvas} />}
+          {runningTauri && <WindowControls isLight={isLightHeader} />}
         </div>
       </header>
       {exportOverlay}

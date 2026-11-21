@@ -25,7 +25,8 @@ const BinderManuscriptSection = ({
   onPinRelationships,
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const manuscript = getManuscript();
+  const rawManuscript = getManuscript();
+  const manuscript = Array.isArray(rawManuscript) ? rawManuscript : [];
 
   return (
     <div className="px-2 mb-3">
