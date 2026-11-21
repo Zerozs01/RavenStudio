@@ -183,7 +183,7 @@ const MediaPreviewModal = ({ item, onClose, onGoToSource }) => {
             title="Close Preview (ESC)"
           >
             <X size={16} />
-            <span>ปิด / Close (ESC)</span>
+            <span>Close</span>
           </button>
           <span className="text-sm font-semibold text-gray-200 truncate max-w-[350px] pl-2 border-l border-white/10">
             {getDisplayName(item)}

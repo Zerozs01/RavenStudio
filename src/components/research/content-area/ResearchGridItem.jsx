@@ -1,5 +1,6 @@
 import React from "react";
 import { ExternalLink, FileText, Folder, Hash, Trash2 } from "lucide-react";
+import { resolveVaultUrl } from "../../../utils/electronBridge";
 
 const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg"];
 const IMAGE_FILE_TYPES = ["jpg", "jpeg", "png", "webp", "gif"];
@@ -174,7 +175,7 @@ const ResearchGridItem = ({
           </div>
         ) : isImageFile ? (
           <img
-            src={item.path}
+            src={resolveVaultUrl(item.path)}
             className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
             loading="lazy"
           />

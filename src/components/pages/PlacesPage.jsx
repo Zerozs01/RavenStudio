@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { usePlaceStore, useUIStore } from '../../stores';
+import { resolveVaultUrl } from '../../utils/electronBridge';
 import { Plus, Edit3, Trash2, MapPin, Compass, Search } from 'lucide-react';
 
 const PlacesPage = (props) => {
@@ -41,7 +42,7 @@ const PlacesPage = (props) => {
   return (
     <div className="w-full h-full flex flex-col overflow-y-auto custom-scrollbar font-sans pb-40 animate-in fade-in duration-300">
       {/* Top Page Header (Full Width Edge-to-Edge) */}
-      <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md electron-drag">
+      <div className="w-full border-b border-[#212638] bg-gradient-to-r from-[#141824] via-[#0f121d] to-[#0a0c13] px-6 py-4 shadow-xl sticky top-0 z-20 backdrop-blur-md">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full">
           {/* Title & Subtitle */}
           <div className="flex items-center gap-3">
@@ -57,9 +58,7 @@ const PlacesPage = (props) => {
                   {filteredPlaces.length} Locations
                 </span>
               </div>
-              <p className="text-[11px] text-gray-400 font-medium">
-                จัดการสถานที่ ฉาก และบรรยากาศโดยรวมของเรื่อง
-              </p>
+              
             </div>
           </div>
 
@@ -137,7 +136,7 @@ const PlaceCard = ({ place, onEdit, onDelete }) => {
       {/* Background Image */}
       <div 
         className="absolute inset-0 bg-cover bg-center opacity-60 group-hover:opacity-40 transition-all duration-700 group-hover:scale-105" 
-        style={{backgroundImage: place.cover ? `url(${place.cover})` : 'none'}}
+        style={{backgroundImage: place.cover ? `url(${resolveVaultUrl(place.cover)})` : 'none'}}
       >
         {!place.cover && (
           <div className="w-full h-full bg-gradient-to-br from-[#121929] via-[#0b0e17] to-[#080910] flex items-center justify-center">

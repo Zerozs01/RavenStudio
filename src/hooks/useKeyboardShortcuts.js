@@ -55,7 +55,7 @@ export const useKeyboardShortcuts = (shortcuts, deps = []) => {
       if (!isMatch) continue;
       
       // Check condition if provided
-      if (shortcut.condition && !shortcut.condition()) continue;
+      if (shortcut.condition && !shortcut.condition(e)) continue;
       
       // Prevent default unless explicitly set to false
       if (shortcut.preventDefault !== false) {

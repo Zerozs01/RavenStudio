@@ -228,52 +228,10 @@ const SceneSymbolicBombsTab = ({
     <div className="space-y-3 font-sans">
       {/* Top Title & Header Status */}
       <div className="rounded-2xl border border-[#232836] bg-gradient-to-b from-[#151822] via-[#0d0f16] to-[#0a0b10] p-3 shadow-lg">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.15)]">
-              <Flame size={14} className="animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-200">
-                  Symbolic Bombs
-                </h4>
-                <div className="relative">
-                  <button
-                    type="button"
-                    onMouseEnter={() => setShowTooltip(true)}
-                    onMouseLeave={() => setShowTooltip(false)}
-                    onClick={() => setShowTooltip(!showTooltip)}
-                    className="text-gray-500 hover:text-amber-400 transition-colors"
-                  >
-                    <Info size={11} />
-                  </button>
-                  {showTooltip && (
-                    <div className="absolute left-0 top-full z-50 mt-2 w-60 rounded-xl border border-[#2e3547] bg-[#0d1017] p-2.5 text-[10px] text-gray-300 shadow-2xl backdrop-blur-md">
-                      {SYMBOLIC_BOMBS_TOOLTIP}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <p className="text-[9px] text-gray-500">Motif & Theme Beat Tracker</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {unresolvedProjectSymbols.length > 0 && (
-              <span className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-medium text-amber-300 shadow-sm" title="Motif ที่รอการเฉลยในนิยาย">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
-                {unresolvedProjectSymbols.length} Pending
-              </span>
-            )}
-            <span className="rounded-full border border-[#262c3d] bg-[#121622] px-2 py-0.5 text-[9px] font-mono text-gray-400">
-              {projectAnalytics.length} Total
-            </span>
-          </div>
-        </div>
+        
 
         {/* View Mode Segmented Control Switcher */}
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-[#1e2330] bg-[#080a0e] p-1">
+        <div className=" grid grid-cols-2 gap-1 rounded-xl border border-[#1e2330] bg-[#080a0e] p-1">
           <button
             type="button"
             onClick={() => setActiveViewMode("scene")}

@@ -11,6 +11,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { isWorldTemplate } from "../../../utils/atlasWorldBuilder";
+import { resolveVaultUrl } from "../../../utils/electronBridge";
 
 const PRIORITY_CATEGORIES = ["standing", "sitting", "laying_down"];
 
@@ -296,7 +297,7 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => 
                 className="flex h-full w-full items-center justify-center"
               >
                 <img
-                  src={previewPose.thumbnail}
+                  src={resolveVaultUrl(previewPose.thumbnail)}
                   alt={previewPose.name || "Pose preview"}
                   className="max-h-[96%] max-w-[96%] select-none object-contain"
                   draggable={false}
@@ -335,7 +336,7 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => 
                 <div className="relative flex h-32 w-full items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#0b0b0b]">
                   {pose.thumbnail ? (
                     <img
-                      src={pose.thumbnail}
+                      src={resolveVaultUrl(pose.thumbnail)}
                       alt={pose.name || "Pose thumbnail"}
                       className="h-full w-full object-cover"
                     />

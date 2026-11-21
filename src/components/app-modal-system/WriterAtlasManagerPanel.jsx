@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Edit3, Plus, Sparkles, Trash2 } from "lucide-react";
-import { requireIpcRenderer } from "../../utils/electronBridge";
+import { requireIpcRenderer, resolveVaultUrl } from "../../utils/electronBridge";
 import {
   WORLD_BUILDER_LAYER_DEFINITIONS,
   getFilledWorldBuilderLayerCount,
@@ -255,7 +255,7 @@ const WriterAtlasManagerPanel = ({
                   <div className="mb-3 flex h-28 items-center justify-center overflow-hidden rounded-2xl border border-[#2d313a] bg-[linear-gradient(180deg,rgba(8,9,12,0.98),rgba(5,6,9,0.98))]">
                     {pose.thumbnail ? (
                       <img
-                        src={pose.thumbnail}
+                        src={resolveVaultUrl(pose.thumbnail)}
                         alt={pose.name || "Pose thumbnail"}
                         className="h-full w-full object-cover"
                       />

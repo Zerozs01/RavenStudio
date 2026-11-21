@@ -96,10 +96,23 @@ export const requireIpcRenderer = () => {
   return ipcRenderer;
 };
 
+export const resolveVaultUrl = (url) => {
+  if (!url || typeof url !== "string") return url;
+  if (!isTauri()) return url;
+  if (url.startsWith("vault://")) {
+    return `http://vault.localhost/${url.slice("vault://".length).replace(/^\/+/, "")}`;
+  }
+  if (url.startsWith("raven-asset://")) {
+    return `http://raven-asset.localhost/${url.slice("raven-asset://".length).replace(/^\/+/, "")}`;
+  }
+  return url;
+};
+
 export default {
   isTauri,
   isElectron,
   getAppPlatform,
   getIpcRenderer,
   requireIpcRenderer,
+  resolveVaultUrl,
 };

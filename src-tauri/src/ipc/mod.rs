@@ -23,9 +23,10 @@ pub async fn raven_ipc_command(
             Ok(json!({ "success": true, "stats": stats }))
         }
         "db:preflight" => {
-            let db = db_state.0.lock().map_err(|e| e.to_string())?;
-            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
-            let stats = db.get_stats().unwrap_or(json!({}));
+            let stats = {
+                let db = db_state.0.lock().map_err(|e| e.to_string())?;
+                db.get_stats().unwrap_or(json!({}))
+            };
 
             let categories = [
                 "documents",
@@ -38,14 +39,30 @@ pub async fn raven_ipc_command(
                 "canvases",
             ];
 
+            let mut vault_by_cat: Vec<(&str, Vec<Value>)> = Vec::with_capacity(categories.len());
+            {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                for cat in &categories {
+                    vault_by_cat.push((*cat, vault.list_items(cat).unwrap_or_default()));
+                }
+            }
+
+            let mut sqlite_by_cat: Vec<Vec<Value>> = Vec::with_capacity(categories.len());
+            {
+                let db = db_state.0.lock().map_err(|e| e.to_string())?;
+                for cat in &categories {
+                    sqlite_by_cat.push(db.list(cat).unwrap_or_default());
+                }
+            }
+
             let mut category_reports = Vec::new();
 
-            for cat in &categories {
-                let vault_items = vault.list_items(cat).unwrap_or_default();
+            for (idx, cat) in categories.iter().enumerate() {
+                let vault_items = std::mem::take(&mut vault_by_cat[idx].1);
                 let vault_soft_deleted_count = vault_items.iter().filter(|i| is_soft_deleted(i)).count();
                 let active_vault_items: Vec<Value> = vault_items.into_iter().filter(|i| !is_soft_deleted(i)).collect();
 
-                let sqlite_items = db.list(cat).unwrap_or_default();
+                let sqlite_items = std::mem::take(&mut sqlite_by_cat[idx]);
                 let active_sqlite_items: Vec<Value> = sqlite_items.into_iter().filter(|i| !is_soft_deleted(i)).collect();
 
                 let active_vault_ids: HashSet<String> = active_vault_items
@@ -126,8 +143,10 @@ pub async fn raven_ipc_command(
             let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let data = payload.get("data").unwrap_or(&Value::Null);
 
-            let db = db_state.0.lock().map_err(|e| e.to_string())?;
-            let ok = db.save(category, id, data)?;
+            let ok = {
+                let db = db_state.0.lock().map_err(|e| e.to_string())?;
+                db.save(category, id, data)?
+            };
 
             if let Ok(vault) = vault_state.0.lock() {
                 let _ = vault.save_item(category, id, data);
@@ -153,8 +172,10 @@ pub async fn raven_ipc_command(
         "db:delete" => {
             let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
             let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let db = db_state.0.lock().map_err(|e| e.to_string())?;
-            let ok = db.delete(category, id)?;
+            let ok = {
+                let db = db_state.0.lock().map_err(|e| e.to_string())?;
+                db.delete(category, id)?
+            };
 
             if let Ok(vault) = vault_state.0.lock() {
                 let _ = vault.delete_item(category, id);
@@ -187,11 +208,6 @@ pub async fn raven_ipc_command(
                 let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
                 vault.vault_path.clone()
             };
-            let db = db_state.0.lock().map_err(|e| e.to_string())?;
-            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
-
-            let backup_dir = vault_path.join(".backup");
-            let backup_path = db.backup(&vault_path).ok();
 
             let categories = [
                 "documents",
@@ -204,14 +220,26 @@ pub async fn raven_ipc_command(
                 "canvases",
             ];
 
+            let mut vault_by_cat: Vec<Vec<Value>> = Vec::with_capacity(categories.len());
+            {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                for cat in &categories {
+                    vault_by_cat.push(vault.list_items(cat).unwrap_or_default());
+                }
+            }
+
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let backup_dir = vault_path.join(".backup");
+            let backup_path = db.backup(&vault_path).ok();
+
             let mut results = serde_json::Map::new();
             let mut total_source = 0;
             let mut total_migrated = 0;
             let mut total_failed = 0;
             let mut all_valid = true;
 
-            for cat in &categories {
-                let vault_items = vault.list_items(cat).unwrap_or_default();
+            for (idx, cat) in categories.iter().enumerate() {
+                let vault_items = std::mem::take(&mut vault_by_cat[idx]);
                 let vault_soft_deleted_count = vault_items.iter().filter(|i| is_soft_deleted(i)).count();
                 let active_vault_items: Vec<Value> = vault_items.into_iter().filter(|i| !is_soft_deleted(i)).collect();
 
@@ -335,8 +363,10 @@ pub async fn raven_ipc_command(
         "vault:load" => {
             let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
             let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
-            let item = vault.load_item(category, id)?;
+            let item = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.load_item(category, id)?
+            };
             if item.is_some() {
                 return Ok(json!(item));
             }
@@ -350,8 +380,10 @@ pub async fn raven_ipc_command(
             let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
             let data = payload.get("data").unwrap_or(&Value::Null);
 
-            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
-            let ok = vault.save_item(category, id, data)?;
+            let ok = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.save_item(category, id, data)?
+            };
 
             // Also mirror save to SQLite
             if let Ok(db) = db_state.0.lock() {
@@ -362,8 +394,10 @@ pub async fn raven_ipc_command(
         }
         "vault:list" => {
             let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
-            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
-            let vault_items = vault.list_items(category).unwrap_or_default();
+            let vault_items = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.list_items(category).unwrap_or_default()
+            };
             if !vault_items.is_empty() {
                 return Ok(json!(vault_items));
             }
@@ -376,8 +410,10 @@ pub async fn raven_ipc_command(
         "vault:delete" => {
             let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
             let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
-            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
-            let ok = vault.delete_item(category, id)?;
+            let ok = {
+                let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+                vault.delete_item(category, id)?
+            };
 
             if let Ok(db) = db_state.0.lock() {
                 let _ = db.delete(category, id);

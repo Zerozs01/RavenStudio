@@ -9,11 +9,11 @@ import SceneSupportTab from './inspector/SceneSupportTab';
 
 const TOOLKIT_TABS = [
   { key: 'scene', title: 'Scene Info', icon: Layers },
-  { key: 'metrics', title: 'Scene Metrics', icon: Activity },
+  { key: 'body', title: 'Poses', icon: Wind },
   { key: 'symbols', title: 'Symbolic Bombs', icon: Tag },
   { key: 'arc', title: 'Character Arc', icon: Users },
   { key: 'vocab', title: 'Vocabulary', icon: BookIcon },
-  { key: 'body', title: 'Poses', icon: Wind },
+  { key: 'metrics', title: 'Scene Metrics', icon: Activity },
 ];
 
 
@@ -113,6 +113,7 @@ const RightInspector = ({
             getSelectedSceneObj={getSelectedSceneObj}
             getManuscript={getManuscript}
             updateSceneMetadata={updateSceneMetadata}
+            content={content}
           />
         )}
 

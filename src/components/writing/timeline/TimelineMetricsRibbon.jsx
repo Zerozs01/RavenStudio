@@ -66,9 +66,7 @@ const TimelineMetricsRibbon = ({
                 {scenes.length} scenes
               </span>
             </div>
-            <p className="mt-1 text-[10px] text-gray-500">
-              pulse by manuscript order, not by freeform card position
-            </p>
+           
           </div>
         </div>
 

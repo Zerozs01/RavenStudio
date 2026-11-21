@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { Plus, Edit3, Trash2 } from 'lucide-react';
-import { requireIpcRenderer } from '../../utils/electronBridge';
+import { requireIpcRenderer, resolveVaultUrl } from '../../utils/electronBridge';
 
 const ipcRenderer = requireIpcRenderer();
 
@@ -170,7 +170,7 @@ const PoseCard = ({ pose, onEdit, onApply, onDelete }) => {
       <div className="w-full h-40 mb-8 rounded-[2rem] border border-white/10 bg-[#080808] overflow-hidden flex items-center justify-center">
         {pose.thumbnail ? (
           <img
-            src={pose.thumbnail}
+            src={resolveVaultUrl(pose.thumbnail)}
             alt={pose.name || "Pose thumbnail"}
             className="w-full h-full object-cover"
           />

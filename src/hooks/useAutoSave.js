@@ -130,9 +130,14 @@ export const useAutoSave = ({
     const doc = currentDocRef.current;
     if (!doc) return;
 
+    const hadPendingTimer = Boolean(autoSaveTimerRef.current);
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = null;
+    }
+
+    if (!hadPendingTimer && contentRef.current === lastSavedContentRef.current) {
+      return;
     }
 
     try {

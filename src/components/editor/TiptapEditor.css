@@ -101,7 +101,7 @@
 .ProseMirror blockquote {
   border-left: 3px solid #6366f1;
   background: rgba(99, 102, 241, 0.08);
-  padding: 0.4rem 0.85rem !important;
+  padding: 0.4rem 0.85rem 0.4rem 1.25rem !important;
   margin: 0.35rem 0 !important;
   border-radius: 0 0.5rem 0.5rem 0;
   font-style: italic;
@@ -116,7 +116,7 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.025);
   border-radius: 0.5rem;
-  padding: 0.65rem 0.85rem !important;
+  padding: 0.65rem 0.85rem 0.65rem 1.25rem !important;
   margin: 0.35rem 0 !important;
 }
 .ProseMirror .callout-block[data-type="warning"],

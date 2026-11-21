@@ -46,6 +46,7 @@ const BinderSceneItem = ({
 
   return (
     <div
+      data-binder-item="scene"
       draggable
       onDragStart={(e) => {
         e.stopPropagation();
@@ -83,6 +84,7 @@ const BinderSceneItem = ({
       onClick={(e) => {
         e.stopPropagation();
         selectScene(chapterIdx, sceneIdx);
+        e.currentTarget.focus();
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
@@ -95,11 +97,11 @@ const BinderSceneItem = ({
         showBinderContextMenu(e.clientX, e.clientY, "scene", chapterIdx, sceneIdx);
       }}
       tabIndex={0}
-      className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-all
+      className={`flex items-center gap-2 px-2 py-1 mx-1 rounded cursor-pointer transition-all border outline-none
         ${
           selectedScene?.chapterIdx === chapterIdx && selectedScene?.sceneIdx === sceneIdx
-            ? "bg-indigo-600/20 text-indigo-300"
-            : "text-gray-500 hover:bg-white/5 hover:text-white"
+            ? "bg-indigo-950/40 text-indigo-300/80 border-transparent focus:bg-indigo-600/35 focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/40 focus:text-white"
+            : "text-gray-500 border-transparent hover:bg-white/5 hover:text-white focus:bg-white/10 focus:border-gray-500/40 focus:text-gray-200"
         }
       `}
     >

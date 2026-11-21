@@ -26,13 +26,6 @@ const WriterViewToolbar = ({
         >
           <PanelLeft size={14} />
         </button>
-        <span className="text-[9px] text-gray-600 font-mono uppercase">
-          {selectedScene
-            ? `${getManuscript()[selectedScene.chapterIdx]?.title} -> ${getSelectedSceneObj()?.title}`
-            : selectedChapter !== null
-              ? getManuscript()[selectedChapter]?.title
-              : currentDocTitle}
-        </span>
       </div>
 
       <div className="flex items-center gap-1 bg-[#0d0d0d] rounded-lg p-0.5 border border-white/5">
@@ -40,7 +33,7 @@ const WriterViewToolbar = ({
           onClick={() => setViewMode("document")}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
             viewMode === "document"
-              ? "bg-indigo-600 text-white shadow-md"
+              ? "bg-zinc-700 text-zinc-100 shadow-sm border border-zinc-600/50"
               : "text-gray-500 hover:text-white"
           }`}
           title="Document Editor"
@@ -52,7 +45,7 @@ const WriterViewToolbar = ({
           onClick={() => setViewMode("timeline")}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
             viewMode === "timeline"
-              ? "bg-indigo-600 text-white shadow-md"
+              ? "bg-zinc-700 text-zinc-100 shadow-sm border border-zinc-600/50"
               : "text-gray-500 hover:text-white"
           }`}
           title="Pulse Timeline View"
@@ -65,7 +58,7 @@ const WriterViewToolbar = ({
           onClick={() => setViewMode("outline")}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
             viewMode === "outline"
-              ? "bg-indigo-600 text-white shadow-md"
+              ? "bg-zinc-700 text-zinc-100 shadow-sm border border-zinc-600/50"
               : "text-gray-500 hover:text-white"
           }`}
           title="Outline Ledger Table"
@@ -78,7 +71,7 @@ const WriterViewToolbar = ({
           onClick={() => setViewMode("corkboard")}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
             viewMode === "corkboard"
-              ? "bg-indigo-600 text-white shadow-md"
+              ? "bg-zinc-700 text-zinc-100 shadow-sm border border-zinc-600/50"
               : "text-gray-500 hover:text-white"
           }`}
           title="Corkboard Index Cards Grid"
