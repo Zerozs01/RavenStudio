@@ -86,17 +86,32 @@ const SceneInfoTab = ({
   const [notesOpen, setNotesOpen] = React.useState(true);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [isEditingSynopsis, setIsEditingSynopsis] = React.useState(false);
+  const [isLabelMenuOpen, setIsLabelMenuOpen] = React.useState(false);
+  const labelMenuRef = React.useRef(null);
 
-  // Reset to preview mode when switching scenes
+  // Reset to preview mode and close menus when switching scenes
   React.useEffect(() => {
     setIsEditingSynopsis(false);
+    setIsLabelMenuOpen(false);
   }, [selectedScene?.chapterIdx, selectedScene?.sceneIdx]);
+
+  React.useEffect(() => {
+    if (!isLabelMenuOpen) return;
+    const handleClickOutside = (e) => {
+      if (labelMenuRef.current && !labelMenuRef.current.contains(e.target)) {
+        setIsLabelMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isLabelMenuOpen]);
 
   const manuscript = getManuscript();
   const scene = selectedScene ? getSelectedSceneObj() : null;
   const chapter = selectedScene ? manuscript?.[selectedScene.chapterIdx] : null;
   const sceneRating = normalizeSceneRating(scene?.rating);
   const sceneRatingAccent = getSceneRatingAccent(sceneRating);
+  const activeLabelStyle = getSceneLabelStyle(scene?.label);
 
   if (!selectedScene || !scene) {
     return (
@@ -112,9 +127,10 @@ const SceneInfoTab = ({
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <div className="flex items-center justify-between mb-2">
+    <div className="min-h-full flex flex-col justify-between">
+      <div className="space-y-4">
+        <div>
+          <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
             <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest">
               Synopsis
@@ -285,44 +301,61 @@ const SceneInfoTab = ({
           </div>
         )}
       </div>
+      </div>
 
       {/* Footer: Scene Status & Label */}
-      <div className="border-t border-[#1a1c23] pt-3 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Status</span>
-          <select
-            value={scene?.status || "todo"}
-            onChange={(e) => {
-              patchScene({ status: e.target.value });
-            }}
-            className="bg-[#111] text-[9px] text-indigo-400 border border-white/10 rounded px-2 py-1 outline-none font-bold cursor-pointer hover:border-white/20 transition-colors"
-          >
-            <option value="todo">TODO</option>
-            <option value="in_progress">IN PROGRESS</option>
-            <option value="first_draft">FIRST DRAFT</option>
-            <option value="revised_draft">REVISED DRAFT</option>
-            <option value="final_draft">FINAL DRAFT</option>
-            <option value="done">DONE</option>
-          </select>
-        </div>
-
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Label</span>
-          <div className="flex gap-1.5">
-            {SCENE_LABEL_OPTIONS.map((option) => (
+      <div className="mt-auto pt-3 border-t border-[#1a1c23] sticky bottom-0 bg-[#0a0a0a]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">
+            Status
+          </span>
+          <div className="flex items-center gap-2">
+            {/* Label Color Toggle Menu */}
+            <div className="relative" ref={labelMenuRef}>
               <button
                 type="button"
-                key={option.key}
-                onClick={() => {
-                  patchScene({ label: option.value });
-                }}
-                className={`w-4 h-4 rounded-full transition-all ${
-                  scene?.label === option.value ? "ring-2 ring-white ring-offset-1 ring-offset-[#0a0a0a]" : "hover:scale-110 opacity-70 hover:opacity-100"
-                }`}
-                style={{ backgroundColor: getSceneLabelStyle(option.value).fill }}
-                title={option.label || option.key}
+                onClick={() => setIsLabelMenuOpen((prev) => !prev)}
+                className="w-4 h-4 rounded-full transition-all ring-1 ring-white/30 hover:ring-white hover:scale-110 flex-shrink-0"
+                style={{ backgroundColor: activeLabelStyle.fill }}
+                title={`Label: ${scene?.label || "None"}`}
               />
-            ))}
+              {isLabelMenuOpen && (
+                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 p-1.5 bg-[#141416] border border-white/10 rounded-full shadow-2xl flex flex-col items-center gap-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  {SCENE_LABEL_OPTIONS.map((option) => (
+                    <button
+                      type="button"
+                      key={option.key}
+                      onClick={() => {
+                        patchScene({ label: option.value });
+                        setIsLabelMenuOpen(false);
+                      }}
+                      className={`w-4 h-4 rounded-full transition-all ${
+                        (scene?.label ?? null) === option.value
+                          ? "ring-2 ring-white ring-offset-1 ring-offset-[#141416] scale-110"
+                          : "opacity-60 hover:opacity-100 hover:scale-110"
+                      }`}
+                      style={{ backgroundColor: option.fill }}
+                      title={option.label || option.key}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <select
+              value={scene?.status || "todo"}
+              onChange={(e) => {
+                patchScene({ status: e.target.value });
+              }}
+              className="bg-[#111] text-[9px] text-indigo-400 border border-white/10 rounded px-2 py-1 outline-none font-bold cursor-pointer hover:border-white/20 transition-colors"
+            >
+              <option value="todo">TODO</option>
+              <option value="in_progress">IN PROGRESS</option>
+              <option value="first_draft">FIRST DRAFT</option>
+              <option value="revised_draft">REVISED DRAFT</option>
+              <option value="final_draft">FINAL DRAFT</option>
+              <option value="done">DONE</option>
+            </select>
           </div>
         </div>
       </div>

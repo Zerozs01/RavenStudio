@@ -106,4 +106,42 @@ describe('SceneInfoTab - Synopsis Markdown & Minimal Scrollbar', () => {
     fireEvent.click(placeholder);
     expect(screen.getByPlaceholderText(/Supports \*\*bold\*\*/i)).toBeTruthy();
   });
+
+  it('renders status and vertical label toggle menu in footer on the same line', () => {
+    const { container } = render(<SceneInfoTab {...defaultProps} />);
+
+    // Check status select
+    const statusSelect = screen.getByRole('combobox');
+    expect(statusSelect).toBeTruthy();
+    expect(statusSelect.value).toBe('in_progress');
+
+    // Change status
+    fireEvent.change(statusSelect, { target: { value: 'done' } });
+    expect(defaultProps.updateSceneMetadata).toHaveBeenCalledWith(0, 0, {
+      status: 'done',
+    });
+
+    // Label toggle button is rendered on the same line
+    const labelBtn = container.querySelector('[title^="Label:"]');
+    expect(labelBtn).toBeTruthy();
+
+    // Initially vertical menu of colors is closed
+    expect(container.querySelectorAll('.rounded-full.shadow-2xl button').length).toBe(0);
+
+    // Click label toggle to open vertical list
+    fireEvent.click(labelBtn);
+    const colorOptions = container.querySelectorAll('.rounded-full.shadow-2xl button');
+    expect(colorOptions.length).toBeGreaterThan(0);
+
+    // Pick a color option
+    fireEvent.click(colorOptions[1]);
+    expect(defaultProps.updateSceneMetadata).toHaveBeenCalledWith(
+      0,
+      0,
+      expect.objectContaining({ label: expect.anything() })
+    );
+
+    // Menu closes after picking
+    expect(container.querySelectorAll('.rounded-full.shadow-2xl button').length).toBe(0);
+  });
 });

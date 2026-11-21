@@ -117,52 +117,9 @@ const SceneMetricsTab = ({
 
   return (
     <div className="space-y-4">
-      {/* Target Words & Word Count */}
-      <div className="rounded-xl border border-white/5 bg-[#0f0f0f] p-3 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold text-gray-400">Word Count</span>
-          <span className="text-white font-mono text-[11px] font-bold">{wordCount}</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold text-gray-400">Target</span>
-          <input
-            type="number"
-            value={scene?.targetWords || 1000}
-            onChange={(e) => {
-              patchScene({
-                targetWords: parseInt(e.target.value, 10) || 1000,
-              });
-            }}
-            className="w-20 bg-[#111] text-[10px] text-white border border-white/10 rounded px-2 py-0.5 outline-none text-right font-mono focus:border-indigo-500 transition-colors"
-          />
-        </div>
-      </div>
 
-      {/* Scene Score / Rating */}
-      <div className="rounded-xl border border-white/5 bg-[#0f0f0f] p-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-            Rating
-          </span>
-          <span className="text-[10px] font-black text-white font-mono">
-            {sceneRating}/10
-          </span>
-        </div>
-        <div className="grid grid-cols-10 gap-1">
-          {ratingSegments.map((segment) => (
-            <button
-              key={`rating-${segment.value}`}
-              type="button"
-              onClick={() => {
-                patchScene({ rating: segment.value });
-              }}
-              className={`h-4 rounded-[4px] border transition-all ${segment.className}`}
-              style={segment.style}
-              aria-label={`Set scene score ${segment.value}/10`}
-            />
-          ))}
-        </div>
-      </div>
+
+     
 
       <div>
         <h4 className="text-[9px] font-black text-gray-500 uppercase tracking-widest mb-2 flex items-center gap-2">
@@ -201,6 +158,51 @@ const SceneMetricsTab = ({
                 ))}
               </div>
             </div>
+          ))}
+        </div>
+      </div>
+            {/* Target Words & Word Count */}
+      <div className="rounded-xl border border-white/5 bg-[#0f0f0f] p-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400">Word Count</span>
+          <span className="text-white font-mono text-[11px] font-bold">{wordCount}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400">Target</span>
+          <input
+            type="number"
+            value={scene?.targetWords || 1000}
+            onChange={(e) => {
+              patchScene({
+                targetWords: parseInt(e.target.value, 10) || 1000,
+              });
+            }}
+            className="w-20 bg-[#111] text-[10px] text-white border border-white/10 rounded px-2 py-0.5 outline-none text-right font-mono focus:border-indigo-500 transition-colors"
+          />
+        </div>
+      </div>
+       {/* Scene Score / Rating */}
+      <div className="rounded-xl border border-white/5 bg-[#0f0f0f] p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+            Rating
+          </span>
+          <span className="text-[10px] font-black text-white font-mono">
+            {sceneRating}/10
+          </span>
+        </div>
+        <div className="grid grid-cols-10 gap-1">
+          {ratingSegments.map((segment) => (
+            <button
+              key={`rating-${segment.value}`}
+              type="button"
+              onClick={() => {
+                patchScene({ rating: segment.value });
+              }}
+              className={`h-4 rounded-[4px] border transition-all ${segment.className}`}
+              style={segment.style}
+              aria-label={`Set scene score ${segment.value}/10`}
+            />
           ))}
         </div>
       </div>

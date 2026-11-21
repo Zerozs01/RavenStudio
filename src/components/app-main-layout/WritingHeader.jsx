@@ -473,10 +473,13 @@ const WritingHeader = ({
       <header
         data-tauri-drag-region
         className={`relative z-40 h-9 border-b ${headerBgClass} flex items-center justify-between select-none flex-shrink-0`}
-        style={{ WebkitAppRegion: "drag" }}
+        style={!runningTauri && runningElectron ? { WebkitAppRegion: "drag" } : undefined}
       >
         {/* Left: File status & name (Writer) or App Icon + Sidebar Toggle (Other tabs) */}
-        <div className="flex items-center gap-2.5 pl-3" style={{ WebkitAppRegion: "no-drag" }}>
+        <div
+          className="flex items-center gap-2.5 pl-3"
+          style={!runningTauri && runningElectron ? { WebkitAppRegion: "no-drag" } : undefined}
+        >
           {isWritingTab ? (
             <>
               <div
@@ -565,7 +568,7 @@ const WritingHeader = ({
         {/* Right: Writer actions + Window Controls */}
         <div
           className={`flex items-center h-full ${!runningTauri && runningElectron ? "pr-[138px]" : ""}`}
-          style={{ WebkitAppRegion: "no-drag" }}
+          style={!runningTauri && runningElectron ? { WebkitAppRegion: "no-drag" } : undefined}
         >
           {isWritingTab && (
             <div className={`flex items-center gap-1.5 ${runningTauri ? "pr-2" : "pr-3"}`}>

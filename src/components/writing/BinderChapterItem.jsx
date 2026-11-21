@@ -52,6 +52,7 @@ const BinderChapterItem = ({
   return (
     <div className="group/chapter">
       <div
+        data-binder-item="chapter"
         draggable
         onDragStart={(e) => {
           e.dataTransfer.setData("binder-chapter", String(chapterIdx));
@@ -94,11 +95,11 @@ const BinderChapterItem = ({
             moveScene(source.chapterIdx, source.sceneIdx, chapterIdx, appendIdx);
           }
         }}
-        className={`flex items-center gap-1 px-1 py-1 mx-1 rounded cursor-pointer transition-all group
+        className={`flex items-center gap-1 px-1 py-1 mx-1 rounded cursor-pointer transition-all group border outline-none
           ${
             selectedChapter === chapterIdx
-              ? "bg-amber-600/20 text-amber-300"
-              : "text-gray-400 hover:bg-white/5 hover:text-white"
+              ? "bg-amber-950/40 text-amber-300/80 border-transparent focus:bg-amber-600/35 focus:border-amber-400 focus:ring-1 focus:ring-amber-400/40 focus:text-white"
+              : "text-gray-400 border-transparent hover:bg-white/5 hover:text-white focus:bg-white/10 focus:border-gray-500/40 focus:text-gray-200"
           }
         `}
         onClick={(e) => {

@@ -40,9 +40,7 @@ const DeleteConfirmModal = () => {
           </div>
         </div>
 
-        <p className="text-xs text-gray-600 mb-6 bg-yellow-900/10 border border-yellow-800/30 rounded-lg p-3">
-          💡 This item will be moved to Project Trash. You can restore it later.
-        </p>
+    
 
         <div className="flex gap-3 justify-end">
           <button

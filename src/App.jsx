@@ -415,7 +415,20 @@ const App = () => {
       },
       {
         key: 'Delete',
-        condition: () => activeTab === 'writing' && !isRenamingBinder,
+        condition: (e) => {
+          if (activeTab !== 'writing' || isRenamingBinder) return false;
+          const activeEl = document.activeElement;
+          const target = e?.target instanceof Element ? e.target : activeEl;
+          if (!target) return false;
+          const isEditable =
+            target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable ||
+            Boolean(target.closest?.('[contenteditable="true"], .ProseMirror'));
+          if (isEditable) return false;
+          return Boolean(activeEl?.closest?.('[data-binder-item]'));
+        },
         handler: () => {
           if (selectedScene) {
             requestDelete('scene', selectedScene.chapterIdx, selectedScene.sceneIdx);
@@ -579,7 +592,14 @@ const App = () => {
   
   const handleTabSwitch = async (newTab) => {
     if (activeTab === 'writing' && newTab !== 'writing' && currentDoc) {
-      await flushPendingSave();
+      try {
+        await Promise.race([
+          flushPendingSave(),
+          new Promise((resolve) => setTimeout(resolve, 4000)),
+        ]);
+      } catch (err) {
+        console.error('Flush before tab switch failed:', err);
+      }
 
       // Auto-close document (Hides Writer tab)
       closeDocument();
