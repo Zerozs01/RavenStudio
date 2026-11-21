@@ -36,24 +36,58 @@ function serializeForClipboard(view, slice) {
   throw new Error("No supported clipboard serialization method found.");
 }
 
-function absoluteRect(node) {
-  const data = node.getBoundingClientRect();
-  const modal = node.closest('[role="dialog"]');
+function getModalOffset(node) {
+  const modal = node.closest?.('[role="dialog"]');
   if (modal && window.getComputedStyle(modal).transform !== "none") {
     const modalRect = modal.getBoundingClientRect();
-    return {
-      top: data.top - modalRect.top,
-      left: data.left - modalRect.left,
-      width: data.width,
-      height: data.height,
-    };
+    return { top: modalRect.top, left: modalRect.left };
   }
+  return { top: 0, left: 0 };
+}
+
+function absoluteRect(node) {
+  const data = node.getBoundingClientRect();
+  const offset = getModalOffset(node);
   return {
-    top: data.top,
-    left: data.left,
+    top: data.top - offset.top,
+    left: data.left - offset.left,
     width: data.width,
     height: data.height,
   };
+}
+
+/**
+ * Resolve the right X edge of the last text character on the first visual line
+ * so the right drag handle mirrors the left drag handle tightly against the text.
+ */
+function getFirstLineTextRightEdge(element, lineHeight) {
+  const measureRoot =
+    element.querySelector?.('.toggle-summary-text, [data-type="toggle-summary-text"]') ||
+    element;
+  const walker = document.createTreeWalker(measureRoot, NodeFilter.SHOW_TEXT);
+  const lineRects = [];
+  let textNode;
+  while ((textNode = walker.nextNode())) {
+    if (!textNode.nodeValue || textNode.nodeValue.length === 0) continue;
+    const range = document.createRange();
+    range.selectNodeContents(textNode);
+    for (const r of range.getClientRects()) {
+      if (r.width > 0 && r.height > 0) {
+        lineRects.push(r);
+      }
+    }
+  }
+  if (lineRects.length === 0) {
+    return null;
+  }
+  const firstTop = lineRects[0].top;
+  let maxRight = lineRects[0].right;
+  for (const r of lineRects) {
+    if (Math.abs(r.top - firstTop) < lineHeight * 0.75 && r.right > maxRight) {
+      maxRight = r.right;
+    }
+  }
+  return maxRight - getModalOffset(element).left;
 }
 
 function getOutermostList(elem, boundary) {
@@ -109,7 +143,10 @@ function nodeDOMAtCoords(coords, options) {
       const containerRect = container.getBoundingClientRect();
       const originX = coords.originX ?? coords.x;
 
-      if (originX <= containerRect.left + 5) {
+      if (
+        originX <= containerRect.left + 5 ||
+        originX >= containerRect.right - 5
+      ) {
         return container;
       }
 
@@ -228,24 +265,64 @@ function calcNodePos(pos, view) {
 }
 
 function DragHandlePlugin(options) {
+  const HANDLE_GAP = 2;
+  const DRAG_ZONE_THRESHOLD = 28;
   let listType = "";
   let currentTargetNode = null;
+  let lastNodeBounds = null;
   let rafId = null;
+  let dragHandleElement = null;
+  let dragHandleRightElement = null;
+
+  function getHandles() {
+    return [dragHandleElement, dragHandleRightElement].filter(Boolean);
+  }
+
+  function resolveHandleVisibilityMode(x, bounds) {
+    if (!bounds || !dragHandleRightElement) return "left";
+    const inLeftZone = x <= bounds.left + DRAG_ZONE_THRESHOLD;
+    const inRightZone = x >= bounds.right - DRAG_ZONE_THRESHOLD;
+    if (inLeftZone && inRightZone) {
+      return Math.abs(x - bounds.left) <= Math.abs(bounds.right - x)
+        ? "left"
+        : "right";
+    }
+    if (inLeftZone) return "left";
+    if (inRightZone) return "right";
+    return "none";
+  }
+
+  function resolveTargetNodeFromHandleEvent(event) {
+    if (currentTargetNode instanceof Element) {
+      return currentTargetNode;
+    }
+    const isRight = event.currentTarget === dragHandleRightElement;
+    const offsetX = (50 + options.dragHandleWidth) * (isRight ? -1 : 1);
+    return (
+      nodeDOMAtCoords(
+        {
+          x: event.clientX + offsetX,
+          y: event.clientY,
+          originX: event.clientX,
+        },
+        options
+      ) ||
+      nodeDOMAtCoords(
+        {
+          x: event.clientX,
+          y: event.clientY,
+          originX: event.clientX,
+        },
+        options
+      )
+    );
+  }
 
   function handleDragStart(event, view) {
     view.focus();
     if (!event.dataTransfer) return;
 
-    const node =
-      currentTargetNode ||
-      nodeDOMAtCoords(
-        {
-          x: event.clientX + 50 + options.dragHandleWidth,
-          y: event.clientY,
-          originX: event.clientX,
-        },
-        options
-      );
+    const node = resolveTargetNodeFromHandleEvent(event);
     if (!(node instanceof Element)) return;
 
     let draggedNodePos = nodePosAtDOM(node, view, options);
@@ -357,20 +434,21 @@ function DragHandlePlugin(options) {
     view.dragging = { slice, move: !event.ctrlKey };
   }
 
-  let dragHandleElement = null;
-
+  function setHandleShown(handle, visible) {
+    if (!handle) return;
+    handle.classList.toggle("hide", !visible);
+    handle.classList.toggle("show", visible);
+  }
+  function setActiveHandleVisibility(mode = "both") {
+    setHandleShown(dragHandleElement, mode === "left" || mode === "both");
+    setHandleShown(dragHandleRightElement, mode === "right" || mode === "both");
+  }
   function hideDragHandle() {
-    if (dragHandleElement) {
-      dragHandleElement.classList.add("hide");
-      dragHandleElement.classList.remove("show");
+    for (const handle of getHandles()) {
+      setHandleShown(handle, false);
     }
     currentTargetNode = null;
-  }
-  function showDragHandle() {
-    if (dragHandleElement) {
-      dragHandleElement.classList.remove("hide");
-      dragHandleElement.classList.add("show");
-    }
+    lastNodeBounds = null;
   }
   function hideHandleOnEditorOut(event) {
     if (event.target instanceof Element) {
@@ -389,10 +467,21 @@ function DragHandlePlugin(options) {
       const handleBySelector = options.dragHandleSelector
         ? document.querySelector(options.dragHandleSelector)
         : null;
-      dragHandleElement = handleBySelector ?? document.createElement("div");
-      dragHandleElement.draggable = true;
-      dragHandleElement.dataset.dragHandle = "";
-      dragHandleElement.classList.add("drag-handle");
+
+      function initHandle(el, extraClass) {
+        el.draggable = true;
+        el.dataset.dragHandle = "";
+        el.classList.add("drag-handle");
+        if (extraClass) el.classList.add(extraClass);
+        return el;
+      }
+
+      dragHandleElement = initHandle(
+        handleBySelector ?? document.createElement("div")
+      );
+      dragHandleRightElement = handleBySelector
+        ? null
+        : initHandle(document.createElement("div"), "drag-handle-right");
 
       function resetDragState() {
         if (rafId) {
@@ -410,10 +499,6 @@ function DragHandlePlugin(options) {
       function onDragHandleDragStart(e) {
         handleDragStart(e, view);
       }
-      dragHandleElement.addEventListener("dragstart", onDragHandleDragStart);
-      dragHandleElement.addEventListener("dragend", resetDragState);
-      document.addEventListener("dragend", resetDragState, true);
-      window.addEventListener("blur", resetDragState);
 
       function onDragHandleDrag(e) {
         hideDragHandle();
@@ -430,29 +515,12 @@ function DragHandlePlugin(options) {
           scrollContainer.scrollBy({ top: 20, behavior: "auto" });
         }
       }
-      dragHandleElement.addEventListener("drag", onDragHandleDrag);
-      hideDragHandle();
 
       function onDragHandleClick(e) {
         e.preventDefault();
         e.stopPropagation();
         view.focus();
-        let node =
-          currentTargetNode ||
-          nodeDOMAtCoords(
-            {
-              x: e.clientX + 50 + options.dragHandleWidth,
-              y: e.clientY,
-              originX: e.clientX,
-            },
-            options
-          );
-        if (!(node instanceof Element)) {
-          node = nodeDOMAtCoords(
-            { x: e.clientX, y: e.clientY, originX: e.clientX },
-            options
-          );
-        }
+        const node = resolveTargetNodeFromHandleEvent(e);
         if (!(node instanceof Element)) return;
         let targetPos = nodePosAtDOM(node, view, options);
         if (targetPos == null || targetPos < 0) return;
@@ -464,11 +532,31 @@ function DragHandlePlugin(options) {
           // fallback
         }
       }
-      dragHandleElement.addEventListener("click", onDragHandleClick);
 
-      if (!handleBySelector) {
-        view?.dom?.parentElement?.appendChild(dragHandleElement);
+      function onLeftHandleMouseEnter() {
+        setActiveHandleVisibility("left");
       }
+
+      function onRightHandleMouseEnter() {
+        setActiveHandleVisibility("right");
+      }
+
+      for (const handle of getHandles()) {
+        handle.addEventListener("dragstart", onDragHandleDragStart);
+        handle.addEventListener("dragend", resetDragState);
+        handle.addEventListener("drag", onDragHandleDrag);
+        handle.addEventListener("click", onDragHandleClick);
+        if (!handleBySelector) {
+          view?.dom?.parentElement?.appendChild(handle);
+        }
+      }
+      dragHandleElement?.addEventListener("mouseenter", onLeftHandleMouseEnter);
+      dragHandleRightElement?.addEventListener("mouseenter", onRightHandleMouseEnter);
+
+      document.addEventListener("dragend", resetDragState, true);
+      window.addEventListener("blur", resetDragState);
+      hideDragHandle();
+
       view?.dom?.parentElement?.addEventListener(
         "mouseout",
         hideHandleOnEditorOut
@@ -480,20 +568,23 @@ function DragHandlePlugin(options) {
             cancelAnimationFrame(rafId);
             rafId = null;
           }
-          if (!handleBySelector) {
-            dragHandleElement?.remove?.();
+          dragHandleElement?.removeEventListener("mouseenter", onLeftHandleMouseEnter);
+          dragHandleRightElement?.removeEventListener("mouseenter", onRightHandleMouseEnter);
+          for (const handle of getHandles()) {
+            if (!handleBySelector) {
+              handle.remove?.();
+            }
+            handle.removeEventListener("drag", onDragHandleDrag);
+            handle.removeEventListener("dragstart", onDragHandleDragStart);
+            handle.removeEventListener("dragend", resetDragState);
+            handle.removeEventListener("click", onDragHandleClick);
           }
-          dragHandleElement?.removeEventListener("drag", onDragHandleDrag);
-          dragHandleElement?.removeEventListener(
-            "dragstart",
-            onDragHandleDragStart
-          );
-          dragHandleElement?.removeEventListener("dragend", resetDragState);
-          dragHandleElement?.removeEventListener("click", onDragHandleClick);
           document.removeEventListener("dragend", resetDragState, true);
           window.removeEventListener("blur", resetDragState);
           dragHandleElement = null;
+          dragHandleRightElement = null;
           currentTargetNode = null;
+          lastNodeBounds = null;
           view?.dom?.parentElement?.removeEventListener(
             "mouseout",
             hideHandleOnEditorOut
@@ -513,6 +604,7 @@ function DragHandlePlugin(options) {
           }
           if (
             event.target === dragHandleElement ||
+            event.target === dragHandleRightElement ||
             event.target?.closest?.(".drag-handle")
           ) {
             return;
@@ -529,7 +621,7 @@ function DragHandlePlugin(options) {
             rafId = null;
             if (!view.dom?.isConnected) return;
 
-            // Test directly under cursor first, fallback to offset for gutter hovering
+            // Test directly under cursor first, fallback to left/right gutter offsets
             let node = nodeDOMAtCoords(
               {
                 x: clientX,
@@ -539,14 +631,23 @@ function DragHandlePlugin(options) {
               options
             );
             if (!node) {
-              node = nodeDOMAtCoords(
-                {
-                  x: clientX + 50 + options.dragHandleWidth,
-                  y: clientY,
-                  originX: clientX,
-                },
-                options
-              );
+              node =
+                nodeDOMAtCoords(
+                  {
+                    x: clientX + 50 + options.dragHandleWidth,
+                    y: clientY,
+                    originX: clientX,
+                  },
+                  options
+                ) ||
+                nodeDOMAtCoords(
+                  {
+                    x: clientX - 50 - options.dragHandleWidth,
+                    y: clientY,
+                    originX: clientX,
+                  },
+                  options
+                );
             }
             const notDragging = node?.closest(".not-draggable");
             const excludedTagList = options.excludedTags.join(", ");
@@ -561,11 +662,10 @@ function DragHandlePlugin(options) {
             }
 
             // Cache hit: avoid expensive getComputedStyle / getBoundingClientRect layout thrashing
-            if (
-              node === currentTargetNode &&
-              dragHandleElement &&
-              !dragHandleElement.classList.contains("hide")
-            ) {
+            if (node === currentTargetNode && lastNodeBounds) {
+              setActiveHandleVisibility(
+                resolveHandleVisibilityMode(clientX, lastNodeBounds)
+              );
               return;
             }
             currentTargetNode = node;
@@ -630,13 +730,51 @@ function DragHandlePlugin(options) {
                 (isNaN(paddingTop) ? 0 : paddingTop);
             }
 
-            rect.width = options.dragHandleWidth;
-
             if (!dragHandleElement) return;
             const handleWidth = dragHandleElement.offsetWidth || 12;
-            dragHandleElement.style.left = `${rect.left - handleWidth}px`;
+            const modalOffset = getModalOffset(node);
+            dragHandleElement.style.left = `${rect.left - handleWidth - HANDLE_GAP}px`;
             dragHandleElement.style.top = `${rect.top}px`;
-            showDragHandle();
+
+            let rightEdge = rect.left + rect.width;
+            const isContainerOrHr = node.matches?.(
+              'blockquote, .quote-block, .callout-block, [data-callout], [data-node-type="callout"], hr'
+            );
+            if (!isContainerOrHr) {
+              const textRight = getFirstLineTextRightEdge(alignTarget, lineHeight);
+              if (textRight !== null) {
+                rightEdge = textRight;
+              } else {
+                const media = alignTarget.querySelector?.("img, video, canvas, svg");
+                if (media) {
+                  const mediaRect = absoluteRect(media);
+                  rightEdge = mediaRect.left + mediaRect.width;
+                } else {
+                  rightEdge = alignRect.left + 4;
+                }
+              }
+            }
+
+            if (dragHandleRightElement) {
+              const rightWidth = dragHandleRightElement.offsetWidth || handleWidth;
+              const scrollParent = view.dom.closest(".overflow-y-auto, .overflow-auto");
+              const maxRight =
+                (scrollParent
+                  ? scrollParent.getBoundingClientRect().right
+                  : window.innerWidth) -
+                rightWidth -
+                4;
+              dragHandleRightElement.style.left = `${Math.min(rightEdge + HANDLE_GAP, maxRight)}px`;
+              dragHandleRightElement.style.top = `${rect.top}px`;
+            }
+
+            lastNodeBounds = {
+              left: rect.left + modalOffset.left,
+              right: rightEdge + modalOffset.left,
+            };
+            setActiveHandleVisibility(
+              resolveHandleVisibilityMode(clientX, lastNodeBounds)
+            );
           });
         },
         keydown: (view, event) => {

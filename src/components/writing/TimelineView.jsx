@@ -257,12 +257,6 @@ const TimelineView = ({
         </div>
       </div>
 
-      <TimelineMetricsRibbon
-        manuscript={manuscript}
-        selectedScene={selectedScene}
-        onInspectMetricScene={onMetricPointClick}
-      />
-
       {/* Timeline Canvas */}
       <div 
         ref={containerRef}
@@ -312,8 +306,11 @@ const TimelineView = ({
         ))}
       </div>
 
-      {/* Instructions */}
-      
+      <TimelineMetricsRibbon
+        manuscript={manuscript}
+        selectedScene={selectedScene}
+        onInspectMetricScene={onMetricPointClick}
+      />
 
       {/* Lane Editor Modal */}
       {editingLane && (
