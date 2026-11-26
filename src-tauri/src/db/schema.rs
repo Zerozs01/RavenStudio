@@ -130,6 +130,54 @@ CREATE TABLE IF NOT EXISTS _meta (
   value TEXT
 );
 
+CREATE TABLE IF NOT EXISTS document_snapshots (
+  id TEXT PRIMARY KEY,
+  target_type TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  label TEXT,
+  trigger_source TEXT NOT NULL,
+  content_hash TEXT NOT NULL,
+  content_snapshot TEXT NOT NULL,
+  word_count INTEGER DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_snapshots_target ON document_snapshots(target_type, target_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS knowledge_nodes (
+  id TEXT PRIMARY KEY,
+  project_id TEXT,
+  parent_id TEXT REFERENCES knowledge_nodes(id) ON DELETE CASCADE,
+  node_type TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT 'Untitled',
+  icon TEXT,
+  cover_color TEXT,
+  content_json TEXT,
+  schema_json TEXT,
+  properties_json TEXT,
+  updated_by TEXT NOT NULL DEFAULT 'user',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_knowledge_parent ON knowledge_nodes(parent_id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_project ON knowledge_nodes(project_id);
+
+CREATE TABLE IF NOT EXISTS cross_links (
+  id TEXT PRIMARY KEY,
+  source_type TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  link_label TEXT,
+  created_at INTEGER NOT NULL,
+  UNIQUE(source_type, source_id, target_type, target_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_crosslinks_source ON cross_links(source_type, source_id);
+CREATE INDEX IF NOT EXISTS idx_crosslinks_target ON cross_links(target_type, target_id);
+
 -- Core indexes
 CREATE INDEX IF NOT EXISTS idx_documents_updated ON documents(updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_characters_name ON characters(name);

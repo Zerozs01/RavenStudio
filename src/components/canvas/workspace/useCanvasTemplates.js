@@ -35,7 +35,8 @@ export const BUILTIN_TEMPLATES = [
         {
           id: act1Id,
           type: "sceneNode",
-          position: { x: origin.x + 40, y: origin.y + 60 },
+          // Child position with parentId in ReactFlow is relative to parent frame top-left
+          position: { x: 60, y: 95 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,
@@ -49,7 +50,7 @@ export const BUILTIN_TEMPLATES = [
         {
           id: act2Id,
           type: "sceneNode",
-          position: { x: origin.x + 310, y: origin.y + 60 },
+          position: { x: 320, y: 95 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,
@@ -63,7 +64,7 @@ export const BUILTIN_TEMPLATES = [
         {
           id: act3Id,
           type: "sceneNode",
-          position: { x: origin.x + 580, y: origin.y + 60 },
+          position: { x: 580, y: 95 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,
@@ -125,7 +126,7 @@ export const BUILTIN_TEMPLATES = [
         {
           id: charAId,
           type: "characterNode",
-          position: { x: origin.x + 50, y: origin.y + 60 },
+          position: { x: 110, y: 110 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,
@@ -138,7 +139,7 @@ export const BUILTIN_TEMPLATES = [
         {
           id: charBId,
           type: "characterNode",
-          position: { x: origin.x + 390, y: origin.y + 60 },
+          position: { x: 410, y: 110 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,
@@ -191,7 +192,7 @@ export const BUILTIN_TEMPLATES = [
         {
           id: placeId,
           type: "placeNode",
-          position: { x: origin.x + 50, y: origin.y + 60 },
+          position: { x: 90, y: 125 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,
@@ -203,7 +204,7 @@ export const BUILTIN_TEMPLATES = [
         {
           id: noteId,
           type: "textNode",
-          position: { x: origin.x + 380, y: origin.y + 60 },
+          position: { x: 390, y: 145 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,
@@ -274,6 +275,7 @@ export const useCanvasTemplates = ({ setNodes, setEdges, markAsChanged }) => {
             height: frameNode.data?.height || 400,
             fillColor: frameNode.data?.fillColor,
             label: frameNode.data?.label,
+            sharpLevel: frameNode.data?.sharpLevel || 1,
           },
           nodes: childNodes.map((n) => ({
             type: n.type,
@@ -339,6 +341,7 @@ export const useCanvasTemplates = ({ setNodes, setEdges, markAsChanged }) => {
           zIndex: 0,
           data: {
             label: frame.label || template.name,
+            sharpLevel: frame.sharpLevel || 1,
             width: frame.width || 640,
             height: frame.height || 400,
             fillColor: frame.fillColor || "rgba(18, 22, 32, 0.6)",
@@ -348,7 +351,8 @@ export const useCanvasTemplates = ({ setNodes, setEdges, markAsChanged }) => {
         const createdChildNodes = (rawChildren || []).map((c) => ({
           id: createCanvasNodeId("child"),
           type: c.type,
-          position: { x: position.x + (c.relativeX || 40), y: position.y + (c.relativeY || 50) },
+          // Child position is relative to parent frame top-left
+          position: { x: c.relativeX ?? 40, y: c.relativeY ?? 50 },
           parentId: frameId,
           extent: "parent",
           zIndex: 2,

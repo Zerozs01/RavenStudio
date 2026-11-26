@@ -4,46 +4,43 @@
 - Summary: Local-first desktop studio สำหรับงานเขียนขนาดยาว (Long-form writing), การวางพล็อตเนื้อเรื่องเชิงโครงสร้าง, และการจัดการคลังข้อมูลงานวิจัยแบบออฟไลน์
 - Core Stack:
   - Frontend: React 18, Vite 5, Tailwind CSS 3
-  - Backend (Desktop): Dual Runtime:
-    - Electron 28 (Node.js runtime, CommonJS)
-    - Tauri v2 (Rust runtime, `src-tauri/`)
-  - DB / Storage: SQLite (`better-sqlite3` 11.3 in Electron / `rusqlite` with WAL mode in Tauri) + Local Vault Directory (encrypted JSON/media, AES-256-CBC)
+  - Backend (Desktop): Single Runtime Consolidation on **Tauri v2 (Rust runtime, `src-tauri/`)** (ADR-001)
+    - *(Legacy Electron backend in `electron/` preserved as reference; all 64 IPC channels parity-migrated to Rust)*
+  - DB / Storage: SQLite (`rusqlite` with WAL mode in Tauri) + Local Vault Directory (encrypted JSON/media, AES-256-CBC)
+  - Schema Version: v3 (Includes `document_snapshots`, `knowledge_nodes`, `cross_links`, `agent_staging`)
   - State: Zustand 5
-  - Auth: None (Local-first single-user desktop environment)
-  - IPC: Unified IPC Adapter supporting both Electron (`contextBridge`) and Tauri (`@tauri-apps/api/core`)
+  - Auth: None (Local-first single-user desktop environment), Bearer token auth for localhost HTTP Bridge (port 47821)
+  - IPC: Unified IPC Adapter using Tauri Core (`@tauri-apps/api/core`) with custom protocol handlers (`vault://`, `raven-asset://`)
 - Key Entry Points:
   - Client / UI: `src/main.jsx` (Mounts `src/App.jsx`)
-  - Electron Server / Main Process: `electron/main.cjs` (App lifecycle & window creation)
-  - Tauri Server / Rust Process: `src-tauri/src/main.rs`, `src-tauri/src/lib.rs` (Tauri app builder & plugin initialization)
-  - Models / Schemas: `electron/services/database.cjs` & `src-tauri/src/db/mod.rs` (SQLite schemas, FTS5 indexes & migrations)
+  - Tauri Server / Rust Process: `src-tauri/src/main.rs`, `src-tauri/src/lib.rs` (Tauri app builder, protocol handlers & IPC command registration)
+  - Models / Schemas: `src-tauri/src/db/schema.rs` (SQLite schemas v1->v3, FTS5 indexes & table migrations)
+  - HTTP Bridge: `src-tauri/src/bridge/mod.rs` (Localhost 127.0.0.1:47821 MCP/n8n HTTP Bridge)
 
 ## 2. Architecture & Data Flow
-User Action -> React UI View (`src/components/pages/`) -> Custom Hook (`src/hooks/`) / Zustand Store (`src/stores/`) -> `storageAdapter.js` -> `window.electronAPI` (`preload.cjs`) -> IPC Main Handlers (`electron/ipc/`) -> Services (`database.cjs`, `vault.cjs`) -> Local SQLite DB / Vault Files
+User Action -> React UI View (`src/components/pages/`) -> Custom Hook (`src/hooks/`) / Zustand Store (`src/stores/`) -> `storageAdapter.js` -> Tauri Invoke (`@tauri-apps/api/core`) -> Rust IPC Handlers (`src-tauri/src/ipc/`) -> Services (`db/`, `vault/`, `bridge/`) -> Local SQLite DB / Vault Files
 - Global State: `src/stores/index.js` (`useBinderStore.js`, `useDocumentStore.js`, `useCharacterStore.js`, `usePlaceStore.js`, `useSettingsStore.js`, `useVaultStore.js`, `useUIStore.js`)
-- Shared Modules / Services: `electron/services/` (`database.cjs`, `vault.cjs`, `importService.cjs`, `linkService.cjs`, `protocolHandler.cjs`, `crypto.cjs`)
+- Rust Services: `src-tauri/src/db/` (`schema.rs`, `snapshots.rs`, `knowledge.rs`, `canvas_export.rs`, `env_guard.rs`, `backup.rs`), `src-tauri/src/vault/` (`research.rs`, `trash_versions.rs`, `crypto.rs`), `src-tauri/src/bridge/` (`mod.rs`)
 
 ## 3. Directory Map (Critical Only)
-- `electron/` -> Electron main process, IPC routing, SQLite engine, and native services
-  - `electron/ipc/` -> IPC main handlers for SQLite queries, vault I/O, dialogs, export, and system
-  - `electron/services/` -> Core backend services (database schema, vault filesystem, protocol streaming)
-- `src-tauri/` -> Tauri v2 Rust backend process, native IPC commands, and database engine
-  - `src-tauri/src/db/` -> Rust SQLite implementation (`rusqlite`), FTS5 search, table migrations, and row post-processing
-  - `src-tauri/src/vault/` -> Rust Vault filesystem service with AES-256-CBC encryption/decryption, asset caching, and directory-based entity traversal
-  - `src-tauri/src/ipc/` -> Rust IPC command router handling `db:*` and `vault:*` invocations with preflight verification
+- `src-tauri/` -> Primary Desktop Engine (Rust / Tauri v2)
+  - `src-tauri/src/db/` -> SQLite engine (`rusqlite`), schema migrations (v1->v3), FTS5 search, snapshot tracking, knowledge nodes, atomic backup, and environment guard
+  - `src-tauri/src/vault/` -> Local Vault filesystem service (AES-256-CBC encryption, research metadata sidecars, trash lifecycle, asset protocol)
+  - `src-tauri/src/ipc/` -> IPC command routers for database, vault, snapshots, knowledge, and bridge operations
+  - `src-tauri/src/bridge/` -> Localhost HTTP Bridge (`127.0.0.1:47821`) for MCP/n8n agent integration with Bearer Token auth and staging safety
 - `src/` -> React 18 renderer frontend codebase
   - `src/components/` -> UI components, layout shell, modals, and overlay managers
     - `src/components/pages/` -> Primary tab pages (Home, Writer, Canvas, Characters, Places, Research, Tags, Trash, Settings)
-    - `src/components/writing/` -> Writer workspace components (Binder, Inspector, Outliner, Corkboard, Timeline)
+    - `src/components/writing/` -> Writer workspace (Binder, Inspector, Outliner, Corkboard, Timeline, Snapshot History Modal, Zen Mode Quick-Bar)
+    - `src/components/knowledge/` -> Knowledge workspace modal (Subpages, Notion-like custom tables, Backlinks, Canvas export trigger)
     - `src/components/canvas/` -> Visual plotting canvas (nodes, resizers, workspace)
     - `src/components/editor/` -> TipTap editor core, toolbars, and rich text configuration
-    - `src/components/app-modal-system/` -> Centralized modal manager and dialogs
-    - `src/components/app-overlay-system/` -> Centralized overlay manager and toasts
-  - `src/hooks/` -> Reusable React business logic hooks (vault-io, canvas-page, home-file-manager, research-import)
+  - `src/hooks/` -> Reusable React business logic hooks (`useAutoSave.js` with snapshots, `useCreateSubpageCommand.js`, `useZenMode.js`, `vault-io`, `canvas-page`)
   - `src/stores/` -> Zustand global state stores (Binder, Document, Characters, Places, Settings, Vault, UI)
   - `src/utils/` -> Pure helper utilities (Storage adapter, dossier export, markdown parsing, entity cleanup)
-  - `src/extensions/` -> Custom TipTap editor extensions (SlashCommands, Callout, GlobalDragHandle, ToggleList)
-- `document/` -> Project technical specifications, feature catalogs, changelogs, and refactor plans
-- `scripts/` -> Maintenance CLI utilities for SQLite inspection and dependency checks
+  - `src/extensions/` -> Custom TipTap editor extensions (SlashCommands `/page`, `/database`, Callout, GlobalDragHandle, ToggleList)
+- `scripts/` -> Maintenance and sandbox utilities (`seed-dev-from-prod.ps1`, `seed-dev-sqlite.mjs`)
+- `electron/` -> Legacy Electron backend (Archived / Reference only)
 
 ## 4. Feature-to-File Routing
 - Home & Vault Management
@@ -104,8 +101,32 @@ User Action -> React UI View (`src/components/pages/`) -> Custom Hook (`src/hook
   - Scope: รวบรวมบริบทเรื่อง พล็อต และกราฟเป็นมาร์กดาวน์ส่งออก
 - Storage Adapter & Local Database
   - Primary: `src/utils/storageAdapter.js`
-  - Secondary: `electron/services/database.cjs`, `electron/ipc/sqliteHandlers.cjs`, `src/utils/database.js`
+  - Secondary: `src-tauri/src/db/schema.rs`, `src-tauri/src/ipc/db.rs`
   - Scope: เชื่อมต่อ จัดเก็บ และคิวรีข้อมูลระหว่าง Frontend กับ SQLite
+- Document Snapshots & Diff History
+  - Primary: `src/components/writing/SnapshotHistoryModal.jsx`
+  - Secondary: `src-tauri/src/db/snapshots.rs`, `src/hooks/useAutoSave.js`
+  - Scope: ประวัติบันทึกอัตโนมัติทุก 10 นาที (dedup hash), ดู Text Diff และกู้คืน Snapshot
+- Knowledge Workspace & Subpages
+  - Primary: `src/components/knowledge/KnowledgeWorkspaceModal.jsx`
+  - Secondary: `src-tauri/src/db/knowledge.rs`, `src/hooks/useCreateSubpageCommand.js`, `src/extensions/SlashCommands.js`
+  - Scope: คำสั่ง `/page`, `/database` สร้างซับเพจและตารางแบบ Notion พร้อมระบบ `[[Wiki Links]]` และ Backlinks
+- Zen Writing Mode
+  - Primary: `src/components/writing/ZenFloatingBar.jsx`
+  - Secondary: `src/components/writing/WriterCenterPane.jsx`, `src/stores/useUIStore.js`
+  - Scope: โหมดเขียนสมาธิ ซ่อนแถบทั้งหมดด้วยปุ่มหรือ `Ctrl+Shift+Z` พร้อม Quick-bar ลอย
+- MCP & n8n Localhost HTTP Bridge
+  - Primary: `src-tauri/src/bridge/mod.rs`
+  - Secondary: `src-tauri/src/ipc/bridge.rs`, `src/components/knowledge/KnowledgeWorkspaceModal.jsx`
+  - Scope: Localhost HTTP API (127.0.0.1:47821) รองรับ Bearer token, ปลอดภัยด้วย Staging guard
+- Environment Guard & Disaster Backup
+  - Primary: `src-tauri/src/db/env_guard.rs`
+  - Secondary: `src-tauri/src/db/backup.rs`, `scripts/seed-dev-from-prod.ps1`, `scripts/seed-dev-sqlite.mjs`
+  - Scope: กักบริเวณ Dev Sandbox (`RavenStudio-Dev`) และทำ Atomic SQLite `VACUUM INTO` + Zip ก่อน Migration/ปิดแอป
+- Canvas Structure Export
+  - Primary: `src-tauri/src/db/canvas_export.rs`
+  - Secondary: `src/components/knowledge/KnowledgeWorkspaceModal.jsx`
+  - Scope: ปุ่ม One-Click Export โครงสร้างนิยาย (Manuscript + Knowledge) เป็นโหนด Canvas แบบโต้ตอบ
 - App Shell, Navigation & Layout
   - Primary: `src/App.jsx`
   - Secondary: `src/components/AppMainLayout.jsx`, `src/components/app-main-layout/AppSidebar.jsx`, `src/stores/useUIStore.js`

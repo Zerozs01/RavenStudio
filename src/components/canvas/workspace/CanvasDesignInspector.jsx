@@ -1,7 +1,6 @@
 import React, { memo, useState, useEffect } from "react";
 import {
   Sliders,
-  X,
   Maximize2,
   Lock,
   Unlock,
@@ -19,8 +18,14 @@ import {
   ArrowDown,
   Layers,
   RotateCcw,
+  RotateCw,
+  FlipHorizontal2,
+  FlipVertical2,
+  ChevronDown,
+  PanelRightClose,
 } from "lucide-react";
 import { EDGE_STYLES, RELATIONSHIP_PRESETS } from "./canvasConstants";
+import { WRITER_FONTS, resolveCanvasFontSizePx } from "../../../constants/writerFonts";
 
 const COLOR_PRESETS = [
   "rgba(18, 22, 32, 0.7)",
@@ -53,27 +58,44 @@ const CanvasDesignInspector = ({
   totalEdgesCount = 0,
   isOpen = true,
   onClose,
+  isMiniMapVisible = false,
+  onToggleMiniMap,
   isLight = false,
 }) => {
   const [posX, setPosX] = useState(0);
   const [posY, setPosY] = useState(0);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
+  const [rotation, setRotation] = useState(0);
   const [opacity, setOpacity] = useState(100);
-  const [templateName, setTemplateName] = useState("");
-  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [cornerRadius, setCornerRadius] = useState(0);
+  const [isSharpMenuOpen, setIsSharpMenuOpen] = useState(false);
 
-  // Sync state when selectedNode changes
+  // Sync state when selectedNode changes; skip high-frequency drag frames to keep 100Hz+ drags smooth
+  const selectedId = selectedNode?.id;
+  const isDraggingNode = Boolean(selectedNode?.dragging);
+  const rawPosX = Math.round(selectedNode?.position?.x || 0);
+  const rawPosY = Math.round(selectedNode?.position?.y || 0);
+  const rawWidth = Math.round(selectedNode?.data?.width || selectedNode?.width || 280);
+  const rawHeight = Math.round(selectedNode?.data?.height || selectedNode?.height || 180);
+  const rawRotation = Math.round(selectedNode?.data?.rotation || 0);
+  const rawOpacity = Math.round((selectedNode?.data?.opacity ?? 1) * 100);
+  const rawCornerRadius = Math.round(selectedNode?.data?.borderRadius || 0);
+
   useEffect(() => {
-    if (selectedNode) {
-      setPosX(Math.round(selectedNode.position?.x || 0));
-      setPosY(Math.round(selectedNode.position?.y || 0));
-      setWidth(Math.round(selectedNode.data?.width || selectedNode.width || 280));
-      setHeight(Math.round(selectedNode.data?.height || selectedNode.height || 180));
-      setOpacity(Math.round((selectedNode.data?.opacity ?? 1) * 100));
-      setTemplateName(selectedNode.data?.label || "My Worldbuilding Template");
-    }
-  }, [selectedNode]);
+    setIsSharpMenuOpen(false);
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (!selectedId || isDraggingNode) return;
+    setPosX(rawPosX);
+    setPosY(rawPosY);
+    setWidth(rawWidth);
+    setHeight(rawHeight);
+    setRotation(rawRotation);
+    setOpacity(rawOpacity);
+    setCornerRadius(rawCornerRadius);
+  }, [selectedId, isDraggingNode, rawPosX, rawPosY, rawWidth, rawHeight, rawRotation, rawOpacity, rawCornerRadius]);
 
   if (!isOpen) return null;
 
@@ -92,6 +114,15 @@ const CanvasDesignInspector = ({
     });
   };
 
+  const handleRotationBlur = () => {
+    if (!selectedNode || !onUpdateNodeData) return;
+    const raw = Number(rotation) || 0;
+    const normalized = ((raw + 180) % 360 + 360) % 360 - 180;
+    const finalAngle = normalized === -180 ? 180 : Math.round(normalized);
+    setRotation(finalAngle);
+    onUpdateNodeData(selectedNode.id, { rotation: finalAngle });
+  };
+
   const handleOpacityChange = (val) => {
     setOpacity(val);
     if (selectedNode && onUpdateNodeData) {
@@ -103,16 +134,6 @@ const CanvasDesignInspector = ({
     if (selectedNode && onUpdateNodeData) {
       onUpdateNodeData(selectedNode.id, { fillColor: color });
     }
-  };
-
-  const handleSaveTemplateSubmit = (e) => {
-    e.preventDefault();
-    if (!templateName.trim() || !onSaveAsTemplate || !selectedNode) return;
-    onSaveAsTemplate({
-      name: templateName.trim(),
-      frameNode: selectedNode,
-    });
-    setIsSavingTemplate(false);
   };
 
   return (
@@ -135,9 +156,11 @@ const CanvasDesignInspector = ({
           <button
             type="button"
             onClick={onClose}
-            className={`p-1 rounded transition-colors ${isLight ? "text-slate-400 hover:text-slate-800 hover:bg-slate-100" : "text-gray-400 hover:text-white hover:bg-white/10"}`}
+            className={`p-1 rounded transition-colors cursor-pointer ${isLight ? "text-slate-400 hover:text-slate-800 hover:bg-slate-100" : "text-gray-400 hover:text-white hover:bg-white/10"}`}
+            title="ซ่อน Right Sidebar"
+            aria-label="Toggle Right Sidebar"
           >
-            <X size={14} />
+            <PanelRightClose size={14} />
           </button>
         )}
       </div>
@@ -147,13 +170,72 @@ const CanvasDesignInspector = ({
         {selectedNode && (
           <>
             {/* Identity Bar */}
-            {/* Identity Bar */}
-            <div className={`p-2.5 rounded-xl border flex items-center justify-between ${
+            <div className={`relative rounded-xl border flex items-stretch justify-between pl-0 py-0 pr-2.5 ${
               isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
             }`}>
-              <div className="flex items-center gap-2 min-w-0">
-                <Hash size={15} className="text-sky-500 shrink-0" />
-                <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0 self-stretch">
+                {(() => {
+                  const currentSharpLevel = Math.min(5, Math.max(1, Number(selectedNode.data?.sharpLevel) || 1));
+                  return (
+                    <div className="relative shrink-0 flex self-stretch">
+                      <button
+                        type="button"
+                        onClick={() => setIsSharpMenuOpen((prev) => !prev)}
+                        className={`self-stretch flex items-center gap-1 px-2.5 rounded-l-xl border-r font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                          isSharpMenuOpen
+                            ? "bg-sky-500/20 border-sky-500/50 text-sky-400"
+                            : isLight
+                            ? "bg-sky-50 border-slate-200 text-sky-600 hover:bg-sky-100"
+                            : "bg-sky-500/10 border-white/10 text-sky-400 hover:bg-sky-500/20"
+                        }`}
+                        title={`ระดับ Sharp: sharp${currentSharpLevel} (คลิกเพื่อเปลี่ยน)`}
+                        aria-label="Select Sharp Level"
+                      >
+                        <span className="leading-none tracking-tighter">{"#".repeat(currentSharpLevel)}</span>
+                        <ChevronDown size={11} className={`transition-transform ${isSharpMenuOpen ? "rotate-180" : ""}`} />
+                      </button>
+
+                      {isSharpMenuOpen && (
+                        <div
+                          className={`absolute left-0 top-full mt-0 w-36 p-0 rounded-b-xl rounded-tr-xl border shadow-xl z-50 overflow-hidden ${
+                            isLight
+                              ? "bg-white border-slate-200 text-slate-800"
+                              : "bg-[#252526] border-[#3c3c3c] text-gray-200"
+                          }`}
+                        >
+                          {[1, 2, 3, 4, 5].map((level) => {
+                            const isActive = currentSharpLevel === level;
+                            return (
+                              <button
+                                key={level}
+                                type="button"
+                                onClick={() => {
+                                  onUpdateNodeData?.(selectedNode.id, { sharpLevel: level });
+                                  setIsSharpMenuOpen(false);
+                                }}
+                                className={`w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] transition-colors cursor-pointer ${
+                                  isActive
+                                    ? "bg-sky-500/20 text-sky-400 font-semibold"
+                                    : isLight
+                                    ? "hover:bg-slate-100 text-slate-700"
+                                    : "hover:bg-white/10 text-gray-300"
+                                }`}
+                              >
+                                <span className="font-mono font-bold tracking-tighter text-sky-400">
+                                  {"#".repeat(level)}
+                                </span>
+                                <span className="font-mono text-[10px] opacity-80">
+                                  sharp{level}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+                <div className="min-w-0 py-2">
                   <p className={`font-semibold truncate ${isLight ? "text-slate-800" : "text-gray-100"}`}>
                     {selectedNode.data?.label || selectedNode.data?.title || selectedNode.type}
                   </p>
@@ -164,7 +246,7 @@ const CanvasDesignInspector = ({
               </div>
 
               {/* Lock & Visible Toggles */}
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 self-center">
                 <button
                   type="button"
                   onClick={() =>
@@ -203,42 +285,19 @@ const CanvasDesignInspector = ({
               </div>
             </div>
 
-            {/* Transform (X, Y, W, H) */}
+            {/* 1. Layout (Dimensions: W & H) */}
             <div className="space-y-1.5">
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                isLight ? "text-slate-500" : "text-gray-400"
-              }`}>
-                Transform & Bounds
-              </span>
+              <div className="flex items-center justify-between">
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                  isLight ? "text-slate-500" : "text-gray-400"
+                }`}>
+                  Layout
+                </span>
+                <span className={`text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>
+                  Dimensions
+                </span>
+              </div>
               <div className="grid grid-cols-2 gap-2">
-                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
-                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
-                }`}>
-                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>X</span>
-                  <input
-                    type="number"
-                    value={posX}
-                    onChange={(e) => setPosX(e.target.value)}
-                    onBlur={handlePositionBlur}
-                    className={`w-full bg-transparent font-mono text-xs outline-none ${
-                      isLight ? "text-slate-800" : "text-white"
-                    }`}
-                  />
-                </div>
-                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
-                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
-                }`}>
-                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>Y</span>
-                  <input
-                    type="number"
-                    value={posY}
-                    onChange={(e) => setPosY(e.target.value)}
-                    onBlur={handlePositionBlur}
-                    className={`w-full bg-transparent font-mono text-xs outline-none ${
-                      isLight ? "text-slate-800" : "text-white"
-                    }`}
-                  />
-                </div>
                 <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
                   isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
                 }`}>
@@ -270,93 +329,283 @@ const CanvasDesignInspector = ({
               </div>
             </div>
 
-            {/* Appearance (Fill Color & Opacity) */}
-            <div className={`space-y-2 border-t pt-3 ${isLight ? "border-slate-200" : "border-white/10"}`}>
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                  Fill & Background
-                </span>
-                <span className="font-mono text-[10px] text-gray-500">
-                  {selectedNode.data?.fillColor || "default"}
-                </span>
-              </div>
-
-              {/* Color Presets */}
-              <div className="grid grid-cols-6 gap-1.5">
-                {COLOR_PRESETS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    onClick={() => handleFillColorChange(color)}
-                    className="w-7 h-7 rounded-lg border border-white/10 transition-transform hover:scale-110 cursor-pointer shadow-sm"
-                    style={{ backgroundColor: color }}
+            {/* 2. Appearance (Opacity & Corner Radius) */}
+            <div className={`space-y-1.5 border-t pt-3 ${isLight ? "border-slate-200" : "border-white/10"}`}>
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                isLight ? "text-slate-500" : "text-gray-400"
+              }`}>
+                Appearance
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`} title="Opacity">
+                  <span className={`text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>Op</span>
+                  <input
+                    type="number"
+                    min="10"
+                    max="100"
+                    value={opacity}
+                    onChange={(e) => {
+                      const val = Math.max(10, Math.min(100, Number(e.target.value) || 100));
+                      handleOpacityChange(val);
+                    }}
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
                   />
-                ))}
-              </div>
-
-              {/* Opacity Slider */}
-              <div className="space-y-1 pt-1">
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="text-gray-400">Opacity</span>
-                  <span className="font-mono text-gray-300">{opacity}%</span>
+                  <span className={`text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>%</span>
                 </div>
-                <input
-                  type="range"
-                  min="10"
-                  max="100"
-                  value={opacity}
-                  onChange={(e) => handleOpacityChange(Number(e.target.value))}
-                  className="w-full h-1 bg-white/10 rounded-lg appearance-none cursor-pointer accent-sky-400"
-                />
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`} title="Corner radius">
+                  <span className={`text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>R</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="200"
+                    value={cornerRadius}
+                    onChange={(e) => {
+                      const val = Math.max(0, Math.min(200, Number(e.target.value) || 0));
+                      setCornerRadius(val);
+                      onUpdateNodeData?.(selectedNode.id, { borderRadius: val });
+                    }}
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Template Action for Frame Nodes */}
-            {selectedNode.type === "frameNode" && (
-              <div className="border-t border-white/10 pt-3 space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1">
-                  <Sparkles size={12} />
-                  Worldbuilding Blueprint
-                </span>
-
-                {isSavingTemplate ? (
-                  <form onSubmit={handleSaveTemplateSubmit} className="space-y-2">
+            {/* 3. Fill (Single-row Figma-style bar) */}
+            {(() => {
+              const currentFill =
+                selectedNode.data?.fillColor ||
+                selectedNode.data?.color ||
+                (isLight ? "#404040" : "#ffffff");
+              const resolvedHex = /^#[0-9a-fA-F]{6}$/.test(currentFill)
+                ? currentFill
+                : isLight
+                  ? "#404040"
+                  : "#ffffff";
+              const isHiddenFill = currentFill === "transparent";
+              return (
+                <div className={`space-y-1.5 border-t pt-3 ${isLight ? "border-slate-200" : "border-white/10"}`}>
+                  <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                    isLight ? "text-slate-500" : "text-gray-400"
+                  }`}>
+                    Fill
+                  </span>
+                  <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                    isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                  }`}>
                     <input
-                      type="text"
-                      value={templateName}
-                      onChange={(e) => setTemplateName(e.target.value)}
-                      placeholder="ตั้งชื่อเทมเพลต..."
-                      className="w-full px-2.5 py-1 text-xs bg-white/10 rounded-lg border border-amber-400/50 text-white outline-none"
-                      autoFocus
+                      type="color"
+                      value={resolvedHex}
+                      onChange={(e) => {
+                        onUpdateNodeData?.(selectedNode.id, {
+                          fillColor: e.target.value,
+                          color: e.target.value,
+                        });
+                      }}
+                      className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0 shrink-0"
+                      title="เลือกสี Fill"
                     />
-                    <div className="flex gap-1.5">
-                      <button
-                        type="submit"
-                        className="flex-1 py-1 px-2 rounded-lg bg-amber-400 text-black font-semibold text-xs hover:bg-amber-300 transition-colors"
-                      >
-                        บันทึก Template
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsSavingTemplate(false)}
-                        className="py-1 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-gray-300"
-                      >
-                        ยกเลิก
-                      </button>
-                    </div>
-                  </form>
-                ) : (
+                    <span className={`flex-1 font-mono text-[11px] uppercase truncate ${
+                      isLight ? "text-slate-800" : "text-gray-200"
+                    }`}>
+                      {isHiddenFill ? "NONE" : resolvedHex.replace("#", "")}
+                    </span>
+                    <span className={`font-mono text-[11px] ${isLight ? "text-slate-500" : "text-gray-400"}`}>
+                      {opacity}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onUpdateNodeData?.(selectedNode.id, {
+                          fillColor: isHiddenFill ? resolvedHex : "transparent",
+                          color: isHiddenFill ? resolvedHex : "transparent",
+                        });
+                      }}
+                      className={`p-1 rounded transition-colors cursor-pointer ${
+                        isLight ? "text-slate-400 hover:text-slate-700" : "text-gray-400 hover:text-white"
+                      }`}
+                      title={isHiddenFill ? "แสดง Fill" : "ซ่อน Fill"}
+                    >
+                      {isHiddenFill ? <EyeOff size={12} /> : <Eye size={12} />}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Typography Controls for Text Boxes & Notes */}
+            {selectedNode.type === "textNode" && (
+              <div className={`space-y-2 border-t pt-3 ${isLight ? "border-slate-200" : "border-white/10"}`}>
+                <span className={`text-[10px] font-bold uppercase tracking-wider ${isLight ? "text-slate-500" : "text-gray-400"}`}>
+                  Typography
+                </span>
+                <select
+                  value={selectedNode.data?.fontFamily || ""}
+                  onChange={(e) => onUpdateNodeData(selectedNode.id, { fontFamily: e.target.value })}
+                  className={`w-full px-2.5 py-1.5 rounded-lg border text-xs outline-none ${
+                    isLight
+                      ? "bg-slate-50 border-slate-200 text-slate-800"
+                      : "bg-[#252526] border-white/10 text-gray-100"
+                  }`}
+                  style={{ fontFamily: selectedNode.data?.fontFamily || "inherit" }}
+                >
+                  {WRITER_FONTS.map((font) => (
+                    <option key={font.name} value={font.value} style={{ fontFamily: font.value || "inherit" }}>
+                      {font.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-2">
+                  <div className={`flex-1 flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                    isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/10"
+                  }`}>
+                    <span className="font-mono text-[10px] text-gray-500">PX</span>
+                    <input
+                      type="number"
+                      min="8"
+                      max="160"
+                      value={resolveCanvasFontSizePx(selectedNode.data, selectedNode.data?.shape === "text" ? 18 : 14)}
+                      onChange={(e) => {
+                        const val = Math.max(8, Math.min(160, Number(e.target.value) || 14));
+                        onUpdateNodeData(selectedNode.id, { fontSizePx: val });
+                      }}
+                      className={`w-full bg-transparent font-mono text-xs outline-none ${
+                        isLight ? "text-slate-800" : "text-white"
+                      }`}
+                    />
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setIsSavingTemplate(true)}
-                    className="w-full py-1.5 px-3 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => {
+                      const isBold =
+                        selectedNode.data?.fontWeight === "bold" ||
+                        Number(selectedNode.data?.fontWeight) >= 700;
+                      onUpdateNodeData(selectedNode.id, { fontWeight: isBold ? "normal" : "bold" });
+                    }}
+                    className={`px-3 py-1 rounded-lg border text-xs font-bold cursor-pointer transition-colors ${
+                      selectedNode.data?.fontWeight === "bold" || Number(selectedNode.data?.fontWeight) >= 700
+                        ? "bg-sky-500 text-white border-sky-500"
+                        : isLight
+                        ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                        : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10"
+                    }`}
+                    title="ตัวหนา (Bold)"
                   >
-                    <Sparkles size={13} />
-                    <span>Save as World Template</span>
+                    B
                   </button>
-                )}
+                </div>
               </div>
             )}
+
+            {/* 4. Position & Transform (Rotation + Mirror Horizontal/Vertical, with X/Y at bottom) */}
+            <div className={`space-y-2 border-t pt-3 ${isLight ? "border-slate-200" : "border-white/10"}`}>
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                isLight ? "text-slate-500" : "text-gray-400"
+              }`}>
+                Position
+              </span>
+
+              {/* Rotation & Mirror Controls */}
+              <div className="flex items-center gap-1.5">
+                <div className={`flex-1 flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`}>
+                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>R°</span>
+                  <input
+                    type="number"
+                    value={rotation}
+                    onChange={(e) => setRotation(e.target.value)}
+                    onBlur={handleRotationBlur}
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextRot = ((Number(rotation) || 0) + 90) % 360;
+                    setRotation(nextRot);
+                    onUpdateNodeData(selectedNode.id, { rotation: nextRot });
+                  }}
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    isLight
+                      ? "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                      : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10"
+                  }`}
+                  title="หมุน +90°"
+                >
+                  <RotateCw size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateNodeData(selectedNode.id, { flipX: !selectedNode.data?.flipX })}
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    selectedNode.data?.flipX
+                      ? "bg-sky-500/20 border-sky-500/40 text-sky-400"
+                      : isLight
+                        ? "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10"
+                  }`}
+                  title="กระจกเงาแนวนอน (Flip Horizontal)"
+                >
+                  <FlipHorizontal2 size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateNodeData(selectedNode.id, { flipY: !selectedNode.data?.flipY })}
+                  className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    selectedNode.data?.flipY
+                      ? "bg-sky-500/20 border-sky-500/40 text-sky-400"
+                      : isLight
+                        ? "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                        : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10"
+                  }`}
+                  title="กระจกเงาแนวตั้ง (Flip Vertical)"
+                >
+                  <FlipVertical2 size={13} />
+                </button>
+              </div>
+
+              {/* X / Y Coordinates at bottom */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`}>
+                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>X</span>
+                  <input
+                    type="number"
+                    value={posX}
+                    onChange={(e) => setPosX(e.target.value)}
+                    onBlur={handlePositionBlur}
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
+                  />
+                </div>
+                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border ${
+                  isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
+                }`}>
+                  <span className={`font-mono text-[10px] ${isLight ? "text-slate-400" : "text-gray-500"}`}>Y</span>
+                  <input
+                    type="number"
+                    value={posY}
+                    onChange={(e) => setPosY(e.target.value)}
+                    onBlur={handlePositionBlur}
+                    className={`w-full bg-transparent font-mono text-xs outline-none ${
+                      isLight ? "text-slate-800" : "text-white"
+                    }`}
+                  />
+                </div>
+              </div>
+            </div>
           </>
         )}
 
@@ -515,8 +764,68 @@ const CanvasDesignInspector = ({
           </div>
         )}
       </div>
+
+      {/* Bottom Quick Bar: Fit View */}
+      {onFitView && (
+        <div
+          className={`shrink-0 px-3 py-2 border-t flex items-center justify-end gap-1.5 ${
+            isLight ? "border-slate-200 bg-slate-50/70" : "border-[#333333] bg-[#1a1a1c]"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={onFitView}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              isLight
+                ? "text-slate-500 hover:text-slate-900 hover:bg-slate-200/70"
+                : "text-gray-400 hover:text-white hover:bg-white/10"
+            }`}
+            title="Fit View"
+            aria-label="Fit View"
+          >
+            <Maximize2 size={14} />
+          </button>
+        </div>
+      )}
     </aside>
   );
 };
 
-export default memo(CanvasDesignInspector);
+const areInspectorPropsEqual = (prev, next) => {
+  // While the same selected node is actively dragging, skip re-rendering the Inspector DOM at 100-144Hz
+  if (
+    prev.isOpen === next.isOpen &&
+    prev.isLight === next.isLight &&
+    prev.isMiniMapVisible === next.isMiniMapVisible &&
+    prev.totalNodesCount === next.totalNodesCount &&
+    prev.totalEdgesCount === next.totalEdgesCount &&
+    prev.activePage === next.activePage &&
+    prev.selectedEdge === next.selectedEdge &&
+    prev.selectedNode?.id === next.selectedNode?.id &&
+    next.selectedNode?.dragging === true
+  ) {
+    return true;
+  }
+  return (
+    prev.selectedNode === next.selectedNode &&
+    prev.selectedEdge === next.selectedEdge &&
+    prev.activePage === next.activePage &&
+    prev.totalNodesCount === next.totalNodesCount &&
+    prev.totalEdgesCount === next.totalEdgesCount &&
+    prev.isOpen === next.isOpen &&
+    prev.isMiniMapVisible === next.isMiniMapVisible &&
+    prev.isLight === next.isLight &&
+    prev.onUpdateNode === next.onUpdateNode &&
+    prev.onUpdateNodeData === next.onUpdateNodeData &&
+    prev.onUpdateEdge === next.onUpdateEdge &&
+    prev.onDeleteEdge === next.onDeleteEdge &&
+    prev.onSaveAsTemplate === next.onSaveAsTemplate &&
+    prev.onRenamePage === next.onRenamePage &&
+    prev.onFitView === next.onFitView &&
+    prev.onResetView === next.onResetView &&
+    prev.onClose === next.onClose &&
+    prev.onToggleMiniMap === next.onToggleMiniMap
+  );
+};
+
+export default memo(CanvasDesignInspector, areInspectorPropsEqual);

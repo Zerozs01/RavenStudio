@@ -1,4 +1,4 @@
-import React, { useState, useMemo, memo } from "react";
+import React, { useState, useMemo, useEffect, memo } from "react";
 import {
   Search,
   LayoutTemplate,
@@ -25,6 +25,9 @@ const SidebarTemplatesPanel = ({
   templates = [],
   onApplyTemplate,
   onDeleteCustomTemplate,
+  hasSelectedFrame = false,
+  selectedFrameLabel = "",
+  onSaveSelectedFrameTemplate,
   onClose,
 }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
@@ -32,6 +35,23 @@ const SidebarTemplatesPanel = ({
 
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+
+  useEffect(() => {
+    if (!hasSelectedFrame) {
+      setIsSavingTemplate(false);
+    } else if (!isSavingTemplate) {
+      setTemplateName(selectedFrameLabel || "My Worldbuilding Template");
+    }
+  }, [hasSelectedFrame, selectedFrameLabel, isSavingTemplate]);
+
+  const handleSaveSubmit = (e) => {
+    e.preventDefault();
+    if (!templateName.trim() || !onSaveSelectedFrameTemplate) return;
+    onSaveSelectedFrameTemplate(templateName.trim());
+    setIsSavingTemplate(false);
+  };
 
   const filteredTemplates = useMemo(() => {
     return templates.filter((template) => {
@@ -48,27 +68,10 @@ const SidebarTemplatesPanel = ({
   }, [templates, selectedCategory, searchQuery]);
 
   return (
-    <div className={`flex flex-col h-full border-r select-none w-64 transition-colors ${
+    <div className={`flex flex-col h-full border-r select-none w-52 transition-colors ${
       isLight ? "bg-white border-slate-200 text-slate-800" : "bg-[#252526] border-[#333333] text-gray-300"
     }`}>
-      {/* Header */}
-      <div className={`p-3 border-b flex items-center justify-between ${isLight ? "border-slate-200" : "border-[#333333]"}`}>
-        <div className="flex items-center gap-2">
-          <Sparkles size={16} className="text-amber-500" />
-          <span className={`text-xs font-bold uppercase tracking-wider ${isLight ? "text-slate-800" : "text-gray-200"}`}>
-            World Templates
-          </span>
-        </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className={`p-1 rounded transition-colors ${isLight ? "text-slate-400 hover:text-slate-800 hover:bg-slate-100" : "text-gray-500 hover:text-white hover:bg-white/10"}`}
-          >
-            <X size={14} />
-          </button>
-        )}
-      </div>
+     
 
       {/* Search Input */}
       <div className={`p-2.5 border-b ${isLight ? "border-slate-200" : "border-[#333333]"}`}>
@@ -184,11 +187,79 @@ const SidebarTemplatesPanel = ({
                   className="w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/30 text-amber-300 text-xs font-medium transition-colors cursor-pointer"
                 >
                   <Plus size={12} />
-                  <span>วางลงบนกระดาน</span>
+                  <span>Apply</span>
                 </button>
               </div>
             );
           })
+        )}
+      </div>
+
+      {/* Footer: Worldbuilding Blueprint Save Action */}
+      <div className={`p-2.5 border-t shrink-0 space-y-2 ${
+        isLight ? "border-slate-200 bg-slate-50/70" : "border-[#333333] bg-[#1f1f22]"
+      }`}>
+        <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 ${
+          isLight ? "text-amber-600" : "text-amber-400"
+        }`}>
+          <Sparkles size={11} />
+          Worldbuilding Blueprint
+        </span>
+
+        {hasSelectedFrame ? (
+          isSavingTemplate ? (
+            <form onSubmit={handleSaveSubmit} className="space-y-1.5">
+              <input
+                type="text"
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder="ตั้งชื่อเทมเพลต..."
+                className={`w-full px-2 py-1 text-xs rounded-lg border outline-none ${
+                  isLight
+                    ? "bg-white border-amber-400 text-slate-800"
+                    : "bg-white/10 border-amber-400/50 text-white"
+                }`}
+                autoFocus
+              />
+              <div className="flex gap-1.5">
+                <button
+                  type="submit"
+                  className="flex-1 py-1 px-2 rounded-lg bg-amber-400 text-black font-semibold text-[11px] hover:bg-amber-300 transition-colors cursor-pointer"
+                >
+                  บันทึก
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSavingTemplate(false)}
+                  className={`py-1 px-2 rounded-lg text-[11px] cursor-pointer ${
+                    isLight ? "bg-slate-200 text-slate-700 hover:bg-slate-300" : "bg-white/10 text-gray-300 hover:bg-white/20"
+                  }`}
+                >
+                  ยกเลิก
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setTemplateName(selectedFrameLabel || "My Worldbuilding Template");
+                setIsSavingTemplate(true);
+              }}
+              className={`w-full py-1.5 px-2.5 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                isLight
+                  ? "bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-700"
+                  : "bg-amber-400/15 hover:bg-amber-400/25 border-amber-400/40 text-amber-300"
+              }`}
+            >
+              <Sparkles size={12} />
+              <span>Save as World Template</span>
+            </button>
+          )
+        ) : (
+          <p className={`text-[10px] leading-snug ${isLight ? "text-slate-400" : "text-gray-500"}`}>
+            เลือก Frame บนกระดานเพื่อบันทึกเป็น Template
+          </p>
         )}
       </div>
     </div>

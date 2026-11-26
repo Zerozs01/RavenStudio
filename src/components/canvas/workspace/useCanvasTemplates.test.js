@@ -20,6 +20,11 @@ describe("useCanvasTemplates", () => {
     scenes.forEach((scene) => {
       expect(scene.parentId).toBe(frame.id);
       expect(scene.extent).toBe("parent");
+      // Relative child coordinates must stay centered inside the 860x340 frame (no origin double-offset)
+      expect(scene.position.x).toBeGreaterThanOrEqual(40);
+      expect(scene.position.x + 220).toBeLessThanOrEqual(frame.data.width);
+      expect(scene.position.y).toBeGreaterThanOrEqual(44);
+      expect(scene.position.y + 190).toBeLessThanOrEqual(frame.data.height);
     });
 
     expect(elements.edges.length).toBe(2);

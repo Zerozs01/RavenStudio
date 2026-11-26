@@ -1,10 +1,10 @@
-import React from "react";
+import React, { memo } from "react";
 
 import ResearchBrowserModal from "../../ResearchBrowserModal";
 import EdgeEditorModal from "./EdgeEditorModal";
 import ScenePickerModal from "./ScenePickerModal";
 
-const CanvasWorkspaceModals = ({
+const CanvasWorkspaceModals = memo(({
   editingEdge,
   onCloseEdgeEditor,
   edgeLabelInput,
@@ -60,6 +60,6 @@ const CanvasWorkspaceModals = ({
       />
     </>
   );
-};
+});
 
 export default CanvasWorkspaceModals;

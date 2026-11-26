@@ -1,17 +1,20 @@
+use crate::bridge::BridgeState;
 use crate::db::DbState;
 use crate::vault::VaultState;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{State, Window};
+use tauri::{AppHandle, State, Window};
 
 #[tauri::command]
 pub async fn raven_ipc_command(
     channel: String,
     payload: Option<Value>,
+    app: AppHandle,
     window: Window,
     db_state: State<'_, DbState>,
     vault_state: State<'_, VaultState>,
+    bridge_state: State<'_, BridgeState>,
 ) -> Result<Value, String> {
     let payload = payload.unwrap_or(Value::Null);
 
@@ -597,6 +600,326 @@ pub async fn raven_ipc_command(
                 }
             }
             Ok(json!(results))
+        }
+        "vault:bulkSave" => {
+            let category = payload.get("category").and_then(|v| v.as_str()).unwrap_or("documents");
+            let items = payload.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let mut saved = 0usize;
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            for item in &items {
+                if let Some(id) = item.get("id").and_then(|v| v.as_str()) {
+                    if vault.save_item(category, id, item).unwrap_or(false) {
+                        let _ = db.save(category, id, item);
+                        saved += 1;
+                    }
+                }
+            }
+            Ok(json!({ "success": true, "savedCount": saved }))
+        }
+        "vault:listTrash" => {
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            let items = crate::vault::trash_versions::list_trash(&vault_path)?;
+            Ok(json!(items))
+        }
+        "vault:moveToTrash" => {
+            let item_path = payload.get("itemPath").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::move_to_trash(&vault_path, item_path)
+        }
+        "vault:restoreFromTrash" => {
+            let trash_name = payload.get("trashName").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::restore_from_trash(&vault_path, trash_name)
+        }
+        "vault:permanentDelete" => {
+            let trash_name = payload.get("trashName").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::permanent_delete(&vault_path, trash_name)
+        }
+        "vault:emptyTrash" => {
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::empty_trash(&vault_path)
+        }
+        "maintenance:purgeSoftDeleted" => {
+            let dry_run = payload.get("dryRun").and_then(|v| v.as_bool()).unwrap_or(false);
+            let cats: Vec<String> = payload
+                .get("categories")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_else(|| vec!["characters".to_string(), "places".to_string()]);
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            if !dry_run {
+                let _ = db.create_backup(None)?;
+            }
+            let mut results = serde_json::Map::new();
+            for cat in &cats {
+                if cat != "characters" && cat != "places" {
+                    continue;
+                }
+                let items = vault.list_items(cat).unwrap_or_default();
+                let mut purged = 0usize;
+                for item in &items {
+                    if is_soft_deleted(item) {
+                        if let Some(id) = get_item_id(item) {
+                            if !dry_run {
+                                let _ = vault.delete_item(cat, &id);
+                                let _ = db.delete(cat, &id);
+                            }
+                            purged += 1;
+                        }
+                    }
+                }
+                results.insert(cat.clone(), json!({ "purged": purged, "dryRun": dry_run }));
+            }
+            Ok(json!({ "success": true, "results": results }))
+        }
+        "vault:createSnapshot" => {
+            let doc_id = payload.get("docId").and_then(|v| v.as_str()).unwrap_or("");
+            let data = payload.get("data").unwrap_or(&Value::Null);
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            crate::vault::trash_versions::create_snapshot(&vault.vault_path, &vault.security, doc_id, data)
+        }
+        "vault:listVersions" => {
+            let doc_id = payload.get("docId").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            let list = crate::vault::trash_versions::list_versions(&vault_path, doc_id)?;
+            Ok(json!(list))
+        }
+        "vault:getVersion" => {
+            let doc_id = payload.get("docId").and_then(|v| v.as_str()).unwrap_or("");
+            let snapshot_id = payload.get("snapshotId").and_then(|v| v.as_str()).unwrap_or("");
+            let vault = vault_state.0.lock().map_err(|e| e.to_string())?;
+            crate::vault::trash_versions::get_version(&vault.vault_path, &vault.security, doc_id, snapshot_id)
+        }
+        "vault:deleteAllVersions" => {
+            let doc_id = payload.get("docId").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::delete_all_versions(&vault_path, doc_id)
+        }
+        "vault:loadLink" => {
+            let link_path = payload.get("linkPath").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::load_link(&vault_path, link_path)
+        }
+        "vault:updateLink" => {
+            let link_path = payload.get("linkPath").and_then(|v| v.as_str()).unwrap_or("");
+            let updates = payload.get("updates").unwrap_or(&Value::Null);
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::update_link(&vault_path, link_path, updates)
+        }
+        "vault:downloadImage" => {
+            let url = payload.get("url").and_then(|v| v.as_str()).unwrap_or("");
+            let target_folder = payload.get("targetFolder").and_then(|v| v.as_str());
+            let research_dir = vault_state.0.lock().map_err(|e| e.to_string())?.research_dir();
+            crate::vault::research::save_link(&research_dir, url, target_folder, &json!({ "title": url }))
+        }
+        "vault:export" => {
+            let filename = payload.get("filename").and_then(|v| v.as_str()).unwrap_or("export.md");
+            let content = payload.get("content").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::export_text(&vault_path, filename, content)
+        }
+        "vault:exportFile" => {
+            let item_path = payload.get("itemPath").and_then(|v| v.as_str()).unwrap_or("");
+            let dest_dir = payload.get("destDir").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::export_file(&vault_path, item_path, dest_dir)
+        }
+        "vault:exportFolder" => {
+            let folder_path = payload.get("folderPath").and_then(|v| v.as_str()).unwrap_or("");
+            let dest_dir = payload.get("destDir").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::export_folder(&vault_path, folder_path, dest_dir)
+        }
+        "vault:promoteCanvasAsset" => {
+            let canvas_id = payload.get("canvasId").and_then(|v| v.as_str()).unwrap_or("default");
+            let filename = payload.get("filename").and_then(|v| v.as_str()).unwrap_or("");
+            let target_folder = payload.get("targetFolder").and_then(|v| v.as_str());
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::promote_canvas_asset(&vault_path, canvas_id, filename, target_folder)
+        }
+        "vault:deleteCachedAsset" => {
+            let canvas_id = payload.get("canvasId").and_then(|v| v.as_str()).unwrap_or("default");
+            let filename = payload.get("filename").and_then(|v| v.as_str()).unwrap_or("");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::delete_cached_asset(&vault_path, canvas_id, filename)
+        }
+        "vault:clearCanvasAssetsFolder" => {
+            let canvas_id = payload.get("canvasId").and_then(|v| v.as_str()).unwrap_or("default");
+            let vault_path = vault_state.0.lock().map_err(|e| e.to_string())?.vault_path.clone();
+            crate::vault::trash_versions::clear_canvas_assets_folder(&vault_path, canvas_id)
+        }
+        "vault:startDragAsset" => Ok(json!({ "success": true })),
+        "db:relTimeline:list" => {
+            let character_id = payload.get("characterId").and_then(|v| v.as_str()).unwrap_or("");
+            let project_id = payload.get("projectId").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            Ok(json!(db.list_rel_timeline(character_id, project_id)?))
+        }
+        "db:relTimeline:listByProject" => {
+            let project_id = payload.get("projectId").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            Ok(json!(db.list_rel_timeline_by_project(project_id)?))
+        }
+        "db:relTimeline:save" => {
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let data = payload.get("data").unwrap_or(&Value::Null);
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = db.save_rel_timeline(id, data)?;
+            Ok(json!({ "success": ok, "id": id }))
+        }
+        "db:relTimeline:delete" => {
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = db.delete_rel_timeline(id)?;
+            Ok(json!({ "success": ok }))
+        }
+        "db:relTimeline:deleteByChar" => {
+            let character_id = payload.get("characterId").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let count = db.delete_rel_timeline_by_char(character_id)?;
+            Ok(json!({ "success": true, "deletedCount": count }))
+        }
+        "dialog:alert" => Ok(json!({ "success": true })),
+        "dialog:confirm" => Ok(json!(true)),
+        "snapshot:create" => {
+            let target_type = payload.get("targetType").and_then(|v| v.as_str()).unwrap_or("scene");
+            let target_id = payload.get("targetId").and_then(|v| v.as_str()).unwrap_or("");
+            let label = payload.get("label").and_then(|v| v.as_str());
+            let trigger_source = payload.get("triggerSource").and_then(|v| v.as_str()).unwrap_or("manual");
+            let content_snapshot = payload.get("contentSnapshot").and_then(|v| v.as_str()).unwrap_or("");
+            let word_count = payload.get("wordCount").and_then(|v| v.as_i64());
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let res = db.create_doc_snapshot(
+                target_type,
+                target_id,
+                label,
+                trigger_source,
+                content_snapshot,
+                word_count,
+            )?;
+            Ok(json!(res))
+        }
+        "snapshot:list" => {
+            let target_type = payload.get("targetType").and_then(|v| v.as_str()).unwrap_or("scene");
+            let target_id = payload.get("targetId").and_then(|v| v.as_str()).unwrap_or("");
+            let limit = payload.get("limit").and_then(|v| v.as_u64()).unwrap_or(50) as usize;
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let list = db.list_doc_snapshots(target_type, target_id, limit)?;
+            Ok(json!(list))
+        }
+        "snapshot:diff" => {
+            let snapshot_id = payload.get("snapshotId").and_then(|v| v.as_str()).unwrap_or("");
+            let current_content = payload.get("currentContent").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let diff = db.get_doc_snapshot_diff(snapshot_id, current_content)?;
+            Ok(json!(diff))
+        }
+        "snapshot:restore" => {
+            let snapshot_id = payload.get("snapshotId").and_then(|v| v.as_str()).unwrap_or("");
+            let current_content = payload.get("currentContent").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let restored = db.restore_doc_snapshot(snapshot_id, current_content)?;
+            Ok(json!(restored))
+        }
+        "knowledge:create" => {
+            let project_id = payload.get("projectId").and_then(|v| v.as_str());
+            let parent_id = payload.get("parentId").and_then(|v| v.as_str());
+            let node_type = payload.get("nodeType").and_then(|v| v.as_str()).unwrap_or("page");
+            let title = payload.get("title").and_then(|v| v.as_str()).unwrap_or("Untitled");
+            let icon = payload.get("icon").and_then(|v| v.as_str());
+            let cover_color = payload.get("coverColor").and_then(|v| v.as_str());
+            let content_json = payload.get("contentJson").and_then(|v| v.as_str());
+            let schema_json = payload.get("schemaJson");
+            let properties_json = payload.get("propertiesJson");
+            let updated_by = payload.get("updatedBy").and_then(|v| v.as_str()).unwrap_or("user");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let node = db.create_knowledge_node(
+                project_id,
+                parent_id,
+                node_type,
+                title,
+                icon,
+                cover_color,
+                content_json,
+                schema_json,
+                properties_json,
+                updated_by,
+            )?;
+            Ok(json!({ "success": true, "node": node }))
+        }
+        "knowledge:get" => {
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            match db.get_knowledge_node_with_breadcrumbs(id)? {
+                Some((node, breadcrumbs)) => Ok(json!({ "node": node, "breadcrumbs": breadcrumbs })),
+                None => Ok(Value::Null),
+            }
+        }
+        "knowledge:list" => {
+            let parent_id = payload.get("parentId").and_then(|v| v.as_str());
+            let project_id = payload.get("projectId").and_then(|v| v.as_str());
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let nodes = db.list_knowledge_nodes(parent_id, project_id)?;
+            Ok(json!(nodes))
+        }
+        "knowledge:update" => {
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let patch = payload.get("patch").unwrap_or(&payload);
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let updated = db.update_knowledge_node(id, patch)?;
+            Ok(json!({ "success": updated.is_some(), "node": updated }))
+        }
+        "knowledge:delete" => {
+            let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            let ok = db.delete_knowledge_node(id)?;
+            Ok(json!({ "success": ok }))
+        }
+        "knowledge:search" => {
+            let query = payload.get("query").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            Ok(json!(db.search_cross_link_targets(query)?))
+        }
+        "crosslink:upsert" => {
+            let source_type = payload.get("sourceType").and_then(|v| v.as_str()).unwrap_or("scene");
+            let source_id = payload.get("sourceId").and_then(|v| v.as_str()).unwrap_or("");
+            let target_type = payload.get("targetType").and_then(|v| v.as_str()).unwrap_or("node");
+            let target_id = payload.get("targetId").and_then(|v| v.as_str()).unwrap_or("");
+            let link_label = payload.get("linkLabel").and_then(|v| v.as_str());
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            db.upsert_cross_link(source_type, source_id, target_type, target_id, link_label)
+        }
+        "crosslink:listBacklinks" => {
+            let target_type = payload.get("targetType").and_then(|v| v.as_str()).unwrap_or("node");
+            let target_id = payload.get("targetId").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            Ok(json!(db.list_cross_backlinks(target_type, target_id)?))
+        }
+        "canvas:exportProjectTree" => {
+            let project_id = payload.get("projectId").and_then(|v| v.as_str()).unwrap_or("");
+            let db = db_state.0.lock().map_err(|e| e.to_string())?;
+            crate::db::canvas_export::export_project_tree_to_canvas(&db, project_id)
+        }
+        "bridge:status" => {
+            let mgr = bridge_state.0.lock().map_err(|e| e.to_string())?;
+            Ok(json!(mgr.status()))
+        }
+        "bridge:start" => {
+            let port = payload.get("port").and_then(|v| v.as_u64()).map(|p| p as u16);
+            let status = crate::bridge::start_bridge(app, bridge_state.0.clone(), port).await?;
+            Ok(json!(status))
+        }
+        "bridge:stop" => {
+            let status = crate::bridge::stop_bridge(&bridge_state.0)?;
+            Ok(json!(status))
+        }
+        "bridge:rotateToken" => {
+            let mut mgr = bridge_state.0.lock().map_err(|e| e.to_string())?;
+            mgr.rotate_token();
+            Ok(json!(mgr.status()))
         }
 
         // === SYSTEM & THEME COMMANDS ===

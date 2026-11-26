@@ -5,6 +5,7 @@ import {
   List, ListOrdered, Quote, Minus, Code, Undo2, Redo2,
   ChevronDown, Type, Plus
 } from 'lucide-react';
+import { WRITER_FONTS } from '../constants/writerFonts';
 
 const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
   const [showHeadingDropdown, setShowHeadingDropdown] = useState(false);
@@ -35,14 +36,7 @@ const EditorToolbar = ({ editor, fontSize, setFontSize }) => {
     '#b794f4', '#f687b3', '#94a3b8', '#f8fafc'
   ];
 
-  const fonts = [
-    { name: 'Default', value: '' },
-    { name: 'Sarabun', value: 'Sarabun' },
-    { name: 'Kanit', value: 'Kanit' },
-    { name: 'Mitr', value: 'Mitr' },
-    { name: 'Supermarket', value: 'RavenSupermarket' },
-    { name: 'Mahaniyom', value: 'RavenMahaniyom' },
-  ];
+  const fonts = WRITER_FONTS;
 
   const highlightColors = [
     '#d9c3b0', // น้ำตาล (Brown light)

@@ -4,32 +4,22 @@ import { showAlert } from '../../utils/dialogs';
 import { requireIpcRenderer } from '../../utils/electronBridge';
 import { useVaultStore } from '../../stores/useVaultStore';
 import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasNodeRotation from './CanvasNodeRotation';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 
 /**
- * ImageNode - Node for mood boarding with images
- * Supports drag-to-resize via corner handle
- * Uses 'nodrag' class to prevent ReactFlow from capturing resize events
+ * Mounted lazily only when the Promote modal is open, so dozens of ImageNodes on a board
+ * never subscribe to dbResearch or run folder-tree traversals during idle/pan/drag.
  */
-const ImageNode = memo(({ data, selected, id }) => {
-  const fileInputRef = useRef(null);
-  const [isEditingLabel, setIsEditingLabel] = useState(false);
-  const [localLabel, setLocalLabel] = useState(data.label || '');
-  
-  // Size settings modal state
-  const [showSizeModal, setShowSizeModal] = useState(false);
-
-  // Promote to research state
+const ImagePromoteModal = memo(({ src, nodeId, updateNodeData, onClose }) => {
   const dbResearch = useVaultStore((state) => state.dbResearch);
   const loadVault = useVaultStore((state) => state.loadVault);
-  const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [targetFolder, setTargetFolder] = useState('');
 
-  // Extract folder options from research tree
   const folderOptions = useMemo(() => {
     const folders = [{ path: '', label: 'Research Root (/)' }];
     const traverse = (nodes, prefix = '') => {
-      nodes.forEach((node) => {
+      (nodes || []).forEach((node) => {
         if (node.type === 'folder') {
           const currentPath = prefix ? `${prefix}/${node.name}` : node.name;
           folders.push({ path: currentPath, label: `/${currentPath}` });
@@ -44,9 +34,9 @@ const ImageNode = memo(({ data, selected, id }) => {
   }, [dbResearch]);
 
   const handlePromote = async () => {
-    if (!data.src || !data.src.startsWith('raven-asset://canvas/')) return;
-    
-    const cleanSrc = data.src.replace('raven-asset://canvas/', '');
+    if (!src || !src.startsWith('raven-asset://canvas/')) return;
+
+    const cleanSrc = src.replace('raven-asset://canvas/', '');
     const parts = cleanSrc.split('/');
     if (parts.length < 2) {
       void showAlert({ title: 'เกิดข้อผิดพลาด', message: 'รูปแบบไฟล์ไม่ถูกต้อง', type: 'error' });
@@ -60,25 +50,25 @@ const ImageNode = memo(({ data, selected, id }) => {
       const res = await ipcRenderer.invoke('vault:promoteCanvasAsset', {
         canvasId,
         filename,
-        targetFolder
+        targetFolder,
       });
 
       if (res && res.success) {
-        if (data.updateNodeData) {
-          data.updateNodeData(id, { src: res.path });
+        if (updateNodeData) {
+          updateNodeData(nodeId, { src: res.path });
         }
-        setShowPromoteModal(false);
+        onClose();
         await loadVault();
         void showAlert({
           title: 'สำเร็จ',
           message: 'โปรโมตรูปภาพเข้าคลังวิจัยเรียบร้อยแล้ว',
-          type: 'info'
+          type: 'info',
         });
       } else {
         void showAlert({
           title: 'โปรโมตไม่สำเร็จ',
           message: res.error || 'ไม่สามารถโปรโมตรูปภาพได้',
-          type: 'error'
+          type: 'error',
         });
       }
     } catch (err) {
@@ -86,10 +76,92 @@ const ImageNode = memo(({ data, selected, id }) => {
       void showAlert({
         title: 'เกิดข้อผิดพลาด',
         message: err.message,
-        type: 'error'
+        type: 'error',
       });
     }
   };
+
+  return (
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-black/70" />
+      <div
+        className="relative bg-[#0d0d0d] border border-pink-500/30 rounded-2xl p-5 w-80 shadow-xl nodrag"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-bold text-white flex items-center gap-2">
+            <FolderUp size={14} className="text-pink-500" />
+            โปรโมตเข้าคลังวิจัย (Promote)
+          </h3>
+          <button
+            onClick={onClose}
+            className="p-1 hover:bg-white/10 rounded text-gray-500 hover:text-white"
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <p className="text-[10px] text-gray-400">
+            ย้ายไฟล์จากแคช Canvas ไปยังโฟลเดอร์ข้อมูลวิจัยหลัก เพื่อเก็บถาวรและบันทึกในระบบ SQLite
+          </p>
+
+          <div>
+            <label className="block text-[9px] text-gray-500 uppercase tracking-widest mb-1.5">
+              เลือกโฟลเดอร์ปลายทาง
+            </label>
+            <select
+              value={targetFolder}
+              onChange={(e) => setTargetFolder(e.target.value)}
+              className="w-full bg-[#151515] border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-pink-500/50"
+            >
+              {folderOptions.map((opt) => (
+                <option key={opt.path} value={opt.path}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex gap-2 justify-end mt-4">
+            <button
+              onClick={onClose}
+              className="px-3 py-1.5 text-xs text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors"
+            >
+              ยกเลิก
+            </button>
+            <button
+              onClick={handlePromote}
+              className="px-3 py-1.5 text-xs text-white bg-pink-600 hover:bg-pink-500 rounded-lg transition-colors flex items-center gap-1.5"
+            >
+              <Database size={12} />
+              ยืนยันการโปรโมต
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+/**
+ * ImageNode - Node for mood boarding with images
+ * Supports drag-to-resize via corner handle
+ * Uses 'nodrag' class to prevent ReactFlow from capturing resize events
+ */
+const ImageNode = memo(({ data, selected, id }) => {
+  const fileInputRef = useRef(null);
+  const containerRef = useRef(null);
+  const sizeBadgeRef = useRef(null);
+  const [isEditingLabel, setIsEditingLabel] = useState(false);
+  const [localLabel, setLocalLabel] = useState(data.label || '');
+  
+  // Size settings modal state
+  const [showSizeModal, setShowSizeModal] = useState(false);
+  const [showPromoteModal, setShowPromoteModal] = useState(false);
 
   const handleDragStart = (e) => {
     e.preventDefault();
@@ -180,7 +252,20 @@ const ImageNode = memo(({ data, selected, id }) => {
     };
   };
 
-  const handleNodeResize = useCallback(
+  // Direct DOM preview during drag resize; commit once to ReactFlow state on resize end
+  const handleNodeResizeLive = useCallback((_event, params) => {
+    const w = Math.round(params.width);
+    const h = Math.round(params.height);
+    if (containerRef.current) {
+      containerRef.current.style.width = `${w}px`;
+      containerRef.current.style.height = `${h}px`;
+    }
+    if (sizeBadgeRef.current) {
+      sizeBadgeRef.current.textContent = `${w}×${h}`;
+    }
+  }, []);
+
+  const handleNodeResizeEnd = useCallback(
     (_event, params) => {
       if (!data.updateNodeData) return;
       data.updateNodeData(id, {
@@ -191,25 +276,42 @@ const ImageNode = memo(({ data, selected, id }) => {
     [data, id]
   );
 
+  const handleRotateCommit = useCallback(
+    (deg) => data?.updateNodeData?.(id, { rotation: deg }),
+    [data, id]
+  );
+
   return (
     <>
       <div 
+        ref={containerRef}
         className={`
-          relative bg-[#0d0d0d] border-2 rounded-xl overflow-visible shadow-2xl
+          relative group/node bg-[#0d0d0d] border-2 rounded-xl overflow-visible shadow-md
+          transition-colors duration-150
           ${selected 
-            ? 'border-[#74948C] shadow-[0_0_30px_rgba(116,148,140,0.4)]' 
-            : 'border-white/10 hover:border-white/30'
+            ? 'border-[#74948C] ring-2 ring-[#74948C]/40' 
+            : 'border-white/10 hover:border-sky-400/75'
           }
         `}
-        style={{ width: `${width}px`, height: `${height}px` }}
+        style={{
+          width: `${width}px`,
+          height: `${height}px`,
+          transform: data?.rotation ? `rotate(${Number(data.rotation)}deg)` : undefined,
+        }}
       >
         <CanvasNodeResizer
-          isVisible={selected}
+          isVisible={selected && !data?.locked}
           minWidth={80}
           minHeight={80}
           maxWidth={1200}
           maxHeight={1200}
-          onResize={handleNodeResize}
+          onResize={handleNodeResizeLive}
+          onResizeEnd={handleNodeResizeEnd}
+        />
+        <CanvasNodeRotation
+          isVisible={selected && !data?.locked}
+          rotation={Number(data?.rotation) || 0}
+          onRotate={handleRotateCommit}
         />
 
         {/* Connection Handles */}
@@ -224,6 +326,8 @@ const ImageNode = memo(({ data, selected, id }) => {
             <img 
               src={data.src} 
               alt={data.label || 'Mood Board Image'} 
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover nodrag cursor-grab active:cursor-grabbing"
               draggable={true}
               onDragStart={handleDragStart}
@@ -264,7 +368,7 @@ const ImageNode = memo(({ data, selected, id }) => {
             </div>
 
             {/* Size indicator - Top Left */}
-            <div className="absolute top-1 left-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 px-1.5 py-0.5 rounded text-[8px] text-white/80 font-mono">
+            <div ref={sizeBadgeRef} className="absolute top-1 left-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 px-1.5 py-0.5 rounded text-[8px] text-white/80 font-mono">
               {width}×{height}
             </div>
 
@@ -417,70 +521,14 @@ const ImageNode = memo(({ data, selected, id }) => {
         </div>
       )}
 
-      {/* Promote to Research Modal */}
+      {/* Promote to Research Modal (mounted lazily only when open) */}
       {showPromoteModal && (
-        <div 
-          className="fixed inset-0 z-[9999] flex items-center justify-center"
-          onClick={() => setShowPromoteModal(false)}
-        >
-          <div className="absolute inset-0 bg-black/70" />
-          <div 
-            className="relative bg-[#0d0d0d] border border-pink-500/30 rounded-2xl p-5 w-80 shadow-2xl nodrag"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <FolderUp size={14} className="text-pink-500" />
-                โปรโมตเข้าคลังวิจัย (Promote)
-              </h3>
-              <button 
-                onClick={() => setShowPromoteModal(false)} 
-                className="p-1 hover:bg-white/10 rounded text-gray-500 hover:text-white"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <p className="text-[10px] text-gray-400">
-                ย้ายไฟล์จากแคช Canvas ไปยังโฟลเดอร์ข้อมูลวิจัยหลัก เพื่อเก็บถาวรและบันทึกในระบบ SQLite
-              </p>
-
-              <div>
-                <label className="block text-[9px] text-gray-500 uppercase tracking-widest mb-1.5">
-                  เลือกโฟลเดอร์ปลายทาง
-                </label>
-                <select
-                  value={targetFolder}
-                  onChange={(e) => setTargetFolder(e.target.value)}
-                  className="w-full bg-[#151515] border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-pink-500/50"
-                >
-                  {folderOptions.map((opt) => (
-                    <option key={opt.path} value={opt.path}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex gap-2 justify-end mt-4">
-                <button
-                  onClick={() => setShowPromoteModal(false)}
-                  className="px-3 py-1.5 text-xs text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  onClick={handlePromote}
-                  className="px-3 py-1.5 text-xs text-white bg-pink-600 hover:bg-pink-500 rounded-lg transition-colors flex items-center gap-1.5"
-                >
-                  <Database size={12} />
-                  ยืนยันการโปรโมต
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ImagePromoteModal
+          src={data.src}
+          nodeId={id}
+          updateNodeData={data.updateNodeData}
+          onClose={() => setShowPromoteModal(false)}
+        />
       )}
     </>
   );

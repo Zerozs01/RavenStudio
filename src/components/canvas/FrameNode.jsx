@@ -1,7 +1,11 @@
-import React, { memo, useState } from "react";
-import { Handle, Position } from "reactflow";
-import { Hash, ChevronDown, ChevronRight, Lock } from "lucide-react";
+import React, { memo, useState, useRef, useCallback, useEffect } from "react";
+import { ChevronDown, ChevronRight, Lock } from "lucide-react";
 import CanvasNodeResizer from "./CanvasNodeResizer";
+import CanvasNodeRotation from "./CanvasNodeRotation";
+import CanvasDirectionalHandles from "./CanvasDirectionalHandles";
+import CanvasColorPalettePopover from "./CanvasColorPalettePopover";
+
+const DEFAULT_FRAME_FILL = "rgba(22, 27, 34, 0.72)";
 
 /**
  * FrameNode: A Figma-style section/group container.
@@ -10,13 +14,31 @@ import CanvasNodeResizer from "./CanvasNodeResizer";
 const FrameNode = ({ id, data, selected }) => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleInput, setTitleInput] = useState(data?.label || "Frame");
+  const [isColorMenuOpen, setIsColorMenuOpen] = useState(false);
+  const frameRef = useRef(null);
+  const colorMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isColorMenuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (colorMenuRef.current && !colorMenuRef.current.contains(e.target)) {
+        setIsColorMenuOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", handleOutside);
+    return () => window.removeEventListener("pointerdown", handleOutside);
+  }, [isColorMenuOpen]);
 
   const isLocked = Boolean(data?.locked);
   const isCollapsed = Boolean(data?.collapsed);
+  const isGroup = Boolean(data?.isGroup);
+  const sharpLevel = Math.min(5, Math.max(1, Number(data?.sharpLevel) || 1));
+  const sharpPrefix = "#".repeat(sharpLevel);
   const width = data?.width || 640;
   const height = data?.height || 420;
-  const fillColor = data?.fillColor || "rgba(22, 27, 34, 0.45)";
+  const fillColor = data?.fillColor || (isGroup ? "transparent" : "rgba(22, 27, 34, 0.72)");
   const strokeColor = data?.strokeColor || "#38bdf8";
+  const rotation = Number(data?.rotation) || 0;
 
   const handleTitleSubmit = () => {
     setIsEditingTitle(false);
@@ -32,48 +54,96 @@ const FrameNode = ({ id, data, selected }) => {
     }
   };
 
+  // Preview size directly on DOM during drag to avoid 100Hz+ root setNodes cascades
+  const handleResizeLive = useCallback((_, { width: nextWidth, height: nextHeight }) => {
+    const w = Math.round(nextWidth);
+    const h = Math.round(nextHeight);
+    if (frameRef.current) {
+      frameRef.current.style.width = `${w}px`;
+      frameRef.current.style.height = `${h}px`;
+    }
+  }, []);
+
+  const handleResizeCommit = useCallback(
+    (_, { width: nextWidth, height: nextHeight }) => {
+      if (data?.updateNodeData) {
+        data.updateNodeData(id, {
+          width: Math.round(nextWidth),
+          height: Math.round(nextHeight),
+        });
+      }
+    },
+    [data, id]
+  );
+
+  const handleRotateCommit = useCallback(
+    (deg) => data?.updateNodeData?.(id, { rotation: deg }),
+    [data, id]
+  );
+
+  const isUnselectedGroup = isGroup && !selected;
+
   return (
     <div
-      className={`relative rounded-2xl transition-all duration-150 backdrop-blur-md select-none ${
+      ref={frameRef}
+      data-group-locked-drag={isUnselectedGroup ? "true" : undefined}
+      className={`relative group/node transition-colors duration-150 select-none ${
+        isUnselectedGroup ? "pointer-events-none" : ""
+      } ${
+        isGroup ? "rounded-lg" : "rounded-2xl"
+      } ${
         selected
-          ? "ring-2 ring-sky-500/80 shadow-2xl shadow-sky-500/10"
-          : "border border-dashed border-white/20 hover:border-white/40"
+          ? isGroup
+            ? "ring-1 ring-sky-400"
+            : "ring-2 ring-sky-500/80 shadow-lg shadow-sky-500/10"
+          : isGroup
+          ? "border border-dashed border-transparent"
+          : "border border-dashed border-white/20 hover:border-sky-400/75"
       }`}
       style={{
         width: `${width}px`,
-        height: isCollapsed ? "44px" : `${height}px`,
+        height: isCollapsed ? (isGroup ? "36px" : "44px") : `${height}px`,
         backgroundColor: fillColor,
-        borderColor: selected ? strokeColor : undefined,
+        borderColor: selected && !isGroup ? strokeColor : undefined,
+        transform: rotation ? `rotate(${rotation}deg)` : undefined,
       }}
     >
       {/* Figma-style Dimension Resizer with Size Badge */}
       <CanvasNodeResizer
         isVisible={selected && !isLocked && !isCollapsed}
-        minWidth={240}
-        minHeight={140}
-        onResize={(_, { width: nextWidth, height: nextHeight }) => {
-          if (data?.updateNodeData) {
-            data.updateNodeData(id, {
-              width: Math.round(nextWidth),
-              height: Math.round(nextHeight),
-            });
-          }
-        }}
+        showLines={false}
+        minWidth={isGroup ? 120 : 240}
+        minHeight={isGroup ? 80 : 140}
+        onResize={handleResizeLive}
+        onResizeEnd={handleResizeCommit}
+      />
+      <CanvasNodeRotation
+        isVisible={selected && !isLocked && !isCollapsed}
+        rotation={rotation}
+        onRotate={handleRotateCommit}
       />
 
-      {/* Frame Top Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 bg-black/40 border-b border-white/10 rounded-t-2xl">
+      {/* Frame / Group Header */}
+      <div
+        className={
+          isGroup
+            ? `flex items-center justify-between gap-2 px-2 py-1 text-[11px] ${
+                isCollapsed
+                  ? "h-full rounded-lg bg-black/40 border border-white/10"
+                  : `absolute -top-6 left-0 rounded-md bg-[#1e1e1e]/90 border border-white/10 transition-opacity ${
+                      selected ? "opacity-100" : "opacity-0 group-hover/node:opacity-100"
+                    }`
+              }`
+            : "flex items-center justify-between gap-2 px-3.5 py-2.5 bg-black/40 border-b border-white/10 rounded-t-2xl"
+        }
+      >
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <button
-            type="button"
-            onClick={handleToggleCollapse}
-            className="p-0.5 rounded text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
-            title={isCollapsed ? "ขยาย Frame" : "ยุบ Frame"}
+          <span
+            className="text-xs font-mono font-bold text-sky-400 shrink-0 leading-none tracking-tighter"
+            title={`Heading Level ${sharpLevel} (sharp${sharpLevel})`}
           >
-            {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-          </button>
-
-          <Hash size={14} className="text-sky-400 shrink-0" />
+            {sharpPrefix}
+          </span>
 
           {isEditingTitle ? (
             <input
@@ -102,29 +172,61 @@ const FrameNode = ({ id, data, selected }) => {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {isLocked && (
+        <div className="flex items-center gap-1.5 shrink-0 mr-1.5 relative z-30">
+          {isLocked && (!isGroup || isCollapsed) && (
             <span title="เลเยอร์นี้ถูกล็อกตำแหน่ง">
               <Lock size={12} className="text-amber-400" />
             </span>
           )}
-          <span className="text-[10px] font-mono text-gray-400 opacity-70">
-            {width} × {height}
-          </span>
+          {!isGroup && (
+            <div
+              ref={colorMenuRef}
+              className="relative nodrag nopan"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsColorMenuOpen((prev) => !prev);
+                }}
+                className="w-4 h-4 rounded-full border border-white/30 hover:scale-110 transition-transform cursor-pointer block"
+                style={{ backgroundColor: fillColor }}
+                title="เลือกสีพื้นหลัง Frame"
+                aria-label="Choose Frame background color"
+              />
+              {isColorMenuOpen && (
+                <CanvasColorPalettePopover
+                  activeColor={fillColor}
+                  onSelectColor={(hex) => {
+                    data?.updateNodeData?.(id, { fillColor: hex });
+                  }}
+                  align="right"
+                />
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={handleToggleCollapse}
+            className="nodrag nopan p-1 rounded-md text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            title={isCollapsed ? "ขยาย Frame" : "ยุบ Frame"}
+            aria-label={isCollapsed ? "Expand Frame" : "Collapse Frame"}
+          >
+            {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          </button>
         </div>
       </div>
 
-      {/* ReactFlow Connector Handles for High-level Relationships */}
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!w-2.5 !h-2.5 !bg-sky-400 !border-2 !border-black"
-      />
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!w-2.5 !h-2.5 !bg-sky-400 !border-2 !border-black"
-      />
+      {/* Edge-Hover Single Center Handles (hidden on unselected groups to prevent accidental hits) */}
+      {!isUnselectedGroup && (
+        <CanvasDirectionalHandles
+          handleClassName="!w-2.5 !h-2.5 !bg-sky-400 !border-2 !border-black"
+        />
+      )}
     </div>
   );
 };

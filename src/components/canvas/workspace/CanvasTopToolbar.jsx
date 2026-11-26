@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Save, Check, Loader2, LayoutGrid, Network, Sun, Moon, Sliders, Download, X } from 'lucide-react';
+import { RotateCcw, Save, Check, Loader2, Home, LayoutGrid, Network, Sun, Moon, Sliders, Download, X } from 'lucide-react';
 import { useUIStore } from '../../../stores';
 
 const CanvasTopToolbar = ({
@@ -32,22 +32,19 @@ const CanvasTopToolbar = ({
       }`}
       style={{ WebkitAppRegion: 'drag' }}
     >
-      {/* Left side: Back to Home & Canvas Title */}
+      {/* Left side: Back to Home */}
       <div className="flex items-center gap-3" style={{ WebkitAppRegion: 'no-drag' }}>
         <button
           onClick={onClose}
-          className={`flex items-center gap-2 px-2 py-1 -ml-1 rounded-lg border transition-all cursor-pointer ${
+          className={`flex items-center justify-center p-1.5 -ml-1 rounded-lg transition-colors cursor-pointer ${
             isLight
-              ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800 shadow-xs'
-              : 'bg-white/5 hover:bg-white/10 border-white/10 text-white'
+              ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              : 'text-gray-300 hover:text-white hover:bg-white/10'
           }`}
           title="กลับหน้าหลัก (Back to Home)"
           aria-label="Back to Home"
         >
-          <LayoutGrid size={15} className="text-[#578088]" />
-          <h1 className="font-semibold text-xs tracking-wide truncate max-w-[200px]" title={canvasName || 'Untitled Canvas'}>
-            {canvasName || 'Untitled Canvas'}
-          </h1>
+          <Home size={16} />
         </button>
 
         {/* Subtle Auto-save indicator */}

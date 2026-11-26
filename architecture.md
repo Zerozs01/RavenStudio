@@ -1,41 +1,50 @@
 # System Architecture (HLD)
 
 ## 1. System Overview & Tech Reality
-- **System Type:** Desktop Application (Dual-Engine: Electron 28 & Tauri v2 Desktop App) ออกแบบตามสถาปัตยกรรมแบบ Local-first Architecture สำหรับงานเขียน วางพล็อต และค้นคว้าข้อมูล
+- **System Type:** Desktop Application (Tauri v2 Desktop App with Rust Core) ออกแบบตามสถาปัตยกรรมแบบ Local-first Architecture สำหรับงานเขียน วางพล็อต และค้นคว้าข้อมูล
 - **Runtime & Constraints:**
-  - Electron 28 (Chromium / Node.js 18.x / CommonJS backend & ESM frontend)
   - Tauri v2 (Rust 2021 / Webview2 on Windows / native IPC via `@tauri-apps/api/core`)
+  - React 18 Frontend (Vite 5 / Tailwind CSS 3 / Zustand 5)
   - Single-user Local Environment ทำงานแบบ Offline-first 100% ไม่พึ่งพา Remote Server
-  - สภาพแวดล้อมความปลอดภัยและเรนเดอร์ปัจจุบัน: ปิด GPU Sandbox (`--disable-gpu-sandbox`, `--no-sandbox`), ผ่อนปรน WebSecurity ใน BrowserWindow (`webSecurity: false`) เพื่อความสะดวกในการโหลดไฟล์โลคอล, เปิด Content Protection ใน Production
-- **Core Architecture Style:** Pragmatic Dual-Engine Hybrid Modular Desktop Architecture:
+  - ปลอดภัยด้วย Environment Guard แยก Dev Sandbox (`RavenStudio-Dev`) ออกจาก Production Data เด็ดขาด (ADR-002)
+- **Core Architecture Style:** Pragmatic Single-Engine Modular Desktop Architecture (ADR-001):
   1. *Presentation & State:* Component-centric React 18 ร่วมกับ Zustand Stores และ Focused Hook Orchestrators
-  2. *Process Boundary:* IPC Pipeline แบบ Polyfill รองรับทั้ง Electron Context Isolation (`contextBridge`) และ Tauri Command Invoke (`tauri::command`)
-  3. *Dual-Backend Persistence:* Storage Adapter ไกล่เกลี่ยระหว่าง SQLite Engine (`better-sqlite3` ใน Node.js / `rusqlite` ใน Rust WAL mode) กับ Local File System JSON Vault (AES-256-CBC)
-- **Implementation Status:** `Implemented` (ระบบหลักทั้ง Electron และ Tauri ผ่านการทดสอบ Vitest 48 ชุด 239/239 ข้อ และ Cargo test 2/2 ข้อ พร้อม Preflight Parity ตรวจสอบครบ 8 หมวดหมู่)
+  2. *Process Boundary:* Typed Tauri Command IPC (`tauri::command`) และ Custom Streaming Protocols (`vault://`, `raven-asset://`) พร้อม CORS/CORP headers
+  3. *Persistence Engine:* Rust SQLite Engine (`rusqlite` WAL mode, Schema v3) + Local File System JSON Vault (AES-256-CBC)
+  4. *Safety & Resilience:* Compile-time Dev/Prod Isolation, Atomic Disaster Backup (`VACUUM INTO` + Zip 30 retention copies), และ Local SQLite Snapshots (UUIDv7, LCS line diff)
+  5. *Agent Interoperability:* Localhost HTTP Bridge (Port 47821) รองรับ MCP/n8n ด้วย Bearer token และ Staging guard (ADR-004)
+- **Implementation Status:** `Implemented & Validated` (Rust backend ผ่าน Cargo tests 19/19 ข้อ, Frontend ผ่าน Vitest unit tests, Production build สำเร็จ)
 
 ## 2. High-Level Architecture Diagram
 ```mermaid
 flowchart TD
   subgraph Renderer_Process ["Renderer Process (React 18 + Vite)"]
-    UI_Views["React UI Views\n(Writer, Canvas, Home, etc.)"]
-    UI_Modals["Modal & Overlay System\n(AppModalSystem)"]
+    UI_Views["React UI Views\n(Writer, Canvas, Home, Knowledge, etc.)"]
+    UI_Modals["Modal & Overlay System\n(Snapshots, Knowledge Workspace)"]
     Stores["Zustand Global Stores\n(Binder, Doc, UI, Vault)"]
-    Hooks["Business Logic Hooks\n(AutoSave, VaultIO, Canvas)"]
-    StorageAdapter["Storage Adapter\n(Dual-Backend Switcher)"]
-    IPC_Bridge["Preload IPC Bridge\n(ravenElectron / ContextBridge)"]
+    Hooks["Business Logic Hooks\n(AutoSave, Snapshots, ZenMode)"]
+    StorageAdapter["Storage Adapter\n(Unified IPC Client)"]
+    IPC_Bridge["Tauri Core IPC\n(@tauri-apps/api/core)"]
   end
 
-  subgraph Main_Process ["Electron Main Process (Node.js)"]
-    Main_Lifecycle["App Lifecycle Orchestrator\n(main.cjs)"]
-    IPC_Handlers["IPC Handlers Layer\n(sqlite, vault, dialog, export)"]
-    SQLite_Engine["SQLite Engine\n(better-sqlite3 + WAL + Cache)"]
-    Vault_Engine["Vault Service\n(JSON Filesystem + AES-256)"]
-    Protocol_Handler["Custom Protocol Handler\n(vault://, raven-asset://)"]
+  subgraph Native_Process ["Tauri Core Process (Rust)"]
+    Tauri_Core["Tauri App Builder & Lifecycle\n(src-tauri/src/lib.rs)"]
+    Env_Guard["Environment Guard\n(Dev Sandbox Isolation)"]
+    Backup_Engine["Atomic Backup Engine\n(VACUUM INTO + Retention 30)"]
+    IPC_Commands["Rust IPC Handlers\n(db, vault, snapshot, knowledge, bridge)"]
+    SQLite_Engine["SQLite Engine\n(rusqlite + WAL + Schema v3)"]
+    Vault_Engine["Vault Filesystem Engine\n(Research recursive, Trash, AES-256)"]
+    Protocol_Handler["Custom Protocols\n(vault://, raven-asset://)"]
+    HTTP_Bridge["Localhost HTTP Bridge\n(127.0.0.1:47821 + Bearer Token)"]
+  end
+
+  subgraph External_Agents ["Local AI Agents & Automation"]
+    MCP_Client["MCP Clients / n8n Workflows\n(Localhost HTTP REST)"]
   end
 
   subgraph Host_System ["Host Operating System"]
-    FileSystem[("Local Storage\n(raven.db & RavenVault/)")]
-    OS_System[("OS Dialogs & Clipboard\n(Native Shell)")]
+    FileSystem[("Isolated Storage\n(RavenStudio-Dev or RavenVault)")]
+    BackupDir[("Disaster Backups\n(raven_auto_*.db.gz + .zip)")]
   end
 
   UI_Views <--> Stores
@@ -44,19 +53,26 @@ flowchart TD
   Hooks --> StorageAdapter
   Hooks --> Stores
   StorageAdapter --> IPC_Bridge
-  Hooks -.->|Dialogs / Assets| IPC_Bridge
 
-  IPC_Bridge <==>|Typed IPC Channels| IPC_Handlers
-  Main_Lifecycle --> IPC_Handlers
-  Main_Lifecycle --> Protocol_Handler
+  IPC_Bridge <==>|Tauri Invoke| IPC_Commands
+  Tauri_Core --> Env_Guard
+  Tauri_Core --> Backup_Engine
+  Tauri_Core --> IPC_Commands
+  Tauri_Core --> Protocol_Handler
+  Tauri_Core --> HTTP_Bridge
 
-  IPC_Handlers --> SQLite_Engine
-  IPC_Handlers --> Vault_Engine
-  IPC_Handlers -.-> OS_System
+  IPC_Commands --> SQLite_Engine
+  IPC_Commands --> Vault_Engine
+  Env_Guard --> SQLite_Engine
+  Backup_Engine --> SQLite_Engine
+
+  MCP_Client <==>|Bearer Auth + Staging| HTTP_Bridge
+  HTTP_Bridge --> SQLite_Engine
 
   SQLite_Engine --> FileSystem
   Vault_Engine --> FileSystem
   Protocol_Handler --> FileSystem
+  Backup_Engine --> BackupDir
 ```
 
 ## 3. Core Subsystems & Boundaries
@@ -82,25 +98,29 @@ flowchart TD
 - **Boundary Rules:** เป็นจุดเชื่อมต่อเดียวในระบบที่ตัดสินใจว่าจะส่งข้อมูลลง SQLite หรือ File System Vault
 - **Implementation Status:** `Implemented`
 
-### 3.4 IPC Bridge & Context Isolation Subsystem
-- **Boundary:** Preload Script Boundary (`electron/preload.cjs`, `src/utils/electronBridge.js`)
-- **Responsibility:** เปิดช่องทางการสื่อสารที่ปลอดภัยระหว่าง Renderer และ Main Process ผ่าน `contextBridge.exposeInMainWorld("ravenElectron", ...)` ด้วยชุด Whitelisted Channels (`ALLOWED_INVOKE_CHANNELS`, `ALLOWED_SEND_CHANNELS`, `ALLOWED_ON_CHANNELS`)
-- **Depends On:** Electron `contextBridge`, `ipcRenderer`
-- **Boundary Rules:** ปฏิเสธ (Block & Throw) คำสั่ง IPC ทุกช่องทางที่ไม่อยู่ใน Whitelist; ห้ามส่ง Node.js Instance ข้าม Boundary
+### 3.4 IPC Bridge & Tauri Command Subsystem
+- **Boundary:** Native IPC Boundary (`@tauri-apps/api/core`, `src/utils/electronBridge.js`, `src-tauri/src/ipc/`)
+- **Responsibility:** เชื่อมโยง Frontend เข้ากับ Rust Backend Process ผ่าน `tauri::command` ด้วย Typed Payload โดยมี IPC Polyfill รองรับ Legacy naming scheme ครบทั้ง 64 Channels
+- **Implementation Status:** `Implemented & Parity Validated`
+
+### 3.5 Rust Native Engine & Service Orchestrator
+- **Boundary:** Tauri Backend Services (`src-tauri/src/db/`, `src-tauri/src/vault/`, `src-tauri/src/bridge/`)
+- **Responsibility:** บริหารจัดการฐานข้อมูล SQLite (WAL mode, Schema v3), Research metadata traversal, Version snapshots เข้ารหัส AES-256, Custom Protocol streaming (`vault://`, `raven-asset://`), และ Localhost HTTP Bridge
 - **Implementation Status:** `Implemented`
 
-### 3.5 Main Process Orchestrator & Native Subsystem
-- **Boundary:** Electron Main Process Entry & Routing (`electron/main.cjs`, `electron/ipc/`)
-- **Responsibility:** จัดการวงจรชีวิตแอป (Ready, Quit, Focus), สร้างหน้าต่าง BrowserWindow, เชื่อมโยง Native Dialogs, ประสานงาน Flush-before-quit เพื่อป้องกันข้อมูลค้างในหน่วยความจำ และกระจายคำขอ IPC สู่ Backend Services
-- **Depends On:** Electron Modules (`app`, `BrowserWindow`, `ipcMain`, `dialog`, `protocol`), Services (`database.cjs`, `vault.cjs`, `protocolHandler.cjs`)
-- **Boundary Rules:** ทำหน้าที่ประสานงานคำขอระดับ OS/Backend และไม่ครอบครอง State การแสดงผลของ UI
+### 3.6 Safety, Environment Guard & Disaster Backup Subsystem
+- **Boundary:** `src-tauri/src/db/env_guard.rs` & `src-tauri/src/db/backup.rs`
+- **Responsibility:** บังคับแยก Dev Sandbox (`RavenStudio-Dev`) ออกจาก Production Data ป้องกันความเสียหายระหว่างพัฒนา พร้อมระบบ Atomic Backup (`VACUUM INTO` + Markdown Zip) ก่อน Migration และตอนปิดแอป (Retention 30 ชุด)
 - **Implementation Status:** `Implemented`
 
-### 3.6 Persistence & Native Services Subsystem
-- **Boundary:** Node.js Backend Service Layer (`electron/services/database.cjs`, `electron/services/vault.cjs`)
-- **Responsibility:** บริหารจัดการฐานข้อมูล SQLite (WAL mode, In-memory List Cache, Schema Migration), จัดเก็บไฟล์ Vault (JSON hierarchies, AES-256 encryption ผ่าน `crypto.cjs`, Research asset caching), และสตรีมมิ่งไฟล์ผ่าน Custom Protocol (`vault://`, `raven-asset://`)
-- **Depends On:** `better-sqlite3`, Node.js `fs`, `path`, `crypto`
-- **Boundary Rules:** ประมวลผลบน Node.js เท่านั้น แยกอิสระจาก React Component Lifecycle
+### 3.7 Knowledge Graph & Snapshots Engine
+- **Boundary:** `src-tauri/src/db/snapshots.rs` & `src-tauri/src/db/knowledge.rs`
+- **Responsibility:** จัดเก็บ Snapshots ทุก 10 นาที (SHA-256 Hash Dedup + Pre-restore Safety), คำนวณ LCS Line Diff, ดูแลโครงสร้าง Recursive Subpages (`/page`), Notion-like Custom Databases (`/database`), Wiki Links (`[[...]]`), และระบบ Backlinks
+- **Implementation Status:** `Implemented`
+
+### 3.8 Localhost MCP / n8n HTTP Bridge Subsystem
+- **Boundary:** `src-tauri/src/bridge/mod.rs` (Port 47821)
+- **Responsibility:** รับคำสั่งจาก Local AI Agents และ n8n Workflows ด้วย Bearer Token Authentication พร้อมระบบ Staging Guard (ไม่อนุญาตให้เขียนทับ `documents` โดยตรง)
 - **Implementation Status:** `Implemented`
 
 ## 4. Primary Data Flows & State Lifecycle

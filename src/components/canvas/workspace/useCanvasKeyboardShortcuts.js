@@ -2,6 +2,8 @@ import { useEffect } from "react";
 
 const useCanvasKeyboardShortcuts = ({
   deleteSelectedNodes,
+  groupSelectedNodes,
+  ungroupSelectedNodes,
   handleSave,
   handleUndo,
   handleRedo,
@@ -37,6 +39,12 @@ const useCanvasKeyboardShortcuts = ({
           case "v":
             setActiveTool?.("select");
             break;
+          case "h":
+            setActiveTool?.("hand");
+            break;
+          case "k":
+            setActiveTool?.("scale");
+            break;
           case "f":
             setActiveTool?.("frame");
             break;
@@ -46,8 +54,8 @@ const useCanvasKeyboardShortcuts = ({
           case "o":
             setActiveTool?.("shape_circle");
             break;
-          case "c":
-            setActiveTool?.("pen");
+          case "l":
+            setActiveTool?.(e.shiftKey ? "shape_arrow" : "shape_line");
             break;
           case "p":
             setActiveTool?.("draw");
@@ -95,6 +103,15 @@ const useCanvasKeyboardShortcuts = ({
         handleRedo();
       }
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        if (e.shiftKey) {
+          ungroupSelectedNodes?.();
+        } else {
+          groupSelectedNodes?.();
+        }
+      }
+
       if (e.key === "Escape") {
         clearEditingEdge?.();
         setActiveTool?.("select");
@@ -106,6 +123,8 @@ const useCanvasKeyboardShortcuts = ({
   }, [
     clearEditingEdge,
     deleteSelectedNodes,
+    groupSelectedNodes,
+    ungroupSelectedNodes,
     editingEdge,
     handleRedo,
     handleSave,

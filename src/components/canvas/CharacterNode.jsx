@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { User, Heart, Skull, Crown, Sparkles, Expand } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasNodeRotation from './CanvasNodeRotation';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 import { useUIStore } from '../../stores';
 
@@ -29,6 +30,8 @@ const CharacterNode = memo(({ data, selected, id }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
   const isLight = canvasTheme === 'light';
   const status = data.status || 'alive';
+  const rotation = Number(data?.rotation) || 0;
+  const isLocked = Boolean(data?.locked);
 
   // Handle double-click to open full profile
   const handleDoubleClick = (e) => {
@@ -41,18 +44,24 @@ const CharacterNode = memo(({ data, selected, id }) => {
   return (
     <div 
       className={`
-        relative flex h-full w-full min-h-[180px] min-w-[150px] flex-col
-        border-2 rounded-2xl overflow-hidden shadow-2xl
-        transition-all duration-300 cursor-pointer
+        relative group/node flex h-full w-full min-h-[180px] min-w-[150px] flex-col
+        border-2 rounded-2xl overflow-visible shadow-md
+        transition-colors duration-150 cursor-pointer
         ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
         ${selected 
-          ? 'border-[#578088] shadow-[0_0_30px_rgba(87,128,136,0.4)]' 
-          : isLight ? 'border-slate-200 hover:border-slate-400' : 'border-[#3c3c3c] hover:border-white/30'
+          ? 'border-[#578088] ring-2 ring-[#578088]/40' 
+          : isLight ? 'border-slate-200 hover:border-sky-400/75' : 'border-[#3c3c3c] hover:border-sky-400/75'
         }
       `}
+      style={{ transform: rotation ? `rotate(${rotation}deg)` : undefined }}
       onDoubleClick={handleDoubleClick}
     >
-      <CanvasNodeResizer isVisible={selected} minWidth={150} minHeight={180} />
+      <CanvasNodeResizer isVisible={selected && !isLocked} minWidth={150} minHeight={180} />
+      <CanvasNodeRotation
+        isVisible={selected && !isLocked}
+        rotation={rotation}
+        onRotate={(deg) => data?.updateNodeData?.(id, { rotation: deg })}
+      />
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
@@ -60,17 +69,23 @@ const CharacterNode = memo(({ data, selected, id }) => {
         sourceClassName={`!w-3 !h-3 !bg-[#74948C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
       />
 
+      <div className="w-full h-full flex flex-col rounded-2xl overflow-hidden">
+
       {/* Avatar */}
-      <div className="w-full min-h-[96px] flex-1 bg-gradient-to-br from-[#578088]/20 to-black overflow-hidden relative group">
+      <div className={`w-full min-h-[96px] flex-1 overflow-hidden relative group ${
+        isLight ? 'bg-white' : 'bg-[#1b1b1e]'
+      }`}>
         {data.avatar ? (
           <img 
             src={data.avatar} 
             alt={data.label} 
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <User size={48} className="text-gray-700" />
+            <User size={48} className={isLight ? 'text-slate-300' : 'text-gray-600'} />
           </div>
         )}
         
@@ -86,10 +101,16 @@ const CharacterNode = memo(({ data, selected, id }) => {
       </div>
 
       {/* Info */}
-      <div className="p-3 bg-gradient-to-t from-black to-transparent">
-        <h4 className="text-sm font-black text-white truncate">{data.label || 'Unknown'}</h4>
+      <div className={`p-3 border-t ${
+        isLight ? 'bg-slate-100 border-slate-200' : 'bg-[#2c2c30] border-white/10'
+      }`}>
+        <h4 className={`text-sm font-black truncate ${isLight ? 'text-slate-900' : 'text-white'}`}>
+          {data.label || 'Unknown'}
+        </h4>
         {data.role && (
-          <p className="text-[9px] text-gray-500 uppercase tracking-widest truncate">{data.role}</p>
+          <p className={`text-[9px] uppercase tracking-widest truncate ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
+            {data.role}
+          </p>
         )}
         
         {/* Status Badge */}
@@ -98,10 +119,11 @@ const CharacterNode = memo(({ data, selected, id }) => {
           <span>{status}</span>
         </div>
       </div>
+      </div>
 
-      {/* Glow effect when selected */}
+      {/* Selection border (static to avoid continuous GPU repaint) */}
       {selected && (
-        <div className="absolute inset-0 pointer-events-none border-2 border-[#578088]/50 rounded-2xl animate-pulse" />
+        <div className="absolute inset-0 pointer-events-none border-2 border-[#578088]/60 rounded-2xl" />
       )}
     </div>
   );

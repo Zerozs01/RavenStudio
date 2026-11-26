@@ -430,6 +430,21 @@ export const slashCommandItems = [
       );
     },
   },
+  {
+    title: "Database",
+    description: "สร้างตารางฐานข้อมูล Custom (Status, Color, URL)",
+    icon: "🗂️",
+    aliases: ["database", "table", "db"],
+    isPage: true,
+    command: ({ editor, range }) => {
+      editor.chain().focus().deleteRange(range).run();
+      window.dispatchEvent(
+        new CustomEvent("raven:create-database", {
+          detail: { cursorPos: editor.state.selection.anchor },
+        }),
+      );
+    },
+  },
   // --- TURN COMMANDS (Convert block type) ---
   {
     title: "turn h1",

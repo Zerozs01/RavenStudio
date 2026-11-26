@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo } from "react";
+import { syncNodesVisibility } from "./canvasSerialization";
 
 const ensureDeletedLabel = (value, fallbackText) => {
   const baseText =
@@ -104,15 +105,26 @@ export const syncCanvasNodes = ({
       }
     }
 
-    if (nextData !== nodeData) {
+    const isUnselectedGroup =
+      node.type === "frameNode" &&
+      Boolean(nextData?.isGroup) &&
+      !node.selected &&
+      (node.draggable !== false || node.selectable !== false);
+
+    if (nextData !== nodeData || isUnselectedGroup) {
       hasChanges = true;
-      return { ...node, data: nextData };
+      return {
+        ...node,
+        ...(isUnselectedGroup ? { draggable: false, selectable: false } : {}),
+        ...(nextData !== nodeData ? { data: nextData } : {}),
+      };
     }
 
     return node;
   });
 
-  return hasChanges ? nextNodes : nodes;
+  const baseNodes = hasChanges ? nextNodes : nodes;
+  return syncNodesVisibility(baseNodes);
 };
 
 const useCanvasNodeSync = ({

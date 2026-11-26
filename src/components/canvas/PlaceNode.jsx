@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { MapPin, Lock, Unlock, Eye, Expand } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasNodeRotation from './CanvasNodeRotation';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 import { useUIStore } from '../../stores';
 
@@ -26,6 +27,8 @@ const PlaceNode = memo(({ data, selected, id }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
   const isLight = canvasTheme === 'light';
   const type = data.type || 'Public';
+  const rotation = Number(data?.rotation) || 0;
+  const isLocked = Boolean(data?.locked);
 
   // Handle double-click to open full profile
   const handleDoubleClick = (e) => {
@@ -38,18 +41,24 @@ const PlaceNode = memo(({ data, selected, id }) => {
   return (
     <div 
       className={`
-        relative flex h-full w-full min-h-[170px] min-w-[160px] flex-col
-        border-2 rounded-2xl overflow-hidden shadow-2xl
-        transition-all duration-300 cursor-pointer
+        relative group/node flex h-full w-full min-h-[170px] min-w-[160px] flex-col
+        border-2 rounded-2xl overflow-visible shadow-md
+        transition-colors duration-150 cursor-pointer
         ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
         ${selected 
-          ? 'border-[#864E3E] shadow-[0_0_30px_rgba(134,78,62,0.4)]' 
-          : isLight ? 'border-slate-200 hover:border-slate-400' : 'border-[#3c3c3c] hover:border-white/30'
+          ? 'border-[#864E3E] ring-2 ring-[#864E3E]/40' 
+          : isLight ? 'border-slate-200 hover:border-sky-400/75' : 'border-[#3c3c3c] hover:border-sky-400/75'
         }
       `}
+      style={{ transform: rotation ? `rotate(${rotation}deg)` : undefined }}
       onDoubleClick={handleDoubleClick}
     >
-      <CanvasNodeResizer isVisible={selected} minWidth={160} minHeight={170} />
+      <CanvasNodeResizer isVisible={selected && !isLocked} minWidth={160} minHeight={170} />
+      <CanvasNodeRotation
+        isVisible={selected && !isLocked}
+        rotation={rotation}
+        onRotate={(deg) => data?.updateNodeData?.(id, { rotation: deg })}
+      />
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
@@ -57,12 +66,16 @@ const PlaceNode = memo(({ data, selected, id }) => {
         sourceClassName={`!w-3 !h-3 !bg-[#CA7C4C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
       />
 
+      <div className="w-full h-full flex flex-col rounded-2xl overflow-hidden">
+
       {/* Cover Image */}
       <div className="w-full min-h-[84px] flex-1 bg-gradient-to-br from-[#864E3E]/25 to-black overflow-hidden relative group">
         {data.cover ? (
           <img 
             src={data.cover} 
             alt={data.label} 
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover opacity-70"
           />
         ) : (
@@ -93,10 +106,11 @@ const PlaceNode = memo(({ data, selected, id }) => {
           <span>{type}</span>
         </div>
       </div>
+      </div>
 
-      {/* Glow effect when selected */}
+      {/* Selection border (static to avoid continuous GPU repaint) */}
       {selected && (
-        <div className="absolute inset-0 pointer-events-none border-2 border-[#864E3E]/50 rounded-2xl animate-pulse" />
+        <div className="absolute inset-0 pointer-events-none border-2 border-[#864E3E]/60 rounded-2xl" />
       )}
     </div>
   );

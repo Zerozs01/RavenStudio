@@ -13,6 +13,8 @@ import useCanvasChangeTracking from "./useCanvasChangeTracking";
 import useCanvasModalHandlers from "./useCanvasModalHandlers";
 import useCanvasRelationshipSync from "./useCanvasRelationshipSync";
 import useCanvasTemplates from "./useCanvasTemplates";
+import { shouldAcceptStrokePoint, simplifyStrokePoints } from "./strokeGeometry";
+import { syncNodesVisibility } from "./canvasSerialization";
 
 
 export const useCanvasWorkspaceController = ({
@@ -208,6 +210,7 @@ export const useCanvasWorkspaceController = ({
   const activePointsRef = useRef([]);
   const activeStrokeRef = useRef(null);
   const drawingRafRef = useRef(null);
+  const isStrokeDirtyRef = useRef(false);
 
   const getCanvasCoords = useCallback((clientX, clientY) => {
     if (!reactFlowInstance) return { x: 0, y: 0 };
@@ -218,6 +221,7 @@ export const useCanvasWorkspaceController = ({
     const canvas = drawingCanvasRef.current;
     if (!canvas || !reactFlowInstance) return;
     const ctx = canvas.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const points = activePointsRef.current;
@@ -225,6 +229,8 @@ export const useCanvasWorkspaceController = ({
 
     ctx.save();
     const viewport = reactFlowInstance.getViewport();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ctx.scale(dpr, dpr);
     ctx.translate(viewport.x, viewport.y);
     ctx.scale(viewport.zoom, viewport.zoom);
 
@@ -279,7 +285,12 @@ export const useCanvasWorkspaceController = ({
 
         if (!points || points.length === 0) return true;
 
-        const isNear = points.some(p => Math.hypot(p.x - coords.x, p.y - coords.y) < threshold);
+        const thresholdSq = threshold * threshold;
+        const isNear = points.some((p) => {
+          const dx = p.x - coords.x;
+          const dy = p.y - coords.y;
+          return dx * dx + dy * dy < thresholdSq;
+        });
         if (isNear) {
           changed = true;
           return false;
@@ -290,7 +301,7 @@ export const useCanvasWorkspaceController = ({
       if (changed) {
         setHasUnsavedChanges(true);
       }
-      return remaining;
+      return changed ? remaining : prevStrokes;
     });
   }, [getCanvasCoords, setHasUnsavedChanges]);
 
@@ -301,9 +312,10 @@ export const useCanvasWorkspaceController = ({
     const canvas = drawingCanvasRef.current;
     if (canvas) {
       const rect = canvas.getBoundingClientRect();
-      if (canvas.width !== Math.round(rect.width) || canvas.height !== Math.round(rect.height)) {
-        canvas.width = Math.round(rect.width);
-        canvas.height = Math.round(rect.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
       }
     }
 
@@ -316,6 +328,7 @@ export const useCanvasWorkspaceController = ({
 
     if (currentTool === "pencil" || currentTool === "highlighter") {
       activePointsRef.current = [coords];
+      isStrokeDirtyRef.current = true;
       activeStrokeRef.current = {
         id: `stroke_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         toolType: currentTool,
@@ -324,7 +337,10 @@ export const useCanvasWorkspaceController = ({
       };
 
       const rafLoop = () => {
-        drawLiveStroke();
+        if (isStrokeDirtyRef.current) {
+          isStrokeDirtyRef.current = false;
+          drawLiveStroke();
+        }
         if (activeStrokeRef.current) {
           drawingRafRef.current = requestAnimationFrame(rafLoop);
         }
@@ -341,8 +357,15 @@ export const useCanvasWorkspaceController = ({
 
     if (!activeStrokeRef.current) return;
     const coords = getCanvasCoords(e.clientX, e.clientY);
-    activePointsRef.current.push(coords);
-  }, [currentTool, getCanvasCoords, eraseStrokesAt]);
+    const points = activePointsRef.current;
+    const prevPoint = points[points.length - 1];
+    const zoom = reactFlowInstance?.getViewport?.()?.zoom || 1;
+    const minDist = 1.5 / Math.max(zoom, 0.25);
+    if (shouldAcceptStrokePoint(prevPoint, coords, minDist * minDist)) {
+      points.push(coords);
+      isStrokeDirtyRef.current = true;
+    }
+  }, [currentTool, getCanvasCoords, eraseStrokesAt, reactFlowInstance]);
 
   const handleDrawingPointerUp = useCallback((e) => {
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
@@ -362,17 +385,25 @@ export const useCanvasWorkspaceController = ({
 
     // Capture the final point at pointer up to avoid clip-offs!
     const coords = getCanvasCoords(e.clientX, e.clientY);
-    activePointsRef.current.push(coords);
+    const points = activePointsRef.current;
+    const prevPoint = points[points.length - 1];
+    const zoom = reactFlowInstance?.getViewport?.()?.zoom || 1;
+    const minDist = 1.5 / Math.max(zoom, 0.25);
+    if (shouldAcceptStrokePoint(prevPoint, coords, minDist * minDist)) {
+      points.push(coords);
+      isStrokeDirtyRef.current = true;
+    }
 
     const canvas = drawingCanvasRef.current;
     if (canvas) {
       const ctx = canvas.getContext("2d");
+      ctx?.setTransform(1, 0, 0, 1, 0, 0);
       ctx?.clearRect(0, 0, canvas.width, canvas.height);
     }
 
     const completedStroke = {
       ...activeStrokeRef.current,
-      pathData: JSON.stringify(activePointsRef.current),
+      pathData: JSON.stringify(simplifyStrokePoints(activePointsRef.current, 1.25)),
     };
 
     setStrokes((prev) => [...prev, completedStroke]);
@@ -380,7 +411,8 @@ export const useCanvasWorkspaceController = ({
 
     activeStrokeRef.current = null;
     activePointsRef.current = [];
-  }, [currentTool, getCanvasCoords, setHasUnsavedChanges]);
+    isStrokeDirtyRef.current = false;
+  }, [currentTool, getCanvasCoords, setHasUnsavedChanges, reactFlowInstance]);
 
   const { handleUndo: flowUndo, handleRedo } = useCanvasHistory({
     nodes,
@@ -452,7 +484,11 @@ export const useCanvasWorkspaceController = ({
     toggleNodeVisibility,
     toggleNodeLock,
     selectNode,
+    groupSelectedNodes,
+    ungroupSelectedNodes,
     reorderNodeZIndex,
+    reorderLayer,
+    autoReparentNodesOnDrop,
     deleteSelectedNodes,
   } = useCanvasNodeActions({
     nodes,
@@ -498,6 +534,8 @@ export const useCanvasWorkspaceController = ({
 
   useCanvasKeyboardShortcuts({
     deleteSelectedNodes,
+    groupSelectedNodes,
+    ungroupSelectedNodes,
     handleSave,
     handleUndo,
     handleRedo,
@@ -533,7 +571,9 @@ export const useCanvasWorkspaceController = ({
 
   const updateNodeAttributes = useCallback((nodeId, patch) => {
     setNodes((prev) =>
-      prev.map((n) => (n.id === nodeId ? { ...n, ...patch } : n))
+      ((next) => ("visible" in (patch || {}) ? syncNodesVisibility(next) : next))(
+        prev.map((n) => (n.id === nodeId ? { ...n, ...patch } : n))
+      )
     );
     markAsChanged();
   }, [setNodes, markAsChanged]);
@@ -556,7 +596,12 @@ export const useCanvasWorkspaceController = ({
     toggleNodeVisibility,
     toggleNodeLock,
     selectNode,
+    groupSelectedNodes,
+    ungroupSelectedNodes,
     reorderNodeZIndex,
+    reorderLayer,
+    autoReparentNodesOnDrop,
+    deleteSelectedNodes,
     pages,
     setPages,
     activePageId,

@@ -4,7 +4,9 @@ import {
   Link2, Unlink, ExternalLink, FolderOpen
 } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
+import CanvasNodeRotation from './CanvasNodeRotation';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
+import CanvasColorPalettePopover from './CanvasColorPalettePopover';
 import { useUIStore } from '../../stores';
 
 /**
@@ -28,10 +30,26 @@ const SceneNode = memo(({ data, selected, id }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
   const isLight = canvasTheme === 'light';
   const [isEditing, setIsEditing] = useState(false);
+  const [isColorMenuOpen, setIsColorMenuOpen] = useState(false);
+  const rotation = Number(data?.rotation) || 0;
+  const isLocked = Boolean(data?.locked);
+  const accentColor = /^#[0-9a-fA-F]{6}$/.test(data?.color || '') ? data.color : '#CA7C4C';
   const [localTitle, setLocalTitle] = useState(data.title || 'New Scene');
   const [localSummary, setLocalSummary] = useState(data.summary || '');
   const [localStatus, setLocalStatus] = useState(data.status || 'draft');
   const titleRef = useRef(null);
+  const colorMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isColorMenuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (colorMenuRef.current && !colorMenuRef.current.contains(e.target)) {
+        setIsColorMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [isColorMenuOpen]);
 
   const isLinked = !!data.targetDocId;
 
@@ -128,19 +146,27 @@ const SceneNode = memo(({ data, selected, id }) => {
     return (
       <div 
         className={`
-          relative h-full w-full min-h-[190px] min-w-[220px] border-2 rounded-xl overflow-hidden shadow-2xl
-          transition-all duration-300 cursor-pointer
+          relative group/node h-full w-full min-h-[190px] min-w-[220px] border-2 rounded-xl overflow-visible shadow-md
+          transition-colors duration-150 cursor-pointer
           ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
           ${selected 
-            ? 'border-[#CA7C4C] shadow-[0_0_30px_rgba(202,124,76,0.4)]' 
-            : isLinked 
-              ? 'border-[#CA7C4C]/50 hover:border-[#CA7C4C]/70'
-              : isLight ? 'border-slate-200 hover:border-slate-400' : 'border-[#3c3c3c] hover:border-white/30'
+            ? 'ring-2' 
+            : isLight ? 'border-slate-200 hover:border-sky-400/75' : 'border-[#3c3c3c] hover:border-sky-400/75'
           }
         `}
+        style={{
+          transform: rotation ? `rotate(${rotation}deg)` : undefined,
+          borderColor: selected ? accentColor : isLinked ? `${accentColor}80` : undefined,
+          boxShadow: selected ? `0 0 0 2px ${accentColor}55` : undefined,
+        }}
         onDoubleClick={handleDoubleClick}
       >
-        <CanvasNodeResizer isVisible={selected} minWidth={220} minHeight={190} />
+        <CanvasNodeResizer isVisible={selected && !isLocked} minWidth={220} minHeight={190} />
+        <CanvasNodeRotation
+          isVisible={selected && !isLocked}
+          rotation={rotation}
+          onRotate={(deg) => data?.updateNodeData?.(id, { rotation: deg })}
+        />
 
         {/* Connection Handles */}
         <CanvasDirectionalHandles
@@ -148,19 +174,55 @@ const SceneNode = memo(({ data, selected, id }) => {
           sourceClassName={`!w-3 !h-3 !bg-[#CFB580] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
         />
 
+        <div className="w-full h-full flex flex-col rounded-xl overflow-hidden">
+
         {/* Header */}
-        <div className={`flex items-center gap-2 px-3 py-2 border-b ${isLight ? 'bg-[#CA7C4C]/10 border-slate-200' : 'bg-[#CA7C4C]/15 border-white/5'}`}>
-          <Film size={14} className="text-[#CA7C4C]" />
-          <span className="text-[9px] font-black text-[#CA7C4C] uppercase tracking-widest">Scene</span>
+        <div
+          className={`flex items-center gap-2 px-3 py-2 border-b ${isLight ? 'border-slate-200' : 'border-white/5'}`}
+          style={{ backgroundColor: `${accentColor}${isLight ? '1a' : '26'}` }}
+        >
+          <div
+            ref={colorMenuRef}
+            className="relative nodrag nopan shrink-0"
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsColorMenuOpen((prev) => !prev);
+              }}
+              className="p-0.5 rounded hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center"
+              title="คลิกเพื่อเปลี่ยนสีกล่อง Scene"
+              aria-label="Change Scene card color"
+            >
+              <Film size={14} style={{ color: accentColor }} />
+            </button>
+
+            {isColorMenuOpen && (
+              <CanvasColorPalettePopover
+                activeColor={accentColor}
+                isLight={isLight}
+                onSelectColor={(hex) => {
+                  data?.updateNodeData?.(id, { color: hex });
+                }}
+                align="left"
+              />
+            )}
+          </div>
+          <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: accentColor }}>
+            Scene
+          </span>
           
           {/* Scene Number */}
           {data.number && (
-            <span className="ml-auto text-[10px] font-mono text-[#CA7C4C]/70">#{data.number}</span>
+            <span className="ml-auto text-[10px] font-mono opacity-75" style={{ color: accentColor }}>#{data.number}</span>
           )}
           
           {/* Link Status Icon */}
           {isLinked ? (
-            <Link2 size={10} className="text-[#CA7C4C]" title="Linked to document" />
+            <Link2 size={10} style={{ color: accentColor }} title="Linked to document" />
           ) : (
             <Unlink size={10} className={isLight ? "text-slate-400" : "text-gray-500"} title="Not linked" />
           )}
@@ -168,7 +230,8 @@ const SceneNode = memo(({ data, selected, id }) => {
           {/* Edit button */}
           <button 
             onClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
-            className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-200 text-[#CA7C4C]' : 'hover:bg-white/10 text-[#CA7C4C]/70 hover:text-[#CA7C4C]'}`}
+            className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-200' : 'hover:bg-white/10'}`}
+            style={{ color: accentColor }}
           >
             <Edit3 size={10} />
           </button>
@@ -225,10 +288,11 @@ const SceneNode = memo(({ data, selected, id }) => {
             </button>
           )}
         </div>
+        </div>
 
-        {/* Glow effect when selected */}
+        {/* Selection border (static to avoid continuous GPU repaint) */}
         {selected && (
-          <div className="absolute inset-0 pointer-events-none border-2 border-[#CA7C4C]/50 rounded-xl animate-pulse" />
+          <div className="absolute inset-0 pointer-events-none border-2 border-[#CA7C4C]/60 rounded-xl" />
         )}
       </div>
     );
@@ -237,17 +301,25 @@ const SceneNode = memo(({ data, selected, id }) => {
   // Edit mode
   return (
     <div 
-      className="relative h-full w-full min-h-[260px] min-w-[300px] bg-[#0d0d0d] border-2 border-[#CA7C4C] rounded-xl overflow-hidden shadow-2xl shadow-[0_0_30px_rgba(202,124,76,0.3)] nodrag nopan nowheel"
+      className="relative group/node h-full w-full min-h-[260px] min-w-[300px] bg-[#0d0d0d] border-2 border-[#CA7C4C] rounded-xl overflow-visible shadow-2xl shadow-[0_0_30px_rgba(202,124,76,0.3)] nodrag nopan nowheel"
+      style={{ transform: rotation ? `rotate(${rotation}deg)` : undefined }}
       onKeyDown={handleKeyDown}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <CanvasNodeResizer isVisible={selected} minWidth={300} minHeight={260} />
+      <CanvasNodeResizer isVisible={selected && !isLocked} minWidth={300} minHeight={260} />
+      <CanvasNodeRotation
+        isVisible={selected && !isLocked}
+        rotation={rotation}
+        onRotate={(deg) => data?.updateNodeData?.(id, { rotation: deg })}
+      />
 
       {/* Connection Handles */}
       <CanvasDirectionalHandles
         targetClassName="!w-3 !h-3 !bg-[#CA7C4C] !border-2 !border-[#0d0d0d]"
         sourceClassName="!w-3 !h-3 !bg-[#CFB580] !border-2 !border-[#0d0d0d]"
       />
+
+      <div className="w-full h-full flex flex-col rounded-xl overflow-hidden">
 
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 bg-[#CA7C4C]/20 border-b border-[#CA7C4C]/30">
@@ -367,6 +439,7 @@ const SceneNode = memo(({ data, selected, id }) => {
         <div className="text-[8px] text-[#CA7C4C]/50 text-center">
           Ctrl+Enter เพื่อบันทึก | Esc เพื่อยกเลิก
         </div>
+      </div>
       </div>
     </div>
   );

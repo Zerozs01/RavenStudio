@@ -7,12 +7,19 @@ import {
   FileText,
   FlaskConical,
   FolderOpen,
+  FolderTree,
+  History,
+  Home,
+  Maximize2,
+  Minimize2,
   PanelLeft,
   X,
 } from "lucide-react";
 import { getIpcRenderer, isElectron, isTauri, requireIpcRenderer } from "../../utils/electronBridge";
 import { useUIStore, useDocumentStore, useBinderStore, useVaultStore } from "../../stores";
 import WindowControls from "./WindowControls";
+import SnapshotHistoryModal from "../writing/SnapshotHistoryModal";
+import KnowledgeWorkspaceModal from "../knowledge/KnowledgeWorkspaceModal";
 import ravenLogo from "../../image/Raven_Studio.png";
 
 const ipcRenderer = requireIpcRenderer();
@@ -32,6 +39,8 @@ const WritingHeader = ({
     setEditingTitle,
     updateDocumentById,
     currentDoc,
+    content,
+    setContent,
   } = useDocumentStore();
 
   const {
@@ -42,6 +51,8 @@ const WritingHeader = ({
     canvasTheme,
     isSidebarOpen,
     setSidebarOpen,
+    isZenMode,
+    toggleZenMode,
   } = useUIStore();
   const runningTauri = isTauri();
   const runningElectron = isElectron();
@@ -56,7 +67,19 @@ const WritingHeader = ({
   const [exportFormat, setExportFormat] = useState("md");
   const [isExporting, setIsExporting] = useState(false);
   const [exportResult, setExportResult] = useState(null);
+  const [isSnapshotOpen, setIsSnapshotOpen] = useState(false);
+  const [isKnowledgeOpen, setIsKnowledgeOpen] = useState(false);
+  const [knowledgeNodeId, setKnowledgeNodeId] = useState(null);
   const [devEnvInfo, setDevEnvInfo] = useState(null);
+
+  useEffect(() => {
+    const onOpenKnowledge = (e) => {
+      setKnowledgeNodeId(e?.detail?.nodeId || null);
+      setIsKnowledgeOpen(true);
+    };
+    window.addEventListener("raven:open-knowledge-node", onOpenKnowledge);
+    return () => window.removeEventListener("raven:open-knowledge-node", onOpenKnowledge);
+  }, []);
 
   useEffect(() => {
     if (!runningTauri) return;
@@ -482,9 +505,11 @@ const WritingHeader = ({
       : null;
 
   const isDevMode = Boolean(devEnvInfo?.isDev);
-  const isLightHeader = isDevMode || isLightCanvas;
+  const isLightHeader = isLightCanvas;
   const headerBgClass = isDevMode
-    ? "bg-white border-slate-300"
+    ? isLightCanvas
+      ? "bg-[#d4d4d8] border-slate-400"
+      : "bg-[#2c2c30] border-[#3e3e44]"
     : isWritingTab
       ? "bg-[#0d0d0d] border-[#1a1a1a]"
       : isLightCanvas
@@ -505,6 +530,21 @@ const WritingHeader = ({
           className="flex items-center gap-2.5 pl-3"
           style={!runningTauri && runningElectron ? { WebkitAppRegion: "no-drag" } : undefined}
         >
+          {isCanvasFocus && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("raven:canvas-close"))}
+              className={`p-1 rounded-md transition-colors cursor-pointer ${
+                isLightHeader
+                  ? "text-slate-600 hover:text-slate-900 hover:bg-black/10"
+                  : "text-gray-300 hover:text-white hover:bg-white/10"
+              }`}
+              title="กลับหน้าหลัก (Back to Home)"
+              aria-label="Back to Home"
+            >
+              <Home size={14} />
+            </button>
+          )}
           {isDevMode && (
             <span
               data-testid="dev-mode-badge"
@@ -573,11 +613,13 @@ const WritingHeader = ({
             </>
           ) : (
             <>
-              <img
-                src={ravenLogo}
-                alt="Raven Studio"
-                className="w-5 h-5 rounded object-contain select-none pointer-events-none"
-              />
+              {!isDevMode && (
+                <img
+                  src={ravenLogo}
+                  alt="Raven Studio"
+                  className="w-5 h-5 rounded object-contain select-none pointer-events-none"
+                />
+              )}
               {!isCanvasFocus && (
                 <button
                   type="button"
@@ -666,6 +708,53 @@ const WritingHeader = ({
                 <BookOpen size={14} />
               </button>
               <button
+                onClick={() => {
+                  setKnowledgeNodeId(null);
+                  setIsKnowledgeOpen(true);
+                }}
+                className={`p-1.5 rounded transition-all ${
+                  isKnowledgeOpen
+                    ? isLightHeader
+                      ? "bg-indigo-100 text-indigo-800"
+                      : "bg-indigo-950/50 text-indigo-200"
+                    : isLightHeader
+                      ? "text-slate-600 hover:text-slate-950 hover:bg-black/5"
+                      : "text-gray-500 hover:text-white"
+                }`}
+                title="Knowledge Graph & Databases"
+              >
+                <FolderTree size={14} />
+              </button>
+              <button
+                onClick={() => toggleZenMode?.()}
+                className={`p-1.5 rounded transition-all ${
+                  isZenMode
+                    ? "bg-emerald-600 text-white"
+                    : isLightHeader
+                      ? "text-slate-600 hover:text-slate-950 hover:bg-black/5"
+                      : "text-gray-500 hover:text-white"
+                }`}
+                title={isZenMode ? "Exit Zen Mode" : "Zen Writing Mode"}
+              >
+                {isZenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              </button>
+              <button
+                onClick={() => setIsSnapshotOpen(true)}
+                disabled={!currentDoc}
+                className={`p-1.5 rounded transition-all ${
+                  isSnapshotOpen
+                    ? isLightHeader
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-amber-950/40 text-amber-200"
+                    : isLightHeader
+                      ? "text-slate-600 hover:text-slate-950 hover:bg-black/5"
+                      : "text-gray-500 hover:text-white"
+                }`}
+                title="Snapshots & Version History"
+              >
+                <History size={14} />
+              </button>
+              <button
                 onClick={() => setIsExportOpen(true)}
                 className={`p-1.5 rounded transition-all ${
                   isExportOpen
@@ -691,6 +780,31 @@ const WritingHeader = ({
         </div>
       </header>
       {exportOverlay}
+      {isSnapshotOpen && currentDoc && (
+        <SnapshotHistoryModal
+          isOpen={isSnapshotOpen}
+          onClose={() => setIsSnapshotOpen(false)}
+          targetType={selectedScene ? "scene" : "node"}
+          targetId={
+            selectedScene &&
+            currentDoc?.manuscript?.[selectedScene.chapterIdx]?.scenes?.[selectedScene.sceneIdx]?.id
+              ? `${currentDoc.id}:${currentDoc.manuscript[selectedScene.chapterIdx].scenes[selectedScene.sceneIdx].id}`
+              : currentDoc.id
+          }
+          currentContent={content || ""}
+          onRestoreContent={(restoredText) => {
+            setContent?.(restoredText, true);
+          }}
+        />
+      )}
+      {isKnowledgeOpen && (
+        <KnowledgeWorkspaceModal
+          isOpen={isKnowledgeOpen}
+          onClose={() => setIsKnowledgeOpen(false)}
+          projectId={currentDoc?.id || null}
+          initialNodeId={knowledgeNodeId}
+        />
+      )}
     </>
   );
 };

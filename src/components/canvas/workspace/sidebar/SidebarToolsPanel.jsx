@@ -30,48 +30,35 @@ const SidebarToolsPanel = ({
     event.dataTransfer.effectAllowed = 'move';
   };
 
-  const onDragStartShape = (event, shapeType, color, shapeKey) => {
+  const onDragStartShape = (event, shapeLabel, color, shapeKey) => {
     event.dataTransfer.setData('application/reactflow/type', 'textNode');
     event.dataTransfer.setData(
       'application/reactflow/payload',
-      JSON.stringify({ text: shapeType, color: color, shape: shapeKey })
+      JSON.stringify({ text: '', label: shapeLabel, color, shape: shapeKey })
     );
     event.dataTransfer.effectAllowed = 'move';
   };
 
   const shapes = [
-    { label: 'Square', icon: Square, color: '#CA7C4C', text: 'สี่เหลี่ยม', shapeKey: 'square', bg: 'bg-[#CA7C4C]/10 hover:bg-[#CA7C4C]/20 text-[#CA7C4C]' },
-    { label: 'Circle', icon: Circle, color: '#578088', text: 'วงกลม', shapeKey: 'circle', bg: 'bg-[#578088]/10 hover:bg-[#578088]/20 text-[#578088]' },
-    { label: 'Triangle', icon: Triangle, color: '#CFB580', text: 'สามเหลี่ยม', shapeKey: 'triangle', bg: 'bg-[#CFB580]/10 hover:bg-[#CFB580]/20 text-[#CFB580]' },
-    { label: 'Polygon', icon: PolygonIcon, color: '#864E3E', text: 'หกเหลี่ยม', shapeKey: 'hexagon', bg: 'bg-[#864E3E]/10 hover:bg-[#864E3E]/20 text-[#864E3E]' },
+    { label: 'Square', icon: Square, color: '#CA7C4C', shapeKey: 'square', bg: 'bg-[#CA7C4C]/10 hover:bg-[#CA7C4C]/20 text-[#CA7C4C]' },
+    { label: 'Circle', icon: Circle, color: '#578088', shapeKey: 'circle', bg: 'bg-[#578088]/10 hover:bg-[#578088]/20 text-[#578088]' },
+    { label: 'Triangle', icon: Triangle, color: '#CFB580', shapeKey: 'triangle', bg: 'bg-[#CFB580]/10 hover:bg-[#CFB580]/20 text-[#CFB580]' },
+    { label: 'Polygon', icon: PolygonIcon, color: '#864E3E', shapeKey: 'hexagon', bg: 'bg-[#864E3E]/10 hover:bg-[#864E3E]/20 text-[#864E3E]' },
   ];
 
   const callouts = [
-    { label: 'Speech Bubble', icon: SpeechBubbleIcon, color: '#CA7C4C', text: 'Callout', shapeKey: 'callout', bg: 'bg-[#CA7C4C]/10 hover:bg-[#CA7C4C]/20 text-[#CA7C4C]' },
+    { label: 'Speech Bubble', icon: SpeechBubbleIcon, color: '#CA7C4C', shapeKey: 'callout', bg: 'bg-[#CA7C4C]/10 hover:bg-[#CA7C4C]/20 text-[#CA7C4C]' },
   ];
 
   return (
     <div className={`w-full h-full flex flex-col transition-colors ${isLight ? 'bg-white text-slate-800 border-r border-slate-200' : 'bg-[#252526] text-gray-200 border-r border-[#333333]'}`}>
-      {/* Panel Header */}
-      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200 bg-white' : 'border-[#333333] bg-[#1e1e1e]'}`}>
-        <div>
-          <h3 className={`text-xs font-black uppercase tracking-widest ${isLight ? 'text-slate-900' : 'text-white'}`}> Tools</h3>
-          
-        </div>
-        <button
-          onClick={onClose}
-          className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-100 text-slate-500 hover:text-slate-900' : 'hover:bg-white/10 text-gray-400 hover:text-white'}`}
-          title="ปิดหน้าต่างย่อย"
-        >
-          <X size={14} />
-        </button>
-      </div>
+      
 
       {/* Content */}
       <div className="flex-1 p-4 space-y-5 overflow-y-auto custom-scrollbar">
         {/* Create Node */}
         <div>
-          <h4 className={`text-[10px] font-bold uppercase tracking-widest mb-3 ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>Create Node</h4>
+          
           <div className="space-y-2.5">
             {/* Note Node Card */}
             <div
@@ -95,7 +82,7 @@ const SidebarToolsPanel = ({
                 </div>
               </div>
               <button
-                onClick={() => addTextNode()}
+                onClick={() => addTextNode(undefined, { text: '', label: 'Sticky Note', shape: 'note', color: '#CFB580' })}
                 className={`p-1 rounded-lg transition-colors ${
                   isLight ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-sm' : 'bg-[#CFB580]/20 text-[#CFB580] hover:bg-[#CFB580] hover:text-black'
                 }`}
@@ -205,7 +192,7 @@ const SidebarToolsPanel = ({
                 <div
                   key={shape.label}
                   draggable
-                  onDragStart={(e) => onDragStartShape(e, shape.text, shape.color, shape.shapeKey)}
+                  onDragStart={(e) => onDragStartShape(e, shape.label, shape.color, shape.shapeKey)}
                   className={`group relative p-3 rounded-xl flex flex-col items-center justify-center gap-2 cursor-grab transition-all shadow-sm ${
                     isLight 
                       ? 'bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 text-slate-800' 
@@ -216,7 +203,7 @@ const SidebarToolsPanel = ({
                   <span className="text-[10px] font-medium">{shape.label}</span>
                   
                   <button
-                    onClick={() => addTextNode(undefined, { text: shape.text, color: shape.color, shape: shape.shapeKey })}
+                    onClick={() => addTextNode(undefined, { text: '', label: shape.label, color: shape.color, shape: shape.shapeKey })}
                     className={`absolute top-1.5 right-1.5 p-1 rounded-md transition-all shadow-sm ${
                       isLight 
                         ? 'bg-white border border-slate-300 text-slate-600 hover:bg-indigo-600 hover:text-white' 
@@ -242,7 +229,7 @@ const SidebarToolsPanel = ({
                 <div
                   key={shape.label}
                   draggable
-                  onDragStart={(e) => onDragStartShape(e, shape.text, shape.color, shape.shapeKey)}
+                  onDragStart={(e) => onDragStartShape(e, shape.label, shape.color, shape.shapeKey)}
                   className={`group relative p-3 rounded-xl flex flex-col items-center justify-center gap-2 cursor-grab transition-all shadow-sm ${
                     isLight 
                       ? 'bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 text-slate-800' 
@@ -253,7 +240,7 @@ const SidebarToolsPanel = ({
                   <span className="text-[10px] font-medium">{shape.label}</span>
 
                   <button
-                    onClick={() => addTextNode(undefined, { text: shape.text, color: shape.color, shape: shape.shapeKey })}
+                    onClick={() => addTextNode(undefined, { text: '', label: shape.label, color: shape.color, shape: shape.shapeKey })}
                     className={`absolute top-1.5 right-1.5 p-1 rounded-md transition-all shadow-sm ${
                       isLight 
                         ? 'bg-white border border-slate-300 text-slate-600 hover:bg-indigo-600 hover:text-white' 

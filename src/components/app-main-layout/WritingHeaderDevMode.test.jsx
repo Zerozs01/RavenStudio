@@ -27,21 +27,22 @@ describe("WritingHeader Dev Mode styling", () => {
     vi.clearAllMocks();
   });
 
-  it("applies white background and DEV badge when running in Tauri Dev mode", async () => {
+  it("applies muted gray background, DEV badge, and hides app icon in Tauri Dev mode", async () => {
     mockInvoke.mockResolvedValue({
       isDev: true,
       env: "DEV",
       vaultPath: "C:\\Users\\Test\\Documents\\RavenStudio-Dev",
     });
 
-    const { container } = render(<WritingHeader activeTab="writing" />);
+    const { container } = render(<WritingHeader activeTab="canvas" />);
 
     await waitFor(() => {
       expect(screen.getByTestId("dev-mode-badge")).toBeInTheDocument();
     });
     const header = container.querySelector("header");
     expect(header).toHaveAttribute("data-dev-mode", "true");
-    expect(header.className).toContain("bg-white");
+    expect(header.className).toContain("bg-[#2c2c30]");
+    expect(screen.queryByAltText("Raven Studio")).not.toBeInTheDocument();
   });
 
   it("keeps standard dark header when running in Prod mode", async () => {

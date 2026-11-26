@@ -6,7 +6,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "vite:dev": "vite",
-    "dev": "pnpm run electron:dev",
+    "dev": "pnpm run tauri:dev",
     "build": "vite build",
     "test": "vitest run",
     "preview": "vite preview",

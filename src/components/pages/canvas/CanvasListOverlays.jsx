@@ -315,17 +315,7 @@ const CanvasListOverlays = ({
             onClick={() => setSettingsModal((prev) => ({ ...prev, visible: false }))}
           />
           <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[301] bg-[#0d0d0d] border border-white/10 rounded-2xl p-0 w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between p-4 border-b border-white/5 bg-[#151515]">
-              <h3 className="text-white font-bold flex items-center gap-2">
-                <Settings size={18} /> Canvas Settings
-              </h3>
-              <button
-                onClick={() => setSettingsModal((prev) => ({ ...prev, visible: false }))}
-                className="text-gray-500 hover:text-white"
-              >
-                <X size={18} />
-              </button>
-            </div>
+           
 
             <div className="p-6">
               <div className="flex gap-6">

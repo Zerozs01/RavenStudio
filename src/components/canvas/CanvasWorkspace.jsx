@@ -1,5 +1,5 @@
-import React, { useRef, useCallback, useEffect, useState } from 'react';
-import { ChevronRight, MousePointer, Pencil, Highlighter, Eraser } from 'lucide-react';
+import React, { useRef, useCallback, useEffect, useState, useMemo } from 'react';
+import { Moon, PanelLeft, Sun } from 'lucide-react';
 import 'reactflow/dist/style.css';
 import '@reactflow/node-resizer/dist/style.css';
 import { requireIpcRenderer } from '../../utils/electronBridge';
@@ -7,16 +7,34 @@ import { extractImageFilesFromEvent, savePastedImageToVault } from '../../utils/
 
 import CanvasEntityPalette from './workspace/CanvasEntityPalette';
 import CanvasFlowSurface from './workspace/CanvasFlowSurface';
-import CanvasTopToolbar from './workspace/CanvasTopToolbar';
 import CanvasWorkspaceModals from './workspace/CanvasWorkspaceModals';
 import CanvasBottomDock from './workspace/CanvasBottomDock';
 import CanvasDesignInspector from './workspace/CanvasDesignInspector';
-import { EDGE_STYLES, RELATIONSHIP_PRESETS } from './workspace/canvasConstants';
+import CanvasContextMenu from './workspace/CanvasContextMenu';
+import CanvasShapeDragOverlay from './workspace/CanvasShapeDragOverlay';
+import { EDGE_STYLES, RELATIONSHIP_PRESETS, DRAW_CREATE_TOOLS } from './workspace/canvasConstants';
+import { findDropTargetFrame } from './workspace/canvasLayerOrder';
 
 import useCanvasWorkspaceController from './workspace/useCanvasWorkspaceController';
-import { exportCanvasAsImage } from './workspace/canvasExportUtils';
 
 import { useUIStore } from '../../stores';
+
+const EMPTY_SELECTED_NODES = [];
+
+/**
+ * Computes a structural signature for the Layers panel that ignores x/y/dragging,
+ * so dragging a node at 100-144Hz preserves the previous array reference and avoids
+ * re-rendering CanvasEntityPalette / SidebarLayersPanel.
+ */
+const buildLayerPanelSignature = (nodes) => {
+  let sig = `${nodes.length}`;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const n = nodes[i];
+    const label = n.data?.label || n.data?.name || n.data?.title || n.name || '';
+    sig += `|${n.id}:${n.type}:${label}:${n.selected ? 1 : 0}:${n.locked ? 1 : 0}:${n.visible === false ? 0 : 1}:${n.parentId || ''}:${n.zIndex || 1}:${n.data?.isGroup ? 1 : 0}`;
+  }
+  return sig;
+};
 
 const CanvasWorkspace = ({ 
   canvasId, 
@@ -39,7 +57,10 @@ const CanvasWorkspace = ({
 }) => {
   const reactFlowWrapper = useRef(null);
   const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const toggleCanvasTheme = useUIStore((state) => state.toggleCanvasTheme);
+  const canvasBgColors = useUIStore((state) => state.canvasBgColors);
   const isLight = canvasTheme === 'light';
+  const canvasBgColor = canvasBgColors?.[canvasTheme] || (isLight ? '#cbd5e1' : '#27272a');
   const {
     addCharacterNode,
     addImageNode,
@@ -51,7 +72,12 @@ const CanvasWorkspace = ({
     toggleNodeVisibility,
     toggleNodeLock,
     selectNode,
+    groupSelectedNodes,
+    ungroupSelectedNodes,
     reorderNodeZIndex,
+    reorderLayer,
+    autoReparentNodesOnDrop,
+    deleteSelectedNodes,
     pages,
     activePageId,
     switchPage,
@@ -278,8 +304,9 @@ toggleMiniMapVisible,
     const canvas = drawingCanvasRef.current;
     if (canvas && reactFlowWrapper.current) {
       const rect = reactFlowWrapper.current.getBoundingClientRect();
-      canvas.width = rect.width;
-      canvas.height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
     }
   }, [currentTool, drawingCanvasRef]);
 
@@ -333,142 +360,287 @@ toggleMiniMapVisible,
     return () => window.removeEventListener('paste', handlePaste);
   }, [canvasId, reactFlowInstance, addImageNodeFromResearch]);
 
-  // Drag-to-create shape state
-  const [shapeDragBox, setShapeDragBox] = useState(null);
-  const isDraggingShapeRef = useRef(false);
-  const shapeDragStartRef = useRef(null);
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  const edgesRef = useRef(edges);
+  edgesRef.current = edges;
 
-  const isShapeToolActive = ['shape_rect', 'shape_circle', 'frame', 'text', 'note'].includes(activeTool);
+  const selectedFrameId = selectedNode?.type === 'frameNode' ? selectedNode.id : null;
+  const selectedFrameLabel =
+    selectedNode?.type === 'frameNode' ? (selectedNode.data?.label || 'New Frame') : '';
 
-  const handleShapeOverlayPointerDown = useCallback((e) => {
-    if (e.button !== 0 || !isShapeToolActive) return;
-    e.preventDefault();
-    e.stopPropagation();
-    isDraggingShapeRef.current = true;
-    shapeDragStartRef.current = { clientX: e.clientX, clientY: e.clientY };
-    setShapeDragBox({
-      startX: e.clientX,
-      startY: e.clientY,
-      currentX: e.clientX,
-      currentY: e.clientY,
-    });
-  }, [isShapeToolActive]);
+  const handleSaveSelectedFrameTemplate = useCallback(
+    (templateName) => {
+      if (!selectedFrameId) return null;
+      const currentNodes = nodesRef.current || [];
+      const frameNode = currentNodes.find((n) => n.id === selectedFrameId && n.type === 'frameNode');
+      if (!frameNode) return null;
 
-  const handleShapeOverlayPointerMove = useCallback((e) => {
-    if (!isDraggingShapeRef.current || !shapeDragStartRef.current) return;
-    setShapeDragBox((prev) => (prev ? { ...prev, currentX: e.clientX, currentY: e.clientY } : null));
+      const childIds = new Set();
+      const childNodes = [];
+      const collectDescendants = (parentId) => {
+        currentNodes.forEach((n) => {
+          if (n.parentId === parentId && !childIds.has(n.id)) {
+            childIds.add(n.id);
+            childNodes.push(n);
+            collectDescendants(n.id);
+          }
+        });
+      };
+      collectDescendants(frameNode.id);
+
+      const intraEdges = (edgesRef.current || []).filter(
+        (e) => childIds.has(e.source) && childIds.has(e.target)
+      );
+
+      return saveAsTemplate({
+        name: templateName,
+        frameNode,
+        childNodes,
+        intraEdges,
+      });
+    },
+    [selectedFrameId, saveAsTemplate]
+  );
+
+  // Preserve stable reference for Layers sidebar while dragging nodes (ignores x/y/dragging)
+  const layerNodesCacheRef = useRef({ sig: '', nodes: [] });
+  const layerNodes = useMemo(() => {
+    const sig = buildLayerPanelSignature(nodes);
+    if (sig === layerNodesCacheRef.current.sig) {
+      return layerNodesCacheRef.current.nodes;
+    }
+    layerNodesCacheRef.current = { sig, nodes };
+    return nodes;
+  }, [nodes]);
+
+  // Toggle CSS fast-path directly on wrapper DOM during pan/zoom/drag (0 React re-renders)
+  const interactionCountRef = useRef(0);
+  const activeDropFrameIdRef = useRef(null);
+
+  const clearDropFrameHighlight = useCallback(() => {
+    const prevId = activeDropFrameIdRef.current;
+    if (!prevId) return;
+    activeDropFrameIdRef.current = null;
+    const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(prevId) : prevId;
+    reactFlowWrapper.current
+      ?.querySelector(`.react-flow__node-frameNode[data-id="${escapedId}"]`)
+      ?.classList.remove('frame-drop-target');
   }, []);
 
-  const handleShapeOverlayPointerUp = useCallback((e) => {
-    if (!isDraggingShapeRef.current || !shapeDragStartRef.current || !reactFlowInstance) {
-      isDraggingShapeRef.current = false;
-      shapeDragStartRef.current = null;
-      setShapeDragBox(null);
-      return;
+  const handleInteractionStart = useCallback(() => {
+    interactionCountRef.current += 1;
+    reactFlowWrapper.current?.classList.add('canvas-interacting');
+  }, []);
+  const handleInteractionEnd = useCallback(() => {
+    interactionCountRef.current = Math.max(0, interactionCountRef.current - 1);
+    if (interactionCountRef.current === 0) {
+      reactFlowWrapper.current?.classList.remove('canvas-interacting');
     }
+  }, []);
 
-    const startX = shapeDragStartRef.current.clientX;
-    const startY = shapeDragStartRef.current.clientY;
-    const endX = e.clientX;
-    const endY = e.clientY;
+  const handleNodeDrag = useCallback(
+    (_event, node, draggedNodes) => {
+      if (!node || !reactFlowWrapper.current) return;
+      const draggedList = Array.isArray(draggedNodes) && draggedNodes.length > 0 ? draggedNodes : [node];
+      const draggedIds = new Set(draggedList.map((n) => n.id));
+      const allNodes = nodesRef.current;
+      const nodeMap = new Map(allNodes.map((n) => [n.id, n]));
+      draggedList.forEach((d) => {
+        const existing = nodeMap.get(d.id);
+        if (existing) {
+          nodeMap.set(d.id, {
+            ...existing,
+            position: d.position ?? existing.position,
+            width: d.width ?? existing.width,
+            height: d.height ?? existing.height,
+          });
+        }
+      });
 
-    const dragDistance = Math.hypot(endX - startX, endY - startY);
+      const primary = nodeMap.get(node.id) || node;
+      const parentNode = primary.parentId ? nodeMap.get(primary.parentId) : null;
+      const isLockedInGroup = parentNode?.type === 'frameNode' && parentNode.data?.isGroup;
+      const targetFrame =
+        (primary.parentId && draggedIds.has(primary.parentId)) || isLockedInGroup
+          ? null
+          : findDropTargetFrame(allNodes, primary, nodeMap, draggedIds);
+      const nextId = targetFrame?.id || null;
 
-    if (dragDistance < 8) {
-      // Simple click without drag -> create with standard dimensions
-      const position = reactFlowInstance.screenToFlowPosition({ x: startX, y: startY });
-      if (activeTool === 'shape_rect') {
-        addTextNode(position, { text: 'สี่เหลี่ยม', color: '#CA7C4C', shape: 'square' });
-      } else if (activeTool === 'shape_circle') {
-        addTextNode(position, { text: 'วงกลม', color: '#578088', shape: 'circle' });
-      } else if (activeTool === 'frame') {
-        addFrameNode(position);
-      } else if (activeTool === 'text') {
-        addTextNode(position, { text: '', color: '#CFB580', shape: 'square' });
-      } else if (activeTool === 'note') {
-        addTextNode(position, { color: '#fbbf24', text: 'Sticky Note', shape: 'square' });
+      if (nextId !== activeDropFrameIdRef.current) {
+        clearDropFrameHighlight();
+        if (nextId) {
+          activeDropFrameIdRef.current = nextId;
+          const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(nextId) : nextId;
+          reactFlowWrapper.current
+            .querySelector(`.react-flow__node-frameNode[data-id="${escapedId}"]`)
+            ?.classList.add('frame-drop-target');
+        }
       }
+    },
+    [clearDropFrameHighlight]
+  );
+
+  const handleNodeDragStop = useCallback(
+    (_event, node, draggedNodes) => {
+      handleInteractionEnd();
+      clearDropFrameHighlight();
+      const draggedList = Array.isArray(draggedNodes) && draggedNodes.length > 0 ? draggedNodes : node ? [node] : [];
+      autoReparentNodesOnDrop(draggedList);
+    },
+    [handleInteractionEnd, clearDropFrameHighlight, autoReparentNodesOnDrop]
+  );
+
+  const isShapeToolActive = DRAW_CREATE_TOOLS.includes(activeTool);
+
+  const [contextMenu, setContextMenu] = useState(null);
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
+
+  const selectedNodesForMenu = useMemo(
+    () => (contextMenu ? nodes.filter((n) => n.selected) : EMPTY_SELECTED_NODES),
+    [contextMenu, nodes]
+  );
+
+  const handleNodeContextMenu = useCallback(
+    (e, node) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!node.selected) {
+        selectNode(node.id, false);
+      }
+      setContextMenu({ x: e.clientX, y: e.clientY });
+    },
+    [selectNode]
+  );
+
+  const handleSelectionContextMenu = useCallback((e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({ x: e.clientX, y: e.clientY });
+  }, []);
+
+  const handlePaneContextMenu = useCallback((e) => {
+    e.preventDefault();
+    if (nodesRef.current.some((n) => n.selected)) {
+      setContextMenu({ x: e.clientX, y: e.clientY });
     } else {
-      // Drag-to-create: compute bounding box in flow coordinates
-      const minScreenX = Math.min(startX, endX);
-      const minScreenY = Math.min(startY, endY);
-      const maxScreenX = Math.max(startX, endX);
-      const maxScreenY = Math.max(startY, endY);
-
-      const flowTopLeft = reactFlowInstance.screenToFlowPosition({ x: minScreenX, y: minScreenY });
-      const flowBottomRight = reactFlowInstance.screenToFlowPosition({ x: maxScreenX, y: maxScreenY });
-
-      const flowWidth = Math.max(80, Math.round(flowBottomRight.x - flowTopLeft.x));
-      const flowHeight = Math.max(60, Math.round(flowBottomRight.y - flowTopLeft.y));
-
-      if (activeTool === 'shape_rect') {
-        addTextNode(flowTopLeft, {
-          text: '',
-          color: '#CA7C4C',
-          shape: 'square',
-          width: flowWidth,
-          height: flowHeight,
-        });
-      } else if (activeTool === 'shape_circle') {
-        addTextNode(flowTopLeft, {
-          text: '',
-          color: '#578088',
-          shape: 'circle',
-          width: flowWidth,
-          height: flowHeight,
-        });
-      } else if (activeTool === 'frame') {
-        addFrameNode(flowTopLeft, {
-          width: Math.max(200, flowWidth),
-          height: Math.max(150, flowHeight),
-        });
-      } else if (activeTool === 'text') {
-        addTextNode(flowTopLeft, {
-          text: '',
-          color: '#CFB580',
-          shape: 'square',
-          width: flowWidth,
-          height: flowHeight,
-        });
-      } else if (activeTool === 'note') {
-        addTextNode(flowTopLeft, {
-          color: '#fbbf24',
-          text: 'Sticky Note',
-          shape: 'square',
-          width: flowWidth,
-          height: flowHeight,
-        });
-      }
+      setContextMenu(null);
     }
+  }, []);
 
-    isDraggingShapeRef.current = false;
-    shapeDragStartRef.current = null;
-    setShapeDragBox(null);
-    setActiveTool('select');
-  }, [activeTool, reactFlowInstance, addTextNode, addFrameNode, setActiveTool]);
+  const handleLayerContextMenu = useCallback((e) => {
+    setContextMenu({ x: e.clientX, y: e.clientY });
+  }, []);
+
+  const handleSelectTool = useCallback(
+    (toolId) => {
+      if (activeTool === toolId) {
+        let center = { x: 300, y: 250 };
+        if (reactFlowInstance && reactFlowWrapper.current) {
+          const rect = reactFlowWrapper.current.getBoundingClientRect();
+          center = reactFlowInstance.screenToFlowPosition({
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          });
+        }
+        if (toolId === 'shape_rect') {
+          addTextNode(center, { text: '', label: 'Rectangle', color: '#CA7C4C', shape: 'square' });
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'shape_circle') {
+          addTextNode(center, { text: '', label: 'Circle', color: '#578088', shape: 'circle' });
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'shape_line') {
+          addTextNode(center, {
+            text: '',
+            label: 'Line',
+            color: '#94a3b8',
+            shape: 'line',
+            width: 180,
+            height: 32,
+            linePoints: { x1: 4, y1: 50, x2: 96, y2: 50 },
+          });
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'shape_arrow') {
+          addTextNode(center, {
+            text: '',
+            label: 'Arrow',
+            color: '#38bdf8',
+            shape: 'arrow',
+            width: 180,
+            height: 36,
+            linePoints: { x1: 4, y1: 50, x2: 94, y2: 50 },
+          });
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'shape_triangle') {
+          addTextNode(center, { text: '', label: 'Polygon', color: '#CFB580', shape: 'triangle' });
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'shape_hexagon') {
+          addTextNode(center, { text: '', label: 'Hexagon', color: '#864E3E', shape: 'hexagon' });
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'frame') {
+          addFrameNode(center);
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'text') {
+          addTextNode(center, { text: '', label: 'Text', color: 'transparent', shape: 'text', fontFamily: 'Sarabun', fontSizePx: 18 });
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'note') {
+          addTextNode(center, { color: '#fbbf24', text: '', label: 'Sticky Note', shape: 'note' });
+          setActiveTool('select');
+          return;
+        }
+      }
+
+      setActiveTool(toolId);
+      if (toolId === 'draw') {
+        setCurrentTool('pencil');
+      } else if (toolId === 'select' || toolId === 'hand' || toolId === 'scale') {
+        setCurrentTool('pan');
+      } else if (toolId === 'entity') {
+        setActiveSidebarMenu('scene');
+        if (isPaletteCollapsed) togglePaletteCollapsed();
+      } else if (toolId === 'template') {
+        setActiveSidebarMenu('templates');
+        if (isPaletteCollapsed) togglePaletteCollapsed();
+      }
+    },
+    [
+      activeTool,
+      reactFlowInstance,
+      addTextNode,
+      addFrameNode,
+      setActiveTool,
+      setCurrentTool,
+      setActiveSidebarMenu,
+      isPaletteCollapsed,
+      togglePaletteCollapsed,
+    ]
+  );
+
+  useEffect(() => {
+    const handleCanvasClose = () => {
+      onClose?.();
+    };
+    window.addEventListener('raven:canvas-close', handleCanvasClose);
+    return () => window.removeEventListener('raven:canvas-close', handleCanvasClose);
+  }, [onClose]);
 
   return (
-    <div className={`w-full h-full flex flex-col overflow-hidden transition-colors ${isLight ? 'bg-slate-100' : 'bg-[#1e1e1e]'}`}>
-      {/* Full-width Canva-Style Top Header Bar */}
-      <CanvasTopToolbar
-        canvasName={canvasName}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-        onSave={handleSave}
-        onClose={onClose}
-        saveStatus={saveStatus}
-        hasUnsavedChanges={hasUnsavedChanges}
-        onToggleMiniMap={toggleMiniMapVisible}
-        isMiniMapVisible={isMiniMapVisible}
-        isInspectorOpen={isInspectorOpen}
-        onToggleInspector={toggleInspector}
-        hasRelationshipChanges={hasRelationshipChanges}
-        onExportRelationships={handleExportRelationships}
-      />
-
+    <div
+      className="w-full h-full flex flex-col overflow-hidden transition-colors"
+      style={{ backgroundColor: canvasBgColor }}
+    >
       <div className="flex-1 w-full flex relative overflow-hidden">
         {!isPaletteCollapsed && (
           <CanvasEntityPalette
+            canvasName={canvasName}
             pages={pages}
             activePageId={activePageId}
             onSwitchPage={switchPage}
@@ -476,14 +648,19 @@ toggleMiniMapVisible,
             onRenamePage={renamePage}
             onRemovePage={removePage}
             onDuplicatePage={duplicatePage}
-            nodes={nodes}
+            nodes={layerNodes}
             onSelectNode={selectNode}
+            onLayerContextMenu={handleLayerContextMenu}
             onToggleNodeVisibility={toggleNodeVisibility}
             onToggleNodeLock={toggleNodeLock}
             onReorderZIndex={reorderNodeZIndex}
+            onReorderLayer={reorderLayer}
             templates={templates}
             onApplyTemplate={applyTemplate}
             onDeleteCustomTemplate={deleteCustomTemplate}
+            hasSelectedFrame={Boolean(selectedFrameId)}
+            selectedFrameLabel={selectedFrameLabel}
+            onSaveSelectedFrameTemplate={handleSaveSelectedFrameTemplate}
             addTextNode={addTextNode}
             addSceneNode={addSceneNode}
             addImageNode={addImageNode}
@@ -514,65 +691,53 @@ toggleMiniMapVisible,
           onDrop={onDrop}
         >
         {isPaletteCollapsed && (
-          <button
-            onClick={togglePaletteCollapsed}
-            className="absolute left-3 top-3 z-40 p-2 rounded-xl bg-[#0e1017]/90 border border-[#21273a] text-gray-300 hover:text-white hover:bg-[#151824] transition-colors shadow-xl animate-fade-in"
-            title="แสดงแถบเครื่องมือและเลเยอร์"
-            aria-label="Show entity palette"
+          <div
+            className={`absolute left-3 top-3 z-40 flex items-center gap-1.5 pl-3.5 pr-1.5 py-1.5 rounded-2xl border transition-colors animate-fade-in ${
+              isLight
+                ? 'bg-white border-slate-200/90 text-slate-800 shadow-[0_6px_24px_rgba(15,23,42,0.12),0_2px_6px_rgba(15,23,42,0.06)]'
+                : 'bg-[#252526] border-[#3c3c3c] text-gray-100 shadow-[0_8px_28px_rgba(0,0,0,0.45),0_2px_8px_rgba(0,0,0,0.28)]'
+            }`}
           >
-            <ChevronRight size={16} />
-          </button>
+            <span
+              className="text-xs font-semibold truncate max-w-[160px] pr-1 select-none"
+              title={canvasName || 'Untitled Canvas'}
+            >
+              {canvasName || 'Untitled Canvas'}
+            </span>
+            <div className={`w-px h-4 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
+            <button
+              type="button"
+              onClick={toggleCanvasTheme}
+              className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-amber-600 hover:bg-slate-100'
+                  : 'text-[#CFB580] hover:bg-white/10'
+              }`}
+              title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+              aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            >
+              {isLight ? <Moon size={14} /> : <Sun size={14} />}
+            </button>
+            <button
+              type="button"
+              onClick={togglePaletteCollapsed}
+              className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  : 'text-gray-300 hover:text-white hover:bg-white/10'
+              }`}
+              title="แสดงแถบเครื่องมือและเลเยอร์"
+              aria-label="Show entity palette"
+            >
+              <PanelLeft size={15} />
+            </button>
+          </div>
         )}
 
         {/* Figma-Style Bottom Floating Command Center */}
         <CanvasBottomDock
           activeTool={activeTool}
-          onSelectTool={(toolId) => {
-            if (activeTool === toolId) {
-              let center = { x: 300, y: 250 };
-              if (reactFlowInstance && reactFlowWrapper.current) {
-                const rect = reactFlowWrapper.current.getBoundingClientRect();
-                center = reactFlowInstance.screenToFlowPosition({
-                  x: rect.left + rect.width / 2,
-                  y: rect.top + rect.height / 2,
-                });
-              }
-              if (toolId === "shape_rect") {
-                addTextNode(center, { text: 'สี่เหลี่ยม', color: '#CA7C4C', shape: 'square' });
-                setActiveTool("select");
-                return;
-              } else if (toolId === "shape_circle") {
-                addTextNode(center, { text: 'วงกลม', color: '#578088', shape: 'circle' });
-                setActiveTool("select");
-                return;
-              } else if (toolId === "frame") {
-                addFrameNode(center);
-                setActiveTool("select");
-                return;
-              } else if (toolId === "text") {
-                addTextNode(center, { text: '', color: '#CFB580', shape: 'square' });
-                setActiveTool("select");
-                return;
-              } else if (toolId === "note") {
-                addTextNode(center, { color: '#fbbf24', text: 'Sticky Note', shape: 'square' });
-                setActiveTool("select");
-                return;
-              }
-            }
-
-            setActiveTool(toolId);
-            if (toolId === "draw") {
-              setCurrentTool("pencil");
-            } else if (toolId === "select") {
-              setCurrentTool("pan");
-            } else if (toolId === "entity") {
-              setActiveSidebarMenu("scene");
-              if (isPaletteCollapsed) togglePaletteCollapsed();
-            } else if (toolId === "template") {
-              setActiveSidebarMenu("templates");
-              if (isPaletteCollapsed) togglePaletteCollapsed();
-            }
-          }}
+          onSelectTool={handleSelectTool}
           canvasMode={canvasMode}
           onToggleCanvasMode={toggleCanvasMode}
           isLight={isLight}
@@ -581,10 +746,10 @@ toggleMiniMapVisible,
         {/* Floating Drawing Options (Shown when activeTool is draw/pencil/highlighter) */}
         {(currentTool === "pencil" || currentTool === "highlighter" || activeTool === "draw") && (
           <div
-            className={`absolute bottom-20 left-1/2 -translate-x-1/2 z-40 p-1.5 rounded-xl flex items-center gap-1.5 backdrop-blur-md transition-all shadow-xl ${
+            className={`absolute bottom-20 left-1/2 -translate-x-1/2 z-40 p-1.5 rounded-xl flex items-center gap-1.5 transition-colors shadow-lg ${
               isLight
                 ? "bg-white/95 border border-slate-200 text-slate-800 ring-1 ring-black/5"
-                : "bg-[#0e1017]/90 border border-[#21273a] text-gray-200"
+                : "bg-[#0e1017]/95 border border-[#21273a] text-gray-200"
             }`}
           >
             <div className="flex gap-1.5 px-1.5">
@@ -643,30 +808,15 @@ toggleMiniMapVisible,
           />
         )}
 
-        {/* Drag-to-Create Shape Overlay for Figma/Canva-style creation */}
+        {/* Drag-to-Create Shape Overlay for Figma/Canva-style creation (rAF DOM-driven) */}
         {isShapeToolActive && (
-          <div
-            className="absolute inset-0 z-30 cursor-crosshair select-none"
-            onPointerDown={handleShapeOverlayPointerDown}
-            onPointerMove={handleShapeOverlayPointerMove}
-            onPointerUp={handleShapeOverlayPointerUp}
-          >
-            {shapeDragBox && (
-              <div
-                className="absolute border-2 border-dashed border-sky-400 bg-sky-400/10 pointer-events-none rounded-sm transition-none"
-                style={{
-                  left: Math.min(shapeDragBox.startX, shapeDragBox.currentX),
-                  top: Math.min(shapeDragBox.startY, shapeDragBox.currentY),
-                  width: Math.abs(shapeDragBox.currentX - shapeDragBox.startX),
-                  height: Math.abs(shapeDragBox.currentY - shapeDragBox.startY),
-                }}
-              >
-                <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-black/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded shadow whitespace-nowrap">
-                  {Math.round(Math.abs(shapeDragBox.currentX - shapeDragBox.startX))} × {Math.round(Math.abs(shapeDragBox.currentY - shapeDragBox.startY))}
-                </div>
-              </div>
-            )}
-          </div>
+          <CanvasShapeDragOverlay
+            activeTool={activeTool}
+            reactFlowInstance={reactFlowInstance}
+            addTextNode={addTextNode}
+            addFrameNode={addFrameNode}
+            setActiveTool={setActiveTool}
+          />
         )}
 
         <CanvasFlowSurface
@@ -676,7 +826,15 @@ toggleMiniMapVisible,
           onEdgesChange={onEdgesChangeTracked}
           onConnect={onConnect}
           onEdgeClick={onEdgeClick}
-          onPaneClick={undefined}
+          onPaneClick={closeContextMenu}
+          onNodeContextMenu={handleNodeContextMenu}
+          onSelectionContextMenu={handleSelectionContextMenu}
+          onPaneContextMenu={handlePaneContextMenu}
+          onMoveStart={handleInteractionStart}
+          onMoveEnd={handleInteractionEnd}
+          onNodeDragStart={handleInteractionStart}
+          onNodeDrag={handleNodeDrag}
+          onNodeDragStop={handleNodeDragStop}
           onInit={setReactFlowInstance}
           selectedEdgeStyle={selectedEdgeStyle}
           onUndo={handleUndo}
@@ -689,11 +847,25 @@ toggleMiniMapVisible,
           onResetView={handleResetView}
           onToggleMiniMap={toggleMiniMapVisible}
           isMiniMapVisible={isMiniMapVisible}
+          isInspectorOpen={isInspectorOpen}
+          onToggleInspector={toggleInspector}
           hasRelationshipChanges={hasRelationshipChanges}
           onExportRelationships={handleExportRelationships}
           currentTool={currentTool}
           activeTool={activeTool}
           strokes={strokes}
+        />
+
+        <CanvasContextMenu
+          contextMenu={contextMenu}
+          selectedNodes={selectedNodesForMenu}
+          isLight={isLight}
+          onClose={closeContextMenu}
+          onGroup={groupSelectedNodes}
+          onUngroup={ungroupSelectedNodes}
+          onToggleLock={toggleNodeLock}
+          onToggleVisibility={toggleNodeVisibility}
+          onDelete={deleteSelectedNodes}
         />
 
         <CanvasWorkspaceModals
@@ -739,6 +911,8 @@ toggleMiniMapVisible,
           totalEdgesCount={edges.length}
           isOpen={isInspectorOpen}
           onClose={toggleInspector}
+          isMiniMapVisible={isMiniMapVisible}
+          onToggleMiniMap={toggleMiniMapVisible}
           isLight={isLight}
         />
       )}

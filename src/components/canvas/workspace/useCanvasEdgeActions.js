@@ -1,5 +1,13 @@
 import { useCallback } from 'react';
 import { addEdge, MarkerType } from 'reactflow';
+import { EDGE_DASH_PATTERNS } from './canvasConstants';
+
+export const resolveEdgeStroke = (colorOrKey, edgeStyles = {}) => {
+  if (typeof colorOrKey === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(colorOrKey)) {
+    return colorOrKey;
+  }
+  return edgeStyles[colorOrKey]?.stroke || edgeStyles.red?.stroke || '#ef4444';
+};
 
 const useCanvasEdgeActions = ({
   selectedEdgeStyle,
@@ -49,22 +57,36 @@ const useCanvasEdgeActions = ({
   const onEdgeClick = useCallback(
     (event, edge) => {
       event.stopPropagation();
-      const colorKey = edge.data?.colorKey || 'red';
+      const colorKey = edge.style?.stroke || edge.data?.colorKey || 'red';
+      const dashStyle = edge.data?.dashStyle || (edge.data?.dashed ? 'dashed' : 'solid');
       setEditingEdge({ edge, x: event.clientX, y: event.clientY });
       setEdgeLabelInput(edge.label || '');
       setEdgeStyleInput(colorKey);
-      setEdgeDashedInput(edge.data?.dashed || false);
+      setEdgeDashedInput(dashStyle);
       setEdgeNoteInput(edge.data?.relationshipNote || '');
     },
     [setEditingEdge, setEdgeLabelInput, setEdgeStyleInput, setEdgeDashedInput, setEdgeNoteInput]
   );
 
-  const updateEdge = useCallback(() => {
+  const updateEdge = useCallback((overrides = {}) => {
     if (!editingEdge) {
       return;
     }
 
-    const style = edgeStyles[edgeStyleInput] || edgeStyles.red;
+    const stroke = resolveEdgeStroke(edgeStyleInput, edgeStyles);
+    const dashStyle =
+      typeof edgeDashedInput === 'string'
+        ? edgeDashedInput
+        : edgeDashedInput
+        ? 'dashed'
+        : 'solid';
+    const strokeDasharray = EDGE_DASH_PATTERNS[dashStyle];
+    const strokeWidth = Math.max(1, Math.min(12, Number(overrides?.strokeWidth ?? editingEdge.edge?.style?.strokeWidth) || 2));
+    const rounded =
+      overrides?.rounded !== undefined
+        ? Boolean(overrides.rounded)
+        : editingEdge.edge?.style?.strokeLinecap === 'round';
+
     setEdges((currentEdges) =>
       currentEdges.map((edge) => {
         if (edge.id !== editingEdge.edge.id) {
@@ -76,14 +98,23 @@ const useCanvasEdgeActions = ({
           label: edgeLabelInput,
           style: {
             ...edge.style,
-            stroke: style.stroke,
-            strokeDasharray: edgeDashedInput ? '5 5' : undefined,
+            stroke,
+            strokeWidth,
+            strokeDasharray,
+            strokeLinecap: rounded ? 'round' : 'butt',
           },
           markerEnd: {
             type: MarkerType.ArrowClosed,
-            color: style.stroke,
+            color: stroke,
           },
-          data: { colorKey: edgeStyleInput, dashed: edgeDashedInput, relationshipNote: edgeNoteInput },
+          data: {
+            colorKey: edgeStyleInput,
+            dashed: dashStyle !== 'solid',
+            dashStyle,
+            strokeWidth,
+            rounded,
+            relationshipNote: edgeNoteInput,
+          },
         };
       })
     );

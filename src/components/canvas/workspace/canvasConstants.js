@@ -1,3 +1,43 @@
+export const SHAPE_TOOL_IDS = [
+  'shape_rect',
+  'shape_line',
+  'shape_arrow',
+  'shape_circle',
+  'shape_triangle',
+  'shape_hexagon',
+];
+
+export const DRAW_CREATE_TOOLS = [
+  ...SHAPE_TOOL_IDS,
+  'frame',
+  'text',
+  'note',
+];
+
+// Ordered by n8n sticky note colors first (Yellow, Orange, Red, Green, Blue, Purple, Gray),
+// followed by RavenStudio's additional palette colors.
+export const CANVAS_NOTE_COLOR_SWATCHES = [
+  '#f59e0b',
+  '#CA7C4C',
+  '#ef4444',
+  '#10b981',
+  '#38bdf8',
+  '#8b5cf6',
+  '#6b7280',
+  '#CFB580',
+  '#578088',
+  '#74948C',
+  '#864E3E',
+  '#ec4899',
+];
+
+export const EDGE_DASH_PATTERNS = {
+  solid: undefined,
+  dashed: '10 6',
+  shortDash: '5 4',
+  dotted: '1.5 4.5',
+};
+
 export const EDGE_STYLES = {
   dolphinGray: { stroke: '#74948C', label: 'Dolphin Gray', dashed: false },
   steelTeal: { stroke: '#578088', label: 'Steel Teal', dashed: false },

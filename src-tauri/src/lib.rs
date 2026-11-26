@@ -1,11 +1,13 @@
+pub mod bridge;
 pub mod db;
 pub mod ipc;
 pub mod vault;
 
+use bridge::{BridgeManager, BridgeState};
 use db::{DatabaseService, DbState};
 use ipc::raven_ipc_command;
 use std::fs;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::http::Response;
 use tauri::Manager;
 use vault::{VaultService, VaultState};
@@ -23,6 +25,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(DbState(Mutex::new(db_service)))
         .manage(VaultState(Mutex::new(vault_service)))
+        .manage(BridgeState(Arc::new(Mutex::new(BridgeManager::new()))))
         .invoke_handler(tauri::generate_handler![raven_ipc_command])
         // Custom protocol 1: vault:// (Windows WebView2 maps this to http://vault.localhost/)
         .register_uri_scheme_protocol("vault", move |_ctx, request| {

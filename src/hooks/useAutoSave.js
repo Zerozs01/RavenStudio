@@ -67,11 +67,12 @@ export const useAutoSave = ({
         if (!latestDoc || !latestScene) return;
 
         const { chapterIdx, sceneIdx } = latestScene;
+        const savedSnapshot = contentRef.current;
         const updatedDoc = buildSceneContentAutosaveDoc({
           currentDoc: latestDoc,
           chapterIdx,
           sceneIdx,
-          content: contentRef.current,
+          content: savedSnapshot,
         });
 
         if (updatedDoc) {
@@ -79,17 +80,23 @@ export const useAutoSave = ({
 
           const now = Date.now();
           if (now - lastSnapshotTimeRef.current > snapshotIntervalMs) {
-            await ipcRenderer?.invoke("vault:createSnapshot", {
-              docId: latestDoc.id,
-              data: updatedDoc,
+            const sceneObj = latestDoc?.manuscript?.[chapterIdx]?.scenes?.[sceneIdx];
+            const targetId = sceneObj?.id ? `${latestDoc.id}:${sceneObj.id}` : latestDoc.id;
+            await ipcRenderer?.invoke("snapshot:create", {
+              targetType: sceneObj?.id ? "scene" : "node",
+              targetId,
+              triggerSource: "auto_interval",
+              contentSnapshot: savedSnapshot,
             });
             lastSnapshotTimeRef.current = now;
             debugLog("Snapshot created at", new Date().toLocaleTimeString());
           }
 
-          lastSavedContentRef.current = contentRef.current;
+          lastSavedContentRef.current = savedSnapshot;
           setCurrentDoc(updatedDoc);
-          setHasUnsavedChanges(false);
+          if (contentRef.current === savedSnapshot) {
+            setHasUnsavedChanges(false);
+          }
 
           debugLog("Auto-saved at", new Date().toLocaleTimeString());
         }

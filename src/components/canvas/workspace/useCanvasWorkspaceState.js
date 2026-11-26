@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { createDefaultPage, createCanvasNodeId } from "./canvasSerialization";
+import { useUIStore } from "../../../stores";
 
 const useCanvasWorkspaceState = (initialProps = {}) => {
   const [reactFlowInstance, setReactFlowInstance] = useState(null);
@@ -20,7 +21,9 @@ const useCanvasWorkspaceState = (initialProps = {}) => {
   });
 
   const [activeTool, setActiveTool] = useState("select");
-  const [canvasMode, setCanvasMode] = useState("design"); // 'design' | 'relations'
+  const canvasMode = useUIStore((state) => state.canvasMode);
+  const setCanvasMode = useUIStore((state) => state.setCanvasMode);
+  const toggleCanvasMode = useUIStore((state) => state.toggleCanvasMode);
   const [layerSearchQuery, setLayerSearchQuery] = useState("");
 
   const [editingEdge, setEditingEdge] = useState(null);
@@ -82,10 +85,6 @@ const useCanvasWorkspaceState = (initialProps = {}) => {
       return [...prev, duplicated];
     });
     setHasUnsavedChanges(true);
-  }, []);
-
-  const toggleCanvasMode = useCallback(() => {
-    setCanvasMode((prev) => (prev === "design" ? "relations" : "design"));
   }, []);
 
   const handleFitView = useCallback(() => {

@@ -1,16 +1,21 @@
 pub mod backup;
+pub mod canvas_export;
 pub mod env_guard;
+pub mod knowledge;
 pub mod schema;
+pub mod snapshots;
 
 use backup::BackupReport;
 use env_guard::EnvironmentGuard;
+use knowledge::{BreadcrumbItem, KnowledgeNode};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Map, Value};
+use snapshots::{CreateSnapshotResult, RestoreSnapshotResult, SnapshotDiffResult, SnapshotMeta};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-pub const CURRENT_SCHEMA_VERSION: i64 = 1;
+pub const CURRENT_SCHEMA_VERSION: i64 = 3;
 
 pub struct DatabaseService {
     conn: Connection,
@@ -403,6 +408,237 @@ impl DatabaseService {
         }
         Ok(Value::Object(map))
     }
+
+    pub fn list_rel_timeline(&self, character_id: &str, project_id: &str) -> Result<Vec<Value>, String> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, character_id, project_id, chapter_key, chapter_title, snapshot, diff_note, created_at FROM character_rel_timeline WHERE character_id = ? AND project_id = ? ORDER BY created_at ASC")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![character_id, project_id], map_rel_timeline_row)
+            .map_err(|e| e.to_string())?;
+        Ok(rows.flatten().collect())
+    }
+
+    pub fn list_rel_timeline_by_project(&self, project_id: &str) -> Result<Vec<Value>, String> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, character_id, project_id, chapter_key, chapter_title, snapshot, diff_note, created_at FROM character_rel_timeline WHERE project_id = ? ORDER BY created_at ASC")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![project_id], map_rel_timeline_row)
+            .map_err(|e| e.to_string())?;
+        Ok(rows.flatten().collect())
+    }
+
+    pub fn save_rel_timeline(&self, id: &str, data: &Value) -> Result<bool, String> {
+        let character_id = data
+            .get("characterId")
+            .or_else(|| data.get("character_id"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let project_id = data
+            .get("projectId")
+            .or_else(|| data.get("project_id"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let chapter_key = data
+            .get("chapterKey")
+            .or_else(|| data.get("chapter_key"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        let chapter_title = data
+            .get("chapterTitle")
+            .or_else(|| data.get("chapter_title"))
+            .and_then(|v| v.as_str());
+        let snapshot_str = match data.get("snapshot") {
+            Some(Value::String(s)) => s.clone(),
+            Some(other) => other.to_string(),
+            None => "[]".to_string(),
+        };
+        let diff_note = data
+            .get("diffNote")
+            .or_else(|| data.get("diff_note"))
+            .and_then(|v| v.as_str());
+        let created_at = data
+            .get("createdAt")
+            .or_else(|| data.get("created_at"))
+            .and_then(|v| v.as_str());
+
+        self.conn
+            .execute(
+                "INSERT OR REPLACE INTO character_rel_timeline (id, character_id, project_id, chapter_key, chapter_title, snapshot, diff_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))",
+                params![id, character_id, project_id, chapter_key, chapter_title, snapshot_str, diff_note, created_at],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+
+    pub fn delete_rel_timeline(&self, id: &str) -> Result<bool, String> {
+        let changed = self
+            .conn
+            .execute("DELETE FROM character_rel_timeline WHERE id = ?", params![id])
+            .map_err(|e| e.to_string())?;
+        Ok(changed > 0)
+    }
+
+    pub fn delete_rel_timeline_by_char(&self, character_id: &str) -> Result<usize, String> {
+        let changed = self
+            .conn
+            .execute(
+                "DELETE FROM character_rel_timeline WHERE character_id = ?",
+                params![character_id],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(changed)
+    }
+
+    pub fn create_doc_snapshot(
+        &self,
+        target_type: &str,
+        target_id: &str,
+        label: Option<&str>,
+        trigger_source: &str,
+        content_snapshot: &str,
+        word_count: Option<i64>,
+    ) -> Result<CreateSnapshotResult, String> {
+        snapshots::create_snapshot(
+            &self.conn,
+            target_type,
+            target_id,
+            label,
+            trigger_source,
+            content_snapshot,
+            word_count,
+        )
+    }
+
+    pub fn list_doc_snapshots(
+        &self,
+        target_type: &str,
+        target_id: &str,
+        limit: usize,
+    ) -> Result<Vec<SnapshotMeta>, String> {
+        snapshots::list_snapshots(&self.conn, target_type, target_id, limit)
+    }
+
+    pub fn get_doc_snapshot_diff(
+        &self,
+        snapshot_id: &str,
+        current_content: &str,
+    ) -> Result<SnapshotDiffResult, String> {
+        snapshots::get_snapshot_diff(&self.conn, snapshot_id, current_content)
+    }
+
+    pub fn restore_doc_snapshot(
+        &self,
+        snapshot_id: &str,
+        current_content: &str,
+    ) -> Result<RestoreSnapshotResult, String> {
+        snapshots::restore_snapshot(&self.conn, snapshot_id, current_content)
+    }
+
+    pub fn create_knowledge_node(
+        &self,
+        project_id: Option<&str>,
+        parent_id: Option<&str>,
+        node_type: &str,
+        title: &str,
+        icon: Option<&str>,
+        cover_color: Option<&str>,
+        content_json: Option<&str>,
+        schema_json: Option<&Value>,
+        properties_json: Option<&Value>,
+        updated_by: &str,
+    ) -> Result<KnowledgeNode, String> {
+        knowledge::create_node(
+            &self.conn,
+            project_id,
+            parent_id,
+            node_type,
+            title,
+            icon,
+            cover_color,
+            content_json,
+            schema_json,
+            properties_json,
+            updated_by,
+        )
+    }
+
+    pub fn get_knowledge_node_with_breadcrumbs(
+        &self,
+        id: &str,
+    ) -> Result<Option<(KnowledgeNode, Vec<BreadcrumbItem>)>, String> {
+        match knowledge::get_node(&self.conn, id)? {
+            Some(node) => {
+                let breadcrumbs = knowledge::get_breadcrumbs(&self.conn, id)?;
+                Ok(Some((node, breadcrumbs)))
+            }
+            None => Ok(None),
+        }
+    }
+
+    pub fn list_knowledge_nodes(
+        &self,
+        parent_id: Option<&str>,
+        project_id: Option<&str>,
+    ) -> Result<Vec<KnowledgeNode>, String> {
+        knowledge::list_nodes(&self.conn, parent_id, project_id)
+    }
+
+    pub fn update_knowledge_node(
+        &self,
+        id: &str,
+        patch: &Value,
+    ) -> Result<Option<KnowledgeNode>, String> {
+        knowledge::update_node(&self.conn, id, patch)
+    }
+
+    pub fn delete_knowledge_node(&self, id: &str) -> Result<bool, String> {
+        knowledge::delete_node(&self.conn, id)
+    }
+
+    pub fn search_cross_link_targets(&self, query: &str) -> Result<Vec<Value>, String> {
+        knowledge::search_link_targets(&self.conn, query)
+    }
+
+    pub fn upsert_cross_link(
+        &self,
+        source_type: &str,
+        source_id: &str,
+        target_type: &str,
+        target_id: &str,
+        link_label: Option<&str>,
+    ) -> Result<Value, String> {
+        knowledge::upsert_cross_link(&self.conn, source_type, source_id, target_type, target_id, link_label)
+    }
+
+    pub fn list_cross_backlinks(
+        &self,
+        target_type: &str,
+        target_id: &str,
+    ) -> Result<Vec<Value>, String> {
+        knowledge::list_backlinks(&self.conn, target_type, target_id)
+    }
+}
+
+fn map_rel_timeline_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
+    let raw_snap: Option<String> = row.get(5)?;
+    let parsed_snap = raw_snap
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<Value>(s).ok())
+        .unwrap_or_else(|| json!([]));
+    Ok(json!({
+        "id": row.get::<_, String>(0)?,
+        "character_id": row.get::<_, String>(1)?,
+        "project_id": row.get::<_, String>(2)?,
+        "chapter_key": row.get::<_, String>(3)?,
+        "chapter_title": row.get::<_, Option<String>>(4)?,
+        "snapshot": parsed_snap,
+        "diff_note": row.get::<_, Option<String>>(6)?,
+        "created_at": row.get::<_, Option<String>>(7)?,
+    }))
 }
 
 pub struct DbState(pub Mutex<DatabaseService>);

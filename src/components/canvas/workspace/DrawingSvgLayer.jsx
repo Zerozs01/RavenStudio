@@ -1,5 +1,6 @@
 import React, { memo, useMemo } from "react";
 import { useViewport } from "reactflow";
+import { buildSmoothStrokePath } from "./strokeGeometry";
 
 /**
  * DrawingSvgLayer - Renders freehand drawing strokes dynamically
@@ -8,7 +9,7 @@ import { useViewport } from "reactflow";
  *
  * Performance Optimized:
  * - Paths (d string) are precomputed and cached with useMemo([strokes])
- * - Viewport panning/zooming only updates the transform matrix without recalculating path math
+ * - Viewport panning/zooming uses GPU-accelerated translate3d transform on <g>
  * - Returns null when strokes are empty
  */
 export const DrawingSvgLayer = memo(({ strokes = [] }) => {
@@ -29,21 +30,8 @@ export const DrawingSvgLayer = memo(({ strokes = [] }) => {
 
       if (!points || points.length === 0) return null;
 
-      // Construct smooth SVG path using midpoint quadratic curves
-      let d = "";
-      if (points.length === 1) {
-        d = `M ${points[0].x} ${points[0].y} L ${points[0].x} ${points[0].y}`;
-      } else if (points.length === 2) {
-        d = `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
-      } else {
-        d = `M ${points[0].x} ${points[0].y}`;
-        for (let i = 1; i < points.length - 2; i++) {
-          const xc = (points[i].x + points[i + 1].x) / 2;
-          const yc = (points[i].y + points[i + 1].y) / 2;
-          d += ` Q ${points[i].x} ${points[i].y}, ${xc} ${yc}`;
-        }
-        d += ` Q ${points[points.length - 2].x} ${points[points.length - 2].y}, ${points[points.length - 1].x} ${points[points.length - 1].y}`;
-      }
+      const d = buildSmoothStrokePath(points);
+      if (!d) return null;
 
       return {
         id: stroke.id,
@@ -59,7 +47,13 @@ export const DrawingSvgLayer = memo(({ strokes = [] }) => {
 
   return (
     <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-[3]">
-      <g transform={`translate(${x}, ${y}) scale(${zoom})`}>
+      <g
+        style={{
+          transform: `translate3d(${x}px, ${y}px, 0) scale(${zoom})`,
+          transformOrigin: "0 0",
+          willChange: "transform",
+        }}
+      >
         {renderedPaths.map((item) => (
           <path
             key={item.id}

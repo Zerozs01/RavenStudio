@@ -21,6 +21,7 @@ impl EnvironmentGuard {
     }
 
     /// Resolves the vault directory under `base_dir` based on compile-time mode.
+    /// In Production, prefers existing `RavenVault` directory so existing user manuscripts are never orphaned.
     pub fn resolve_vault_path(base_dir: &Path) -> PathBuf {
         Self::resolve_vault_path_for_mode(base_dir, Self::is_dev())
     }
@@ -28,6 +29,8 @@ impl EnvironmentGuard {
     pub fn resolve_vault_path_for_mode(base_dir: &Path, is_dev: bool) -> PathBuf {
         if is_dev {
             base_dir.join(DEV_VAULT_DIR)
+        } else if base_dir.join(LEGACY_PROD_VAULT_DIR).exists() {
+            base_dir.join(LEGACY_PROD_VAULT_DIR)
         } else {
             base_dir.join(PROD_VAULT_DIR)
         }
@@ -98,5 +101,21 @@ mod tests {
 
         let ok_dev = EnvironmentGuard::validate_vault_path_for_mode(&dev, true);
         assert!(ok_dev.is_ok(), "Dev mode must allow RavenStudio-Dev");
+    }
+
+    #[test]
+    fn test_resolve_vault_path_prefers_existing_raven_vault_in_prod() {
+        let base = std::env::temp_dir().join(format!("raven_env_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("RavenVault")).unwrap();
+        std::fs::create_dir_all(base.join("RavenStudio-Prod")).unwrap();
+
+        let prod_path = EnvironmentGuard::resolve_vault_path_for_mode(&base, false);
+        assert_eq!(prod_path, base.join("RavenVault"));
+
+        let dev_path = EnvironmentGuard::resolve_vault_path_for_mode(&base, true);
+        assert_eq!(dev_path, base.join("RavenStudio-Dev"));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

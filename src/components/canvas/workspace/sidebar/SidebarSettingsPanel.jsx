@@ -1,10 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Palette,
   Link2,
-  X
+  X,
+  RotateCcw,
+  Check,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useUIStore } from '../../../../stores';
+
+const DARK_BG_PRESETS = ['#27272a', '#1e1e1e', '#111827', '#ffffff'];
+const LIGHT_BG_PRESETS = ['#cbd5e1', '#f8fafc', '#e5e7eb', '#27272a'];
 
 const SidebarSettingsPanel = ({
   selectedEdgeStyle,
@@ -13,33 +20,154 @@ const SidebarSettingsPanel = ({
   onClose,
 }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
+  const canvasBgColors = useUIStore((state) => state.canvasBgColors);
+  const canvasBgPresets = useUIStore((state) => state.canvasBgPresets);
+  const setCanvasBgColor = useUIStore((state) => state.setCanvasBgColor);
+  const addCanvasBgPreset = useUIStore((state) => state.addCanvasBgPreset);
+  const removeCanvasBgPreset = useUIStore((state) => state.removeCanvasBgPreset);
+  const resetCanvasBgColors = useUIStore((state) => state.resetCanvasBgColors);
   const isLight = canvasTheme === 'light';
+
+  const [draftDarkBg, setDraftDarkBg] = useState(canvasBgColors?.dark || '#27272a');
+  const [draftLightBg, setDraftLightBg] = useState(canvasBgColors?.light || '#cbd5e1');
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setDraftDarkBg(canvasBgColors?.dark || '#27272a');
+    setDraftLightBg(canvasBgColors?.light || '#cbd5e1');
+  }, [canvasBgColors]);
+
+  const handleSaveBgSettings = () => {
+    setCanvasBgColor('dark', draftDarkBg);
+    setCanvasBgColor('light', draftLightBg);
+    addCanvasBgPreset('dark', draftDarkBg);
+    addCanvasBgPreset('light', draftLightBg);
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 1800);
+  };
+
+  const handleResetBgSettings = () => {
+    resetCanvasBgColors();
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 1800);
+  };
+
+  const renderModeColorPicker = ({ mode, label, Icon, value, onChange, presets }) => (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className={`flex items-center gap-1.5 text-[10px] font-semibold ${isLight ? 'text-slate-700' : 'text-gray-300'}`}>
+          <Icon size={11} />
+          {label}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="color"
+            value={value}
+            onChange={(e) => {
+              onChange(e.target.value);
+              setCanvasBgColor(mode, e.target.value);
+            }}
+            className="w-6 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
+            title={`เลือกสีพื้นหลัง ${label}`}
+          />
+          <span className={`text-[9px] font-mono uppercase ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
+            {value}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {presets.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            onClick={() => {
+              onChange(preset);
+              setCanvasBgColor(mode, preset);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              removeCanvasBgPreset(mode, preset);
+            }}
+            className={`w-5 h-5 rounded-md border transition-transform hover:scale-110 cursor-pointer ${
+              value.toLowerCase() === preset.toLowerCase()
+                ? 'ring-2 ring-sky-400 border-white scale-105'
+                : isLight
+                  ? 'border-slate-300'
+                  : 'border-white/20'
+            }`}
+            style={{ backgroundColor: preset }}
+            title={`${preset} (คลิกขวาเพื่อลบ)`}
+          />
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className={`w-full h-full flex flex-col transition-colors ${
       isLight ? 'bg-white border-r border-slate-200 text-slate-800' : 'bg-[#252526] border-r border-[#333333] text-gray-200'
     }`}>
       {/* Panel Header */}
-      <div className={`p-4 border-b flex items-center justify-between ${isLight ? 'border-slate-200 bg-white' : 'border-[#333333] bg-[#1e1e1e]'}`}>
-        <div>
-          <h3 className={`text-xs font-black uppercase tracking-widest ${isLight ? 'text-slate-800' : 'text-white'}`}>⚙️ Canvas Settings</h3>
-          <p className={`text-[9px] mt-1 ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>ตั้งค่าความสัมพันธ์และรูปแบบเส้นเชื่อม</p>
-        </div>
-        <button
-          onClick={onClose}
-          className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-100 text-slate-500 hover:text-slate-800' : 'hover:bg-white/5 text-gray-400 hover:text-white'}`}
-          title="ปิดหน้าต่างย่อย"
-        >
-          <X size={14} />
-        </button>
-      </div>
+      
 
       {/* Content */}
-      <div className="flex-1 p-4 space-y-5 overflow-y-auto minimal-scrollbar">
+      <div className="flex-1 p-3 space-y-4 overflow-y-auto minimal-scrollbar">
+        {/* Canvas Background Color Settings */}
+        <div>
+          <h4 className="flex items-center gap-1.5 text-[10px] font-bold text-sky-400 uppercase tracking-widest mb-2.5">
+            <Palette size={12} /> Canvas Background
+          </h4>
+
+          <div className={`border rounded-xl p-3 space-y-3 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-black/30 border-white/5'}`}>
+            {renderModeColorPicker({
+              mode: 'dark',
+              label: 'Dark Mode',
+              Icon: Moon,
+              value: draftDarkBg,
+              onChange: setDraftDarkBg,
+              presets: canvasBgPresets?.dark || DARK_BG_PRESETS,
+            })}
+
+            <div className={`border-t ${isLight ? 'border-slate-200' : 'border-white/5'}`} />
+
+            {renderModeColorPicker({
+              mode: 'light',
+              label: 'Light Mode',
+              Icon: Sun,
+              value: draftLightBg,
+              onChange: setDraftLightBg,
+              presets: canvasBgPresets?.light || LIGHT_BG_PRESETS,
+            })}
+
+            <div className="flex items-center gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={handleSaveBgSettings}
+                className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[10px] font-semibold transition-colors cursor-pointer"
+              >
+                {savedNotice ? <Check size={11} /> : null}
+                <span>{savedNotice ? 'บันทึกแล้ว' : 'บันทึก'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleResetBgSettings}
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                  isLight
+                    ? 'border-slate-300 text-slate-600 hover:bg-slate-200/70'
+                    : 'border-white/10 text-gray-400 hover:text-white hover:bg-white/10'
+                }`}
+                title="รีเซ็ตค่าเริ่มต้น"
+              >
+                <RotateCcw size={11} />
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Edge Styles Selector */}
         <div>
           <h4 className="flex items-center gap-1.5 text-[10px] font-bold text-red-400 uppercase tracking-widest mb-3">
-            <Link2 size={12} /> Default Relationship Color (สีสายสัมพันธ์หลัก)
+            <Link2 size={12} /> Default Relationship Color 
           </h4>
           
           <div className={`border rounded-xl p-3.5 space-y-3 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-black/30 border-white/5'}`}>
@@ -73,17 +201,7 @@ const SidebarSettingsPanel = ({
         </div>
 
         {/* Info Card */}
-        <div className={`p-3.5 rounded-xl border space-y-2 text-[10px] leading-relaxed ${
-          isLight ? 'bg-slate-50 border-slate-200 text-slate-600' : 'bg-white/[0.02] border-white/5 text-gray-400'
-        }`}>
-          <div className="flex items-center gap-1.5 text-indigo-500 font-bold">
-            <Palette size={12} />
-            <span>การปรับแต่งเส้นรายบุคคล</span>
-          </div>
-          <p className={`text-[9px] ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
-            หลังจากวาดเส้นเชื่อมระหว่างการ์ดแล้ว คุณสามารถ <span className={`font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>คลิกที่ตัวเส้นเชื่อม</span> เพื่อพิมพ์คำอธิบายความสัมพันธ์ (เช่น เป็นเพื่อนกัน, รักกัน) หรือแก้ไขสีของเส้นแต่ละเส้นเป็นกรณีพิเศษได้
-          </p>
-        </div>
+        
       </div>
     </div>
   );

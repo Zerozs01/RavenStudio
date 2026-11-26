@@ -250,6 +250,20 @@ const WriterPage = ({
     return () => window.removeEventListener('resize', handleResize);
   }, [setBinderOpen]);
 
+  const isZenMode = useUIStore((state) => state.isZenMode);
+  const toggleZenMode = useUIStore((state) => state.toggleZenMode);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        toggleZenMode();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleZenMode]);
+
   // Show "Select Project" if no currentDoc
   if (!currentDoc) {
     return <WriterEmptyState />;
@@ -373,6 +387,40 @@ const WriterPage = ({
 
       {researchPreviewItem && (
         <MediaPreviewModal item={researchPreviewItem} onClose={() => setResearchPreviewItem(null)} />
+      )}
+
+      {isZenMode && (
+        <div
+          data-testid="zen-quick-bar"
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#161616]/90 border border-white/15 shadow-xl backdrop-blur-md text-[11px]"
+        >
+          {[
+            { id: "scene", label: "Scene" },
+            { id: "poses", label: "Poses" },
+            { id: "words", label: "Vocab" },
+            { id: "symbols", label: "Symbols" },
+          ].map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              onClick={() => {
+                setToolkitTab?.(tool.id);
+                setRightSidebarOpen?.(true);
+              }}
+              className="px-2 py-1 rounded-full text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              {tool.label}
+            </button>
+          ))}
+          <div className="w-[1px] h-3.5 bg-white/15 mx-0.5" />
+          <button
+            type="button"
+            onClick={() => toggleZenMode()}
+            className="px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition-colors"
+          >
+            Exit Zen
+          </button>
+        </div>
       )}
     </div>
   );
