@@ -14,6 +14,10 @@ import CanvasContextMenu from './workspace/CanvasContextMenu';
 import CanvasShapeDragOverlay from './workspace/CanvasShapeDragOverlay';
 import { EDGE_STYLES, RELATIONSHIP_PRESETS, DRAW_CREATE_TOOLS } from './workspace/canvasConstants';
 import { findDropTargetFrame } from './workspace/canvasLayerOrder';
+import {
+  CANVAS_POINTER_DROP_EVENT,
+  resolveSafeDropClientPosition,
+} from './workspace/canvasPointerDrag';
 
 import useCanvasWorkspaceController from './workspace/useCanvasWorkspaceController';
 
@@ -84,6 +88,7 @@ const CanvasWorkspace = ({
     addPage,
     removePage,
     renamePage,
+    updatePageMeta,
     duplicatePage,
     activeTool,
     setActiveTool,
@@ -176,9 +181,57 @@ toggleMiniMapVisible,
     onSaveCharacter,
   });
 
+  const lastDragOverClientRef = useRef(null);
+
+  const spawnDroppedNode = useCallback(
+    (type, payload, position) => {
+      if (type === 'characterNode' && payload) {
+        addCharacterNode(payload, position);
+      } else if (type === 'placeNode' && payload) {
+        addPlaceNode(payload, position);
+      } else if (type === 'sceneNode') {
+        addSceneNode(position, payload);
+      } else if (type === 'textNode') {
+        addTextNode(position, payload);
+      } else if (type === 'imageNode') {
+        if (payload && payload.src) {
+          addImageNodeFromResearch(payload.src, payload.name, position);
+        } else {
+          addImageNode(position);
+        }
+      }
+    },
+    [addCharacterNode, addPlaceNode, addSceneNode, addTextNode, addImageNode, addImageNodeFromResearch]
+  );
+
+  useEffect(() => {
+    const handlePointerDrop = (e) => {
+      const detail = e?.detail;
+      if (!detail || !reactFlowWrapper.current || !reactFlowInstance) return;
+      const rect = reactFlowWrapper.current.getBoundingClientRect();
+      const { clientX, clientY, type, payload } = detail;
+      if (
+        clientX < rect.left ||
+        clientX > rect.right ||
+        clientY < rect.top ||
+        clientY > rect.bottom
+      ) {
+        return;
+      }
+      const position = reactFlowInstance.screenToFlowPosition({ x: clientX, y: clientY });
+      spawnDroppedNode(type, payload, position);
+    };
+
+    window.addEventListener(CANVAS_POINTER_DROP_EVENT, handlePointerDrop);
+    return () => window.removeEventListener(CANVAS_POINTER_DROP_EVENT, handlePointerDrop);
+  }, [reactFlowInstance, spawnDroppedNode]);
+
   const onDragOver = useCallback((event) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
+    if (event.clientX !== 0 || event.clientY !== 0) {
+      lastDragOverClientRef.current = { x: event.clientX, y: event.clientY };
+    }
   }, []);
 
   const onDrop = useCallback(
@@ -186,10 +239,13 @@ toggleMiniMapVisible,
       event.preventDefault();
       if (!reactFlowWrapper.current || !reactFlowInstance) return;
 
-      const position = reactFlowInstance.screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
+      const safeClientPos = resolveSafeDropClientPosition(
+        event,
+        reactFlowWrapper.current,
+        lastDragOverClientRef.current
+      );
+      lastDragOverClientRef.current = null;
+      const position = reactFlowInstance.screenToFlowPosition(safeClientPos);
 
       // === THE BIOLOGICAL VAULT PROTOCOL: DROP HANDLER ===
       const ipcRenderer = requireIpcRenderer();
@@ -228,7 +284,25 @@ toggleMiniMapVisible,
         }
       }
 
-      // 2. Web image drop (URL)
+      // 2. Internal drag flow (check before text/html so dragging Pose thumbnails or palette cards won't trigger web URL caching)
+      const type = event.dataTransfer.getData('application/reactflow/type');
+      const payloadStr = event.dataTransfer.getData('application/reactflow/payload');
+
+      if (type) {
+        let payload = null;
+        if (payloadStr) {
+          try {
+            payload = JSON.parse(payloadStr);
+          } catch (e) {
+            console.error("Failed to parse drag payload", e);
+          }
+        }
+
+        spawnDroppedNode(type, payload, position);
+        return;
+      }
+
+      // 3. Web image drop (URL)
       const htmlData = event.dataTransfer.getData('text/html');
       if (htmlData) {
         const match = htmlData.match(/<img[^>]+src="([^">]+)"/);
@@ -256,46 +330,11 @@ toggleMiniMapVisible,
           return;
         }
       }
-
-      // 3. Fallback: Internal drag flow
-      const type = event.dataTransfer.getData('application/reactflow/type');
-      const payloadStr = event.dataTransfer.getData('application/reactflow/payload');
-
-      if (!type) return;
-
-      let payload = null;
-      if (payloadStr) {
-        try {
-          payload = JSON.parse(payloadStr);
-        } catch (e) {
-          console.error("Failed to parse drag payload", e);
-        }
-      }
-
-      if (type === 'characterNode' && payload) {
-        addCharacterNode(payload, position);
-      } else if (type === 'placeNode' && payload) {
-        addPlaceNode(payload, position);
-      } else if (type === 'sceneNode') {
-        addSceneNode(position, payload);
-      } else if (type === 'textNode') {
-        addTextNode(position, payload);
-      } else if (type === 'imageNode') {
-        if (payload && payload.src) {
-          addImageNodeFromResearch(payload.src, payload.name, position);
-        } else {
-          addImageNode(position);
-        }
-      }
     },
     [
       canvasId,
       reactFlowInstance,
-      addCharacterNode,
-      addPlaceNode,
-      addSceneNode,
-      addTextNode,
-      addImageNode,
+      spawnDroppedNode,
       addImageNodeFromResearch,
     ]
   );
@@ -534,15 +573,30 @@ toggleMiniMapVisible,
 
   const handleSelectTool = useCallback(
     (toolId) => {
-      if (activeTool === toolId) {
-        let center = { x: 300, y: 250 };
+      const getCanvasCenter = () => {
         if (reactFlowInstance && reactFlowWrapper.current) {
           const rect = reactFlowWrapper.current.getBoundingClientRect();
-          center = reactFlowInstance.screenToFlowPosition({
+          return reactFlowInstance.screenToFlowPosition({
             x: rect.left + rect.width / 2,
             y: rect.top + rect.height / 2,
           });
         }
+        return { x: 300, y: 250 };
+      };
+
+      if (toolId === 'scene_card') {
+        addSceneNode(getCanvasCenter());
+        setActiveTool('select');
+        return;
+      }
+      if (toolId === 'image_card') {
+        addImageNode(getCanvasCenter());
+        setActiveTool('select');
+        return;
+      }
+
+      if (activeTool === toolId) {
+        const center = getCanvasCenter();
         if (toolId === 'shape_rect') {
           addTextNode(center, { text: '', label: 'Rectangle', color: '#CA7C4C', shape: 'square' });
           setActiveTool('select');
@@ -615,6 +669,8 @@ toggleMiniMapVisible,
       activeTool,
       reactFlowInstance,
       addTextNode,
+      addSceneNode,
+      addImageNode,
       addFrameNode,
       setActiveTool,
       setCurrentTool,
@@ -631,6 +687,31 @@ toggleMiniMapVisible,
     window.addEventListener('raven:canvas-close', handleCanvasClose);
     return () => window.removeEventListener('raven:canvas-close', handleCanvasClose);
   }, [onClose]);
+
+  const handleAddPoseImage = useCallback(
+    (pose) => {
+      if (!pose) return;
+      let position = { x: 300, y: 240 };
+      if (reactFlowInstance && reactFlowWrapper.current) {
+        const rect = reactFlowWrapper.current.getBoundingClientRect();
+        position = reactFlowInstance.screenToFlowPosition({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        });
+      }
+      if (pose.thumbnail) {
+        addImageNodeFromResearch(pose.thumbnail, pose.name || 'Pose', position);
+      } else {
+        addTextNode(position, {
+          text: `[ท่า ${pose.name || 'Pose'}]`,
+          label: pose.name || 'Pose',
+          shape: 'note',
+          color: '#7c3aed',
+        });
+      }
+    },
+    [reactFlowInstance, addImageNodeFromResearch, addTextNode]
+  );
 
   return (
     <div
@@ -905,6 +986,8 @@ toggleMiniMapVisible,
           onSaveAsTemplate={saveAsTemplate}
           activePage={activePage}
           onRenamePage={renamePage}
+          onUpdatePageMeta={updatePageMeta}
+          onAddPoseImage={handleAddPoseImage}
           onFitView={handleFitView}
           onResetView={handleResetView}
           totalNodesCount={nodes.length}

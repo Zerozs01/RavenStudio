@@ -36,9 +36,24 @@ const useCanvasChangeTracking = ({
   const updateNodeData = useCallback(
     (nodeId, newData) => {
       setNodes((currentNodes) => {
-        const updated = currentNodes.map((node) =>
-          node.id === nodeId ? { ...node, data: { ...node.data, ...newData } } : node
-        );
+        const hasWidth = typeof newData?.width === "number" && Number.isFinite(newData.width);
+        const hasHeight = typeof newData?.height === "number" && Number.isFinite(newData.height);
+        const updated = currentNodes.map((node) => {
+          if (node.id !== nodeId) return node;
+          const nextData = { ...node.data, ...newData };
+          if (!hasWidth && !hasHeight) {
+            return { ...node, data: nextData };
+          }
+          return {
+            ...node,
+            data: nextData,
+            style: {
+              ...(node.style || {}),
+              ...(hasWidth ? { width: newData.width } : {}),
+              ...(hasHeight ? { height: newData.height } : {}),
+            },
+          };
+        });
         return "collapsed" in (newData || {}) ? syncNodesVisibility(updated) : updated;
       });
       markAsChanged();

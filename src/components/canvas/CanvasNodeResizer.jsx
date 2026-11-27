@@ -4,7 +4,7 @@ import { NodeResizeControl, ResizeControlVariant } from "@reactflow/node-resizer
 import { useUIStore } from "../../stores";
 
 const LINE_POSITIONS = ["top", "right", "bottom", "left"];
-const EXTRA_CORNER_POSITIONS = ["top-right", "bottom-left", "bottom-right"];
+const EXTRA_CORNER_POSITIONS = ["top-right", "bottom-left"];
 const COMPACT_HEIGHT_THRESHOLD = 250;
 
 const CanvasNodeResizer = ({
@@ -85,9 +85,16 @@ const CanvasNodeResizer = ({
             />
           ))}
 
-          {/* Top-Left Corner Handle (always visible) */}
+          {/* Top-Left & Bottom-Right Corner Handles (always visible) */}
           <NodeResizeControl
             position="top-left"
+            variant={ResizeControlVariant.Handle}
+            {...sharedControlProps}
+            style={{ width: `${cornerSize}px`, height: `${cornerSize}px` }}
+            className={handleClass}
+          />
+          <NodeResizeControl
+            position="bottom-right"
             variant={ResizeControlVariant.Handle}
             {...sharedControlProps}
             style={{ width: `${cornerSize}px`, height: `${cornerSize}px` }}

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { useUIStore } from '../../../../stores';
+import { startCanvasPointerDrag } from '../canvasPointerDrag';
 
 const SidebarScenePanel = ({
   characters = [],
@@ -27,12 +28,6 @@ const SidebarScenePanel = ({
   const isLight = canvasTheme === 'light';
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'characters', 'places', 'scenes'
-
-  const onDragStart = (event, nodeType, payload) => {
-    event.dataTransfer.setData('application/reactflow/type', nodeType);
-    event.dataTransfer.setData('application/reactflow/payload', JSON.stringify(payload));
-    event.dataTransfer.effectAllowed = 'move';
-  };
 
   // Filter items based on search and selected filter type
   const filteredCharacters = useMemo(() => {
@@ -172,8 +167,7 @@ const SidebarScenePanel = ({
                 filteredCharacters.slice(0, 15).map((char, index) => (
                   <div
                     key={char.id || `char-${index}`}
-                    draggable
-                    onDragStart={(e) => onDragStart(e, 'characterNode', char)}
+                    onPointerDown={(e) => startCanvasPointerDrag({ event: e, type: 'characterNode', payload: char, label: char.name })}
                     onClick={() => addCharacterNode(char)}
                     className={`group w-full flex items-center justify-between p-2 rounded-xl transition-all text-left cursor-grab ${
                       isLight 
@@ -229,8 +223,7 @@ const SidebarScenePanel = ({
                 filteredPlaces.slice(0, 15).map((place, index) => (
                   <div
                     key={place.id || `place-${index}`}
-                    draggable
-                    onDragStart={(e) => onDragStart(e, 'placeNode', place)}
+                    onPointerDown={(e) => startCanvasPointerDrag({ event: e, type: 'placeNode', payload: place, label: place.name })}
                     onClick={() => addPlaceNode(place)}
                     className={`group w-full flex items-center justify-between p-2 rounded-xl transition-all text-left cursor-grab ${
                       isLight 
@@ -277,8 +270,7 @@ const SidebarScenePanel = ({
                 filteredScenes.slice(0, 15).map((scene, index) => (
                   <div
                     key={`${scene.projectId || ''}_${scene.chapterIdx ?? ''}_${scene.id || index}`}
-                    draggable
-                    onDragStart={(e) => onDragStart(e, 'sceneNode', scene)}
+                    onPointerDown={(e) => startCanvasPointerDrag({ event: e, type: 'sceneNode', payload: scene, label: scene.title || 'Scene' })}
                     onClick={() => addSceneNode(undefined, scene)}
                     className={`group w-full flex items-center justify-between p-2.5 rounded-xl transition-all text-left cursor-grab ${
                       isLight 

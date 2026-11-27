@@ -1,7 +1,7 @@
 import React, { memo, useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { Image as ImageIcon, X, Upload, Settings2, Maximize, Minimize, Square, FolderSync, FolderUp, Database } from 'lucide-react';
 import { showAlert } from '../../utils/dialogs';
-import { requireIpcRenderer } from '../../utils/electronBridge';
+import { requireIpcRenderer, resolveVaultUrl } from '../../utils/electronBridge';
 import { useVaultStore } from '../../stores/useVaultStore';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasNodeRotation from './CanvasNodeRotation';
@@ -162,17 +162,12 @@ const ImageNode = memo(({ data, selected, id }) => {
   // Size settings modal state
   const [showSizeModal, setShowSizeModal] = useState(false);
   const [showPromoteModal, setShowPromoteModal] = useState(false);
+  const [imageLoadError, setImageLoadError] = useState(false);
+  const resolvedSrc = useMemo(() => resolveVaultUrl(data.src), [data.src]);
 
-  const handleDragStart = (e) => {
-    e.preventDefault();
-    if (data.src) {
-      const ipcRenderer = requireIpcRenderer();
-      ipcRenderer.invoke('vault:startDragAsset', {
-        src: data.src,
-        label: data.label || 'canvas_asset'
-      }).catch(err => console.error("❌ Failed to start drag asset:", err));
-    }
-  };
+  useEffect(() => {
+    setImageLoadError(false);
+  }, [resolvedSrc]);
 
   // Current size (default 200x200)
   const width = data.width || 200;
@@ -323,15 +318,26 @@ const ImageNode = memo(({ data, selected, id }) => {
         {data.src ? (
           /* Image Display */
           <div className="relative w-full h-full group overflow-hidden rounded-xl">
-            <img 
-              src={data.src} 
-              alt={data.label || 'Mood Board Image'} 
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover nodrag cursor-grab active:cursor-grabbing"
-              draggable={true}
-              onDragStart={handleDragStart}
-            />
+            {imageLoadError ? (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 p-3 text-center bg-black/40 text-gray-500">
+                <ImageIcon size={22} className="text-rose-400/70" />
+                <p className="text-[10px] font-semibold text-gray-300 truncate max-w-full">
+                  {data.label || 'ไม่พบไฟล์รูปภาพ'}
+                </p>
+                <p className="text-[8px] text-gray-500">
+                  กดเปลี่ยนรูปหรือลบการ์ดนี้แล้วลากมาวางใหม่
+                </p>
+              </div>
+            ) : (
+              <img 
+                src={resolvedSrc} 
+                alt={data.label || 'Mood Board Image'} 
+                decoding="async"
+                className="w-full h-full object-cover select-none cursor-grab active:cursor-grabbing"
+                draggable={false}
+                onError={() => setImageLoadError(true)}
+              />
+            )}
             
             {/* Action Buttons - Top Right */}
             <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -368,13 +374,13 @@ const ImageNode = memo(({ data, selected, id }) => {
             </div>
 
             {/* Size indicator - Top Left */}
-            <div ref={sizeBadgeRef} className="absolute top-1 left-1 opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 px-1.5 py-0.5 rounded text-[8px] text-white/80 font-mono">
+            <div ref={sizeBadgeRef} className="absolute top-1 left-1 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity bg-black/70 px-1.5 py-0.5 rounded text-[8px] text-white/80 font-mono">
               {width}×{height}
             </div>
 
             {/* Label - Bottom */}
             <div 
-              className="absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-black/90 to-transparent nodrag"
+              className={`absolute bottom-0 left-0 right-0 p-1.5 bg-gradient-to-t from-black/90 to-transparent ${isEditingLabel ? 'nodrag' : ''}`}
               onDoubleClick={(e) => { e.stopPropagation(); setIsEditingLabel(true); }}
             >
               {isEditingLabel ? (

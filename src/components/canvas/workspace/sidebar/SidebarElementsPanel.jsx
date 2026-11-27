@@ -9,19 +9,12 @@ import {
   X,
   Plus
 } from 'lucide-react';
+import { startCanvasPointerDrag } from '../canvasPointerDrag';
 
 const SidebarElementsPanel = ({
   addTextNode,
   onClose,
 }) => {
-  const onDragStart = (event, shapeType, color, shapeKey) => {
-    event.dataTransfer.setData('application/reactflow/type', 'textNode');
-    event.dataTransfer.setData(
-      'application/reactflow/payload',
-      JSON.stringify({ text: shapeType, color: color, shape: shapeKey })
-    );
-    event.dataTransfer.effectAllowed = 'move';
-  };
 
   const shapes = [
     { label: 'Square', icon: Square, color: '#ef4444', text: 'สี่เหลี่ยม', shapeKey: 'square', bg: 'bg-red-500/10 hover:bg-red-500/20 text-red-400' },
@@ -62,8 +55,14 @@ const SidebarElementsPanel = ({
               return (
                 <div
                   key={shape.label}
-                  draggable
-                  onDragStart={(e) => onDragStart(e, shape.text, shape.color, shape.shapeKey)}
+                  onPointerDown={(e) =>
+                    startCanvasPointerDrag({
+                      event: e,
+                      type: 'textNode',
+                      payload: { text: shape.text, color: shape.color, shape: shape.shapeKey },
+                      label: shape.label,
+                    })
+                  }
                   className={`
                     group p-3 rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 cursor-grab transition-all duration-300
                     ${shape.bg}
@@ -109,8 +108,14 @@ const SidebarElementsPanel = ({
               return (
                 <div
                   key={shape.label}
-                  draggable
-                  onDragStart={(e) => onDragStart(e, shape.text, shape.color, shape.shapeKey)}
+                  onPointerDown={(e) =>
+                    startCanvasPointerDrag({
+                      event: e,
+                      type: 'textNode',
+                      payload: { text: shape.text, color: shape.color, shape: shape.shapeKey },
+                      label: shape.label,
+                    })
+                  }
                   className={`
                     group p-3 rounded-xl border border-white/5 flex flex-col items-center justify-center gap-2 cursor-grab transition-all duration-300
                     ${shape.bg}

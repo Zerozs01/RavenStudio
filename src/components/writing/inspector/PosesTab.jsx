@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { isWorldTemplate } from "../../../utils/atlasWorldBuilder";
 import { resolveVaultUrl } from "../../../utils/electronBridge";
+import { startCanvasPointerDrag } from "../../canvas/workspace/canvasPointerDrag";
 
 const PRIORITY_CATEGORIES = ["standing", "sitting", "laying_down"];
 
@@ -43,7 +44,7 @@ const buildCategoryOptions = (atlasMap = {}) => {
 const PREVIEW_ZOOM_MIN = 0.2;
 const PREVIEW_ZOOM_MAX = 6;
 
-const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => {
+const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals, onApplyPose }) => {
   const previewPanelRef = useRef(null);
   const previewViewportRef = useRef(null);
   const [previewPoseId, setPreviewPoseId] = useState("");
@@ -326,7 +327,21 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => 
           return (
             <div
               key={poseKey}
+              onPointerDown={(e) => {
+                if (!pose.thumbnail) return;
+                startCanvasPointerDrag({
+                  event: e,
+                  type: "imageNode",
+                  payload: {
+                    src: pose.thumbnail,
+                    name: pose.name || "Pose",
+                  },
+                  label: pose.name || "Pose",
+                });
+              }}
               className={`relative flex flex-col gap-2.5 rounded-xl border bg-[#151515] p-2.5 transition-all ${
+                pose.thumbnail ? "cursor-grab active:cursor-grabbing" : ""
+              } ${
                 isActivePreview
                   ? "border-violet-400/45 shadow-[0_0_0_1px_rgba(167,139,250,0.25)]"
                   : "border-white/5 hover:border-purple-500/50 hover:bg-purple-900/20"
@@ -338,7 +353,8 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => 
                     <img
                       src={resolveVaultUrl(pose.thumbnail)}
                       alt={pose.name || "Pose thumbnail"}
-                      className="h-full w-full object-cover"
+                      draggable={false}
+                      className="h-full w-full object-cover select-none"
                     />
                   ) : (
                     <span className="text-3xl">{pose.icon || "✨"}</span>
@@ -391,7 +407,7 @@ const PosesTab = ({ atlasCat, setAtlasCat, dbAtlas, insertText, setModals }) => 
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => insertText(`[ท่า ${pose.name}]`)}
+                  onClick={() => (onApplyPose ? onApplyPose(pose) : insertText?.(`[ท่า ${pose.name}]`))}
                   className="inline-flex flex-1 items-center justify-center rounded-lg border border-violet-500/30 bg-violet-500/12 px-2 py-1.5 text-[9px] font-black uppercase tracking-[0.14em] text-violet-100 transition-all hover:border-violet-400/55 hover:bg-violet-500/22"
                 >
                   Apply

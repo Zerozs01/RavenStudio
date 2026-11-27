@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { createCanvasNodeId, syncNodesVisibility } from './canvasSerialization';
 import { reorderCanvasLayers, resolveFrameAutoReparent } from './canvasLayerOrder';
-import { requireIpcRenderer } from '../../../utils/electronBridge';
+import { requireIpcRenderer, resolveVaultUrl } from '../../../utils/electronBridge';
 
 const useCanvasNodeActions = ({
   nodes,
@@ -112,7 +112,7 @@ const useCanvasNodeActions = ({
         markAsChanged();
       };
 
-      img.src = imageSrc;
+      img.src = resolveVaultUrl(imageSrc);
       setShowResearchBrowser(false);
     },
     [setNodes, updateNodeData, markAsChanged, setShowResearchBrowser]

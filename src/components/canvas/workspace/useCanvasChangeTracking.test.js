@@ -94,4 +94,32 @@ describe("useCanvasChangeTracking", () => {
     expect(shouldTrackEdgeChange({ type: "select" })).toBe(false);
     expect(shouldTrackEdgeChange({ type: "add" })).toBe(true);
   });
+
+  it("syncs node.style width/height when updateNodeData updates dimensions", () => {
+    const setNodes = vi.fn();
+    const setHasUnsavedChanges = vi.fn();
+    const isInitialLoadRef = { current: false };
+
+    const tracking = mountHook({
+      setNodes,
+      setHasUnsavedChanges,
+      isInitialLoadRef,
+      onNodesChange: vi.fn(),
+      onEdgesChange: vi.fn(),
+    });
+
+    tracking.updateNodeData("img-1", { width: 320, height: 240 });
+
+    const nodesUpdater = setNodes.mock.calls[0][0];
+    const nextNodes = nodesUpdater([
+      { id: "img-1", style: { width: 200, height: 200 }, data: { src: "vault://a.png" } },
+    ]);
+    expect(nextNodes).toEqual([
+      {
+        id: "img-1",
+        style: { width: 320, height: 240 },
+        data: { src: "vault://a.png", width: 320, height: 240 },
+      },
+    ]);
+  });
 });

@@ -73,6 +73,16 @@ const useCanvasWorkspaceState = (initialProps = {}) => {
     setHasUnsavedChanges(true);
   }, []);
 
+  const updatePageMeta = useCallback((pageId, patch) => {
+    if (!pageId || !patch) return;
+    setPages((prev) =>
+      prev.map((page) =>
+        page.id === pageId ? { ...page, ...patch } : page
+      )
+    );
+    setHasUnsavedChanges(true);
+  }, []);
+
   const duplicatePage = useCallback((pageId) => {
     setPages((prev) => {
       const source = prev.find((p) => p.id === pageId);
@@ -138,6 +148,7 @@ const useCanvasWorkspaceState = (initialProps = {}) => {
     addPage,
     removePage,
     renamePage,
+    updatePageMeta,
     duplicatePage,
     editingEdge,
     setEditingEdge,

@@ -1,7 +1,8 @@
-import React, { memo, useState, useRef, useEffect } from 'react';
+import React, { memo, useState, useRef, useEffect, useCallback } from 'react';
+import { useViewport } from 'reactflow';
 import { 
-  Film, CheckCircle2, Circle, Clock, AlertCircle, Edit3, 
-  Link2, Unlink, ExternalLink, FolderOpen
+  Film, CheckCircle2, Circle, Clock, AlertCircle, Settings, 
+  Link2, Unlink, ExternalLink, FolderOpen, X, GripHorizontal
 } from 'lucide-react';
 import CanvasNodeResizer from './CanvasNodeResizer';
 import CanvasNodeRotation from './CanvasNodeRotation';
@@ -11,34 +12,40 @@ import { useUIStore } from '../../stores';
 
 /**
  * SceneNode - Node for representing scenes/chapters in the plot timeline
- * Supports inline editing, document linking, and navigation to editor
- * 
- * Features:
- * - Link to actual document (targetDocId)
- * - Double-click: Edit inline
- * - Ctrl+Double-click: Navigate to Editor (if linked)
- * - Visual indicator: Linked/Unlinked status
+ * Supports inline Google-Doc-style writing, floating draggable settings, document linking, and navigation
  */
 const SCENE_STATUS_CONFIG = {
   'draft': { icon: <Circle size={10} />, color: 'text-gray-400 bg-gray-900/50', label: 'Draft' },
+  'todo': { icon: <Circle size={10} />, color: 'text-gray-400 bg-gray-900/50', label: 'Todo' },
   'writing': { icon: <Clock size={10} />, color: 'text-[#CFB580] bg-[#CFB580]/15', label: 'Writing' },
+  'in_progress': { icon: <Clock size={10} />, color: 'text-[#CFB580] bg-[#CFB580]/15', label: 'In Progress' },
+  'first_draft': { icon: <Clock size={10} />, color: 'text-sky-400 bg-sky-500/15', label: 'First Draft' },
   'revision': { icon: <AlertCircle size={10} />, color: 'text-[#CA7C4C] bg-[#CA7C4C]/20', label: 'Revision' },
+  'revised_draft': { icon: <AlertCircle size={10} />, color: 'text-[#CA7C4C] bg-[#CA7C4C]/20', label: 'Revised Draft' },
+  'final_draft': { icon: <CheckCircle2 size={10} />, color: 'text-indigo-400 bg-indigo-500/15', label: 'Final Draft' },
   'done': { icon: <CheckCircle2 size={10} />, color: 'text-[#74948C] bg-[#74948C]/15', label: 'Done' }
 };
 
 const SceneNode = memo(({ data, selected, id }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
   const isLight = canvasTheme === 'light';
-  const [isEditing, setIsEditing] = useState(false);
+  const { zoom } = useViewport();
+  const [isInlineWriting, setIsInlineWriting] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isColorMenuOpen, setIsColorMenuOpen] = useState(false);
+  const [popupOffset, setPopupOffset] = useState({ x: 0, y: 0 });
   const rotation = Number(data?.rotation) || 0;
   const isLocked = Boolean(data?.locked);
   const accentColor = /^#[0-9a-fA-F]{6}$/.test(data?.color || '') ? data.color : '#CA7C4C';
   const [localTitle, setLocalTitle] = useState(data.title || 'New Scene');
   const [localSummary, setLocalSummary] = useState(data.summary || '');
   const [localStatus, setLocalStatus] = useState(data.status || 'draft');
+  const [localTargetWords, setLocalTargetWords] = useState(Number(data.targetWords) || 1000);
+  const inlineBodyRef = useRef(null);
+  const inlineContainerRef = useRef(null);
   const titleRef = useRef(null);
   const colorMenuRef = useRef(null);
+  const popupDragRef = useRef({ active: false, startX: 0, startY: 0, originX: 0, originY: 0 });
 
   useEffect(() => {
     if (!isColorMenuOpen) return undefined;
@@ -57,32 +64,42 @@ const SceneNode = memo(({ data, selected, id }) => {
 
   // Sync local state with data when not editing
   useEffect(() => {
-    if (!isEditing) {
+    if (!isInlineWriting && !isSettingsOpen) {
       setLocalTitle(data.title || 'New Scene');
       setLocalSummary(data.summary || '');
       setLocalStatus(data.status || 'draft');
+      setLocalTargetWords(Number(data.targetWords) || 1000);
     }
-  }, [data.title, data.summary, data.status, isEditing]);
+  }, [data.title, data.summary, data.status, data.targetWords, isInlineWriting, isSettingsOpen]);
 
   useEffect(() => {
-    if (isEditing && titleRef.current) {
-      titleRef.current.focus();
-      titleRef.current.select();
+    if (isInlineWriting && inlineBodyRef.current) {
+      inlineBodyRef.current.focus();
+      const len = inlineBodyRef.current.value.length;
+      inlineBodyRef.current.setSelectionRange(len, len);
     }
-  }, [isEditing]);
+  }, [isInlineWriting]);
 
-  // Handle double-click: Ctrl+DblClick = Navigate, DblClick = Edit
+  useEffect(() => {
+    if (isSettingsOpen && titleRef.current) {
+      titleRef.current.focus();
+    }
+  }, [isSettingsOpen]);
+
+  // Handle double-click: Ctrl+DblClick = Navigate, DblClick = Inline Google-Doc-style writing
   const handleDoubleClick = (e) => {
     e.stopPropagation();
-    
+
     // Ctrl+Double-click = Navigate to Editor
     if (e.ctrlKey && isLinked && data.onNavigateToScene) {
       data.onNavigateToScene(data.targetDocId, data.targetChapterIdx, data.targetSceneIdx);
       return;
     }
-    
-    // Normal double-click = Edit mode
-    setIsEditing(true);
+
+    // Normal double-click = Inline writing directly inside card
+    if (!isSettingsOpen) {
+      setIsInlineWriting(true);
+    }
   };
 
   // Navigate button click
@@ -93,15 +110,66 @@ const SceneNode = memo(({ data, selected, id }) => {
     }
   };
 
-  const handleSave = () => {
-    setIsEditing(false);
+  const commitInlineWriting = useCallback(() => {
+    setIsInlineWriting(false);
     if (data.updateNodeData) {
-      data.updateNodeData(id, { 
-        title: localTitle, 
+      data.updateNodeData(id, {
+        title: localTitle,
         summary: localSummary,
-        status: localStatus 
       });
     }
+  }, [data, id, localTitle, localSummary]);
+
+  const handleSaveSettings = () => {
+    setIsSettingsOpen(false);
+    if (data.updateNodeData) {
+      data.updateNodeData(id, {
+        title: localTitle,
+        summary: localSummary,
+        status: localStatus,
+        targetWords: Math.max(1, Number(localTargetWords) || 1000),
+      });
+    }
+  };
+
+  const handleCancelSettings = () => {
+    setIsSettingsOpen(false);
+    setLocalTitle(data.title || 'New Scene');
+    setLocalSummary(data.summary || '');
+    setLocalStatus(data.status || 'draft');
+    setLocalTargetWords(Number(data.targetWords) || 1000);
+  };
+
+  const handlePopupHeaderPointerDown = (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    popupDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: popupOffset.x,
+      originY: popupOffset.y,
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const handlePopupHeaderPointerMove = (e) => {
+    if (!popupDragRef.current.active) return;
+    e.stopPropagation();
+    const scale = zoom || 1;
+    const dx = (e.clientX - popupDragRef.current.startX) / scale;
+    const dy = (e.clientY - popupDragRef.current.startY) / scale;
+    setPopupOffset({
+      x: Math.round(popupDragRef.current.originX + dx),
+      y: Math.round(popupDragRef.current.originY + dy),
+    });
+  };
+
+  const handlePopupHeaderPointerUp = (e) => {
+    if (!popupDragRef.current.active) return;
+    e.stopPropagation();
+    popupDragRef.current.active = false;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
   };
 
   // Link a document to this scene node
@@ -111,7 +179,7 @@ const SceneNode = memo(({ data, selected, id }) => {
         targetDocId: docId,
         targetChapterIdx: chapterIdx,
         targetSceneIdx: sceneIdx,
-        linkedScenePath: scenePath, // For display: "Chapter 1 > Scene 2"
+        linkedScenePath: scenePath,
       });
     }
   };
@@ -129,56 +197,57 @@ const SceneNode = memo(({ data, selected, id }) => {
     }
   };
 
-  const handleKeyDown = (e) => {
+  const handleSettingsKeyDown = (e) => {
     if (e.key === 'Escape') {
-      setIsEditing(false);
-      setLocalTitle(data.title || 'New Scene');
-      setLocalSummary(data.summary || '');
-      setLocalStatus(data.status || 'draft');
+      handleCancelSettings();
     }
     if (e.key === 'Enter' && e.ctrlKey) {
-      handleSave();
+      handleSaveSettings();
     }
   };
 
-  // View mode (not editing)
-  if (!isEditing) {
-    return (
-      <div 
-        className={`
-          relative group/node h-full w-full min-h-[190px] min-w-[220px] border-2 rounded-xl overflow-visible shadow-md
-          transition-colors duration-150 cursor-pointer
-          ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
-          ${selected 
-            ? 'ring-2' 
-            : isLight ? 'border-slate-200 hover:border-sky-400/75' : 'border-[#3c3c3c] hover:border-sky-400/75'
-          }
-        `}
-        style={{
-          transform: rotation ? `rotate(${rotation}deg)` : undefined,
-          borderColor: selected ? accentColor : isLinked ? `${accentColor}80` : undefined,
-          boxShadow: selected ? `0 0 0 2px ${accentColor}55` : undefined,
-        }}
-        onDoubleClick={handleDoubleClick}
-      >
-        <CanvasNodeResizer isVisible={selected && !isLocked} minWidth={220} minHeight={190} />
-        <CanvasNodeRotation
-          isVisible={selected && !isLocked}
-          rotation={rotation}
-          onRotate={(deg) => data?.updateNodeData?.(id, { rotation: deg })}
-        />
+  const currentTextCount =
+    data.wordCount !== undefined
+      ? Number(data.wordCount) || 0
+      : String((isInlineWriting ? localSummary : data.summary) || '').trim().length;
+  const targetTextCount = Number(data.targetWords) || 1000;
 
-        {/* Connection Handles */}
-        <CanvasDirectionalHandles
-          targetClassName={`!w-3 !h-3 !bg-[#CA7C4C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
-          sourceClassName={`!w-3 !h-3 !bg-[#CFB580] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
-        />
+  return (
+    <div
+      ref={inlineContainerRef}
+      className={`
+        relative group/node h-full w-full min-h-[190px] min-w-[220px] border-2 rounded-xl overflow-visible shadow-md
+        transition-colors duration-150 cursor-pointer
+        ${isLight ? 'bg-white text-slate-800' : 'bg-[#252526] text-white'}
+        ${selected
+          ? 'ring-2'
+          : isLight ? 'border-slate-200 hover:border-sky-400/75' : 'border-[#3c3c3c] hover:border-sky-400/75'
+        }
+      `}
+      style={{
+        transform: rotation ? `rotate(${rotation}deg)` : undefined,
+        borderColor: selected ? accentColor : isLinked ? `${accentColor}80` : undefined,
+        boxShadow: selected ? `0 0 0 2px ${accentColor}55` : undefined,
+      }}
+      onDoubleClick={handleDoubleClick}
+    >
+      <CanvasNodeResizer isVisible={selected && !isLocked} minWidth={220} minHeight={190} />
+      <CanvasNodeRotation
+        isVisible={selected && !isLocked}
+        rotation={rotation}
+        onRotate={(deg) => data?.updateNodeData?.(id, { rotation: deg })}
+      />
 
-        <div className="w-full h-full flex flex-col rounded-xl overflow-hidden">
+      {/* Connection Handles */}
+      <CanvasDirectionalHandles
+        targetClassName={`!w-3 !h-3 !bg-[#CA7C4C] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
+        sourceClassName={`!w-3 !h-3 !bg-[#CFB580] !border-2 ${isLight ? '!border-white' : '!border-[#252526]'}`}
+      />
 
+      <div className="w-full h-full flex flex-col rounded-xl overflow-hidden">
         {/* Header */}
         <div
-          className={`flex items-center gap-2 px-3 py-2 border-b ${isLight ? 'border-slate-200' : 'border-white/5'}`}
+          className={`flex items-center gap-2 px-3 py-2 border-b shrink-0 ${isLight ? 'border-slate-200' : 'border-white/5'}`}
           style={{ backgroundColor: `${accentColor}${isLight ? '1a' : '26'}` }}
         >
           <div
@@ -214,233 +283,300 @@ const SceneNode = memo(({ data, selected, id }) => {
           <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: accentColor }}>
             Scene
           </span>
-          
+
           {/* Scene Number */}
           {data.number && (
             <span className="ml-auto text-[10px] font-mono opacity-75" style={{ color: accentColor }}>#{data.number}</span>
           )}
-          
+
           {/* Link Status Icon */}
           {isLinked ? (
             <Link2 size={10} style={{ color: accentColor }} title="Linked to document" />
           ) : (
             <Unlink size={10} className={isLight ? "text-slate-400" : "text-gray-500"} title="Not linked" />
           )}
-          
-          {/* Edit button */}
-          <button 
-            onClick={(e) => { e.stopPropagation(); setIsEditing(true); }}
-            className={`p-1 rounded transition-colors ${isLight ? 'hover:bg-slate-200' : 'hover:bg-white/10'}`}
-            style={{ color: accentColor }}
-          >
-            <Edit3 size={10} />
-          </button>
-        </div>
 
-        {/* Content */}
-        <div className="p-3 space-y-2">
-          <h4 className={`text-sm font-bold line-clamp-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
-            {data.title || 'Untitled Scene'}
-          </h4>
-          
-          {/* Linked Path */}
-          {data.linkedScenePath && (
-            <div className="flex items-center gap-1 text-[9px] text-[#CA7C4C] bg-[#CA7C4C]/10 px-2 py-1 rounded">
-              <FolderOpen size={10} />
-              <span className="truncate">{data.linkedScenePath}</span>
-            </div>
-          )}
-          
-          {data.summary && (
-            <p className="text-[10px] text-gray-500 line-clamp-2 italic">
-              {data.summary}
-            </p>
-          )}
-
-          {/* Status Badge */}
-          <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${currentStatus.color}`}>
-            {currentStatus.icon}
-            <span>{currentStatus.label}</span>
-          </div>
-
-          {/* Word Count */}
-          {data.wordCount !== undefined && (
-            <div className="text-[9px] text-gray-600 font-mono">
-              {data.wordCount.toLocaleString()} words
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="px-3 pb-2 flex items-center justify-between">
-          <span className="text-[8px] text-[#CA7C4C]/50">
-            {isLinked ? 'Ctrl+DblClick to open' : 'Double-click to edit'}
-          </span>
-          
-          {isLinked && (
-            <button
-              onClick={handleNavigate}
-              className="flex items-center gap-1 text-[8px] text-[#CA7C4C] hover:text-white transition-colors"
-              title="Open in Editor"
-            >
-              <ExternalLink size={10} />
-              <span>Open</span>
-            </button>
-          )}
-        </div>
-        </div>
-
-        {/* Selection border (static to avoid continuous GPU repaint) */}
-        {selected && (
-          <div className="absolute inset-0 pointer-events-none border-2 border-[#CA7C4C]/60 rounded-xl" />
-        )}
-      </div>
-    );
-  }
-
-  // Edit mode
-  return (
-    <div 
-      className="relative group/node h-full w-full min-h-[260px] min-w-[300px] bg-[#0d0d0d] border-2 border-[#CA7C4C] rounded-xl overflow-visible shadow-2xl shadow-[0_0_30px_rgba(202,124,76,0.3)] nodrag nopan nowheel"
-      style={{ transform: rotation ? `rotate(${rotation}deg)` : undefined }}
-      onKeyDown={handleKeyDown}
-      onMouseDown={(e) => e.stopPropagation()}
-    >
-      <CanvasNodeResizer isVisible={selected && !isLocked} minWidth={300} minHeight={260} />
-      <CanvasNodeRotation
-        isVisible={selected && !isLocked}
-        rotation={rotation}
-        onRotate={(deg) => data?.updateNodeData?.(id, { rotation: deg })}
-      />
-
-      {/* Connection Handles */}
-      <CanvasDirectionalHandles
-        targetClassName="!w-3 !h-3 !bg-[#CA7C4C] !border-2 !border-[#0d0d0d]"
-        sourceClassName="!w-3 !h-3 !bg-[#CFB580] !border-2 !border-[#0d0d0d]"
-      />
-
-      <div className="w-full h-full flex flex-col rounded-xl overflow-hidden">
-
-      {/* Header */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-[#CA7C4C]/20 border-b border-[#CA7C4C]/30">
-        <Film size={14} className="text-[#CA7C4C]" />
-        <span className="text-[9px] font-black text-[#CA7C4C] uppercase tracking-widest">Edit Scene</span>
-      </div>
-
-      {/* Edit Form */}
-      <div className="p-3 space-y-3">
-        {/* Title */}
-        <div>
-          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">Title</label>
-          <input
-            ref={titleRef}
-            type="text"
-            value={localTitle}
-            onChange={(e) => setLocalTitle(e.target.value)}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-            onFocus={(e) => e.stopPropagation()}
-            className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-[#CA7C4C] transition-colors nodrag"
-            placeholder="Scene title..."
-          />
-        </div>
-
-        {/* Summary */}
-        <div>
-          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">Summary</label>
-          <textarea
-            value={localSummary}
-            onChange={(e) => setLocalSummary(e.target.value)}
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-            onFocus={(e) => e.stopPropagation()}
-            className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-3 py-2 text-[10px] text-white outline-none focus:border-[#CA7C4C] transition-colors resize-none h-14 nodrag"
-            placeholder="สรุปเนื้อหาของ Scene..."
-          />
-        </div>
-
-        {/* Status */}
-        <div>
-          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">Status</label>
-          <div className="flex gap-1">
-            {Object.entries(SCENE_STATUS_CONFIG).map(([key, config]) => (
-              <button
-                key={key}
-                onClick={() => setLocalStatus(key)}
-                className={`flex items-center gap-1 px-2 py-1 rounded text-[8px] font-bold transition-colors ${
-                  localStatus === key 
-                    ? config.color + ' ring-1 ring-white/30'
-                    : 'bg-white/5 text-gray-500 hover:text-white'
-                }`}
-              >
-                {config.icon}
-                <span>{config.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Link to Document Section */}
-        <div className="border-t border-[#CA7C4C]/30 pt-3">
-          <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-2">
-            Link to Document
-          </label>
-          
-          {isLinked ? (
-            <div className="flex items-center gap-2">
-              <div className="flex-1 flex items-center gap-1 text-[10px] text-[#CA7C4C] bg-[#CA7C4C]/15 px-2 py-1.5 rounded-lg truncate">
-                <Link2 size={12} />
-                <span className="truncate">{data.linkedScenePath || 'Linked'}</span>
-              </div>
-              <button
-                onClick={handleUnlink}
-                className="p-1.5 bg-red-900/30 hover:bg-red-600 text-red-500 hover:text-white rounded-lg transition-colors"
-                title="Unlink"
-              >
-                <Unlink size={12} />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => {
-                if (data.onOpenScenePicker) {
-                  data.onOpenScenePicker(id, handleLinkScene);
-                }
-              }}
-              className="w-full flex items-center justify-center gap-2 py-2 bg-[#CA7C4C]/15 hover:bg-[#CA7C4C]/30 text-[#CA7C4C] hover:text-white text-[10px] font-bold rounded-lg transition-colors"
-            >
-              <FolderOpen size={12} />
-              <span>เลือก Scene จาก Project</span>
-            </button>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex gap-2 pt-2">
+          {/* Settings button (opens floating Edit Scene popup) */}
           <button
-            onClick={() => {
-              setIsEditing(false);
-              setLocalTitle(data.title || 'New Scene');
-              setLocalSummary(data.summary || '');
-              setLocalStatus(data.status || 'draft');
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isInlineWriting) commitInlineWriting();
+              setPopupOffset({ x: 0, y: 0 });
+              setIsSettingsOpen((prev) => !prev);
             }}
-            className="flex-1 py-2 text-[10px] font-bold text-gray-500 hover:text-white hover:bg-white/5 rounded-lg transition-colors"
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className={`p-1 rounded transition-colors cursor-pointer nodrag ${isLight ? 'hover:bg-slate-200' : 'hover:bg-white/10'}`}
+            style={{ color: accentColor }}
+            title="Scene Settings"
+            aria-label="Scene Settings"
           >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            className="flex-1 py-2 text-[10px] font-bold bg-[#CA7C4C] hover:bg-[#CA7C4C]/80 text-white rounded-lg transition-colors"
-          >
-            Save
+            <Settings size={11} />
           </button>
         </div>
 
-        <div className="text-[8px] text-[#CA7C4C]/50 text-center">
-          Ctrl+Enter เพื่อบันทึก | Esc เพื่อยกเลิก
+        {/* Body (Normal view vs Google-Doc-style Inline Writing) */}
+        {isInlineWriting ? (
+          <div
+            className="flex-1 flex flex-col p-3 gap-1.5 min-h-0 nodrag nopan nowheel cursor-text"
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onBlur={(e) => {
+              if (!inlineContainerRef.current?.contains(e.relatedTarget)) {
+                commitInlineWriting();
+              }
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Escape' || (e.key === 'Enter' && e.ctrlKey)) {
+                e.preventDefault();
+                commitInlineWriting();
+              }
+            }}
+          >
+            <input
+              type="text"
+              value={localTitle}
+              onChange={(e) => setLocalTitle(e.target.value)}
+              placeholder="Scene title..."
+              className={`w-full bg-transparent text-sm font-bold outline-none border-b border-transparent focus:border-[#CA7C4C]/50 pb-0.5 ${
+                isLight ? 'text-slate-900 placeholder:text-slate-400' : 'text-white placeholder:text-gray-600'
+              }`}
+            />
+            {data.linkedScenePath && (
+              <div className="flex items-center gap-1 text-[9px] text-[#CA7C4C] bg-[#CA7C4C]/10 px-2 py-0.5 rounded shrink-0">
+                <FolderOpen size={10} />
+                <span className="truncate">{data.linkedScenePath}</span>
+              </div>
+            )}
+            <textarea
+              ref={inlineBodyRef}
+              value={localSummary}
+              onChange={(e) => setLocalSummary(e.target.value)}
+              placeholder="พิมพ์เนื้อหาหรือโน้ตย่อของฉากนี้..."
+              className={`flex-1 w-full bg-transparent text-[11px] leading-relaxed outline-none resize-none custom-scrollbar ${
+                isLight ? 'text-slate-700 placeholder:text-slate-400' : 'text-gray-200 placeholder:text-gray-600'
+              }`}
+            />
+          </div>
+        ) : (
+          <div className="flex-1 p-3 space-y-2 min-h-0 overflow-hidden">
+            <h4 className={`text-sm font-bold line-clamp-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+              {data.title || 'Untitled Scene'}
+            </h4>
+
+            {/* Linked Path */}
+            {data.linkedScenePath && (
+              <div className="flex items-center gap-1 text-[9px] text-[#CA7C4C] bg-[#CA7C4C]/10 px-2 py-1 rounded">
+                <FolderOpen size={10} />
+                <span className="truncate">{data.linkedScenePath}</span>
+              </div>
+            )}
+
+            {data.summary && (
+              <p className={`text-[10px] line-clamp-4 whitespace-pre-wrap leading-relaxed ${isLight ? 'text-slate-600' : 'text-gray-400'}`}>
+                {data.summary}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Footer with <hr> divider: Left = Current / Target, Right = Status + Open */}
+        <div className="mt-auto shrink-0">
+          <hr className={isLight ? 'border-slate-200 mx-3' : 'border-white/10 mx-3'} />
+          <div className="px-3 py-2 flex items-center justify-between gap-2">
+            <span className={`text-[10px] font-mono ${isLight ? 'text-slate-500' : 'text-gray-400'}`}>
+              {currentTextCount.toLocaleString()} / {targetTextCount.toLocaleString()}
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              {isLinked && (
+                <button
+                  type="button"
+                  onClick={handleNavigate}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className="flex items-center gap-1 text-[9px] text-[#CA7C4C] hover:text-white transition-colors nodrag"
+                  title="Open in Editor"
+                >
+                  <ExternalLink size={10} />
+                  <span>Open</span>
+                </button>
+              )}
+
+              <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-bold uppercase ${currentStatus.color}`}>
+                {currentStatus.icon}
+                <span>{currentStatus.label}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      </div>
+
+      {/* Selection border */}
+      {selected && (
+        <div className="absolute inset-0 pointer-events-none border-2 border-[#CA7C4C]/60 rounded-xl" />
+      )}
+
+      {/* Draggable Floating Edit Scene Settings Popup */}
+      {isSettingsOpen && (
+        <div
+          className="absolute top-0 left-0 z-[90] w-[360px] bg-[#0d0d0d] border-2 border-[#CA7C4C] rounded-xl overflow-hidden shadow-2xl shadow-[0_0_30px_rgba(202,124,76,0.3)] nodrag nopan nowheel cursor-default"
+          style={{
+            transform: `translate3d(${popupOffset.x}px, ${popupOffset.y}px, 0)`,
+          }}
+          onKeyDown={handleSettingsKeyDown}
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          {/* Draggable Header + Inline Single-Row Status Toggle List */}
+          <div
+            onPointerDown={handlePopupHeaderPointerDown}
+            onPointerMove={handlePopupHeaderPointerMove}
+            onPointerUp={handlePopupHeaderPointerUp}
+            onPointerCancel={handlePopupHeaderPointerUp}
+            className="flex items-center justify-between gap-2 px-3 py-2 bg-[#CA7C4C]/20 border-b border-[#CA7C4C]/30 cursor-grab active:cursor-grabbing select-none"
+            title="ลากเพื่อย้ายตำแหน่งหน้าต่าง"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <GripHorizontal size={13} className="text-[#CA7C4C]/70 shrink-0" />
+              <Film size={13} className="text-[#CA7C4C] shrink-0" />
+              <span className="text-[10px] font-black text-[#CA7C4C] uppercase tracking-widest truncate">
+                Edit Scene
+              </span>
+            </div>
+
+            <div
+              className="flex items-center gap-1.5 shrink-0"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <select
+                value={localStatus}
+                onChange={(e) => setLocalStatus(e.target.value)}
+                className="bg-[#141416] text-[10px] font-bold text-gray-100 border border-[#CA7C4C]/40 rounded-md px-2 py-1 outline-none cursor-pointer hover:border-[#CA7C4C]"
+                aria-label="Scene Status"
+              >
+                {Object.entries(SCENE_STATUS_CONFIG).map(([key, config]) => (
+                  <option key={key} value={key}>
+                    {config.label}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={handleCancelSettings}
+                className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                title="Close"
+                aria-label="Close Scene Settings"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+
+          {/* Popup Body */}
+          <div className="p-3.5 space-y-3">
+            {/* Title & Target */}
+            <div className="grid grid-cols-[1fr_84px] gap-2">
+              <div>
+                <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">
+                  Title
+                </label>
+                <input
+                  ref={titleRef}
+                  type="text"
+                  value={localTitle}
+                  onChange={(e) => setLocalTitle(e.target.value)}
+                  className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#CA7C4C] transition-colors"
+                  placeholder="Scene title..."
+                />
+              </div>
+              <div>
+                <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">
+                  Target
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={localTargetWords}
+                  onChange={(e) => setLocalTargetWords(e.target.value)}
+                  className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-2 py-1.5 text-xs text-white text-right font-mono outline-none focus:border-[#CA7C4C] transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Summary */}
+            <div>
+              <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1">
+                Summary
+              </label>
+              <textarea
+                value={localSummary}
+                onChange={(e) => setLocalSummary(e.target.value)}
+                className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-2.5 py-2 text-[11px] text-white outline-none focus:border-[#CA7C4C] transition-colors resize-none h-20 custom-scrollbar"
+                placeholder="สรุปเนื้อหาของ Scene..."
+              />
+            </div>
+
+            {/* Link to Document Section */}
+            <div className="border-t border-[#CA7C4C]/30 pt-2.5">
+              <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1.5">
+                Link to Document
+              </label>
+
+              {isLinked ? (
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 flex items-center gap-1.5 text-[10px] text-[#CA7C4C] bg-[#CA7C4C]/15 px-2.5 py-1.5 rounded-lg truncate">
+                    <Link2 size={12} className="shrink-0" />
+                    <span className="truncate">{data.linkedScenePath || 'Linked'}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleUnlink}
+                    className="p-1.5 bg-red-900/30 hover:bg-red-600 text-red-500 hover:text-white rounded-lg transition-colors cursor-pointer"
+                    title="Unlink"
+                  >
+                    <Unlink size={12} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (data.onOpenScenePicker) {
+                      data.onOpenScenePicker(id, handleLinkScene);
+                    }
+                  }}
+                  className="w-full flex items-center justify-center gap-2 py-2 bg-[#CA7C4C]/15 hover:bg-[#CA7C4C]/30 text-[#CA7C4C] hover:text-white text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
+                >
+                  <FolderOpen size={12} />
+                  <span>เลือก Scene จาก Project</span>
+                </button>
+              )}
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleCancelSettings}
+                className="flex-1 py-1.5 text-[10px] font-bold text-gray-500 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveSettings}
+                className="flex-1 py-1.5 text-[10px] font-bold bg-[#CA7C4C] hover:bg-[#CA7C4C]/80 text-white rounded-lg transition-colors cursor-pointer"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 });

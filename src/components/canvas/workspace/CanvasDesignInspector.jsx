@@ -1,4 +1,4 @@
-import React, { memo, useState, useEffect } from "react";
+import React, { memo, useState, useEffect, useMemo, useCallback } from "react";
 import {
   Sliders,
   Maximize2,
@@ -23,9 +23,38 @@ import {
   FlipVertical2,
   ChevronDown,
   PanelRightClose,
+  Wind,
+  Tag,
+  Users,
+  Activity,
 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { EDGE_STYLES, RELATIONSHIP_PRESETS } from "./canvasConstants";
 import { WRITER_FONTS, resolveCanvasFontSizePx } from "../../../constants/writerFonts";
+import { useVaultStore, useUIStore } from "../../../stores";
+import { useDocumentStore } from "../../../stores/useDocumentStore";
+import SceneInfoTab from "../../writing/inspector/SceneInfoTab";
+import SceneSupportTab from "../../writing/inspector/SceneSupportTab";
+import SceneSymbolicBombsTab from "../../writing/inspector/SceneSymbolicBombsTab";
+import SceneCharacterArcSection from "../../writing/inspector/SceneCharacterArcSection";
+import SceneMetricsTab from "../../writing/inspector/SceneMetricsTab";
+
+const CANVAS_WRITER_TABS = [
+  { key: "scene", title: "Scene Info", icon: Layers },
+  { key: "body", title: "Poses", icon: Wind },
+  { key: "symbols", title: "Symbolic Bombs", icon: Tag },
+  { key: "arc", title: "Character Arc Check", icon: Users },
+  { key: "metrics", title: "Scene Metrics", icon: Activity },
+];
+
+const VIRTUAL_SELECTED_SCENE = { chapterIdx: 0, sceneIdx: 0 };
+const LEGACY_CANVAS_STATUS_MAP = {
+  draft: "todo",
+  writing: "in_progress",
+  revision: "revised_draft",
+};
+const normalizeCanvasInspectorStatus = (status) =>
+  LEGACY_CANVAS_STATUS_MAP[status] || status || "todo";
 
 const COLOR_PRESETS = [
   "rgba(18, 22, 32, 0.7)",
@@ -52,6 +81,8 @@ const CanvasDesignInspector = ({
   onSaveAsTemplate,
   activePage,
   onRenamePage,
+  onUpdatePageMeta,
+  onAddPoseImage,
   onFitView,
   onResetView,
   totalNodesCount = 0,
@@ -70,6 +101,123 @@ const CanvasDesignInspector = ({
   const [opacity, setOpacity] = useState(100);
   const [cornerRadius, setCornerRadius] = useState(0);
   const [isSharpMenuOpen, setIsSharpMenuOpen] = useState(false);
+  const [overviewTab, setOverviewTab] = useState("scene");
+  const [sceneNodeInspectorMode, setSceneNodeInspectorMode] = useState("scene"); // 'scene' | 'design'
+  const [localAtlasCat, setLocalAtlasCat] = useState("standing");
+
+  const currentDoc = useDocumentStore((state) => state?.currentDoc);
+  const dbAtlas = useVaultStore((state) => state?.dbAtlas);
+
+  const uiStoreSlice = useUIStore(
+    useShallow((state) => ({
+      atlasCat: state?.atlasCat,
+      setAtlasCat: state?.setAtlasCat,
+      setModals: state?.setModals,
+    }))
+  );
+  const resolvedAtlasCat = uiStoreSlice?.atlasCat ?? localAtlasCat;
+  const handleSetAtlasCat = uiStoreSlice?.setAtlasCat || setLocalAtlasCat;
+  const setModals = uiStoreSlice?.setModals;
+
+  const isSceneNodeSelected = selectedNode?.type === "sceneNode";
+  const showWriterInspector =
+    (!selectedNode && !selectedEdge) ||
+    (isSceneNodeSelected && sceneNodeInspectorMode === "scene");
+
+  const inspectorContextKey = isSceneNodeSelected
+    ? `node:${selectedNode.id}`
+    : `page:${activePage?.id || "page_main"}`;
+
+  const virtualSceneObj = useMemo(() => {
+    if (isSceneNodeSelected) {
+      const data = selectedNode.data || {};
+      return {
+        id: selectedNode.id,
+        title: data.title || "Untitled Scene",
+        synopsis: data.summary ?? data.synopsis ?? "",
+        notes: data.notes || "",
+        status: normalizeCanvasInspectorStatus(data.status),
+        label: data.label ?? null,
+        metrics: data.metrics,
+        symbolBeats: data.symbolBeats,
+        targetWords: data.targetWords,
+        rating: data.rating,
+        characterArcBeats: data.characterArcBeats,
+      };
+    }
+
+    return {
+      id: activePage?.id || "page_main",
+      title: activePage?.name || "Canvas Page",
+      synopsis: activePage?.synopsis || "",
+      notes: activePage?.notes || "",
+      status: normalizeCanvasInspectorStatus(activePage?.status),
+      label: activePage?.label ?? null,
+      metrics: activePage?.metrics,
+      symbolBeats: activePage?.symbolBeats,
+      targetWords: activePage?.targetWords,
+      rating: activePage?.rating,
+      characterArcBeats: activePage?.characterArcBeats,
+    };
+  }, [isSceneNodeSelected, selectedNode, activePage]);
+
+  const virtualChapterObj = useMemo(
+    () => ({
+      id: activePage?.id || "canvas_page",
+      title: activePage?.name || "Canvas Page",
+      characters: Array.isArray(currentDoc?.characters)
+        ? currentDoc.characters.filter((c) => c && !c.isTrashed).map((c) => c.id)
+        : [],
+      scenes: [virtualSceneObj],
+    }),
+    [activePage?.id, activePage?.name, currentDoc?.characters, virtualSceneObj]
+  );
+
+  const virtualManuscript = useMemo(() => [virtualChapterObj], [virtualChapterObj]);
+
+  const getVirtualManuscript = useCallback(
+    () => virtualManuscript,
+    [virtualManuscript]
+  );
+
+  const getVirtualSceneObj = useCallback(
+    () => virtualSceneObj,
+    [virtualSceneObj]
+  );
+
+  const updateCanvasInspectorMeta = useCallback(
+    (_chapterIdx, _sceneIdx, patch) => {
+      if (!patch || typeof patch !== "object") return;
+      if (isSceneNodeSelected && selectedNode?.id) {
+        const mappedPatch = { ...patch };
+        if (Object.prototype.hasOwnProperty.call(mappedPatch, "synopsis")) {
+          mappedPatch.summary = mappedPatch.synopsis;
+          delete mappedPatch.synopsis;
+        }
+        onUpdateNodeData?.(selectedNode.id, mappedPatch);
+      } else if (activePage?.id) {
+        onUpdatePageMeta?.(activePage.id, patch);
+      }
+    },
+    [isSceneNodeSelected, selectedNode?.id, activePage?.id, onUpdateNodeData, onUpdatePageMeta]
+  );
+
+  const handleSetCanvasNotes = useCallback(
+    (nextNotes) => {
+      if (isSceneNodeSelected && selectedNode?.id) {
+        onUpdateNodeData?.(selectedNode.id, { notes: nextNotes });
+      } else if (activePage?.id) {
+        onUpdatePageMeta?.(activePage.id, { notes: nextNotes });
+      }
+    },
+    [isSceneNodeSelected, selectedNode?.id, activePage?.id, onUpdateNodeData, onUpdatePageMeta]
+  );
+
+  const handleInsertPoseText = useCallback((text) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+  }, []);
 
   // Sync state when selectedNode changes; skip high-frequency drag frames to keep 100Hz+ drags smooth
   const selectedId = selectedNode?.id;
@@ -145,26 +293,159 @@ const CanvasDesignInspector = ({
       }`}
     >
       {/* Header */}
-      <div className={`flex items-center justify-between px-3.5 py-2.5 border-b ${isLight ? "border-slate-200" : "border-[#333333]"}`}>
-        <div className="flex items-center gap-2">
-          <Sliders size={14} className="text-sky-400" />
-          <span className="text-xs font-bold uppercase tracking-wider">
-            {selectedNode ? "Design Inspector" : selectedEdge ? "Relation Inspector" : "Canvas Overview"}
+      <div className={`flex items-center justify-between gap-2 px-3.5 py-2.5 border-b ${isLight ? "border-slate-200" : "border-[#333333]"}`}>
+        <div className="flex items-center gap-2 min-w-0">
+          <Sliders size={14} className="text-sky-400 shrink-0" />
+          <span className="text-xs font-bold uppercase tracking-wider truncate">
+            {isSceneNodeSelected
+              ? selectedNode.data?.title || "Scene Info"
+              : selectedNode
+              ? "Design Inspector"
+              : selectedEdge
+              ? "Relation Inspector"
+              : activePage?.name || "Canvas Overview"}
           </span>
         </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className={`p-1 rounded transition-colors cursor-pointer ${isLight ? "text-slate-400 hover:text-slate-800 hover:bg-slate-100" : "text-gray-400 hover:text-white hover:bg-white/10"}`}
-            title="ซ่อน Right Sidebar"
-            aria-label="Toggle Right Sidebar"
-          >
-            <PanelRightClose size={14} />
-          </button>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isSceneNodeSelected && (
+            <div className={`flex items-center rounded-lg p-0.5 border text-[10px] font-bold ${
+              isLight ? "bg-slate-100 border-slate-200" : "bg-[#141416] border-white/10"
+            }`}>
+              <button
+                type="button"
+                onClick={() => setSceneNodeInspectorMode("scene")}
+                className={`px-1.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                  sceneNodeInspectorMode === "scene"
+                    ? "bg-sky-500 text-white"
+                    : isLight
+                    ? "text-slate-500 hover:text-slate-800"
+                    : "text-gray-400 hover:text-white"
+                }`}
+              >
+                Scene
+              </button>
+              <button
+                type="button"
+                onClick={() => setSceneNodeInspectorMode("design")}
+                className={`px-1.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                  sceneNodeInspectorMode === "design"
+                    ? "bg-sky-500 text-white"
+                    : isLight
+                    ? "text-slate-500 hover:text-slate-800"
+                    : "text-gray-400 hover:text-white"
+                }`}
+              >
+                Design
+              </button>
+            </div>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className={`p-1 rounded transition-colors cursor-pointer ${isLight ? "text-slate-400 hover:text-slate-800 hover:bg-slate-100" : "text-gray-400 hover:text-white hover:bg-white/10"}`}
+              title="ซ่อน Right Sidebar"
+              aria-label="Toggle Right Sidebar"
+            >
+              <PanelRightClose size={14} />
+            </button>
+          )}
+        </div>
       </div>
 
+      {showWriterInspector ? (
+        <div className="flex-1 flex flex-col min-h-0 bg-[#0a0a0a] text-gray-200">
+          {/* Writer Toolkit Tabs Row */}
+          <div className="h-9 shrink-0 flex items-center justify-center gap-1 px-2 border-b border-[#1a1a1a] bg-[#080808]">
+            {CANVAS_WRITER_TABS.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setOverviewTab(tab.key)}
+                  className={`p-1.5 rounded transition-all cursor-pointer ${
+                    overviewTab === tab.key
+                      ? "bg-[#1a1a1a] text-white"
+                      : "text-gray-600 hover:text-white"
+                  }`}
+                  title={tab.title}
+                >
+                  <Icon size={14} />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Scope Indicator: Main Canvas Page vs Selected Scene Element */}
+          <div className="shrink-0 px-3 py-1.5 border-b border-[#1a1a1a] bg-[#0d0d0d] flex items-center justify-between gap-2">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-gray-500">
+              {isSceneNodeSelected ? "Scene Element" : "Main Canvas Page"}
+            </span>
+            <span className="text-[10px] font-semibold text-sky-400 truncate max-w-[155px]">
+              {virtualSceneObj.title}
+            </span>
+          </div>
+
+          {/* Tab Content */}
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-3 text-xs">
+            {overviewTab === "scene" && (
+              <SceneInfoTab
+                key={inspectorContextKey}
+                selectedScene={VIRTUAL_SELECTED_SCENE}
+                getSelectedSceneObj={getVirtualSceneObj}
+                getManuscript={getVirtualManuscript}
+                updateSceneMetadata={updateCanvasInspectorMeta}
+                content={virtualSceneObj.synopsis}
+                docNotes={virtualSceneObj.notes}
+                setDocNotes={handleSetCanvasNotes}
+              />
+            )}
+
+            {overviewTab === "body" && (
+              <SceneSupportTab
+                atlasCat={resolvedAtlasCat}
+                setAtlasCat={handleSetAtlasCat}
+                dbAtlas={dbAtlas}
+                insertText={handleInsertPoseText}
+                setModals={setModals}
+                onApplyPose={onAddPoseImage}
+              />
+            )}
+
+            {overviewTab === "symbols" && (
+              <SceneSymbolicBombsTab
+                key={inspectorContextKey}
+                selectedScene={VIRTUAL_SELECTED_SCENE}
+                getSelectedSceneObj={getVirtualSceneObj}
+                getManuscript={getVirtualManuscript}
+                updateSceneMetadata={updateCanvasInspectorMeta}
+              />
+            )}
+
+            {overviewTab === "arc" && (
+              <SceneCharacterArcSection
+                key={inspectorContextKey}
+                selectedScene={VIRTUAL_SELECTED_SCENE}
+                scene={virtualSceneObj}
+                chapter={virtualChapterObj}
+                updateSceneMetadata={updateCanvasInspectorMeta}
+              />
+            )}
+
+            {overviewTab === "metrics" && (
+              <SceneMetricsTab
+                key={inspectorContextKey}
+                selectedScene={VIRTUAL_SELECTED_SCENE}
+                getSelectedSceneObj={getVirtualSceneObj}
+                getManuscript={getVirtualManuscript}
+                updateSceneMetadata={updateCanvasInspectorMeta}
+                content={virtualSceneObj.synopsis}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="flex-1 overflow-y-auto p-3 space-y-4 custom-scrollbar text-xs">
         {/* ================= CASE 1: NODE SELECTED ================= */}
         {selectedNode && (
@@ -675,95 +956,8 @@ const CanvasDesignInspector = ({
             </button>
           </div>
         )}
-
-        {/* ================= CASE 3: NO SELECTION (CANVAS OVERVIEW) ================= */}
-        {!selectedNode && !selectedEdge && (
-          <div className="space-y-4">
-            {/* Page Overview */}
-            <div className={`p-3 rounded-xl border space-y-2 ${
-              isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
-            }`}>
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                isLight ? "text-slate-500" : "text-gray-400"
-              }`}>
-                Current Page
-              </span>
-              <input
-                type="text"
-                value={activePage?.name || ""}
-                onChange={(e) => onRenamePage?.(activePage?.id, e.target.value)}
-                placeholder="ชื่อหน้ากระดาน..."
-                className={`w-full font-semibold px-2.5 py-1.5 rounded-lg border outline-none transition-colors ${
-                  isLight
-                    ? "bg-white text-slate-800 border-slate-300 focus:border-sky-500 shadow-xs"
-                    : "bg-white/5 text-gray-100 border-white/10 focus:border-sky-400"
-                }`}
-              />
-            </div>
-
-            {/* Statistics */}
-            <div className="grid grid-cols-2 gap-2">
-              <div className={`p-2.5 rounded-xl border text-center ${
-                isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
-              }`}>
-                <span className="text-lg font-black text-sky-500 font-mono">
-                  {totalNodesCount}
-                </span>
-                <p className={`text-[10px] mt-0.5 font-medium ${
-                  isLight ? "text-slate-600" : "text-gray-400"
-                }`}>Layers & Nodes</p>
-              </div>
-              <div className={`p-2.5 rounded-xl border text-center ${
-                isLight ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/5"
-              }`}>
-                <span className="text-lg font-black text-amber-500 font-mono">
-                  {totalEdgesCount}
-                </span>
-                <p className={`text-[10px] mt-0.5 font-medium ${
-                  isLight ? "text-slate-600" : "text-gray-400"
-                }`}>Connections</p>
-              </div>
-            </div>
-
-            {/* Quick Canvas View Controls */}
-            <div className={`space-y-1.5 border-t pt-3 ${
-              isLight ? "border-slate-200" : "border-white/10"
-            }`}>
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                isLight ? "text-slate-500" : "text-gray-400"
-              }`}>
-                View Navigation
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={onFitView}
-                  className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border font-medium transition-colors cursor-pointer ${
-                    isLight
-                      ? "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700 shadow-xs"
-                      : "bg-white/5 hover:bg-white/10 border-white/5 text-gray-200"
-                  }`}
-                >
-                  <Maximize2 size={12} />
-                  <span>Fit View</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onResetView}
-                  className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg border font-medium transition-colors cursor-pointer ${
-                    isLight
-                      ? "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700 shadow-xs"
-                      : "bg-white/5 hover:bg-white/10 border-white/5 text-gray-200"
-                  }`}
-                >
-                  <RotateCcw size={12} />
-                  <span>Reset 100%</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
+      )}
 
       {/* Bottom Quick Bar: Fit View */}
       {onFitView && (
@@ -821,6 +1015,8 @@ const areInspectorPropsEqual = (prev, next) => {
     prev.onDeleteEdge === next.onDeleteEdge &&
     prev.onSaveAsTemplate === next.onSaveAsTemplate &&
     prev.onRenamePage === next.onRenamePage &&
+    prev.onUpdatePageMeta === next.onUpdatePageMeta &&
+    prev.onAddPoseImage === next.onAddPoseImage &&
     prev.onFitView === next.onFitView &&
     prev.onResetView === next.onResetView &&
     prev.onClose === next.onClose &&

@@ -72,6 +72,7 @@ export const useCanvasWorkspaceController = ({
     addPage,
     removePage,
     renamePage,
+    updatePageMeta,
     duplicatePage,
     editingEdge,
     setEditingEdge,
@@ -454,6 +455,8 @@ export const useCanvasWorkspaceController = ({
     scenes,
     updateNodeData,
     onOpenProfile,
+    onNavigateToScene,
+    setScenePicker,
   });
 
   const { onConnect, onEdgeClick, updateEdge, deleteEdge } = useCanvasEdgeActions({
@@ -610,6 +613,7 @@ export const useCanvasWorkspaceController = ({
     addPage,
     removePage,
     renamePage,
+    updatePageMeta,
     duplicatePage,
     activeTool,
     setActiveTool,

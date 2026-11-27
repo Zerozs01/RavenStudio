@@ -7,6 +7,7 @@ const SceneSupportTab = ({
   dbAtlas,
   insertText,
   setModals,
+  onApplyPose,
 }) => {
   return (
     <div>
@@ -16,6 +17,7 @@ const SceneSupportTab = ({
         dbAtlas={dbAtlas}
         insertText={insertText}
         setModals={setModals}
+        onApplyPose={onApplyPose}
       />
     </div>
   );
