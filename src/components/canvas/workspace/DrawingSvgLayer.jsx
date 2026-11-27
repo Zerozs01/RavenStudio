@@ -12,12 +12,10 @@ import { buildSmoothStrokePath } from "./strokeGeometry";
  * - Viewport panning/zooming uses GPU-accelerated translate3d transform on <g>
  * - Returns null when strokes are empty
  */
-export const DrawingSvgLayer = memo(({ strokes = [] }) => {
+const DrawingSvgLayerContent = memo(({ strokes }) => {
   const { x, y, zoom } = useViewport();
 
   const renderedPaths = useMemo(() => {
-    if (!Array.isArray(strokes) || strokes.length === 0) return [];
-
     return strokes.map((stroke) => {
       let points = [];
       try {
@@ -69,6 +67,11 @@ export const DrawingSvgLayer = memo(({ strokes = [] }) => {
       </g>
     </svg>
   );
+});
+
+export const DrawingSvgLayer = memo(({ strokes = [] }) => {
+  if (!Array.isArray(strokes) || strokes.length === 0) return null;
+  return <DrawingSvgLayerContent strokes={strokes} />;
 });
 
 export default DrawingSvgLayer;

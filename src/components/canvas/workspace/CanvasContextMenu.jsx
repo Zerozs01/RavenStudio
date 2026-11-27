@@ -7,6 +7,7 @@ import { FolderPlus, FolderMinus, Lock, Unlock, Eye, EyeOff, Trash2 } from "luci
 const CanvasContextMenu = ({
   contextMenu,
   selectedNodes = [],
+  nodes = [],
   isLight = false,
   onClose,
   onGroup,
@@ -42,13 +43,22 @@ const CanvasContextMenu = ({
 
   if (!contextMenu || selectedNodes.length === 0) return null;
 
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+  const isGroupNode = (n) => Boolean(n && n.type === "frameNode" && n.data?.isGroup);
+  const isInsideGroup = (n) => Boolean(n?.parentId && isGroupNode(nodeMap.get(n.parentId)));
+
   const unlockedSelected = selectedNodes.filter((n) => !n.locked);
+  const anyInOrIsGroup = selectedNodes.some((n) => isGroupNode(n) || isInsideGroup(n));
+
+  // Do not show "Group" in context menu when right-clicking a group or an item already inside a group
+  // (nested sub-groups remain available explicitly via Ctrl+G)
   const canGroup =
-    unlockedSelected.length >= 2 ||
-    (unlockedSelected.length === 1 && unlockedSelected[0].type !== "frameNode");
-  const canUngroup = selectedNodes.some(
-    (n) => n.type === "frameNode" && n.data?.isGroup
-  );
+    !anyInOrIsGroup &&
+    (unlockedSelected.length >= 2 ||
+      (unlockedSelected.length === 1 &&
+        unlockedSelected[0].type !== "frameNode" &&
+        unlockedSelected[0].type !== "timelineNode"));
+  const canUngroup = anyInOrIsGroup;
   const allLocked = selectedNodes.every((n) => Boolean(n.locked));
   const anyHidden = selectedNodes.some((n) => n.visible === false);
 

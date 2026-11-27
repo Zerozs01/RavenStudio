@@ -69,7 +69,10 @@ export const syncNodesVisibility = (nodes = []) => {
       const visited = new Set([node.id]);
       let curr = nodeMap.get(node.parentId);
       while (curr && !visited.has(curr.id)) {
-        if (curr.visible === false || (curr.type === "frameNode" && curr.data?.collapsed)) {
+        if (
+          curr.visible === false ||
+          ((curr.type === "frameNode" || curr.type === "timelineNode") && curr.data?.collapsed)
+        ) {
           hidden = true;
           break;
         }

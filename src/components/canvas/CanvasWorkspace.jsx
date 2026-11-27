@@ -73,6 +73,8 @@ const CanvasWorkspace = ({
     addSceneNode,
     addTextNode,
     addFrameNode,
+    addTimelineNode,
+    addMetricsRibbonNode,
     toggleNodeVisibility,
     toggleNodeLock,
     selectNode,
@@ -81,6 +83,7 @@ const CanvasWorkspace = ({
     reorderNodeZIndex,
     reorderLayer,
     autoReparentNodesOnDrop,
+    cloneSceneNodesIntoTimeline,
     deleteSelectedNodes,
     pages,
     activePageId,
@@ -456,6 +459,7 @@ toggleMiniMapVisible,
   // Toggle CSS fast-path directly on wrapper DOM during pan/zoom/drag (0 React re-renders)
   const interactionCountRef = useRef(0);
   const activeDropFrameIdRef = useRef(null);
+  const dragStartPositionsRef = useRef(new Map());
 
   const clearDropFrameHighlight = useCallback(() => {
     const prevId = activeDropFrameIdRef.current;
@@ -463,7 +467,7 @@ toggleMiniMapVisible,
     activeDropFrameIdRef.current = null;
     const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(prevId) : prevId;
     reactFlowWrapper.current
-      ?.querySelector(`.react-flow__node-frameNode[data-id="${escapedId}"]`)
+      ?.querySelector(`.react-flow__node-frameNode[data-id="${escapedId}"], .react-flow__node-timelineNode[data-id="${escapedId}"]`)
       ?.classList.remove('frame-drop-target');
   }, []);
 
@@ -477,6 +481,25 @@ toggleMiniMapVisible,
       reactFlowWrapper.current?.classList.remove('canvas-interacting');
     }
   }, []);
+
+  const handleNodeDragStart = useCallback(
+    (_event, node, draggedNodes) => {
+      handleInteractionStart();
+      dragStartPositionsRef.current.clear();
+      const draggedList = Array.isArray(draggedNodes) && draggedNodes.length > 0 ? draggedNodes : node ? [node] : [];
+      const nodeMap = new Map(nodesRef.current.map((n) => [n.id, n]));
+      draggedList.forEach((d) => {
+        const current = nodeMap.get(d.id) || d;
+        if (current.type === 'sceneNode') {
+          dragStartPositionsRef.current.set(current.id, {
+            position: { x: current.position?.x || 0, y: current.position?.y || 0 },
+            parentId: current.parentId || null,
+          });
+        }
+      });
+    },
+    [handleInteractionStart]
+  );
 
   const handleNodeDrag = useCallback(
     (_event, node, draggedNodes) => {
@@ -512,7 +535,7 @@ toggleMiniMapVisible,
           activeDropFrameIdRef.current = nextId;
           const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(nextId) : nextId;
           reactFlowWrapper.current
-            .querySelector(`.react-flow__node-frameNode[data-id="${escapedId}"]`)
+            .querySelector(`.react-flow__node-frameNode[data-id="${escapedId}"], .react-flow__node-timelineNode[data-id="${escapedId}"]`)
             ?.classList.add('frame-drop-target');
         }
       }
@@ -525,9 +548,46 @@ toggleMiniMapVisible,
       handleInteractionEnd();
       clearDropFrameHighlight();
       const draggedList = Array.isArray(draggedNodes) && draggedNodes.length > 0 ? draggedNodes : node ? [node] : [];
-      autoReparentNodesOnDrop(draggedList);
+      const allNodes = nodesRef.current;
+      const nodeMap = new Map(allNodes.map((n) => [n.id, n]));
+      const draggedIds = new Set(draggedList.map((n) => n.id));
+      draggedList.forEach((d) => {
+        const existing = nodeMap.get(d.id);
+        if (existing) {
+          nodeMap.set(d.id, {
+            ...existing,
+            position: d.position ?? existing.position,
+            width: d.width ?? existing.width,
+            height: d.height ?? existing.height,
+          });
+        }
+      });
+
+      const scenesByTimeline = new Map();
+      const regularDragged = [];
+      draggedList.forEach((d) => {
+        const current = nodeMap.get(d.id) || d;
+        if (current.type === 'sceneNode') {
+          const target = findDropTargetFrame(allNodes, current, nodeMap, draggedIds);
+          if (target?.type === 'timelineNode' && current.parentId !== target.id) {
+            if (!scenesByTimeline.has(target.id)) scenesByTimeline.set(target.id, []);
+            scenesByTimeline.get(target.id).push(current);
+            return;
+          }
+        }
+        regularDragged.push(d);
+      });
+
+      scenesByTimeline.forEach((scenesToClone, timelineId) => {
+        cloneSceneNodesIntoTimeline(scenesToClone, timelineId, dragStartPositionsRef.current);
+      });
+
+      if (regularDragged.length > 0) {
+        autoReparentNodesOnDrop(regularDragged);
+      }
+      dragStartPositionsRef.current.clear();
     },
-    [handleInteractionEnd, clearDropFrameHighlight, autoReparentNodesOnDrop]
+    [handleInteractionEnd, clearDropFrameHighlight, autoReparentNodesOnDrop, cloneSceneNodesIntoTimeline]
   );
 
   const isShapeToolActive = DRAW_CREATE_TOOLS.includes(activeTool);
@@ -641,6 +701,14 @@ toggleMiniMapVisible,
           addFrameNode(center);
           setActiveTool('select');
           return;
+        } else if (toolId === 'timeline') {
+          addTimelineNode(center);
+          setActiveTool('select');
+          return;
+        } else if (toolId === 'metrics_ribbon') {
+          addMetricsRibbonNode(center);
+          setActiveTool('select');
+          return;
         } else if (toolId === 'text') {
           addTextNode(center, { text: '', label: 'Text', color: 'transparent', shape: 'text', fontFamily: 'Sarabun', fontSizePx: 18 });
           setActiveTool('select');
@@ -672,6 +740,8 @@ toggleMiniMapVisible,
       addSceneNode,
       addImageNode,
       addFrameNode,
+      addTimelineNode,
+      addMetricsRibbonNode,
       setActiveTool,
       setCurrentTool,
       setActiveSidebarMenu,
@@ -770,6 +840,17 @@ toggleMiniMapVisible,
           ref={reactFlowWrapper}
           onDragOver={onDragOver}
           onDrop={onDrop}
+          onMouseDownCapture={(e) => {
+            // Prevent Windows Chromium/WebView2 native middle-click autoscroll from fighting d3-zoom pan
+            if (e.button === 1) {
+              e.preventDefault();
+            }
+          }}
+          onAuxClickCapture={(e) => {
+            if (e.button === 1) {
+              e.preventDefault();
+            }
+          }}
         >
         {isPaletteCollapsed && (
           <div
@@ -896,6 +977,8 @@ toggleMiniMapVisible,
             reactFlowInstance={reactFlowInstance}
             addTextNode={addTextNode}
             addFrameNode={addFrameNode}
+            addTimelineNode={addTimelineNode}
+            addMetricsRibbonNode={addMetricsRibbonNode}
             setActiveTool={setActiveTool}
           />
         )}
@@ -913,7 +996,7 @@ toggleMiniMapVisible,
           onPaneContextMenu={handlePaneContextMenu}
           onMoveStart={handleInteractionStart}
           onMoveEnd={handleInteractionEnd}
-          onNodeDragStart={handleInteractionStart}
+          onNodeDragStart={handleNodeDragStart}
           onNodeDrag={handleNodeDrag}
           onNodeDragStop={handleNodeDragStop}
           onInit={setReactFlowInstance}
@@ -940,6 +1023,7 @@ toggleMiniMapVisible,
         <CanvasContextMenu
           contextMenu={contextMenu}
           selectedNodes={selectedNodesForMenu}
+          nodes={nodes}
           isLight={isLight}
           onClose={closeContextMenu}
           onGroup={groupSelectedNodes}

@@ -71,7 +71,8 @@ const useCanvasHistory = ({ nodes, edges, setNodes, setEdges }) => {
   const undoStackRef = useRef([]);
   const redoStackRef = useRef([]);
   const isUndoRedoActionRef = useRef(false);
-  const lastSignatureRef = useRef('');
+  const lastSignatureRef = useRef(null);
+  const timerRef = useRef(null);
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
   nodesRef.current = nodes;
@@ -86,10 +87,6 @@ const useCanvasHistory = ({ nodes, edges, setNodes, setEdges }) => {
     if (isUndoRedoActionRef.current) {
       isUndoRedoActionRef.current = false;
       lastSignatureRef.current = buildHistorySignature(currentNodes, currentEdges);
-      return;
-    }
-
-    if (currentNodes.length === 0 && currentEdges.length === 0) {
       return;
     }
 
@@ -115,19 +112,57 @@ const useCanvasHistory = ({ nodes, edges, setNodes, setEdges }) => {
     redoStackRef.current = [];
   }, []);
 
+  // Seed baseline snapshot immediately on mount so the very first edit can be undone
+  useEffect(() => {
+    if (undoStackRef.current.length === 0 && lastSignatureRef.current === null) {
+      const initNodes = nodesRef.current;
+      const initEdges = edgesRef.current;
+      lastSignatureRef.current = buildHistorySignature(initNodes, initEdges);
+      undoStackRef.current.push({
+        nodes: cloneCanvasNodes(initNodes),
+        edges: cloneCanvasEdges(initEdges),
+      });
+    }
+  }, []);
+
   useEffect(() => {
     // Never schedule a snapshot while a node is actively being dragged at 60-144Hz
     if (isDragging) {
       return undefined;
     }
 
-    const timer = setTimeout(() => {
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
       saveToHistory();
     }, HISTORY_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
   }, [nodes, edges, isDragging, saveToHistory]);
 
   const handleUndo = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    // Flush any uncommitted live edit (made < 500ms ago) before undoing
+    const liveNodes = nodesRef.current;
+    const liveEdges = edgesRef.current;
+    if (!hasDraggingNode(liveNodes)) {
+      const liveSig = buildHistorySignature(liveNodes, liveEdges);
+      if (liveSig !== lastSignatureRef.current) {
+        lastSignatureRef.current = liveSig;
+        undoStackRef.current.push({
+          nodes: cloneCanvasNodes(liveNodes),
+          edges: cloneCanvasEdges(liveEdges),
+        });
+      }
+    }
+
     if (undoStackRef.current.length <= 1) {
       return;
     }
@@ -142,11 +177,16 @@ const useCanvasHistory = ({ nodes, edges, setNodes, setEdges }) => {
 
     isUndoRedoActionRef.current = true;
     lastSignatureRef.current = buildHistorySignature(previousState.nodes, previousState.edges);
-    setNodes(previousState.nodes);
-    setEdges(previousState.edges);
+    setNodes(cloneCanvasNodes(previousState.nodes));
+    setEdges(cloneCanvasEdges(previousState.edges));
   }, [setNodes, setEdges]);
 
   const handleRedo = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
     if (redoStackRef.current.length === 0) {
       return;
     }
@@ -159,8 +199,8 @@ const useCanvasHistory = ({ nodes, edges, setNodes, setEdges }) => {
     undoStackRef.current.push(nextState);
     isUndoRedoActionRef.current = true;
     lastSignatureRef.current = buildHistorySignature(nextState.nodes, nextState.edges);
-    setNodes(nextState.nodes);
-    setEdges(nextState.edges);
+    setNodes(cloneCanvasNodes(nextState.nodes));
+    setEdges(cloneCanvasEdges(nextState.edges));
   }, [setNodes, setEdges]);
 
   return {

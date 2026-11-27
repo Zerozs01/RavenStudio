@@ -10,6 +10,8 @@ export const SHAPE_TOOL_IDS = [
 export const DRAW_CREATE_TOOLS = [
   ...SHAPE_TOOL_IDS,
   'frame',
+  'timeline',
+  'metrics_ribbon',
   'text',
   'note',
 ];
@@ -145,6 +147,10 @@ export const getMiniMapNodeColor = (node) => {
       return '#74948C'; // Dolphin Gray
     case 'frameNode':
       return '#38bdf8'; // Sky Blue
+    case 'timelineNode':
+      return '#f59e0b'; // Amber
+    case 'metricsRibbonNode':
+      return '#8b5cf6'; // Violet
     default:
       return '#578088';
   }

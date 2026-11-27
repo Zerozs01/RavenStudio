@@ -17,10 +17,16 @@ const setIfChanged = (target, key, value) => {
 export const buildSceneMap = (scenes = []) => {
   const map = new Map();
   scenes.forEach((project) => {
-    project.chapters?.forEach((chapter) => {
-      chapter.scenes?.forEach((scene) => {
+    project.chapters?.forEach((chapter, cIdx) => {
+      const chapterIdx = chapter?.chapterIdx ?? cIdx;
+      chapter.scenes?.forEach((scene, sIdx) => {
+        const sceneIdx = scene?.sceneIdx ?? sIdx;
+        const payload = { ...scene, projectTitle: project.projectTitle };
         if (scene?.id) {
-          map.set(scene.id, { ...scene, projectTitle: project.projectTitle });
+          map.set(scene.id, payload);
+        }
+        if (project?.projectId) {
+          map.set(`${project.projectId}:${chapterIdx}:${sceneIdx}`, payload);
         }
       });
     });
@@ -91,13 +97,29 @@ export const syncCanvasNodes = ({
       apply("onNavigateToScene", onNavigateToScene);
       apply("onOpenScenePicker", onOpenScenePicker);
 
-      if (nodeData.refId) {
-        const liveScene = sceneMap.get(nodeData.refId);
+      const linkedKey =
+        nodeData.targetDocId !== undefined &&
+        nodeData.targetDocId !== null &&
+        nodeData.targetChapterIdx !== undefined &&
+        nodeData.targetChapterIdx !== null &&
+        nodeData.targetSceneIdx !== undefined &&
+        nodeData.targetSceneIdx !== null
+          ? `${nodeData.targetDocId}:${nodeData.targetChapterIdx}:${nodeData.targetSceneIdx}`
+          : null;
+
+      if (nodeData.refId || linkedKey) {
+        const liveScene =
+          (nodeData.refId && sceneMap.get(nodeData.refId)) ||
+          (linkedKey && sceneMap.get(linkedKey)) ||
+          null;
         if (liveScene) {
           apply("title", liveScene.title || nodeData.title || "Untitled Scene");
           apply("status", liveScene.status || nodeData.status || "draft");
+          if (liveScene.metrics) {
+            apply("metrics", liveScene.metrics);
+          }
           apply("isOrphan", false);
-        } else {
+        } else if (nodeData.refId) {
           apply("title", ensureDeletedLabel(nodeData.title, "Untitled Scene"));
           apply("status", "unknown");
           apply("isOrphan", true);

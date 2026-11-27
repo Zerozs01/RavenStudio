@@ -5,6 +5,8 @@ import TextNode from "../TextNode";
 import SceneNode from "../SceneNode";
 import ImageNode from "../ImageNode";
 import FrameNode from "../FrameNode";
+import TimelineNode from "../TimelineNode";
+import MetricsRibbonNode from "../MetricsRibbonNode";
 
 export const CANVAS_NODE_TYPES = {
   characterNode: CharacterNode,
@@ -13,6 +15,8 @@ export const CANVAS_NODE_TYPES = {
   sceneNode: SceneNode,
   imageNode: ImageNode,
   frameNode: FrameNode,
+  timelineNode: TimelineNode,
+  metricsRibbonNode: MetricsRibbonNode,
 };
 
 

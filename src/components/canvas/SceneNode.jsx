@@ -1,5 +1,5 @@
 import React, { memo, useState, useRef, useEffect, useCallback } from 'react';
-import { useViewport } from 'reactflow';
+import { useStoreApi } from 'reactflow';
 import { 
   Film, CheckCircle2, Circle, Clock, AlertCircle, Settings, 
   Link2, Unlink, ExternalLink, FolderOpen, X, GripHorizontal
@@ -9,6 +9,7 @@ import CanvasNodeRotation from './CanvasNodeRotation';
 import CanvasDirectionalHandles from './CanvasDirectionalHandles';
 import CanvasColorPalettePopover from './CanvasColorPalettePopover';
 import { useUIStore } from '../../stores';
+import { SCENE_METRIC_DEFINITIONS, normalizeSceneMetrics } from '../../utils/sceneMetadata';
 
 /**
  * SceneNode - Node for representing scenes/chapters in the plot timeline
@@ -29,7 +30,7 @@ const SCENE_STATUS_CONFIG = {
 const SceneNode = memo(({ data, selected, id }) => {
   const canvasTheme = useUIStore((state) => state.canvasTheme);
   const isLight = canvasTheme === 'light';
-  const { zoom } = useViewport();
+  const reactFlowStore = useStoreApi();
   const [isInlineWriting, setIsInlineWriting] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isColorMenuOpen, setIsColorMenuOpen] = useState(false);
@@ -41,6 +42,7 @@ const SceneNode = memo(({ data, selected, id }) => {
   const [localSummary, setLocalSummary] = useState(data.summary || '');
   const [localStatus, setLocalStatus] = useState(data.status || 'draft');
   const [localTargetWords, setLocalTargetWords] = useState(Number(data.targetWords) || 1000);
+  const [localMetrics, setLocalMetrics] = useState(() => normalizeSceneMetrics(data.metrics));
   const inlineBodyRef = useRef(null);
   const inlineContainerRef = useRef(null);
   const titleRef = useRef(null);
@@ -69,8 +71,9 @@ const SceneNode = memo(({ data, selected, id }) => {
       setLocalSummary(data.summary || '');
       setLocalStatus(data.status || 'draft');
       setLocalTargetWords(Number(data.targetWords) || 1000);
+      setLocalMetrics(normalizeSceneMetrics(data.metrics));
     }
-  }, [data.title, data.summary, data.status, data.targetWords, isInlineWriting, isSettingsOpen]);
+  }, [data.title, data.summary, data.status, data.targetWords, data.metrics, isInlineWriting, isSettingsOpen]);
 
   useEffect(() => {
     if (isInlineWriting && inlineBodyRef.current) {
@@ -128,6 +131,7 @@ const SceneNode = memo(({ data, selected, id }) => {
         summary: localSummary,
         status: localStatus,
         targetWords: Math.max(1, Number(localTargetWords) || 1000),
+        metrics: localMetrics,
       });
     }
   };
@@ -138,6 +142,7 @@ const SceneNode = memo(({ data, selected, id }) => {
     setLocalSummary(data.summary || '');
     setLocalStatus(data.status || 'draft');
     setLocalTargetWords(Number(data.targetWords) || 1000);
+    setLocalMetrics(normalizeSceneMetrics(data.metrics));
   };
 
   const handlePopupHeaderPointerDown = (e) => {
@@ -156,7 +161,7 @@ const SceneNode = memo(({ data, selected, id }) => {
   const handlePopupHeaderPointerMove = (e) => {
     if (!popupDragRef.current.active) return;
     e.stopPropagation();
-    const scale = zoom || 1;
+    const scale = reactFlowStore.getState().transform?.[2] || 1;
     const dx = (e.clientX - popupDragRef.current.startX) / scale;
     const dy = (e.clientY - popupDragRef.current.startY) / scale;
     setPopupOffset({
@@ -283,6 +288,11 @@ const SceneNode = memo(({ data, selected, id }) => {
           <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: accentColor }}>
             Scene
           </span>
+          {data.isTimelineClone && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 text-[8px] font-bold uppercase tracking-wider">
+              Timeline
+            </span>
+          )}
 
           {/* Scene Number */}
           {data.number && (
@@ -379,6 +389,40 @@ const SceneNode = memo(({ data, selected, id }) => {
                 {data.summary}
               </p>
             )}
+          </div>
+        )}
+
+        {/* Scene Metrics Badges (shown only on Timeline clones) */}
+        {Boolean(data.isTimelineClone) && (
+          <div className="px-3 pb-2 flex items-center gap-1 shrink-0">
+            {SCENE_METRIC_DEFINITIONS.map((metric) => {
+              const val = normalizeSceneMetrics(data.metrics)[metric.key];
+              return (
+                <div
+                  key={metric.key}
+                  className="flex-1 flex flex-col items-center justify-center rounded-md py-0.5 border"
+                  style={{
+                    borderColor: `${metric.color}40`,
+                    backgroundColor: `${metric.color}18`,
+                  }}
+                  title={`${metric.label}: ${val}/5`}
+                >
+                  <span
+                    className="text-[8px] font-black leading-none"
+                    style={{ color: metric.color }}
+                  >
+                    {metric.badge}
+                  </span>
+                  <span
+                    className={`text-[9px] font-bold leading-tight ${
+                      isLight ? 'text-slate-800' : 'text-gray-100'
+                    }`}
+                  >
+                    {val}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -518,6 +562,38 @@ const SceneNode = memo(({ data, selected, id }) => {
                 className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-lg px-2.5 py-2 text-[11px] text-white outline-none focus:border-[#CA7C4C] transition-colors resize-none h-20 custom-scrollbar"
                 placeholder="สรุปเนื้อหาของ Scene..."
               />
+            </div>
+
+            {/* Scene Metrics (0-5) */}
+            <div className="border-t border-[#CA7C4C]/30 pt-2.5">
+              <label className="block text-[8px] text-[#CA7C4C]/80 uppercase tracking-widest mb-1.5">
+                Scene Metrics (0–5)
+              </label>
+              <div className="grid grid-cols-5 gap-1.5">
+                {SCENE_METRIC_DEFINITIONS.map((metric) => (
+                  <div key={metric.key} className="flex flex-col items-center gap-1">
+                    <span
+                      className="text-[9px] font-black uppercase"
+                      style={{ color: metric.color }}
+                      title={metric.label}
+                    >
+                      {metric.badge}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={5}
+                      value={localMetrics[metric.key] ?? 0}
+                      onChange={(e) => {
+                        const clamped = Math.max(0, Math.min(5, Number(e.target.value) || 0));
+                        setLocalMetrics((prev) => ({ ...prev, [metric.key]: clamped }));
+                      }}
+                      className="w-full bg-black/50 border border-[#CA7C4C]/30 rounded-md px-1 py-1 text-center text-[11px] font-mono text-white outline-none focus:border-[#CA7C4C]"
+                      aria-label={metric.label}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* Link to Document Section */}

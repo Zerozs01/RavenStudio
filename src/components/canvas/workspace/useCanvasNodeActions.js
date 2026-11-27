@@ -227,6 +227,49 @@ const useCanvasNodeActions = ({
     markAsChanged();
   }, [setNodes, updateNodeData, markAsChanged]);
 
+  const addTimelineNode = useCallback((position, customData) => {
+    const newNode = {
+      id: createCanvasNodeId('timeline'),
+      type: 'timelineNode',
+      position: position || { x: 160, y: 140 },
+      zIndex: 0,
+      locked: false,
+      visible: true,
+      data: {
+        label: customData?.label || 'Timeline',
+        width: customData?.width || 860,
+        height: customData?.height || 340,
+        fillColor: customData?.fillColor || 'rgba(18, 20, 28, 0.72)',
+        strokeColor: customData?.strokeColor || '#f59e0b',
+        updateNodeData,
+        ...customData,
+      },
+    };
+    setNodes((currentNodes) => [...currentNodes, newNode]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
+
+  const addMetricsRibbonNode = useCallback((position, customData) => {
+    const newNode = {
+      id: createCanvasNodeId('metrics'),
+      type: 'metricsRibbonNode',
+      position: position || { x: 180, y: 520 },
+      zIndex: 2,
+      locked: false,
+      visible: true,
+      data: {
+        label: customData?.label || 'Metrics Ribbon',
+        width: customData?.width || 620,
+        height: customData?.height || 280,
+        sourceId: customData?.sourceId || '',
+        updateNodeData,
+        ...customData,
+      },
+    };
+    setNodes((currentNodes) => [...currentNodes, newNode]);
+    markAsChanged();
+  }, [setNodes, updateNodeData, markAsChanged]);
+
   const toggleNodeVisibility = useCallback((nodeId) => {
     setNodes((currentNodes) => {
       const toggled = currentNodes.map((n) =>
@@ -350,18 +393,35 @@ const useCanvasNodeActions = ({
       });
 
       const pad = 16;
-      const groupX = Math.round(minX - pad);
-      const groupY = Math.round(minY - pad);
+      const firstParentId = selectedNodes[0].parentId || null;
+      const commonParentId =
+        firstParentId &&
+        nodeMap.has(firstParentId) &&
+        selectedNodes.every((n) => (n.parentId || null) === firstParentId)
+          ? firstParentId
+          : null;
+      const commonParentAbs = commonParentId
+        ? getAbsolutePosition(nodeMap.get(commonParentId))
+        : { x: 0, y: 0 };
+
+      const absGroupX = Math.round(minX - pad);
+      const absGroupY = Math.round(minY - pad);
+      const groupX = Math.round(absGroupX - commonParentAbs.x);
+      const groupY = Math.round(absGroupY - commonParentAbs.y);
       const groupWidth = Math.max(120, Math.round(maxX - minX + pad * 2));
       const groupHeight = Math.max(80, Math.round(maxY - minY + pad * 2));
       const groupCount = currentNodes.filter((n) => n.type === 'frameNode' && n.data?.isGroup).length + 1;
       const groupId = createCanvasNodeId('group');
+      const minGroupZ = commonParentId
+        ? (nodeMap.get(commonParentId)?.zIndex ?? 0) + 1
+        : 0;
 
       const groupNode = {
         id: groupId,
         type: 'frameNode',
+        ...(commonParentId ? { parentId: commonParentId } : {}),
         position: { x: groupX, y: groupY },
-        zIndex: 0,
+        zIndex: minGroupZ,
         locked: false,
         visible: true,
         // Prevent accidental whole-zone dragging on canvas; user selects group from left sidebar to drag
@@ -386,45 +446,90 @@ const useCanvasNodeActions = ({
             ...node,
             parentId: groupId,
             position: {
-              x: Math.round(abs.x - groupX),
-              y: Math.round(abs.y - groupY),
+              x: Math.round(abs.x - absGroupX),
+              y: Math.round(abs.y - absGroupY),
             },
             selected: false,
-            zIndex: Math.max(1, node.zIndex || 1),
+            zIndex: Math.max(minGroupZ + 1, node.zIndex || 1),
           };
         }
         return node.selected ? { ...node, selected: false } : node;
       });
 
-      return [groupNode, ...updatedNodes];
+      if (!commonParentId) {
+        return [groupNode, ...updatedNodes];
+      }
+      const parentIdx = updatedNodes.findIndex((n) => n.id === commonParentId);
+      if (parentIdx === -1) {
+        return [groupNode, ...updatedNodes];
+      }
+      const next = [...updatedNodes];
+      next.splice(parentIdx + 1, 0, groupNode);
+      return next;
     });
     markAsChanged();
   }, [setNodes, updateNodeData, markAsChanged]);
 
   const ungroupSelectedNodes = useCallback(() => {
     setNodes((currentNodes) => {
-      const selectedGroups = currentNodes.filter((n) => n.selected && n.type === 'frameNode' && n.data?.isGroup);
-      if (selectedGroups.length === 0) return currentNodes;
+      const nodeMap = new Map(currentNodes.map((n) => [n.id, n]));
+      const isGroupNode = (n) => Boolean(n && n.type === 'frameNode' && n.data?.isGroup);
 
-      const groupMap = new Map(selectedGroups.map((g) => [g.id, g]));
+      const selectedGroupIds = new Set(
+        currentNodes.filter((n) => n.selected && isGroupNode(n)).map((n) => n.id)
+      );
+      const detachedChildIds = new Set(
+        currentNodes
+          .filter(
+            (n) =>
+              n.selected &&
+              n.parentId &&
+              isGroupNode(nodeMap.get(n.parentId)) &&
+              !selectedGroupIds.has(n.parentId)
+          )
+          .map((n) => n.id)
+      );
 
-      return currentNodes
-        .filter((n) => !groupMap.has(n.id))
+      if (selectedGroupIds.size === 0 && detachedChildIds.size === 0) {
+        return currentNodes;
+      }
+
+      const movedNodes = currentNodes
+        .filter((n) => !selectedGroupIds.has(n.id))
         .map((node) => {
-          if (node.parentId && groupMap.has(node.parentId)) {
-            const parentGroup = groupMap.get(node.parentId);
-            const { parentId, extent, ...rest } = node;
-            return {
-              ...rest,
-              position: {
-                x: Math.round((parentGroup.position?.x || 0) + (node.position?.x || 0)),
-                y: Math.round((parentGroup.position?.y || 0) + (node.position?.y || 0)),
-              },
-              selected: true,
-            };
-          }
-          return node;
+          const shouldPromote =
+            node.parentId &&
+            (selectedGroupIds.has(node.parentId) || detachedChildIds.has(node.id));
+          if (!shouldPromote) return node;
+
+          const parentGroup = nodeMap.get(node.parentId);
+          if (!parentGroup) return node;
+
+          const grandParentId =
+            parentGroup.parentId && !selectedGroupIds.has(parentGroup.parentId)
+              ? parentGroup.parentId
+              : null;
+          const { parentId: _oldParent, extent: _oldExtent, ...rest } = node;
+          return {
+            ...rest,
+            ...(grandParentId ? { parentId: grandParentId } : {}),
+            position: {
+              x: Math.round((parentGroup.position?.x || 0) + (node.position?.x || 0)),
+              y: Math.round((parentGroup.position?.y || 0) + (node.position?.y || 0)),
+            },
+            selected: true,
+          };
         });
+
+      // Auto-remove any group that now has 0 remaining children
+      const populatedGroupIds = new Set();
+      movedNodes.forEach((n) => {
+        if (n.parentId) populatedGroupIds.add(n.parentId);
+      });
+
+      return movedNodes.filter(
+        (n) => !isGroupNode(n) || populatedGroupIds.has(n.id)
+      );
     });
     markAsChanged();
   }, [setNodes, markAsChanged]);
@@ -462,6 +567,84 @@ const useCanvasNodeActions = ({
       }
     },
     [setNodes, markAsChanged]
+  );
+
+  const cloneSceneNodesIntoTimeline = useCallback(
+    (draggedScenes, timelineId, startPositionsMap) => {
+      if (!Array.isArray(draggedScenes) || draggedScenes.length === 0 || !timelineId) return;
+
+      setNodes((currentNodes) => {
+        const nodeMap = new Map(currentNodes.map((n) => [n.id, n]));
+        const timelineNode = nodeMap.get(timelineId);
+        if (!timelineNode) return currentNodes;
+
+        const getAbs = (node) => {
+          let x = node.position?.x || 0;
+          let y = node.position?.y || 0;
+          let curr = node;
+          const visited = new Set([node.id]);
+          while (curr.parentId && nodeMap.has(curr.parentId) && !visited.has(curr.parentId)) {
+            visited.add(curr.parentId);
+            curr = nodeMap.get(curr.parentId);
+            x += curr.position?.x || 0;
+            y += curr.position?.y || 0;
+          }
+          return { x, y };
+        };
+
+        const timelineAbs = getAbs(timelineNode);
+        const draggedIds = new Set(draggedScenes.map((d) => d.id));
+        const clones = [];
+
+        draggedScenes.forEach((d) => {
+          const orig = nodeMap.get(d.id);
+          if (!orig || orig.type !== 'sceneNode' || orig.parentId === timelineId) return;
+          const dropAbs = getAbs({ ...orig, position: d.position ?? orig.position });
+          const { updateNodeData: _u, onNavigateToScene: _n, onOpenScenePicker: _p, ...cleanData } = orig.data || {};
+          clones.push({
+            id: createCanvasNodeId('scene_tl'),
+            type: 'sceneNode',
+            parentId: timelineId,
+            position: {
+              x: Math.round(dropAbs.x - timelineAbs.x),
+              y: Math.round(dropAbs.y - timelineAbs.y),
+            },
+            width: orig.width,
+            height: orig.height,
+            style: orig.style ? { ...orig.style } : undefined,
+            zIndex: Math.max(orig.zIndex ?? 1, (timelineNode.zIndex ?? 0) + 1),
+            locked: false,
+            visible: true,
+            selected: false,
+            data: {
+              ...cleanData,
+              isTimelineClone: true,
+              sourceNodeId: orig.id,
+              updateNodeData,
+              onNavigateToScene,
+              onOpenScenePicker: handleOpenScenePicker,
+            },
+          });
+        });
+
+        if (clones.length === 0) return currentNodes;
+
+        // Restore original SceneNodes back to their pre-drag positions so they stay outside Timeline
+        const restoredNodes = currentNodes.map((n) => {
+          if (!draggedIds.has(n.id)) return n;
+          const saved = startPositionsMap?.get(n.id);
+          if (!saved) return n;
+          return {
+            ...n,
+            position: saved.position,
+          };
+        });
+
+        return syncNodesVisibility([...restoredNodes, ...clones]);
+      });
+      markAsChanged();
+    },
+    [setNodes, updateNodeData, onNavigateToScene, handleOpenScenePicker, markAsChanged]
   );
 
   const deleteSelectedNodes = useCallback(() => {
@@ -512,6 +695,8 @@ const useCanvasNodeActions = ({
     addCharacterNode,
     addPlaceNode,
     addFrameNode,
+    addTimelineNode,
+    addMetricsRibbonNode,
     toggleNodeVisibility,
     toggleNodeLock,
     selectNode,
@@ -520,6 +705,7 @@ const useCanvasNodeActions = ({
     reorderNodeZIndex,
     reorderLayer,
     autoReparentNodesOnDrop,
+    cloneSceneNodesIntoTimeline,
     deleteSelectedNodes,
   };
 };

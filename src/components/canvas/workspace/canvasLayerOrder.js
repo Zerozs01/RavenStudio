@@ -67,8 +67,10 @@ export const reorderCanvasLayers = (
     return nodes;
   }
 
+  const isContainerTarget =
+    targetNode.type === "frameNode" || targetNode.type === "timelineNode";
   const nextParentId =
-    dropPosition === "inside" && targetNode.type === "frameNode"
+    dropPosition === "inside" && isContainerTarget
       ? targetNode.id
       : targetNode.parentId || null;
 
@@ -130,7 +132,7 @@ export const reorderCanvasLayers = (
     destBucket.splice(existingIdx, 1);
   }
 
-  if (dropPosition === "inside" && targetNode.type === "frameNode") {
+  if (dropPosition === "inside" && isContainerTarget) {
     // Place on top (index 0) inside the target frame
     destBucket.unshift(updatedSource);
   } else {
@@ -192,6 +194,10 @@ const getNodeDimensions = (node) => {
   const defaultW =
     node?.type === "frameNode"
       ? 680
+      : node?.type === "timelineNode"
+      ? 860
+      : node?.type === "metricsRibbonNode"
+      ? 620
       : node?.type === "sceneNode"
       ? 220
       : node?.type === "characterNode" || node?.type === "placeNode"
@@ -200,6 +206,10 @@ const getNodeDimensions = (node) => {
   const defaultH =
     node?.type === "frameNode"
       ? 440
+      : node?.type === "timelineNode"
+      ? 340
+      : node?.type === "metricsRibbonNode"
+      ? 280
       : node?.type === "sceneNode"
       ? 190
       : node?.type === "characterNode"
@@ -241,9 +251,12 @@ export const findDropTargetFrame = (
 
   for (let i = 0; i < nodes.length; i += 1) {
     const candidate = nodeMap.get(nodes[i].id) || nodes[i];
+    const isEligibleContainer =
+      candidate?.type === "frameNode" ||
+      (candidate?.type === "timelineNode" && currentDragged.type === "sceneNode");
     if (
       !candidate ||
-      candidate.type !== "frameNode" ||
+      !isEligibleContainer ||
       candidate.data?.isGroup ||
       candidate.visible === false ||
       candidate.data?.collapsed ||
@@ -321,6 +334,7 @@ export const resolveFrameAutoReparent = (nodes = [], draggedNodes = []) => {
     if (prevParent?.type === "frameNode" && prevParent.data?.isGroup) continue;
 
     const targetFrame = findDropTargetFrame(nodes, dragged, nodeMap, draggedIdSet);
+    if (targetFrame?.type === "timelineNode") continue;
     const nextParentId = targetFrame?.id || null;
 
     if (prevParentId === nextParentId) continue;

@@ -47,6 +47,8 @@ const CanvasShapeDragOverlay = ({
   reactFlowInstance,
   addTextNode,
   addFrameNode,
+  addTimelineNode,
+  addMetricsRibbonNode,
   setActiveTool,
 }) => {
   const overlayRef = useRef(null);
@@ -197,6 +199,10 @@ const CanvasShapeDragOverlay = ({
           addTextNode(position, { text: "", label: "Hexagon", color: "auto", shape: "hexagon" });
         } else if (activeTool === "frame") {
           addFrameNode(position);
+        } else if (activeTool === "timeline") {
+          addTimelineNode?.(position);
+        } else if (activeTool === "metrics_ribbon") {
+          addMetricsRibbonNode?.(position);
         } else if (activeTool === "text") {
           addTextNode(position, { text: "", label: "Text", color: "transparent", shape: "text", fontFamily: "Sarabun", fontSizePx: 18 });
         } else if (activeTool === "note") {
@@ -270,6 +276,16 @@ const CanvasShapeDragOverlay = ({
             width: Math.max(200, flowWidth),
             height: Math.max(150, flowHeight),
           });
+        } else if (activeTool === "timeline") {
+          addTimelineNode?.(flowTopLeft, {
+            width: Math.max(360, flowWidth),
+            height: Math.max(200, flowHeight),
+          });
+        } else if (activeTool === "metrics_ribbon") {
+          addMetricsRibbonNode?.(flowTopLeft, {
+            width: Math.max(420, flowWidth),
+            height: Math.max(230, flowHeight),
+          });
         } else if (activeTool === "text") {
           addTextNode(flowTopLeft, {
             text: "",
@@ -298,7 +314,7 @@ const CanvasShapeDragOverlay = ({
       latestPosRef.current = null;
       setActiveTool("select");
     },
-    [activeTool, reactFlowInstance, addTextNode, addFrameNode, setActiveTool, cancelFrame]
+    [activeTool, reactFlowInstance, addTextNode, addFrameNode, addTimelineNode, addMetricsRibbonNode, setActiveTool, cancelFrame]
   );
 
   return (

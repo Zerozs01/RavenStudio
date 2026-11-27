@@ -18,6 +18,8 @@ import {
   Trash2,
   Copy,
   Folder,
+  Clock,
+  Activity,
 } from "lucide-react";
 import { useUIStore } from "../../../../stores";
 
@@ -29,6 +31,10 @@ const getNodeIcon = (type, isLight = false) => {
   switch (type) {
     case "frameNode":
       return <Hash size={13} className={iconClass} />;
+    case "timelineNode":
+      return <Clock size={13} className="text-amber-400 shrink-0" />;
+    case "metricsRibbonNode":
+      return <Activity size={13} className="text-violet-400 shrink-0" />;
     case "characterNode":
       return <User size={13} className={iconClass} />;
     case "placeNode":
@@ -65,6 +71,10 @@ const getNodeLabel = (node) => {
     node.name ||
     (node.type === "frameNode"
       ? "Frame"
+      : node.type === "timelineNode"
+      ? "Timeline"
+      : node.type === "metricsRibbonNode"
+      ? "Metrics Ribbon"
       : node.type === "textNode" && node.data?.shape
       ? SHAPE_LABELS[node.data.shape] || "Shape"
       : node.type)
@@ -138,10 +148,12 @@ const SidebarLayersPanel = ({
     return { rootItems: roots, childrenByParent: childrenMap };
   }, [nodes, layerSearchQuery]);
 
+  const isContainerNode = (n) => n?.type === "frameNode" || n?.type === "timelineNode";
+
   const collapsibleFrameIds = useMemo(
     () =>
       nodes
-        .filter((n) => n.type === "frameNode" && (childrenByParent[n.id]?.length || 0) > 0)
+        .filter((n) => isContainerNode(n) && (childrenByParent[n.id]?.length || 0) > 0)
         .map((n) => n.id),
     [nodes, childrenByParent]
   );
@@ -177,7 +189,7 @@ const SidebarLayersPanel = ({
     const appendTree = (list) => {
       list.forEach((item) => {
         ids.push(item.id);
-        if (item.type === "frameNode" && !collapsedFrames[item.id]) {
+        if (isContainerNode(item) && !collapsedFrames[item.id]) {
           appendTree(childrenByParent[item.id] || []);
         }
       });
@@ -204,7 +216,7 @@ const SidebarLayersPanel = ({
       const ratio = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 0.5;
 
       let position = "before";
-      if (targetNode.type === "frameNode") {
+      if (isContainerNode(targetNode)) {
         if (ratio < 0.28) position = "before";
         else if (ratio > 0.72) position = "after";
         else position = "inside";
@@ -376,7 +388,7 @@ const SidebarLayersPanel = ({
   };
 
   const renderLayerTreeItem = (node, depth = 0) => {
-    if (node.type !== "frameNode") {
+    if (!isContainerNode(node)) {
       return renderNodeItem(node, depth);
     }
 
@@ -417,7 +429,9 @@ const SidebarLayersPanel = ({
             >
               {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
             </button>
-            {node.data?.isGroup ? (
+            {node.type === "timelineNode" ? (
+              <Clock size={13} className="text-amber-400 shrink-0" />
+            ) : node.data?.isGroup ? (
               <Folder size={13} className={`${isLight ? "text-slate-700" : "text-white/85"} shrink-0`} />
             ) : (
               <Hash size={13} className={`${isLight ? "text-slate-700" : "text-white/85"} shrink-0`} />

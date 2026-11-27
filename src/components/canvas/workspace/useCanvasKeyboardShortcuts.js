@@ -23,9 +23,13 @@ const useCanvasKeyboardShortcuts = ({
         document.activeElement?.isContentEditable ||
         Boolean(document.activeElement?.closest(".tiptap"));
 
+      const isMod = e.ctrlKey || e.metaKey;
+      const keyLower = e.key.toLowerCase();
+      const isKey = (char, code) => keyLower === char || e.code === code;
+
       if (isInputFocused) {
         // Only allow standard save inside input
-        if (e.ctrlKey && e.key.toLowerCase() === "s") {
+        if (isMod && isKey("s", "KeyS")) {
           e.preventDefault();
           handleSave();
         }
@@ -88,22 +92,22 @@ const useCanvasKeyboardShortcuts = ({
         if (!editingEdge) deleteSelectedNodes();
       }
 
-      if (e.ctrlKey && e.key.toLowerCase() === "s") {
+      if (isMod && isKey("s", "KeyS")) {
         e.preventDefault();
         handleSave();
       }
 
-      if (e.ctrlKey && e.key.toLowerCase() === "z" && !e.shiftKey) {
+      if (isMod && isKey("z", "KeyZ") && !e.shiftKey) {
         e.preventDefault();
         handleUndo();
       }
 
-      if ((e.ctrlKey && e.key.toLowerCase() === "y") || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "z")) {
+      if ((isMod && isKey("y", "KeyY")) || (isMod && e.shiftKey && isKey("z", "KeyZ"))) {
         e.preventDefault();
         handleRedo();
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
+      if (isMod && isKey("g", "KeyG")) {
         e.preventDefault();
         if (e.shiftKey) {
           ungroupSelectedNodes?.();
